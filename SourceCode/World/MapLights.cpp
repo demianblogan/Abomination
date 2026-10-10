@@ -22,17 +22,26 @@ namespace Abomination::World
         // around the vertical by the yaw, like the camera (see Core::Transform). The angles are "pitch yaw roll" as
         // TrenchBroom writes them, with a positive pitch down; the camera turns up by a positive pitch, so it is negated.
         // Without angles, all of them are 0: along +X of the map.
+        glm::quat CalculateAnglesRotation(const glm::dvec3& angles)
+        {
+            const float pitch = -glm::radians(static_cast<float>(angles.x));
+            const float yaw = ConvertMapAngleToYaw(angles.y);
+
+            return glm::angleAxis(yaw, Core::WorldUp) * glm::angleAxis(pitch, Core::LocalRight);
+        }
+
         glm::quat ReadSpotRotation(const MapEntity& entity)
         {
             glm::dvec3 angles(0.0);
             if (const std::string* text = FindProperty(entity, "angles"); text != nullptr)
                 angles = ParseVectorProperty(*text).value_or(angles);
 
-            const float pitch = -glm::radians(static_cast<float>(angles.x));
-            const float yaw = ConvertMapAngleToYaw(angles.y);
-
-            return glm::angleAxis(yaw, Core::WorldUp) * glm::angleAxis(pitch, Core::LocalRight);
+            return CalculateAnglesRotation(angles);
         }
+
+        // The sun of a map that does not set it: from 50 degrees above the horizon, a little warm.
+        constexpr glm::dvec3 DefaultSunAngles(50.0, 30.0, 0.0);
+        constexpr glm::vec3 DefaultSunColor(255.0f, 228.0f, 190.0f);
     }
 
     void ReadLightProperties(const MapEntity& entity, Renderer::Light& light)
@@ -45,6 +54,27 @@ namespace Abomination::World
         if (const std::string* colorText = FindProperty(entity, "_color"); colorText != nullptr)
             if (const std::optional<glm::dvec3> color = ParseVectorProperty(*colorText); color.has_value())
                 light.color = Renderer::ConvertSRGBToLinear(glm::clamp(glm::vec3(*color / 255.0), 0.0f, 1.0f));
+    }
+
+    Renderer::Sun ReadMapSun(const MapEntity& world)
+    {
+        // The defaults: an afternoon sun from the side and above, a little warm.
+        Renderer::Sun sun;
+        glm::dvec3 angles(DefaultSunAngles);
+        if (const std::string* text = FindProperty(world, "sun_angles"); text != nullptr)
+            angles = ParseVectorProperty(*text).value_or(angles);
+
+        // The angles say where the light goes; the sun is the other way.
+        sun.towardsSun = -(CalculateAnglesRotation(angles) * Core::LocalForward);
+
+        sun.color = Renderer::ConvertSRGBToLinear(DefaultSunColor / 255.0f);
+        if (const std::string* text = FindProperty(world, "sun_color"); text != nullptr)
+            if (const std::optional<glm::dvec3> color = ParseVectorProperty(*text); color.has_value())
+                sun.color = Renderer::ConvertSRGBToLinear(glm::clamp(glm::vec3(*color / 255.0), 0.0f, 1.0f));
+
+        sun.intensity = static_cast<float>(ReadNumberProperty(world, "sun_intensity", sun.intensity));
+
+        return sun;
     }
 
     std::optional<MapLight> ReadMapLight(const MapEntity& entity)

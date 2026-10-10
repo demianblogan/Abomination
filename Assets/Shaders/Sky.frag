@@ -14,6 +14,10 @@ layout(binding = 1) uniform sampler2D uniCloudsFront;
 // Seconds since the game started: the clouds drift with it.
 layout(location = 4) uniform float uniTime;
 
+// The sun of the level (see Renderer::Sun): the direction towards it in the world, and its light.
+layout(location = 5) uniform vec3 uniSunDirection;
+layout(location = 6) uniform vec3 uniSunColor;
+
 layout(location = 0) out vec4 FragColor;
 
 // sRGB, as picked, converted below: the scene is drawn in linear values (see Present.frag).
@@ -34,6 +38,15 @@ const vec2 FrontDrift = vec2(0.025, 0.012);
 
 // Below this height of the direction (its y; 1 is straight up) the clouds fade into the haze of the horizon.
 const float HazeHeight = 0.35;
+
+// The sun behind the clouds: a wide glow and a small bright core, as a power of how close the direction is to the sun
+// (the cosine of the angle between them, 1 at the sun): the higher the power, the smaller the spot. The parts are times
+// the light of the sun, and the thick front clouds dim it to ThickCloudsLeft of itself.
+const float GlowPower = 24.0;
+const float GlowStrength = 0.25;
+const float CorePower = 400.0;
+const float CoreStrength = 1.0;
+const float ThickCloudsLeft = 0.4;
 
 vec3 ConvertSRGBToLinear(vec3 color)
 {
@@ -61,6 +74,11 @@ void main()
 
         // Towards the horizon the clouds give way to the haze: smoothstep goes from 1 at the horizon to 0 at HazeHeight.
         color = mix(clouds, color, smoothstep(HazeHeight, 0.0, direction.y));
+
+        // The sun shines through, less where the front layer is thick.
+        float closeness = max(dot(direction, uniSunDirection), 0.0);
+        float sun = GlowStrength * pow(closeness, GlowPower) + CoreStrength * pow(closeness, CorePower);
+        color += uniSunColor * sun * mix(1.0, ThickCloudsLeft, front.a);
     }
 
     FragColor = vec4(color, 1.0);

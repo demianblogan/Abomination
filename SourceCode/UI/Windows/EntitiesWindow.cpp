@@ -272,7 +272,7 @@ namespace Abomination::UI
                 light.color = Renderer::ConvertSRGBToLinear(color);
 
             ImGui::DragFloat("Intensity", &light.intensity, LightIntensityDragSpeed, 0.0f, LargestLightIntensity, "%.2f");
-            ImGui::SetItemTooltip("The light at 1 m; 3 lights a white surface fully, like the made-up sun.");
+            ImGui::SetItemTooltip("The light at 1 m; 3 lights a white surface fully, like the sun.");
             ImGui::DragFloat("Range", &light.range, LightRangeDragSpeed, SmallestLightRange, LargestLightRange, "%.2f m");
             ImGui::SetItemTooltip("Where the light is faded out completely.");
 

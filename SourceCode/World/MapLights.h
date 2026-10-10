@@ -10,7 +10,7 @@
 // named like the lights of Unity.
 //
 // Their properties, in the units of the map:
-//   intensity  the light at 1 m (3 lights a white wall fully, like the made-up sun); 5 by default, 30 for a spot
+//   intensity  the light at 1 m (3 lights a white wall fully, like the sun); 5 by default, 30 for a spot
 //   range      where the light is faded out, in units (320 = 10 m)
 //   _color     the color as TrenchBroom picks it, "R G B" from 0 to 255 (sRGB)
 // and of a spot only:
@@ -36,4 +36,10 @@ namespace Abomination::World
     // Reads intensity, range and _color of any entity that gives light (a light, a torch) into light; a property the
     // entity does not have keeps the value light has.
     void ReadLightProperties(const MapEntity& entity, Renderer::Light& light);
+
+    // The sun of the map, from the properties of its world (worldspawn), each with a default:
+    //   sun_angles     where the sunlight shines, "pitch yaw roll" like the angles of a spot (pitch 90 straight down)
+    //   sun_color      "R G B" from 0 to 255 (sRGB)
+    //   sun_intensity  the light on a surface facing the sun
+    [[nodiscard]] Renderer::Sun ReadMapSun(const MapEntity& world);
 }

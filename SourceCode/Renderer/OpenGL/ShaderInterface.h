@@ -102,6 +102,10 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SkyCloudsBackTextureUnit = 0;
     inline constexpr std::uint32_t SkyCloudsFrontTextureUnit = 1;
 
+    // The sun shown on the sky: the direction towards it in the world (vec3) and its light (vec3, color times intensity).
+    inline constexpr std::uint32_t SkySunDirectionUniform = 5;
+    inline constexpr std::uint32_t SkySunColorUniform = 6;
+
     // --- Sprite (see SpriteRenderer) ---
 
     // Vertex inputs: the corner in world coordinates (no model matrix, like DebugLines), its texture coordinates and the

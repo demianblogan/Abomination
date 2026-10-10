@@ -64,11 +64,10 @@ namespace Abomination::Renderer
 
         ShadingView shadingView = ShadingView::Final;
 
-        // The light until the level has lights of its own (feat/dynamic-lights, feat/lightmaps): a made-up "sun" from
-        // above (the direction the old shading took), as strong as sunIntensity, and ambientIntensity of light from
-        // everywhere, so a surface facing away from the sun is not black. About pi for the sun makes a white surface
-        // facing it white: the diffuse light of a surface is its color / pi times the light.
-        float sunIntensity = 3.0f;
+        // A preview of the sun of the level (see Renderer::Sun) lighting it directly, times this: without shadows, it lights
+        // through roofs as well, so it is off; its real light is baked into the lightmaps. And ambientIntensity of light
+        // from everywhere, so a surface no light reaches is not black.
+        float sunPreview = 0.0f;
         float ambientIntensity = 0.35f;
 
         // Parallax occlusion mapping of the materials that have a height map (see Renderer::Material::height), and a

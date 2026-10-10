@@ -37,7 +37,7 @@ namespace Abomination::UI
             ImGui::SetItemTooltip("Every light in its color: a star where it is (over everything) and where its light\n"
                                   "ends: three circles of its range, or the cone of a spot light.");
 
-            // What the Lit shader shows and the made-up light it lights with until the level has lights (see
+            // What the Lit shader shows, a preview of the sun of the level and the light from everywhere (see
             // Renderer::ShadingView and Renderer::SceneLighting).
             ImGui::SeparatorText("Shading");
             constexpr const char* ShadingViewNames[] = {"Final", "Base color", "Normals", "Roughness", "Metalness", "Height"};
@@ -47,8 +47,9 @@ namespace Abomination::UI
             ImGui::SetItemTooltip("Final: the lit picture. The others show one property of the surfaces, without light:\n"
                                   "normals as colors (red right, green up, blue towards the camera), roughness and\n"
                                   "metalness as gray (black 0, white 1), the height of parallax as gray (white high).");
-            DrawSlider("Sun", settings.sunIntensity, 0.0f, 10.0f, "%.2f",
-                       "The made-up sun from above. About 3 (pi) makes a white surface facing it white.");
+            DrawSlider("Sun preview", settings.sunPreview, 0.0f, 2.0f, "x %.2f",
+                       "The sun of the map lighting the level directly, without shadows (also through roofs):\n"
+                       "to look at its direction and color. Its real light comes with the lightmaps.");
             DrawSlider("Ambient", settings.ambientIntensity, 0.0f, 2.0f, "%.2f",
                        "Light from everywhere, so the side away from the sun is not black.");
             ImGui::Checkbox("Parallax", &settings.isParallaxEnabled);

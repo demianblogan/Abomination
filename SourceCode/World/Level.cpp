@@ -139,6 +139,7 @@ namespace Abomination::World
             const Renderer::GLTexture& texture = assets.textures.Get(handle);
             return glm::ivec2(texture.GetWidth(), texture.GetHeight());
         };
+        level.m_sun = ReadMapSun(*world);
         LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize);
         level.m_statistics = levelMesh.statistics;
 
@@ -314,5 +315,10 @@ namespace Abomination::World
     const Navigation::NavMesh* Level::GetNavMesh() const noexcept
     {
         return m_navMesh.has_value() ? &*m_navMesh : nullptr;
+    }
+
+    const Renderer::Sun& Level::GetSun() const noexcept
+    {
+        return m_sun;
     }
 }

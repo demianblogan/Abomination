@@ -5,9 +5,10 @@
 // glTF. Everything is in the coordinates of the camera (see Lit.vert) and in linear values; the result goes into the HDR
 // framebuffer, and Present fits it onto the screen.
 //
-// The light: the lights of the level (see Renderer::LightBuffer), a made-up "sun" and a weak light from everywhere (see
-// Renderer::SceneLighting). Every light is added by the same function (LightSurface), so a torch lights a surface in the
-// same way as the sun, only weaker with the distance.
+// The light: the lights of the level (see Renderer::LightBuffer), the sun of the level (only as a preview until the
+// lightmaps, see RenderSettings::sunPreview) and a weak light from everywhere (see Renderer::SceneLighting). Every light
+// is added by the same function (LightSurface), so a torch lights a surface in the same way as the sun, only weaker with
+// the distance.
 
 layout(location = 0) in vec2 TexCoord;
 layout(location = 1) in vec3 ViewPosition;

@@ -5,6 +5,9 @@
 @SolidClass = worldspawn : "World entity"
 [
     sky(string) : "The sky seen through sky brushes (Common/Sky): a folder in Assets/Sky" : "Episode1"
+    sun_angles(string) : "Where the sunlight shines: pitch yaw roll in degrees, like a spot (pitch 90 straight down)" : "50 30 0"
+    sun_color(color255) : "Color of the sun" : "255 228 190"
+    sun_intensity(float) : "The light of the sun on a surface facing it: 3 lights a white surface fully" : "3"
 ]
 
 // Where the player appears when the map starts. The box has the size of the Quake player: 32 x 32 units wide,

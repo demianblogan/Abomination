@@ -423,7 +423,7 @@ namespace Abomination
             // Every pass is a named group of OpenGL commands, so a frame captured by RenderDoc reads as these passes.
             // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
             // whatever space the weapon is drawn in.
-            Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings);
+            Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun());
             lighting.lightCount = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
             {
                 Renderer::GLDebugGroup group("World");
@@ -434,7 +434,7 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Sky");
                 m_renderStatistics +=
                     Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
-                                      m_gameplay.effects.time);
+                                      m_gameplay.effects.time, m_level.GetSun());
             }
             {
                 Renderer::GLDebugGroup group("Effects");

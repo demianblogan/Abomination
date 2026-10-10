@@ -69,6 +69,10 @@ namespace Abomination::World
     // shells and sight go through clip (see Level::GetShotBrushes).
     inline constexpr std::string_view ClipTextureName = "Common/Clip";
 
+    // The texture of sky brushes: their faces are not walls but windows onto the sky, drawn by the sky shader (see
+    // Renderer::SkySurface) wherever they are, like the sky of Quake. They are solid: characters and shots stop at them.
+    inline constexpr std::string_view SkyTextureName = "Common/Sky";
+
     // Whether a brush is clip: any of its faces has the clip texture.
     [[nodiscard]] bool IsClipBrush(const MapBrush& brush);
 }

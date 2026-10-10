@@ -204,6 +204,8 @@ set(LIBRARY_SOURCES
     Renderer/RmlUiRendererBackend.cpp
     Renderer/SceneFramebuffer.h
     Renderer/SceneFramebuffer.cpp
+    Renderer/Sky.h
+    Renderer/Sky.cpp
     Renderer/SkinningBuffer.h
     Renderer/SkinningBuffer.cpp
     Renderer/Sprites/SpriteBatch.h

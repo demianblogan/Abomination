@@ -33,6 +33,7 @@
 #include "Renderer/OpenGL/OpenGLLoader.h"
 #include "Renderer/OpenGL/RenderCommands.h"
 #include "Renderer/RenderSystem.h"
+#include "Renderer/Sky.h"
 #include "World/Level.h"
 #include "World/MapParser.h"
 
@@ -428,6 +429,11 @@ namespace Abomination
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics = Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
                                                           m_systemShaders, m_renderSettings, lighting, m_skinningBuffer);
+            }
+            {
+                Renderer::GLDebugGroup group("Sky");
+                m_renderStatistics +=
+                    Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings);
             }
             {
                 Renderer::GLDebugGroup group("Effects");

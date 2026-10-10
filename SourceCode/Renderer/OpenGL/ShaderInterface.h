@@ -91,6 +91,12 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t DebugLineViewportSizeUniform = 3;
     inline constexpr std::uint32_t DebugLineWidthUniform = 4;
 
+    // --- Sky (see DrawSky) ---
+
+    // Vertex input: the position only (MeshPositionAttribute). Uniforms after the model, view and projection matrices: where
+    // the eyes are, in the world (vec3), so every pixel knows the direction it is seen in.
+    inline constexpr std::uint32_t SkyCameraPositionUniform = 3;
+
     // --- Sprite (see SpriteRenderer) ---
 
     // Vertex inputs: the corner in world coordinates (no model matrix, like DebugLines), its texture coordinates and the

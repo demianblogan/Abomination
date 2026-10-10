@@ -187,6 +187,7 @@ namespace Abomination::Renderer
             .sprites = shaders.Load("Shaders/Sprite"),
             .gameUI = shaders.Load("Shaders/GameUI"),
             .present = shaders.Load("Shaders/Present"),
+            .sky = shaders.Load("Shaders/Sky"),
         };
     }
 

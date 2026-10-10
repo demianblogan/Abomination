@@ -8,6 +8,7 @@
 #include "Renderer/Light.h"
 #include "Renderer/MeshRenderer.h"
 #include "Renderer/ModelRenderer.h"
+#include "Renderer/Sky.h"
 #include "World/LightSources.h"
 #include "World/MapCoordinates.h"
 #include "World/MapLights.h"
@@ -174,6 +175,19 @@ namespace Abomination::World
         const Renderer::ShaderHandle shaderProgram = assets.shaders.Load("Shaders/Lit");
         for (const LevelMeshPart& part : levelMesh.parts)
         {
+            // The faces of sky brushes are the sky: no material, drawn by Renderer::DrawSky.
+            if (part.textureName == SkyTextureName)
+            {
+                const entt::entity sky = registry.create();
+                registry.emplace<Core::Name>(sky, "Sky");
+                registry.emplace<Core::Transform>(sky);
+                registry.emplace<Renderer::SkySurface>(sky, Renderer::SkySurface{
+                    .mesh = assets.meshes.Add(mapPath + "#" + part.textureName, part.data, Core::AssetLifetime::Level),
+                });
+                level.m_entities.push_back(sky);
+                continue;
+            }
+
             const entt::entity entity = registry.create();
             registry.emplace<Core::Name>(entity, "World geometry: " + part.textureName);
             registry.emplace<Core::Transform>(entity);

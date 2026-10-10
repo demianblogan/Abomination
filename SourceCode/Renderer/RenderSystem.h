@@ -63,6 +63,9 @@ namespace Abomination::Renderer
 
         // Writes the HDR scene onto the screen (see SceneFramebuffer).
         ShaderHandle present;
+
+        // Draws the faces of sky brushes as the sky (see DrawSky).
+        ShaderHandle sky;
     };
 
     // Loads the system shaders. Called once at startup, after the stores are created.

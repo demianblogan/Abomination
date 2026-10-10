@@ -140,6 +140,7 @@ namespace Abomination::World
             return glm::ivec2(texture.GetWidth(), texture.GetHeight());
         };
         level.m_sun = ReadMapSun(*world);
+        level.m_fog = ReadMapFog(*world);
         LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize);
         level.m_statistics = levelMesh.statistics;
 
@@ -320,5 +321,10 @@ namespace Abomination::World
     const Renderer::Sun& Level::GetSun() const noexcept
     {
         return m_sun;
+    }
+
+    const Renderer::Fog& Level::GetFog() const noexcept
+    {
+        return m_fog;
     }
 }

@@ -46,7 +46,8 @@ namespace Abomination::Renderer
     }
 
     int SpriteRenderer::Draw(const SpriteBatch& batch, const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix,
-                             const TextureStore& textures, const GLShaderProgram& program)
+                             const TextureStore& textures, const GLShaderProgram& program, const Fog& fog,
+                             float cameraHeight)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Sprites");
@@ -117,6 +118,11 @@ namespace Abomination::Renderer
         program.Use();
         program.SetUniform(ViewUniform, viewMatrix);
         program.SetUniform(ProjectionUniform, projectionMatrix);
+        program.SetUniform(SpriteFogColorUniform, fog.color);
+        program.SetUniform(SpriteFogDensityUniform, fog.density);
+        program.SetUniform(SpriteFogHeightFalloffUniform, fog.heightFalloff);
+        program.SetUniform(SpriteFogBaseHeightUniform, fog.baseHeight);
+        program.SetUniform(SpriteCameraHeightUniform, cameraHeight);
         m_vertexArray.Bind();
 
         // See-through: tested against the depth of the world, but not written into it. Both sides visible. A small
@@ -143,6 +149,7 @@ namespace Abomination::Renderer
                 ++runEnd;
 
             SetBlend(first->blend);
+            program.SetUniform(SpriteIsAdditiveUniform, first->blend == SpriteBlend::Additive);
             textures.Get(first->texture).Bind(AlbedoTextureUnit);
             glDrawArrays(GL_TRIANGLES, static_cast<GLint>(runStart * VerticesPerSprite),
                          static_cast<GLsizei>((runEnd - runStart) * VerticesPerSprite));

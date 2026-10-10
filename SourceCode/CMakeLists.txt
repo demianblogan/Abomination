@@ -189,6 +189,8 @@ set(LIBRARY_SOURCES
     Renderer/ColorSpace.cpp
     Renderer/ImGuiRendererBackend.cpp
     Renderer/DrawOffset.h
+    Renderer/Fog.h
+    Renderer/Fog.cpp
     Renderer/Fire.h
     Renderer/Light.h
     Renderer/LightBuffer.h

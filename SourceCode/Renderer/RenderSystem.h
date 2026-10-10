@@ -3,6 +3,7 @@
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Assets/ShaderStore.h"
 #include "Renderer/Camera/View.h"
+#include "Renderer/Fog.h"
 #include "Renderer/Light.h"
 #include "Renderer/ModelPose.h"
 #include "Renderer/RenderSettings.h"
@@ -41,12 +42,19 @@ namespace Abomination::Renderer
 
         // How many lights the light buffer holds this frame (see LightBuffer::Upload).
         int lightCount = 0;
+
+        // The fog of the frame (density 0 when it is off) and the height of the eyes in the world, where every way through
+        // the fog starts (see CalculateFogTransmittance).
+        Fog fog;
+        float cameraHeight = 0.0f;
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting
-    // only as much as RenderSettings::sunPreview asks), and the light from everywhere. The lights of the level are uploaded
-    // separately (see LightBuffer), and their number set into lightCount.
-    [[nodiscard]] SceneLighting CalculateSceneLighting(const View& view, const RenderSettings& settings, const Sun& sun);
+    // only as much as RenderSettings::sunPreview asks), the light from everywhere, and the fog of the level as the
+    // settings want it. The lights of the level are uploaded separately (see LightBuffer), and their number set into
+    // lightCount.
+    [[nodiscard]] SceneLighting CalculateSceneLighting(const View& view, const RenderSettings& settings, const Sun& sun,
+                                                       const Fog& fog);
 
     // Shaders the render system draws with on its own, whatever shader an entity has chosen.
     struct SystemShaders

@@ -8,6 +8,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
 
+#include <numbers>
 #include <string>
 
 namespace Abomination::World
@@ -42,6 +43,12 @@ namespace Abomination::World
         // The sun of a map that does not set it: from 50 degrees above the horizon, a little warm.
         constexpr glm::dvec3 DefaultSunAngles(50.0, 30.0, 0.0);
         constexpr glm::vec3 DefaultSunColor(255.0f, 228.0f, 190.0f);
+
+        // The fog of a map that does not set it: the sickly green haze of Episode 1, half gone at 40 m on the ground,
+        // half as dense every 8 m higher.
+        constexpr glm::vec3 DefaultFogColor(107.0f, 115.0f, 92.0f);
+        constexpr double DefaultFogDistance = 1280.0;
+        constexpr double DefaultFogHeight = 256.0;
     }
 
     void ReadLightProperties(const MapEntity& entity, Renderer::Light& light)
@@ -75,6 +82,25 @@ namespace Abomination::World
         sun.intensity = static_cast<float>(ReadNumberProperty(world, "sun_intensity", sun.intensity));
 
         return sun;
+    }
+
+    Renderer::Fog ReadMapFog(const MapEntity& world)
+    {
+        Renderer::Fog fog;
+        fog.color = Renderer::ConvertSRGBToLinear(DefaultFogColor / 255.0f);
+        if (const std::string* text = FindProperty(world, "fog_color"); text != nullptr)
+            if (const std::optional<glm::dvec3> color = ParseVectorProperty(*text); color.has_value())
+                fog.color = Renderer::ConvertSRGBToLinear(glm::clamp(glm::vec3(*color / 255.0), 0.0f, 1.0f));
+
+        // Half is left after the distance: exp(-density * distance) = 1/2, so density = ln 2 / distance; the same for the
+        // height in which the density halves.
+        const double distance = Core::MapUnitsToMeters(ReadNumberProperty(world, "fog_distance", DefaultFogDistance));
+        const double height = Core::MapUnitsToMeters(ReadNumberProperty(world, "fog_height", DefaultFogHeight));
+        fog.density = distance > 0.0 ? static_cast<float>(std::numbers::ln2 / distance) : 0.0f;
+        fog.heightFalloff = height > 0.0 ? static_cast<float>(std::numbers::ln2 / height) : 0.0f;
+        fog.baseHeight = static_cast<float>(Core::MapUnitsToMeters(ReadNumberProperty(world, "fog_base", 0.0)));
+
+        return fog;
     }
 
     std::optional<MapLight> ReadMapLight(const MapEntity& entity)

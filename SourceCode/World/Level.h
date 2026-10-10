@@ -2,6 +2,7 @@
 
 #include "Navigation/NavMesh.h"
 #include "Renderer/Assets/RenderAssets.h"
+#include "Renderer/Fog.h"
 #include "Renderer/Light.h"
 #include "World/CollisionBrush.h"
 #include "World/LevelMesh.h"
@@ -60,6 +61,9 @@ namespace Abomination::World
         // The sun of the map (see ReadMapSun): shown by the sky, baked into the lightmaps.
         [[nodiscard]] const Renderer::Sun& GetSun() const noexcept;
 
+        // The fog of the map (see ReadMapFog).
+        [[nodiscard]] const Renderer::Fog& GetFog() const noexcept;
+
     private:
         // The entities of the level: those that draw the static geometry (one per texture) and the models standing in it.
         std::vector<entt::entity> m_entities;
@@ -72,5 +76,6 @@ namespace Abomination::World
         std::vector<MonsterStart> m_monsterStarts;
         LevelMeshStatistics m_statistics;
         Renderer::Sun m_sun;
+        Renderer::Fog m_fog;
     };
 }

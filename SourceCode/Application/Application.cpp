@@ -423,7 +423,8 @@ namespace Abomination
             // Every pass is a named group of OpenGL commands, so a frame captured by RenderDoc reads as these passes.
             // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
             // whatever space the weapon is drawn in.
-            Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun());
+            Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
+                                                                                m_level.GetFog());
             lighting.lightCount = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
             {
                 Renderer::GLDebugGroup group("World");
@@ -434,11 +435,11 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Sky");
                 m_renderStatistics +=
                     Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
-                                      m_gameplay.effects.time, m_level.GetSun());
+                                      m_gameplay.effects.time, m_level.GetSun(), lighting.fog);
             }
             {
                 Renderer::GLDebugGroup group("Effects");
-                DrawEffects(view);
+                DrawEffects(view, lighting);
             }
 
             AddDebugLines(cameraTransform, interpolationFactor);
@@ -528,7 +529,7 @@ namespace Abomination
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark screenshot saved: {}", Core::ToUTF8String(path));
     }
 
-    void Application::DrawEffects(const Renderer::View& view)
+    void Application::DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting)
     {
         PROFILE_ZONE();
 
@@ -539,7 +540,8 @@ namespace Abomination
         m_gameplay.effects.particles.AddSprites(m_sprites);
         m_renderStatistics.drawCallCount += m_spriteRenderer.Draw(m_sprites, view.viewMatrix, view.projectionMatrix,
                                                                   m_renderAssets.textures,
-                                                                  m_renderAssets.shaders.Get(m_systemShaders.sprites));
+                                                                  m_renderAssets.shaders.Get(m_systemShaders.sprites),
+                                                                  lighting.fog, lighting.cameraHeight);
     }
 
     void Application::AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor)

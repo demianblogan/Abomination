@@ -71,6 +71,14 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t LightsStorageBinding = 1;
     inline constexpr std::uint32_t LightCountUniform = 15;
 
+    // The fog (see Renderer::Fog and CalculateFogTransmittance): vec3 color, float density, float height falloff, float
+    // base height, and the height of the eyes in the world (float). Sprite.frag has them too, at its own locations.
+    inline constexpr std::uint32_t FogColorUniform = 16;
+    inline constexpr std::uint32_t FogDensityUniform = 17;
+    inline constexpr std::uint32_t FogHeightFalloffUniform = 18;
+    inline constexpr std::uint32_t FogBaseHeightUniform = 19;
+    inline constexpr std::uint32_t CameraHeightUniform = 20;
+
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 
     // Uniforms: layout(location = N) uniform mat4 ... . DebugLines has no model matrix: its lines are in world coordinates
@@ -106,6 +114,9 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SkySunDirectionUniform = 5;
     inline constexpr std::uint32_t SkySunColorUniform = 6;
 
+    // The haze of the horizon (vec3, linear): the color of the fog of the level.
+    inline constexpr std::uint32_t SkyHorizonColorUniform = 7;
+
     // --- Sprite (see SpriteRenderer) ---
 
     // Vertex inputs: the corner in world coordinates (no model matrix, like DebugLines), its texture coordinates and the
@@ -113,6 +124,15 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SpritePositionAttribute = 0;
     inline constexpr std::uint32_t SpriteTexCoordAttribute = 1;
     inline constexpr std::uint32_t SpriteColorAttribute = 2;
+
+    // Uniforms after the view and projection matrices: the fog (vec3 color, float density, float height falloff, float base
+    // height), the height of the eyes in the world (float), and whether the sprites drawn now are additive (bool).
+    inline constexpr std::uint32_t SpriteFogColorUniform = 3;
+    inline constexpr std::uint32_t SpriteFogDensityUniform = 4;
+    inline constexpr std::uint32_t SpriteFogHeightFalloffUniform = 5;
+    inline constexpr std::uint32_t SpriteFogBaseHeightUniform = 6;
+    inline constexpr std::uint32_t SpriteCameraHeightUniform = 7;
+    inline constexpr std::uint32_t SpriteIsAdditiveUniform = 8;
 
     // --- GameUI (see RmlUiRendererBackend) ---
 

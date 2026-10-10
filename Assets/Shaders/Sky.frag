@@ -18,10 +18,13 @@ layout(location = 4) uniform float uniTime;
 layout(location = 5) uniform vec3 uniSunDirection;
 layout(location = 6) uniform vec3 uniSunColor;
 
+// The haze of the horizon: the color of the fog of the level (linear), so the sky and the fogged walls far away meet
+// without a seam.
+layout(location = 7) uniform vec3 uniHorizonColor;
+
 layout(location = 0) out vec4 FragColor;
 
-// sRGB, as picked, converted below: the scene is drawn in linear values (see Present.frag).
-const vec3 HorizonColor = vec3(0.42, 0.45, 0.36);
+// The top of the sky: sRGB, as picked, converted below (the scene is drawn in linear values, see Present.frag).
 const vec3 TopColor = vec3(0.16, 0.19, 0.17);
 
 // The clouds lie on a flattened dome: a direction is projected onto it by dividing its horizontal part by its height
@@ -61,7 +64,7 @@ void main()
 
     // The gradient: 0 at the horizon, 1 straight up (below the horizon, the horizon color).
     float height = max(direction.y, 0.0);
-    vec3 color = mix(ConvertSRGBToLinear(HorizonColor), ConvertSRGBToLinear(TopColor), sqrt(height));
+    vec3 color = mix(uniHorizonColor, ConvertSRGBToLinear(TopColor), sqrt(height));
 
     if (direction.y > 0.0)
     {

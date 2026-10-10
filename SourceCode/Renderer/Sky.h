@@ -3,6 +3,7 @@
 #include "Renderer/Assets/MeshStore.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Camera/View.h"
+#include "Renderer/Fog.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
 
@@ -23,8 +24,9 @@ namespace Abomination::Renderer
     // Draws every sky surface as seen through view, after the world: with the depth test, so the walls in front hide it,
     // and writing depth, so whatever is drawn later (sprites, the weapon) is hidden behind it as well. In wireframe mode
     // they are drawn with the wireframe shader like every mesh. time (seconds since the game started) moves the clouds; the
-    // sun of the level shines through them. Returns how much was drawn.
+    // sun of the level shines through them; the haze of the horizon has the color of its fog, so where the sky meets the
+    // fogged walls far away, they meet without a seam. Returns how much was drawn.
     RenderStatistics DrawSky(const entt::registry& registry, const View& view, const RenderAssets& assets,
                              const SystemShaders& systemShaders, const RenderSettings& settings, float time,
-                             const Sun& sun);
+                             const Sun& sun, const Fog& fog);
 }

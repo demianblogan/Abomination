@@ -52,6 +52,10 @@ namespace Abomination::UI
                        "to look at its direction and color. Its real light comes with the lightmaps.");
             DrawSlider("Ambient", settings.ambientIntensity, 0.0f, 2.0f, "%.2f",
                        "Light from everywhere, so the side away from the sun is not black.");
+            ImGui::Checkbox("Fog", &settings.isFogEnabled);
+            ImGui::SetItemTooltip("The fog of the map: far surfaces fade into its color; denser near the ground.");
+            DrawSlider("Fog density", settings.fogDensityScale, 0.0f, 4.0f, "x %.2f",
+                       "Times the density of the fog of the map.");
             ImGui::Checkbox("Parallax", &settings.isParallaxEnabled);
             ImGui::SetItemTooltip("Parallax occlusion mapping of the materials with a height map (masonry):\n"
                                   "stones hide the joints behind them when seen from the side.");

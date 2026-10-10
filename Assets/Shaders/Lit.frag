@@ -14,6 +14,7 @@ layout(location = 0) in vec2 TexCoord;
 layout(location = 1) in vec3 ViewPosition;
 layout(location = 2) in vec3 ViewNormal;
 layout(location = 3) in vec4 ViewTangent;
+layout(location = 4) in float WorldHeight;
 
 // The maps of the material. A map the material does not have is a built-in texture of one texel (flat, white, black).
 layout(binding = 0) uniform sampler2D uniAlbedoTexture;
@@ -58,6 +59,14 @@ layout(std430, binding = 1) readonly buffer Lights
     Light uniLights[];
 };
 layout(location = 15) uniform int uniLightCount;
+
+// The fog (see Renderer::Fog): its color, its density at its base height, how fast it thins out upwards, and the height
+// of the eyes in the world. Density 0: no fog.
+layout(location = 16) uniform vec3 uniFogColor;
+layout(location = 17) uniform float uniFogDensity;
+layout(location = 18) uniform float uniFogHeightFalloff;
+layout(location = 19) uniform float uniFogBaseHeight;
+layout(location = 20) uniform float uniCameraHeight;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -273,6 +282,21 @@ vec3 ReachLight(Light lamp, vec3 position, out vec3 towardsLight)
     return lamp.colorAndType.rgb * falloff;
 }
 
+// How much of the surface is still seen through the fog: 1 all of it, 0 only fog. The light from the surface is weakened
+// by all the fog on its way to the eyes; the fog is densest at its base height and thins out upwards, so the way is
+// integrated: the density at the eyes, times the distance, times the average of exp(-falloff * rise) along the rise
+// of the way, (1 - exp(-rise)) / rise (1 on a level way). The same as Renderer::CalculateFogTransmittance.
+float CalculateFogTransmittance(float distance, float pointHeight)
+{
+    if (uniFogDensity <= 0.0)
+        return 1.0;
+
+    float atEyes = uniFogDensity * exp(-uniFogHeightFalloff * (uniCameraHeight - uniFogBaseHeight));
+    float rise = uniFogHeightFalloff * (pointHeight - uniCameraHeight);
+    float average = abs(rise) > 1e-4 ? (1.0 - exp(-rise)) / rise : 1.0;
+    return exp(-atEyes * distance * average);
+}
+
 // A value 0..1 shown as gray on the screen as it is: Present turns linear values into sRGB, so data is turned the other
 // way first (the formula of Renderer::ConvertSRGBToLinear).
 vec3 ShowData(vec3 value)
@@ -373,6 +397,9 @@ void main()
 
     // Light the surface gives off itself, added on top: no light makes it brighter or darker.
     color += Sample(uniEmissiveTexture, texCoord).rgb * uniEmissiveFactor;
+
+    // Last, the fog between the surface and the eyes: what is not seen of the surface is the color of the fog.
+    color = mix(uniFogColor, color, CalculateFogTransmittance(length(ViewPosition), WorldHeight));
 
     FragColor = vec4(color, baseColor.a);
 }

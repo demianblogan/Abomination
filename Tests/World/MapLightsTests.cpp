@@ -140,4 +140,17 @@ namespace Abomination::World
         EXPECT_GT(fallback.color.r, fallback.color.b);
         EXPECT_FLOAT_EQ(fallback.intensity, 3.0f);
     }
+
+    TEST(MapLights, FogIsReadInUnitsOfTheMap)
+    {
+        // Half seen after 640 units (20 m); half as dense every 128 units (4 m) higher; densest at map height 64 (2 m).
+        const Renderer::Fog fog = ReadMapFog(MakeEntity({{"classname", "worldspawn"}, {"fog_distance", "640"},
+                                                         {"fog_height", "128"}, {"fog_base", "64"}}));
+        EXPECT_NEAR(std::exp(-fog.density * 20.0f), 0.5f, Tolerance);
+        EXPECT_NEAR(std::exp(-fog.heightFalloff * 4.0f), 0.5f, Tolerance);
+        EXPECT_FLOAT_EQ(fog.baseHeight, 2.0f);
+
+        // A distance of 0 is no fog.
+        EXPECT_FLOAT_EQ(ReadMapFog(MakeEntity({{"classname", "worldspawn"}, {"fog_distance", "0"}})).density, 0.0f);
+    }
 }

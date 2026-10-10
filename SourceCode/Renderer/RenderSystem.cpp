@@ -91,6 +91,11 @@ namespace Abomination::Renderer
             program.SetUniform(SunColorUniform, pass.lighting.sunColor);
             program.SetUniform(AmbientColorUniform, pass.lighting.ambientColor);
             program.SetUniform(LightCountUniform, pass.lighting.lightCount);
+            program.SetUniform(FogColorUniform, pass.lighting.fog.color);
+            program.SetUniform(FogDensityUniform, pass.lighting.fog.density);
+            program.SetUniform(FogHeightFalloffUniform, pass.lighting.fog.heightFalloff);
+            program.SetUniform(FogBaseHeightUniform, pass.lighting.fog.baseHeight);
+            program.SetUniform(CameraHeightUniform, pass.lighting.cameraHeight);
             program.SetUniform(ShadingViewUniform, static_cast<int>(pass.settings.shadingView));
 
             // Without a height map the depth is 0, and the shader skips parallax.
@@ -191,7 +196,7 @@ namespace Abomination::Renderer
         };
     }
 
-    SceneLighting CalculateSceneLighting(const View& view, const RenderSettings& settings, const Sun& sun)
+    SceneLighting CalculateSceneLighting(const View& view, const RenderSettings& settings, const Sun& sun, const Fog& fog)
     {
         // A direction is turned by the view matrix like a position, without the move: w = 0 drops the translation, so
         // only the rotation of the camera is applied (the view matrix has no scale).
@@ -201,6 +206,13 @@ namespace Abomination::Renderer
             .sunDirection = glm::normalize(towardsSunInView),
             .sunColor = sun.color * sun.intensity * settings.sunPreview,
             .ambientColor = glm::vec3(settings.ambientIntensity),
+            .fog = Fog{
+                .color = fog.color,
+                .density = settings.isFogEnabled ? fog.density * settings.fogDensityScale : 0.0f,
+                .heightFalloff = fog.heightFalloff,
+                .baseHeight = fog.baseHeight,
+            },
+            .cameraHeight = view.position.y,
         };
     }
 

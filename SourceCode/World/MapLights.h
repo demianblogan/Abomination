@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Scene/Transform.h"
+#include "Renderer/Fog.h"
 #include "Renderer/Light.h"
 #include "World/MapData.h"
 
@@ -42,4 +43,11 @@ namespace Abomination::World
     //   sun_color      "R G B" from 0 to 255 (sRGB)
     //   sun_intensity  the light on a surface facing the sun
     [[nodiscard]] Renderer::Sun ReadMapSun(const MapEntity& world);
+
+    // The fog of the map, from the properties of its world, each with a default (see Renderer::Fog):
+    //   fog_color     "R G B" from 0 to 255 (sRGB)
+    //   fog_distance  how far (units) half of a surface is still seen through the fog at the ground; 0: no fog
+    //   fog_height    how much higher (units) the fog is half as dense
+    //   fog_base      the height (units, map Z) of the ground where the fog is densest
+    [[nodiscard]] Renderer::Fog ReadMapFog(const MapEntity& world);
 }

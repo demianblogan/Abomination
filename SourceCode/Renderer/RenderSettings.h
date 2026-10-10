@@ -70,6 +70,10 @@ namespace Abomination::Renderer
         float sunPreview = 0.0f;
         float ambientIntensity = 0.35f;
 
+        // The fog of the level (see Renderer::Fog), and a factor for its density, to see how thick looks right.
+        bool isFogEnabled = true;
+        float fogDensityScale = 1.0f;
+
         // Parallax occlusion mapping of the materials that have a height map (see Renderer::Material::height), and a
         // factor for their depth, to see how deep looks right.
         bool isParallaxEnabled = true;

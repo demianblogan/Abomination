@@ -37,6 +37,10 @@ layout(location = 1) out vec3 ViewPosition;
 layout(location = 2) out vec3 ViewNormal;
 layout(location = 3) out vec4 ViewTangent;
 
+// The height of the vertex in the world, for the fog (see Lit.frag). The weapon in the hands is placed relative to the
+// eyes, not in the world, so its height is not right; it is so close that it hardly matters.
+layout(location = 4) out float WorldHeight;
+
 void main()
 {
     // Skinning: the vertex is moved by each of its joints, as much as that joint's weight. A vertex of an elbow is
@@ -53,6 +57,7 @@ void main()
     mat4 modelView = uniView * uniModel * skin;
     vec4 viewPosition = modelView * vec4(aPosition, 1.0);
 
+    WorldHeight = (uniModel * skin * vec4(aPosition, 1.0)).y;
     TexCoord = aTexCoord;
     ViewPosition = viewPosition.xyz;
 

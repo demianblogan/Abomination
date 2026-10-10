@@ -11,7 +11,7 @@ namespace Abomination::Renderer
 {
     RenderStatistics DrawSky(const entt::registry& registry, const View& view, const RenderAssets& assets,
                              const SystemShaders& systemShaders, const RenderSettings& settings, float time,
-                             const Sun& sun)
+                             const Sun& sun, const Fog& fog)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Sky");
@@ -38,6 +38,7 @@ namespace Abomination::Renderer
             program.SetUniform(SkyTimeUniform, time);
             program.SetUniform(SkySunDirectionUniform, sun.towardsSun);
             program.SetUniform(SkySunColorUniform, sun.color * sun.intensity);
+            program.SetUniform(SkyHorizonColorUniform, fog.color);
         }
 
         for (const auto [entity, transform, sky] : registry.view<const Core::Transform, const SkySurface>().each())

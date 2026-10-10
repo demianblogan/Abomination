@@ -2,7 +2,10 @@
 // in the editor, and their properties. Sizes are in Quake units (32 units are about 1 meter in the game).
 
 // The world: all static brushes of the level (walls, floors, ceilings) belong to it. Every map has exactly one.
-@SolidClass = worldspawn : "World entity" []
+@SolidClass = worldspawn : "World entity"
+[
+    sky(string) : "The sky seen through sky brushes (Common/Sky): a folder in Assets/Sky" : "Episode1"
+]
 
 // Where the player appears when the map starts. The box has the size of the Quake player: 32 x 32 units wide,
 // 56 units tall, with the origin 24 units above its bottom.

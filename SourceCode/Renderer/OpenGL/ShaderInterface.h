@@ -97,6 +97,11 @@ namespace Abomination::Renderer
     // the eyes are, in the world (vec3), so every pixel knows the direction it is seen in.
     inline constexpr std::uint32_t SkyCameraPositionUniform = 3;
 
+    // The seconds since the game started (float), and the texture units of the two layers of clouds.
+    inline constexpr std::uint32_t SkyTimeUniform = 4;
+    inline constexpr std::uint32_t SkyCloudsBackTextureUnit = 0;
+    inline constexpr std::uint32_t SkyCloudsFrontTextureUnit = 1;
+
     // --- Sprite (see SpriteRenderer) ---
 
     // Vertex inputs: the corner in world coordinates (no model matrix, like DebugLines), its texture coordinates and the

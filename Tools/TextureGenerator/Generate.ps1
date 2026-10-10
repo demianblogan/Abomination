@@ -20,4 +20,6 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs") -ReferencedAssemb
                              (Join-Path $repositoryRoot "Build\TexturePreviews\ShotgunOpening.png"))
 [TextureGen]::RunFire((Join-Path $repositoryRoot "Assets\Textures\Effects"),
                       (Join-Path $repositoryRoot "Build\TexturePreviews"))
+[TextureGen]::RunSky((Join-Path $repositoryRoot "Assets\Sky\Episode1"),
+                     (Join-Path $repositoryRoot "Build\TexturePreviews\Clouds.png"))
 Write-Host "Textures written to Assets\Textures, HUD icons and effects to Assets\UI, previews to Build\TexturePreviews"

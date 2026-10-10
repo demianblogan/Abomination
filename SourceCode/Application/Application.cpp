@@ -433,7 +433,8 @@ namespace Abomination
             {
                 Renderer::GLDebugGroup group("Sky");
                 m_renderStatistics +=
-                    Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings);
+                    Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
+                                      m_gameplay.effects.time);
             }
             {
                 Renderer::GLDebugGroup group("Effects");

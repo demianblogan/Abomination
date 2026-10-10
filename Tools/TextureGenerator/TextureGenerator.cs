@@ -1292,4 +1292,75 @@ public static class TextureGen
         SaveFlipbook(CandleFrame, Path.Combine(effectsDirectory, "CandleFire.png"),
                      Path.Combine(previewDirectory, "CandleFireSheet.png"));
     }
+
+    // ---------- sky ----------
+    // The two layers of clouds of a sky, like in Quake: a dense back layer that covers the whole sky and a torn front layer
+    // with holes, which drift over each other at different speeds (see Sky.frag). 128 x 128, tileable (the noise repeats
+    // every 64 of its units, and the texture spreads it over 128 pixels), so the layers can slide forever.
+    const int CloudSize = 128;
+
+    // The back layer: heavy overcast in the sickly green of the plague city, darker in the hollows between the clouds.
+    static Bitmap CloudsBack(int seed)
+    {
+        Bitmap bmp = new Bitmap(CloudSize, CloudSize, PixelFormat.Format32bppArgb);
+        double[] hollow = Hex("#262B22"), cloud = Hex("#4E5541"), bright = Hex("#767C5E");
+        for (int y = 0; y < CloudSize; y++)
+            for (int x = 0; x < CloudSize; x++)
+            {
+                // The noise with more contrast: the clouds stand out from the hollows.
+                double n = Math.Max(0.0, Math.Min(1.0, (Fbm(x * 0.5, y * 0.5, 4, 4, 4, seed) - 0.5) * 1.8 + 0.5));
+                double[] c = n < 0.5 ? Mix(hollow, cloud, n / 0.5) : Mix(cloud, bright, (n - 0.5) / 0.5);
+                bmp.SetPixel(x, y, ToColor(c));
+            }
+        return bmp;
+    }
+
+    // The front layer: lighter torn clouds; where the noise is low they are gone, and the back layer shows through.
+    static Bitmap CloudsFront(int seed)
+    {
+        Bitmap bmp = new Bitmap(CloudSize, CloudSize, PixelFormat.Format32bppArgb);
+        double[] shade = Hex("#5E6450"), light = Hex("#A2A47E");
+        for (int y = 0; y < CloudSize; y++)
+            for (int x = 0; x < CloudSize; x++)
+            {
+                double n = Fbm(x * 0.5, y * 0.5, 4, 4, 5, seed);
+                double density = (n - 0.52) * 2.5;
+                if (density <= 0.0) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
+                bmp.SetPixel(x, y, ToColorAlpha(Mix(shade, light, Math.Min(1.0, density)), Math.Min(1.0, density * 1.2)));
+            }
+        return bmp;
+    }
+
+    // Writes CloudsBack.png and CloudsFront.png into skyDirectory, and a preview into previewPath: both layers tiled 2 x 2,
+    // and the front one over the back one.
+    public static void RunSky(string skyDirectory, string previewPath)
+    {
+        Directory.CreateDirectory(skyDirectory);
+        using (Bitmap back = CloudsBack(701))
+        using (Bitmap front = CloudsFront(702))
+        {
+            back.Save(Path.Combine(skyDirectory, "CloudsBack.png"), ImageFormat.Png);
+            front.Save(Path.Combine(skyDirectory, "CloudsFront.png"), ImageFormat.Png);
+
+            const int pad = 16, tiles = 2;
+            int side = CloudSize * tiles;
+            using (Bitmap sheet = new Bitmap(pad + (side + pad) * 3, pad * 2 + side, PixelFormat.Format32bppArgb))
+            using (Graphics g = Graphics.FromImage(sheet))
+            {
+                g.Clear(Color.FromArgb(255, 18, 16, 14));
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                for (int ty = 0; ty < tiles; ty++)
+                    for (int tx = 0; tx < tiles; tx++)
+                    {
+                        int dx = tx * CloudSize, dy = pad + ty * CloudSize;
+                        g.DrawImage(back, pad + dx, dy, CloudSize, CloudSize);
+                        g.DrawImage(front, pad * 2 + side + dx, dy, CloudSize, CloudSize);
+                        g.DrawImage(back, pad * 3 + side * 2 + dx, dy, CloudSize, CloudSize);
+                        g.DrawImage(front, pad * 3 + side * 2 + dx, dy, CloudSize, CloudSize);
+                    }
+                Directory.CreateDirectory(Path.GetDirectoryName(previewPath));
+                sheet.Save(previewPath, ImageFormat.Png);
+            }
+        }
+    }
 }

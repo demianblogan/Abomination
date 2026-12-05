@@ -575,6 +575,7 @@ namespace Abomination
             {
                 bakeLight.position = flicker->basePosition;
                 bakeLight.light.intensity = flicker->baseIntensity;
+                bakeLight.flickers = true;
             }
             scene.lights.push_back(bakeLight);
         });

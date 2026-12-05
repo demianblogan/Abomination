@@ -6,7 +6,9 @@
 #include "World/LightmapAtlas.h"
 
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <memory>
@@ -26,7 +28,33 @@ namespace Abomination::Baking
         glm::vec3 position{0.0f};
         glm::vec3 direction{0.0f, -1.0f, 0.0f};
         Renderer::Light light;
+
+        // A fire: its light flickers in the game (see Renderer::Flicker). It is baked at its steady light like every
+        // light, and its share of the light of every luxel is baked apart too (see FaceFires), so the game can make the
+        // walls around it brighter and dimmer with it.
+        bool flickers = false;
     };
+
+    // How many fires flicker on one face: the light of each is kept in one channel of a texture of 4 (see FaceFires).
+    inline constexpr int MaximumFiresPerFace = 4;
+
+    // The fires that light one face and how much each lights every luxel of it, apart from the rest of the light. In
+    // the game a fire burning brighter than its steady light by some part adds that part of its light to the lightmap:
+    // shadows and all, since the light of a fire behind a pillar was not counted here either.
+    struct FaceFires
+    {
+        // The fires, as their indices in BakeScene::lights; -1 for an empty place. The strongest on the face first; a face
+        // that more fires reach keeps the MaximumFiresPerFace strongest, the rest of its fires do not flicker on it.
+        std::array<int, MaximumFiresPerFace> lights{-1, -1, -1, -1};
+
+        // For every luxel of the face (borders included, as in BakedLightmap), the light of every fire of lights there
+        // as if the fire were white with an intensity of 1: what reaches the luxel, already times how much the surface
+        // faces the fire, and 0 in its shadow. Times the color and intensity of the fire it is the light it brings.
+        std::vector<glm::vec4> luxels;
+    };
+
+    // The fires of every face, in the order of the atlas.
+    using BakedFires = std::vector<FaceFires>;
 
     // Everything a bake needs: the faces (their places in the lightmap), the faces of the sky (in map units: a ray that
     // reaches one sees the sky), the lights, the sun and the light of the sky (see Renderer::Sun::skyColor).
@@ -82,9 +110,11 @@ namespace Abomination::Baking
     // The light straight from the lights and the sun on every luxel, in linear values: the light on a surface, in the
     // units of Renderer::Light (3 lights a white surface fully), already times how much the surface faces the light. Uses
     // every core of the processor. facesDone counts the faces finished, for a progress bar; a stop requested through stop
-    // ends it early (the result is then incomplete).
+    // ends it early (the result is then incomplete). The light of the fires is measured by the same rays and written
+    // into fires, if given (see FaceFires).
     [[nodiscard]] BakedLightmap BakeDirectLight(const BakeScene& scene, const BakeSettings& settings,
-                                                std::atomic<int>& facesDone, std::stop_token stop = {});
+                                                std::atomic<int>& facesDone, std::stop_token stop = {},
+                                                BakedFires* fires = nullptr);
 
     // The whole light of every luxel: the direct light (see BakeDirectLight), then the light from everywhere around, with
     // bounces. A ray from a luxel that reaches the sky brings the light of the sky (so a corner, which sees less of
@@ -106,10 +136,11 @@ namespace Abomination::Baking
     void BakeLightProbes(const BakeScene& scene, const BakeSettings& settings, const BakedLightmap& baked,
                          LightProbeGrid& grid, std::stop_token stop = {});
 
-    // Everything baked for a level: the luxels of its faces and its light probes.
+    // Everything baked for a level: the luxels of its faces, the light of its fires on them and its light probes.
     struct BakeResult
     {
         BakedLightmap faces;
+        BakedFires fires;
         LightProbeGrid probes;
     };
 

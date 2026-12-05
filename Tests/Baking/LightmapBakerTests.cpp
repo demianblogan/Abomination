@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <iostream>
@@ -88,6 +89,66 @@ namespace Abomination::Baking
         // Under the middle of the plate (luxel 16, 16 is map (64, 64)) is dark; near the corner of the floor is lit.
         EXPECT_FLOAT_EQ(ReadLuxel(baked, scene, 0, 16, 16).x, 0.0f);
         EXPECT_GT(ReadLuxel(baked, scene, 0, 4, 4).x, 0.1f);
+    }
+
+    TEST(LightmapBaker, LightOfAFireIsBakedApartWithItsShadow)
+    {
+        // The floor, an orange fire 2 m above its middle, and a plate of 1 x 1 m between them, 1 m above the floor, facing
+        // down (away from the fire).
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0), Square(48.0, 48.0, 32.0, 32.0, 32.0, false)});
+        BakeLight fire{.position = {2.0f, 2.0f, -2.0f}, .flickers = true};
+        fire.light.color = {1.0f, 0.5f, 0.2f};
+        fire.light.intensity = 5.0f;
+        fire.light.radius = 0.01f;
+        scene.lights.push_back(fire);
+
+        std::atomic<int> facesDone = 0;
+        BakedFires fires;
+        const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{}, facesDone, {}, &fires);
+        ASSERT_EQ(fires.size(), 2u);
+
+        // The floor has the fire in its first place; the plate faces away from it and has none.
+        const std::array<int, MaximumFiresPerFace> floorFires{0, -1, -1, -1}, noFires{-1, -1, -1, -1};
+        EXPECT_EQ(fires[0].lights, floorFires);
+        EXPECT_EQ(fires[1].lights, noFires);
+
+        // Where the floor is lit, its light is the light of the fire times its color and intensity: the fire is the only
+        // light. Under the plate both are 0.
+        const World::LightmapFace& floor = scene.atlas.faces[0];
+        const auto fireLight = [&](int s, int t)
+        {
+            const int x = World::LightmapBorder + s, y = World::LightmapBorder + t;
+            return fires[0].luxels[static_cast<std::size_t>(y) * floor.size.x + x].x;
+        };
+        const glm::vec3 lit = ReadLuxel(baked, scene, 0, 4, 4);
+        EXPECT_GT(fireLight(4, 4), 0.05f);
+        EXPECT_NEAR(lit.r, 5.0f * fireLight(4, 4), 1e-5f);
+        EXPECT_NEAR(lit.g, 2.5f * fireLight(4, 4), 1e-5f);
+        EXPECT_FLOAT_EQ(fireLight(16, 16), 0.0f);
+    }
+
+    TEST(LightmapBaker, FaceKeepsItsFourStrongestFires)
+    {
+        // The floor, a lamp that does not flicker right above it, and five fires above its middle, from 5 m up to 1 m: the
+        // lower, the stronger on the floor.
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0)});
+        BakeLight lamp{.position = {2.0f, 0.5f, -2.0f}};
+        lamp.light.range = 10.0f;
+        scene.lights.push_back(lamp);
+        for (int index = 0; index < 5; ++index)
+        {
+            BakeLight fire{.position = {2.0f, 5.0f - static_cast<float>(index), -2.0f}, .flickers = true};
+            fire.light.range = 10.0f;
+            scene.lights.push_back(fire);
+        }
+
+        std::atomic<int> facesDone = 0;
+        BakedFires fires;
+        static_cast<void>(BakeDirectLight(scene, BakeSettings{.sampleCount = 1}, facesDone, {}, &fires));
+
+        // The fires 1, 2, 3 and 4 m up (lights 5, 4, 3, 2), strongest first; the highest one and the lamp are left out.
+        const std::array<int, MaximumFiresPerFace> strongest{5, 4, 3, 2};
+        EXPECT_EQ(fires[0].lights, strongest);
     }
 
     TEST(LightmapBaker, SunShinesThroughTheSkyButNotThroughARoof)
@@ -320,19 +381,20 @@ namespace Abomination::Baking
 
         BakeScene scene{.atlas = std::move(mesh.lightmap), .skyPolygons = std::move(mesh.skyPolygons),
                         .sun = World::ReadMapSun(*world)};
-        const auto addLight = [&scene](const World::MapLight& mapLight)
+        const auto addLight = [&scene](const World::MapLight& mapLight, bool flickers)
         {
             scene.lights.push_back(BakeLight{.position = mapLight.transform.position,
                                              .direction = mapLight.transform.rotation * glm::vec3(0.0f, 0.0f, -1.0f),
-                                             .light = mapLight.light});
+                                             .light = mapLight.light,
+                                             .flickers = flickers});
         };
         for (const World::MapEntity& entity : map->entities)
         {
             if (const std::optional<World::MapLight> light = World::ReadMapLight(entity); light.has_value())
-                addLight(*light);
+                addLight(*light, false);
             else if (const std::optional<World::MapLightSource> source = World::ReadMapLightSource(entity);
                      source.has_value() && source->light.has_value())
-                addLight(*source->light);
+                addLight(*source->light, true);
         }
 
         std::atomic<int> facesDone = 0;
@@ -341,5 +403,14 @@ namespace Abomination::Baking
         const std::chrono::duration<double> time = std::chrono::steady_clock::now() - start;
         std::cout << scene.atlas.faces.size() << " faces, " << scene.lights.size() << " lights, " << baked.probes.probes.size()
                   << " probes, baked in " << time.count() << " s\n";
+
+        // How many faces flicker, and how many with every number of fires.
+        std::array<int, MaximumFiresPerFace + 1> facesByFireCount{};
+        for (const FaceFires& fires : baked.fires)
+            ++facesByFireCount[std::ranges::count_if(fires.lights, [](int light) { return light >= 0; })];
+        std::cout << "Faces with 0..4 fires:";
+        for (const int count : facesByFireCount)
+            std::cout << ' ' << count;
+        std::cout << '\n';
     }
 }

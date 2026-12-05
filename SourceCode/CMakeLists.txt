@@ -36,6 +36,9 @@ set(LIBRARY_SOURCES
     Audio/VoiceSelection.h
     Audio/VoiceSelection.cpp
 
+    Baking/RayTracer.h
+    Baking/RayTracer.cpp
+
     Core/BuildConfiguration.h
     Core/Version.h
     Core/Version.cpp.in

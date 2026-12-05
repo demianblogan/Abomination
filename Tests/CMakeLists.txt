@@ -8,6 +8,7 @@ set(TEST_SOURCES
     Audio/AudioEngineTests.cpp
     Audio/SoundStoreTests.cpp
     Audio/VoiceSelectionTests.cpp
+    Baking/RayTracerTests.cpp
     Core/VersionTests.cpp
     Core/Assets/AssetCacheTests.cpp
     Core/Files/FileSystemTests.cpp

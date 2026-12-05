@@ -20,7 +20,7 @@ namespace Abomination::Renderer
     //
     // Light from a point weakens with the square of the distance: at 2 m a surface gets a quarter of the light it gets at
     // 1 m, because the same light is spread over a sphere 4 times as large. intensity is the light at 1 m, in the units of
-    // the made-up sun (3 makes a white surface facing it fully white). A real light reaches forever but less and less;
+    // the sun (3 makes a white surface facing it fully white). A real light reaches forever but less and less;
     // range is where it is faded out completely, so a light costs nothing beyond it.
     struct Light
     {
@@ -39,5 +39,19 @@ namespace Abomination::Renderer
         // 20 and 30 degrees.
         float innerConeAngle = 0.34906585f;
         float outerConeAngle = 0.52359878f;
+    };
+
+    // The sun of a level: a light infinitely far away, so it comes from the same direction everywhere and does not weaken
+    // with the distance. The level reads it from its map (see World::ReadMapSun); the sky shows it, and its light is
+    // baked into the lightmaps, where roofs stop it (until then it lights only as a preview, see
+    // RenderSettings::sunPreview).
+    struct Sun
+    {
+        // Towards the sun, in the axes of the world (length 1).
+        glm::vec3 towardsSun{0.0f, 1.0f, 0.0f};
+
+        // Linear values, and the light on a surface facing it (3 lights a white surface fully).
+        glm::vec3 color{1.0f};
+        float intensity = 3.0f;
     };
 }

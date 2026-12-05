@@ -131,4 +131,39 @@ Wall [ -0.7071 -0.7071 0 -7.76 ] [ 0 0 -1 8 ] 0 0.5 2
         ASSERT_FALSE(map.has_value());
         EXPECT_EQ(map.error(), "Line 3: expected a number but found 'zero'");
     }
+
+    TEST(MapParser, LayersAndGroupsBelongToTheWorld)
+    {
+        // A layer of TrenchBroom is a func_group entity; its brushes are part of the world.
+        constexpr std::string_view LayeredMap = R"(// entity 0
+{
+"classname" "worldspawn"
+"sky" "Episode1"
+// brush 0
+{
+( 0 0 0 ) ( 0 1 0 ) ( 0 0 1 ) Wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+}
+// entity 1
+{
+"classname" "func_group"
+"_tb_type" "_tb_layer"
+"_tb_name" "Chapel shell"
+// brush 0
+{
+( 64 0 0 ) ( 64 1 0 ) ( 64 0 1 ) Roof [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+}
+)";
+        const std::expected<MapData, std::string> map = ParseMap(LayeredMap);
+        ASSERT_TRUE(map.has_value());
+
+        const std::optional<MapEntity> world = GatherWorld(*map);
+        ASSERT_TRUE(world.has_value());
+        ASSERT_EQ(world->brushes.size(), 2u);
+        EXPECT_EQ(world->brushes[1].faces[0].textureName, "Roof");
+        EXPECT_EQ(*FindProperty(*world, "sky"), "Episode1");
+
+        EXPECT_FALSE(GatherWorld(MapData{}).has_value());
+    }
 }

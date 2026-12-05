@@ -8,6 +8,7 @@
 #include "Renderer/Light.h"
 #include "Renderer/MeshRenderer.h"
 #include "Renderer/ModelRenderer.h"
+#include "Renderer/Sky.h"
 #include "World/LightSources.h"
 #include "World/MapCoordinates.h"
 #include "World/MapLights.h"
@@ -120,13 +121,14 @@ namespace Abomination::World
         Level level;
         level.m_playerStart = ReadPlayerStart(map);
 
-        const MapEntity* world = FindEntity(map, "worldspawn");
-        if (world == nullptr)
+        const std::optional<MapEntity> gatheredWorld = GatherWorld(map);
+        if (!gatheredWorld.has_value())
         {
             Core::Log::Write(LogCategory::World, LogLevel::Error, "The map {} has no worldspawn entity", mapPath);
 
             return level;
         }
+        const MapEntity* world = &*gatheredWorld;
 
         // Texture coordinates need the size of every texture, so the textures of the level are loaded here, into the Level
         // lifetime group like the meshes below: Unload() removes them all at once. A missing texture gets the
@@ -138,6 +140,8 @@ namespace Abomination::World
             const Renderer::GLTexture& texture = assets.textures.Get(handle);
             return glm::ivec2(texture.GetWidth(), texture.GetHeight());
         };
+        level.m_sun = ReadMapSun(*world);
+        level.m_fog = ReadMapFog(*world);
         LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize);
         level.m_statistics = levelMesh.statistics;
 
@@ -174,6 +178,24 @@ namespace Abomination::World
         const Renderer::ShaderHandle shaderProgram = assets.shaders.Load("Shaders/Lit");
         for (const LevelMeshPart& part : levelMesh.parts)
         {
+            // The faces of sky brushes are the sky: no material, drawn by Renderer::DrawSky with the clouds of the sky the
+            // world names ("sky": a folder in Assets/Sky, Episode1 if it names none).
+            if (part.textureName == SkyTextureName)
+            {
+                const std::string* skyName = FindProperty(*world, "sky");
+                const std::string skyFolder = "Sky/" + (skyName != nullptr ? *skyName : std::string(DefaultSkyName)) + "/";
+                const entt::entity sky = registry.create();
+                registry.emplace<Core::Name>(sky, "Sky");
+                registry.emplace<Core::Transform>(sky);
+                registry.emplace<Renderer::SkySurface>(sky, Renderer::SkySurface{
+                    .mesh = assets.meshes.Add(mapPath + "#" + part.textureName, part.data, Core::AssetLifetime::Level),
+                    .cloudsBack = assets.textures.Load(skyFolder + "CloudsBack.png", Core::AssetLifetime::Level),
+                    .cloudsFront = assets.textures.Load(skyFolder + "CloudsFront.png", Core::AssetLifetime::Level),
+                });
+                level.m_entities.push_back(sky);
+                continue;
+            }
+
             const entt::entity entity = registry.create();
             registry.emplace<Core::Name>(entity, "World geometry: " + part.textureName);
             registry.emplace<Core::Transform>(entity);
@@ -295,5 +317,15 @@ namespace Abomination::World
     const Navigation::NavMesh* Level::GetNavMesh() const noexcept
     {
         return m_navMesh.has_value() ? &*m_navMesh : nullptr;
+    }
+
+    const Renderer::Sun& Level::GetSun() const noexcept
+    {
+        return m_sun;
+    }
+
+    const Renderer::Fog& Level::GetFog() const noexcept
+    {
+        return m_fog;
     }
 }

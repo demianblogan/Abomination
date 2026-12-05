@@ -14,6 +14,27 @@ namespace Abomination::World
         return &iterator->second;
     }
 
+    std::optional<MapEntity> GatherWorld(const MapData& map)
+    {
+        const auto isClass = [](const MapEntity& entity, std::string_view className)
+        {
+            const std::string* value = FindProperty(entity, "classname");
+            return value != nullptr && *value == className;
+        };
+
+        const auto world =
+            std::ranges::find_if(map.entities, [&](const MapEntity& entity) { return isClass(entity, "worldspawn"); });
+        if (world == map.entities.end())
+            return std::nullopt;
+
+        MapEntity gathered = *world;
+        for (const MapEntity& entity : map.entities)
+            if (isClass(entity, "func_group"))
+                gathered.brushes.insert(gathered.brushes.end(), entity.brushes.begin(), entity.brushes.end());
+
+        return gathered;
+    }
+
     double ReadNumberProperty(const MapEntity& entity, const std::string& key, double fallback)
     {
         const std::string* text = FindProperty(entity, key);

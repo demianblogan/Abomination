@@ -2,6 +2,7 @@
 #include "World/MapLights.h"
 
 #include <glm/trigonometric.hpp>
+#include <cmath>
 #include <gtest/gtest.h>
 
 namespace Abomination::World
@@ -122,5 +123,34 @@ namespace Abomination::World
 
         EXPECT_NEAR(mapLight->light.outerConeAngle, glm::radians(40.0f), Tolerance);
         EXPECT_NEAR(mapLight->light.innerConeAngle, glm::radians(40.0f), Tolerance);
+    }
+
+    TEST(MapLights, SunComesFromItsAnglesAndHasDefaults)
+    {
+        // Shining straight down: the sun is straight up.
+        const Renderer::Sun overhead = ReadMapSun(MakeEntity({{"classname", "worldspawn"}, {"sun_angles", "90 0 0"},
+                                                              {"sun_color", "255 255 255"}, {"sun_intensity", "5"}}));
+        EXPECT_NEAR(overhead.towardsSun.y, 1.0f, Tolerance);
+        EXPECT_NEAR(overhead.color.r, 1.0f, Tolerance);
+        EXPECT_FLOAT_EQ(overhead.intensity, 5.0f);
+
+        // Without properties: 50 degrees above the horizon, warm, 3.
+        const Renderer::Sun fallback = ReadMapSun(MakeEntity({{"classname", "worldspawn"}}));
+        EXPECT_NEAR(fallback.towardsSun.y, std::sin(glm::radians(50.0f)), Tolerance);
+        EXPECT_GT(fallback.color.r, fallback.color.b);
+        EXPECT_FLOAT_EQ(fallback.intensity, 3.0f);
+    }
+
+    TEST(MapLights, FogIsReadInUnitsOfTheMap)
+    {
+        // Half seen after 640 units (20 m); half as dense every 128 units (4 m) higher; densest at map height 64 (2 m).
+        const Renderer::Fog fog = ReadMapFog(MakeEntity({{"classname", "worldspawn"}, {"fog_distance", "640"},
+                                                         {"fog_height", "128"}, {"fog_base", "64"}}));
+        EXPECT_NEAR(std::exp(-fog.density * 20.0f), 0.5f, Tolerance);
+        EXPECT_NEAR(std::exp(-fog.heightFalloff * 4.0f), 0.5f, Tolerance);
+        EXPECT_FLOAT_EQ(fog.baseHeight, 2.0f);
+
+        // A distance of 0 is no fog.
+        EXPECT_FLOAT_EQ(ReadMapFog(MakeEntity({{"classname", "worldspawn"}, {"fog_distance", "0"}})).density, 0.0f);
     }
 }

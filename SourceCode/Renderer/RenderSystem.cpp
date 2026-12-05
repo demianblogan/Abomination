@@ -91,6 +91,11 @@ namespace Abomination::Renderer
             program.SetUniform(SunColorUniform, pass.lighting.sunColor);
             program.SetUniform(AmbientColorUniform, pass.lighting.ambientColor);
             program.SetUniform(LightCountUniform, pass.lighting.lightCount);
+            program.SetUniform(FogColorUniform, pass.lighting.fog.color);
+            program.SetUniform(FogDensityUniform, pass.lighting.fog.density);
+            program.SetUniform(FogHeightFalloffUniform, pass.lighting.fog.heightFalloff);
+            program.SetUniform(FogBaseHeightUniform, pass.lighting.fog.baseHeight);
+            program.SetUniform(CameraHeightUniform, pass.lighting.cameraHeight);
             program.SetUniform(ShadingViewUniform, static_cast<int>(pass.settings.shadingView));
 
             // Without a height map the depth is 0, and the shader skips parallax.
@@ -187,23 +192,27 @@ namespace Abomination::Renderer
             .sprites = shaders.Load("Shaders/Sprite"),
             .gameUI = shaders.Load("Shaders/GameUI"),
             .present = shaders.Load("Shaders/Present"),
+            .sky = shaders.Load("Shaders/Sky"),
         };
     }
 
-    SceneLighting CalculateSceneLighting(const View& view, const RenderSettings& settings)
+    SceneLighting CalculateSceneLighting(const View& view, const RenderSettings& settings, const Sun& sun, const Fog& fog)
     {
-        // The direction the shading of 0.2-0.4 took its light from: above, a little from the right and the front, so walls
-        // facing different ways stay apart as before.
-        const glm::vec3 towardsSunInWorld = glm::normalize(glm::vec3(0.4f, 1.0f, 0.6f));
-
         // A direction is turned by the view matrix like a position, without the move: w = 0 drops the translation, so
         // only the rotation of the camera is applied (the view matrix has no scale).
-        const glm::vec3 towardsSunInView = glm::vec3(view.viewMatrix * glm::vec4(towardsSunInWorld, 0.0f));
+        const glm::vec3 towardsSunInView = glm::vec3(view.viewMatrix * glm::vec4(sun.towardsSun, 0.0f));
 
         return SceneLighting{
             .sunDirection = glm::normalize(towardsSunInView),
-            .sunColor = glm::vec3(settings.sunIntensity),
+            .sunColor = sun.color * sun.intensity * settings.sunPreview,
             .ambientColor = glm::vec3(settings.ambientIntensity),
+            .fog = Fog{
+                .color = fog.color,
+                .density = settings.isFogEnabled ? fog.density * settings.fogDensityScale : 0.0f,
+                .heightFalloff = fog.heightFalloff,
+                .baseHeight = fog.baseHeight,
+            },
+            .cameraHeight = view.position.y,
         };
     }
 

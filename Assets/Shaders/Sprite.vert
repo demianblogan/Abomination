@@ -12,9 +12,16 @@ layout(location = 2) uniform mat4 uniProjection;
 layout(location = 0) out vec2 TexCoord;
 layout(location = 1) out vec4 Color;
 
+// For the fog (see Sprite.frag): how far the corner is from the eyes, and its height in the world.
+layout(location = 2) out float ViewDistance;
+layout(location = 3) out float WorldHeight;
+
 void main()
 {
     TexCoord = aTexCoord;
     Color = aColor;
-    gl_Position = uniProjection * uniView * vec4(aPosition, 1.0);
+    vec4 viewPosition = uniView * vec4(aPosition, 1.0);
+    ViewDistance = length(viewPosition.xyz);
+    WorldHeight = aPosition.y;
+    gl_Position = uniProjection * viewPosition;
 }

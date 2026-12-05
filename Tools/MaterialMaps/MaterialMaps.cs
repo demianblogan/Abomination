@@ -75,6 +75,9 @@ public static class MaterialMaps
         // picture comes with material files, 0.6.)
         settings["Pillar_MossyBlocks"] = new Settings { Relief = 3.0, Roughness = 0.85 };
         settings["Pillar_WetFlagstone"] = new Settings { Relief = 2.5, Roughness = 0.35, RoughnessFromDarkness = -0.2 };
+
+        // The shingles of the roof of the chapel: seen from far below, so no parallax.
+        settings["Roof_Shingles"] = new Settings { Relief = 2.5, Roughness = 0.9 };
         return settings;
     }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Scene/Transform.h"
+#include "Renderer/Fog.h"
 #include "Renderer/Light.h"
 #include "World/MapData.h"
 
@@ -10,7 +11,7 @@
 // named like the lights of Unity.
 //
 // Their properties, in the units of the map:
-//   intensity  the light at 1 m (3 lights a white wall fully, like the made-up sun); 5 by default, 30 for a spot
+//   intensity  the light at 1 m (3 lights a white wall fully, like the sun); 5 by default, 30 for a spot
 //   range      where the light is faded out, in units (320 = 10 m)
 //   _color     the color as TrenchBroom picks it, "R G B" from 0 to 255 (sRGB)
 // and of a spot only:
@@ -36,4 +37,17 @@ namespace Abomination::World
     // Reads intensity, range and _color of any entity that gives light (a light, a torch) into light; a property the
     // entity does not have keeps the value light has.
     void ReadLightProperties(const MapEntity& entity, Renderer::Light& light);
+
+    // The sun of the map, from the properties of its world (worldspawn), each with a default:
+    //   sun_angles     where the sunlight shines, "pitch yaw roll" like the angles of a spot (pitch 90 straight down)
+    //   sun_color      "R G B" from 0 to 255 (sRGB)
+    //   sun_intensity  the light on a surface facing the sun
+    [[nodiscard]] Renderer::Sun ReadMapSun(const MapEntity& world);
+
+    // The fog of the map, from the properties of its world, each with a default (see Renderer::Fog):
+    //   fog_color     "R G B" from 0 to 255 (sRGB)
+    //   fog_distance  how far (units) half of a surface is still seen through the fog at the ground; 0: no fog
+    //   fog_height    how much higher (units) the fog is half as dense
+    //   fog_base      the height (units, map Z) of the ground where the fog is densest
+    [[nodiscard]] Renderer::Fog ReadMapFog(const MapEntity& world);
 }

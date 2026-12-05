@@ -3,6 +3,7 @@
 #include <glm/vec3.hpp>
 
 #include <array>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -61,6 +62,11 @@ namespace Abomination::World
     // The value of a property, or nullptr if the entity does not have it.
     [[nodiscard]] const std::string* FindProperty(const MapEntity& entity, const std::string& key);
 
+    // The world of a map with every brush that belongs to it: its own, and those of the groups and layers of TrenchBroom
+    // (func_group entities: a way to sort brushes in the editor, like the generated shell of the chapel in its own layer).
+    // The properties are those of worldspawn. Nothing if the map has no worldspawn.
+    [[nodiscard]] std::optional<MapEntity> GatherWorld(const MapData& map);
+
     // The number of a property, or fallback if the entity does not have it or it is not a number.
     [[nodiscard]] double ReadNumberProperty(const MapEntity& entity, const std::string& key, double fallback);
 
@@ -68,6 +74,13 @@ namespace Abomination::World
     // clip laid over a stair lets characters walk up and down it smoothly, while the steps are still seen. Shots,
     // shells and sight go through clip (see Level::GetShotBrushes).
     inline constexpr std::string_view ClipTextureName = "Common/Clip";
+
+    // The texture of sky brushes: their faces are not walls but windows onto the sky, drawn by the sky shader (see
+    // Renderer::SkySurface) wherever they are, like the sky of Quake. They are solid: characters and shots stop at them.
+    inline constexpr std::string_view SkyTextureName = "Common/Sky";
+
+    // The sky a map shows when its world names none (the "sky" property of worldspawn: a folder in Assets/Sky).
+    inline constexpr std::string_view DefaultSkyName = "Episode1";
 
     // Whether a brush is clip: any of its faces has the clip texture.
     [[nodiscard]] bool IsClipBrush(const MapBrush& brush);

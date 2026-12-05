@@ -97,11 +97,11 @@ namespace Abomination
         void Render(const Core::FrameStatistics& frameStatistics, float deltaTime);
 
         // The steps of Render():
-        //   DrawEffects   - the marks on the walls and the particles, seen through the view;
+        //   DrawEffects   - the marks on the walls, the flames and the particles, seen through the view, in the fog;
         //   AddDebugLines - the lines of the debug tools of this frame (collision, characters, pellets, world axes);
         //   DrawWeaponViewModel - the weapon in the hands with the hands and its muzzle flash, over everything (in the world
         //                         when the free-fly camera looks at the player).
-        void DrawEffects(const Renderer::View& view);
+        void DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting);
         void AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
                                  const Renderer::SceneLighting& lighting);

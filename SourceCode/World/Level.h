@@ -64,6 +64,9 @@ namespace Abomination::World
         // The fog of the map (see ReadMapFog).
         [[nodiscard]] const Renderer::Fog& GetFog() const noexcept;
 
+        // Where every face of the level (but the sky) lies in the lightmap (see BuildLightmapAtlas).
+        [[nodiscard]] const LightmapAtlas& GetLightmapAtlas() const noexcept;
+
     private:
         // The entities of the level: those that draw the static geometry (one per texture) and the models standing in it.
         std::vector<entt::entity> m_entities;
@@ -77,5 +80,8 @@ namespace Abomination::World
         LevelMeshStatistics m_statistics;
         Renderer::Sun m_sun;
         Renderer::Fog m_fog;
+
+        // Where every face lies in the lightmap, for the baker.
+        LightmapAtlas m_lightmap;
     };
 }

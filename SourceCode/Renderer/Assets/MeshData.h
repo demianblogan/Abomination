@@ -26,6 +26,10 @@ namespace Abomination::Renderer
         // or -1, and cross(normal, tangent.xyz) * w is the bitangent, the direction in which V grows. The convention of
         // glTF. w is -1 where the texture is mirrored.
         glm::vec4 tangent{1.0f, 0.0f, 0.0f, 1.0f};
+
+        // Where the vertex lies in the lightmap of the level (0..1, see Renderer/Lightmap.h). Only the faces of the level
+        // have one; models are lit otherwise and keep 0.
+        glm::vec2 lightmapTexCoord{0.0f};
     };
 
     // How one vertex of a skinned mesh follows the bones of its skeleton: up to four joints (indices into

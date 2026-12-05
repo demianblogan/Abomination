@@ -23,6 +23,9 @@ namespace Abomination::Renderer
     // The tangent of a vertex (vec4, see MeshVertex::tangent), for normal maps. Every mesh has it.
     inline constexpr std::uint32_t MeshTangentAttribute = 5;
 
+    // Where the vertex lies in the lightmap of the level (vec2, see MeshVertex::lightmapTexCoord).
+    inline constexpr std::uint32_t MeshLightmapTexCoordAttribute = 6;
+
     // The uniform that tells Lit and Wireframe whether the mesh is skinned: layout(location = 3) uniform bool.
     inline constexpr std::uint32_t IsSkinnedUniform = 3;
 
@@ -78,6 +81,9 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FogHeightFalloffUniform = 18;
     inline constexpr std::uint32_t FogBaseHeightUniform = 19;
     inline constexpr std::uint32_t CameraHeightUniform = 20;
+
+    // The size of the lightmap in luxels (vec2), for the debug view of its grid (see Renderer::ShadingView).
+    inline constexpr std::uint32_t LightmapSizeUniform = 21;
 
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 

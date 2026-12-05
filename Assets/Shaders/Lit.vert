@@ -20,6 +20,9 @@ layout(location = 4) in vec4 aWeights;
 // The axes of the texture: xyz where U grows, w the sign of the bitangent (see Renderer::MeshVertex::tangent).
 layout(location = 5) in vec4 aTangent;
 
+// Where the vertex lies in the lightmap of the level (0 for models).
+layout(location = 6) in vec2 aLightmapTexCoord;
+
 layout(location = 0) uniform mat4 uniModel;
 layout(location = 1) uniform mat4 uniView;
 layout(location = 2) uniform mat4 uniProjection;
@@ -40,6 +43,7 @@ layout(location = 3) out vec4 ViewTangent;
 // The height of the vertex in the world, for the fog (see Lit.frag). The weapon in the hands is placed relative to the
 // eyes, not in the world, so its height is not right; it is so close that it hardly matters.
 layout(location = 4) out float WorldHeight;
+layout(location = 5) out vec2 LightmapTexCoord;
 
 void main()
 {
@@ -59,6 +63,7 @@ void main()
 
     WorldHeight = (uniModel * skin * vec4(aPosition, 1.0)).y;
     TexCoord = aTexCoord;
+    LightmapTexCoord = aLightmapTexCoord;
     ViewPosition = viewPosition.xyz;
 
     // Directions are turned with the model and the camera (mat3 keeps the rotation and drops the translation). This is

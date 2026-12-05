@@ -4,6 +4,7 @@
 #include "Core/Scene/Transform.h"
 #include "Core/Scene/TransformInterpolation.h"
 #include "Renderer/DrawOffset.h"
+#include "Renderer/Lightmap.h"
 #include "Renderer/MeshRenderer.h"
 #include "Renderer/ModelPose.h"
 #include "Renderer/ModelRenderer.h"
@@ -96,6 +97,7 @@ namespace Abomination::Renderer
             program.SetUniform(FogHeightFalloffUniform, pass.lighting.fog.heightFalloff);
             program.SetUniform(FogBaseHeightUniform, pass.lighting.fog.baseHeight);
             program.SetUniform(CameraHeightUniform, pass.lighting.cameraHeight);
+            program.SetUniform(LightmapSizeUniform, glm::vec2(static_cast<float>(LightmapAtlasSize)));
             program.SetUniform(ShadingViewUniform, static_cast<int>(pass.settings.shadingView));
 
             // Without a height map the depth is 0, and the shader skips parallax.

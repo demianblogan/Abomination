@@ -15,6 +15,7 @@ layout(location = 1) in vec3 ViewPosition;
 layout(location = 2) in vec3 ViewNormal;
 layout(location = 3) in vec4 ViewTangent;
 layout(location = 4) in float WorldHeight;
+layout(location = 5) in vec2 LightmapTexCoord;
 
 // The maps of the material. A map the material does not have is a built-in texture of one texel (flat, white, black).
 layout(binding = 0) uniform sampler2D uniAlbedoTexture;
@@ -68,6 +69,9 @@ layout(location = 18) uniform float uniFogHeightFalloff;
 layout(location = 19) uniform float uniFogBaseHeight;
 layout(location = 20) uniform float uniCameraHeight;
 
+// The size of the lightmap in luxels, for the debug view of its grid.
+layout(location = 21) uniform vec2 uniLightmapSize;
+
 layout(location = 0) out vec4 FragColor;
 
 const float Pi = 3.14159265;
@@ -88,6 +92,7 @@ const int ShadingViewNormals = 2;
 const int ShadingViewRoughness = 3;
 const int ShadingViewMetalness = 4;
 const int ShadingViewHeight = 5;
+const int ShadingViewLightmapLuxels = 6;
 
 const float LightTypeSpot = 1.0;
 
@@ -364,6 +369,15 @@ void main()
     if (uniShadingView == ShadingViewHeight)
     {
         FragColor = vec4(ShowData(vec3(Sample(uniHeightTexture, texCoord).r)), 1.0);
+        return;
+    }
+    if (uniShadingView == ShadingViewLightmapLuxels)
+    {
+        // A checkerboard of the luxels: every square is one luxel of the lightmap, so their size on the walls shows how
+        // finely the level is lit. A face without a lightmap (a model) is one flat gray.
+        vec2 luxel = floor(LightmapTexCoord * uniLightmapSize);
+        float checker = mod(luxel.x + luxel.y, 2.0);
+        FragColor = vec4(ShowData(vec3(0.35 + 0.4 * checker)), 1.0);
         return;
     }
 

@@ -1,5 +1,6 @@
 #include "UI/Windows/RendererWindow.h"
 
+#include "Renderer/Lightmap.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
 #include "UI/UIScale.h"
@@ -40,7 +41,8 @@ namespace Abomination::UI
             // What the Lit shader shows, a preview of the sun of the level and the light from everywhere (see
             // Renderer::ShadingView and Renderer::SceneLighting).
             ImGui::SeparatorText("Shading");
-            constexpr const char* ShadingViewNames[] = {"Final", "Base color", "Normals", "Roughness", "Metalness", "Height"};
+            constexpr const char* ShadingViewNames[] = {"Final",     "Base color", "Normals",        "Roughness",
+                                                          "Metalness", "Height",     "Lightmap luxels"};
             int shadingView = static_cast<int>(settings.shadingView);
             if (ImGui::Combo("View", &shadingView, ShadingViewNames, IM_ARRAYSIZE(ShadingViewNames)))
                 settings.shadingView = static_cast<Renderer::ShadingView>(shadingView);
@@ -98,6 +100,10 @@ namespace Abomination::UI
             ImGui::Text("Brushes:   %d", levelStatistics.brushCount);
             ImGui::Text("Faces:     %d", levelStatistics.faceCount);
             ImGui::Text("Triangles: %d", levelStatistics.triangleCount);
+            ImGui::Text("Lightmap:  %.0f%% of %d x %d, a luxel every %.0f units", levelStatistics.lightmapFill * 100.0,
+                        Renderer::LightmapAtlasSize, Renderer::LightmapAtlasSize, levelStatistics.lightmapLuxelSize);
+            ImGui::SetItemTooltip("How much of the lightmap the faces of the level take, and how far apart its luxels\n"
+                                  "are on the faces (32 units = 1 m).");
 
             // Loads the map file next to the executable again. After saving the map in TrenchBroom, building the CopyAssets
             // target copies it there without closing the game (the executable itself cannot be rebuilt while it runs).

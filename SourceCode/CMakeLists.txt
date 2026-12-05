@@ -193,6 +193,7 @@ set(LIBRARY_SOURCES
     Renderer/Fog.cpp
     Renderer/Fire.h
     Renderer/Light.h
+    Renderer/Lightmap.h
     Renderer/LightBuffer.h
     Renderer/LightBuffer.cpp
     Renderer/Material.h
@@ -328,6 +329,8 @@ set(LIBRARY_SOURCES
     World/Level.cpp
     World/LevelMesh.h
     World/LevelMesh.cpp
+    World/LightmapAtlas.h
+    World/LightmapAtlas.cpp
     World/LightSources.h
     World/LightSources.cpp
     World/MapCoordinates.h

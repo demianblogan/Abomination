@@ -40,6 +40,9 @@ namespace Abomination::Renderer
 
         // The height of parallax occlusion mapping as gray: white high, black low (flat white without a height map).
         Height = 5,
+
+        // The luxels of the lightmap as a checkerboard on the faces of the level: how finely it is lit.
+        LightmapLuxels = 6,
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.

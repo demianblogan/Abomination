@@ -272,6 +272,15 @@ namespace Abomination::World
                          level.m_statistics.triangleCount, levelMesh.parts.size(), level.m_collisionBrushes.size(),
                          lightCount);
 
+        // A level too large for the lightmap at the usual luxel size is lit more coarsely: worth knowing.
+        if (level.m_statistics.lightmapLuxelSize > LightmapLuxelSize)
+            Core::Log::Write(LogCategory::World, LogLevel::Warning,
+                             "The faces of {} do not fit in the lightmap at {} units per luxel: laid out at {}", mapPath,
+                             LightmapLuxelSize, level.m_statistics.lightmapLuxelSize);
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {}: {} faces, {:.0f}% of the atlas", mapPath,
+                         levelMesh.lightmap.faces.size(), level.m_statistics.lightmapFill * 100.0);
+        level.m_lightmap = std::move(levelMesh.lightmap);
+
         return level;
     }
 
@@ -327,5 +336,10 @@ namespace Abomination::World
     const Renderer::Fog& Level::GetFog() const noexcept
     {
         return m_fog;
+    }
+
+    const LightmapAtlas& Level::GetLightmapAtlas() const noexcept
+    {
+        return m_lightmap;
     }
 }

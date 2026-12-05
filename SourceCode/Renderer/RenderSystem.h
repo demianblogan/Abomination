@@ -6,6 +6,7 @@
 #include "Renderer/Fog.h"
 #include "Renderer/Light.h"
 #include "Renderer/ModelPose.h"
+#include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/SkinningBuffer.h"
 
@@ -47,6 +48,10 @@ namespace Abomination::Renderer
         // the fog starts (see CalculateFogTransmittance).
         Fog fog;
         float cameraHeight = 0.0f;
+
+        // The baked lightmap of the level, which lights its faces instead of the static lights and the sun; nullptr while
+        // the level has none (not baked yet, or its map changed since): then they light it as before.
+        const GLTexture* lightmap = nullptr;
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting

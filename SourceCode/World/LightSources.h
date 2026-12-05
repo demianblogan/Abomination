@@ -48,6 +48,9 @@ namespace Abomination::World
         float flickerStrength = 0.2f;
         float flickerSpeed = 8.0f;
 
+        // How large its fire is (meters): the shadows it casts are the softer, the larger (see Renderer::Light::radius).
+        float fireRadius = 0.05f;
+
         // Its flames: where each stands (the bottom of the flame, in the coordinates of the model like fireOffset), how
         // tall they are, and the sparks and smoke of each. A lantern has none: its flame is behind its panes.
         Renderer::FlameKind flameKind = Renderer::FlameKind::Wild;

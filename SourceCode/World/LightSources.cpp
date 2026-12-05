@@ -33,6 +33,7 @@ namespace Abomination::World
                             .range = 8.0f,
                             .flickerStrength = 0.25f,
                             .flickerSpeed = 9.0f,
+                            .fireRadius = 0.1f,
                             .flameKind = FlameKind::Wild,
                             .flameHeight = 0.28f,
                             .flameOffsets = {glm::vec3(0.0f, 0.27f, 0.115f)},
@@ -50,6 +51,7 @@ namespace Abomination::World
                             .range = 12.0f,
                             .flickerStrength = 0.2f,
                             .flickerSpeed = 7.0f,
+                            .fireRadius = 0.3f,
                             .flameKind = FlameKind::Wild,
                             .flameHeight = 0.4f,
                             .flameOffsets = {glm::vec3(-0.014f, 0.58f, 0.0f), glm::vec3(0.12f, 0.57f, 0.06f),
@@ -68,6 +70,7 @@ namespace Abomination::World
                             .range = 5.0f,
                             .flickerStrength = 0.06f,
                             .flickerSpeed = 5.0f,
+                            .fireRadius = 0.12f,
                             .flameKind = FlameKind::Calm,
                             .flameHeight = 0.06f,
                             .flameOffsets = {glm::vec3(0.0f, 0.128f, 0.0f), glm::vec3(0.07f, 0.048f, -0.03f),
@@ -83,6 +86,7 @@ namespace Abomination::World
                             .range = 7.0f,
                             .flickerStrength = 0.08f,
                             .flickerSpeed = 5.0f,
+                            .fireRadius = 0.1f,
                             .collisionHalfSize = {3.4, 3.0, 5.9}},
         };
 
@@ -150,6 +154,8 @@ namespace Abomination::World
         light.light.color = Renderer::ConvertSRGBToLinear(type->color / 255.0f);
         light.light.intensity = type->intensity;
         light.light.range = type->range;
+        light.light.isStatic = true;
+        light.light.radius = type->fireRadius;
         ReadLightProperties(entity, light.light);
         light.transform.position = place(type->fireOffset);
         source.light = light;

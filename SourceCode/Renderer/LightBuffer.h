@@ -27,7 +27,8 @@ namespace Abomination::Renderer
         // xyz: the direction a spot shines (length 1); w: the cosine of its outer cone angle.
         glm::vec4 directionAndOuterCosine{0.0f};
 
-        // x: the cosine of the inner cone angle of a spot; yzw unused.
+        // x: the cosine of the inner cone angle of a spot; y: 1 for a static light (see Light::isStatic), 0 otherwise; zw
+        // unused.
         glm::vec4 innerCosine{0.0f};
     };
     static_assert(sizeof(ShaderLight) == 64, "ShaderLight must match struct Light of Lit.frag");

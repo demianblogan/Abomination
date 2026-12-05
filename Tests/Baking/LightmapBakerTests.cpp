@@ -1,0 +1,175 @@
+#include "Baking/LightmapBaker.h"
+#include "World/LevelMesh.h"
+#include "World/LightSources.h"
+#include "World/MapLights.h"
+#include "World/MapParser.h"
+
+#include <glm/geometric.hpp>
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <iostream>
+#include <string>
+#include <cmath>
+#include <vector>
+
+namespace Abomination::Baking
+{
+    namespace
+    {
+        // A level square of width x depth map units at height z, facing up (or down: then its corners go the other way,
+        // counter-clockwise seen from below).
+        World::LightmapFaceSource Square(double x, double y, double width, double depth, double z, bool facingUp = true)
+        {
+            Core::ConvexPolygon polygon = {{x, y, z}, {x + width, y, z}, {x + width, y + depth, z}, {x, y + depth, z}};
+            if (!facingUp)
+                std::ranges::reverse(polygon);
+            return World::LightmapFaceSource{
+                .polygon = polygon,
+                .normal = {0.0, 0.0, facingUp ? 1.0 : -1.0},
+                .textureName = "Stone",
+            };
+        }
+
+        // The baked light of the luxel (s, t) of face number index (past its border).
+        glm::vec3 ReadLuxel(const BakedLightmap& baked, const BakeScene& scene, std::size_t index, int s, int t)
+        {
+            const World::LightmapFace& face = scene.atlas.faces[index];
+            const int x = World::LightmapBorder + s, y = World::LightmapBorder + t;
+            return baked[index][static_cast<std::size_t>(y) * face.size.x + x];
+        }
+
+        // A scene without the sun.
+        BakeScene MakeScene(const std::vector<World::LightmapFaceSource>& faces)
+        {
+            BakeScene scene;
+            scene.atlas = World::BuildLightmapAtlas(faces);
+            scene.sun.intensity = 0.0f;
+            return scene;
+        }
+    }
+
+    TEST(LightmapBaker, LightFallsOnTheFloorAsTheShaderComputesIt)
+    {
+        // A floor of 4 x 4 m and a light 2 m above its middle (map (64, 64, 64) is game (2, 2, -2)).
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0)});
+        BakeLight lamp{.position = {2.0f, 2.0f, -2.0f}};
+        lamp.light.intensity = 5.0f;
+        lamp.light.range = 10.0f;
+        lamp.light.radius = 0.01f;
+        scene.lights.push_back(lamp);
+
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{}, facesDone);
+        EXPECT_EQ(facesDone, 1);
+
+        // The luxel (4, 4) is at map (16, 16, 0), game (0.5, 0, -0.5): 1.5, 2 and 1.5 m from the light, so 8.5 m squared.
+        // Its points spread over 4 units around it, so the average differs a little from the light at its middle.
+        const float distanceSquared = 8.5f;
+        const float window = 1.0f - (distanceSquared / 100.0f) * (distanceSquared / 100.0f);
+        const float facing = 2.0f / std::sqrt(distanceSquared);
+        const float expected = 5.0f * window * window / distanceSquared * facing;
+        EXPECT_NEAR(ReadLuxel(baked, scene, 0, 4, 4).x, expected, expected * 0.02f);
+    }
+
+    TEST(LightmapBaker, BlockerCastsAShadow)
+    {
+        // The floor, the light 2 m above its middle, and a plate of 1 x 1 m between them, 1 m above the floor.
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0), Square(48.0, 48.0, 32.0, 32.0, 32.0, false)});
+        BakeLight lamp{.position = {2.0f, 2.0f, -2.0f}};
+        lamp.light.radius = 0.01f;
+        scene.lights.push_back(lamp);
+
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{}, facesDone);
+
+        // Under the middle of the plate (luxel 16, 16 is map (64, 64)) is dark; near the corner of the floor is lit.
+        EXPECT_FLOAT_EQ(ReadLuxel(baked, scene, 0, 16, 16).x, 0.0f);
+        EXPECT_GT(ReadLuxel(baked, scene, 0, 4, 4).x, 0.1f);
+    }
+
+    TEST(LightmapBaker, SunShinesThroughTheSkyButNotThroughARoof)
+    {
+        // The floor; above it at 2 m a roof over its half x < 64 and the sky over the other half. The sun is straight up.
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0), Square(0.0, 0.0, 64.0, 128.0, 64.0, false)});
+        scene.skyPolygons.push_back(Square(64.0, 0.0, 64.0, 128.0, 64.0, false).polygon);
+        scene.sun = Renderer::Sun{.towardsSun = {0.0f, 1.0f, 0.0f}, .color = glm::vec3(1.0f), .intensity = 3.0f};
+
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{}, facesDone);
+
+        // Under the sky (map x 96) the floor gets the whole sun; under the roof (map x 32), nothing.
+        EXPECT_NEAR(ReadLuxel(baked, scene, 0, 24, 16).x, 3.0f, 0.01f);
+        EXPECT_FLOAT_EQ(ReadLuxel(baked, scene, 0, 8, 16).x, 0.0f);
+    }
+
+    TEST(LightmapBaker, BarsThinnerThanALuxelGiveAnEvenHalfShade)
+    {
+        // The floor and, 2 m above it, bars 1 unit wide every 4 units (a quarter of every luxel, each inside one luxel:
+        // a luxel covers 2 units around its middle), the sun straight up.
+        std::vector<World::LightmapFaceSource> faces = {Square(0.0, 0.0, 128.0, 128.0, 0.0)};
+        for (double x = 0.5; x < 128.0; x += 4.0)
+            faces.push_back(Square(x, 0.0, 1.0, 128.0, 64.0, false));
+        BakeScene scene = MakeScene(faces);
+        scene.sun = Renderer::Sun{.towardsSun = {0.0f, 1.0f, 0.0f}, .color = glm::vec3(1.0f), .intensity = 3.0f};
+
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{.sunAngle = 0.0f}, facesDone);
+
+        // The points of every luxel are spread over all of it, so every luxel sees the bars cover a quarter of it: three
+        // quarters of the sun everywhere (give or take a point of 16 on the edge of a bar), not lit and dark luxels by turns.
+        for (int t = 4; t < 28; ++t)
+            for (int s = 4; s < 28; ++s)
+                EXPECT_NEAR(ReadLuxel(baked, scene, 0, s, t).x, 3.0f * 0.75f, 0.3f) << s << ", " << t;
+    }
+
+    TEST(LightmapBaker, BorderCopiesTheEdgeOfTheFace)
+    {
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 64.0, 64.0, 0.0)});
+        scene.sun = Renderer::Sun{.towardsSun = glm::normalize(glm::vec3(1.0f, 1.0f, 0.0f)), .intensity = 3.0f};
+
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{}, facesDone);
+
+        // The luxel left of the grid (s = -1) and the one below it (t = -1) copy their neighbors of the grid.
+        EXPECT_EQ(ReadLuxel(baked, scene, 0, -1, 3), ReadLuxel(baked, scene, 0, 0, 3));
+        EXPECT_EQ(ReadLuxel(baked, scene, 0, 3, -1), ReadLuxel(baked, scene, 0, 3, 0));
+        EXPECT_GT(ReadLuxel(baked, scene, 0, 0, 3).x, 0.0f);
+    }
+
+    // How long the chapel takes to bake on this computer, with all its lights (run by name, it is not a check).
+    TEST(LightmapBaker, DISABLED_BenchmarkChapel)
+    {
+        const auto map = World::LoadMapFile(std::filesystem::path(ABOMINATION_TEST_ASSETS_DIRECTORY) / "Maps" / "Chapel.map");
+        ASSERT_TRUE(map.has_value());
+        const std::optional<World::MapEntity> world = World::GatherWorld(*map);
+        ASSERT_TRUE(world.has_value());
+        World::LevelMesh mesh = World::BuildLevelMesh(*world, [](const std::string&) { return glm::ivec2(64); });
+
+        BakeScene scene{.atlas = std::move(mesh.lightmap), .skyPolygons = std::move(mesh.skyPolygons),
+                        .sun = World::ReadMapSun(*world)};
+        const auto addLight = [&scene](const World::MapLight& mapLight)
+        {
+            scene.lights.push_back(BakeLight{.position = mapLight.transform.position,
+                                             .direction = mapLight.transform.rotation * glm::vec3(0.0f, 0.0f, -1.0f),
+                                             .light = mapLight.light});
+        };
+        for (const World::MapEntity& entity : map->entities)
+        {
+            if (const std::optional<World::MapLight> light = World::ReadMapLight(entity); light.has_value())
+                addLight(*light);
+            else if (const std::optional<World::MapLightSource> source = World::ReadMapLightSource(entity);
+                     source.has_value() && source->light.has_value())
+                addLight(*source->light);
+        }
+
+        std::atomic<int> facesDone = 0;
+        const auto start = std::chrono::steady_clock::now();
+        const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{}, facesDone);
+        const std::chrono::duration<double> time = std::chrono::steady_clock::now() - start;
+        std::cout << scene.atlas.faces.size() << " faces, " << scene.lights.size() << " lights, baked in " << time.count()
+                  << " s\n";
+    }
+}

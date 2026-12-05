@@ -11,6 +11,10 @@ namespace Abomination::World
 {
     namespace
     {
+        // How far a luxel is kept inside the outline of its face (map units, 3 cm): more than the offset rays start with
+        // (see Baking::BakeDirectLight), so a ray from the edge of a floor does not start inside the wall beside it.
+        constexpr double LuxelEdgeMargin = 1.0;
+
         // Two directions at right angles in the plane of a face. Walls get a level u (along the floor) and v straight
         // down the wall; floors and ceilings get u along map X.
         void CalculatePlaneAxes(const glm::dvec3& normal, glm::dvec3& u, glm::dvec3& v)
@@ -104,5 +108,65 @@ namespace Abomination::World
         const double s = glm::dot(relative, face.uAxis) / luxelSize, t = glm::dot(relative, face.vAxis) / luxelSize;
         const glm::dvec2 texel(face.position.x + LightmapBorder + s + 0.5, face.position.y + LightmapBorder + t + 0.5);
         return glm::vec2(texel / static_cast<double>(LightmapAtlasSize));
+    }
+
+    glm::dvec3 CalculateLuxelPosition(const LightmapFace& face, double luxelSize, double s, double t)
+    {
+        // Everything in the coordinates of the plane: a point of the face is (dot with u, dot with v) from the origin.
+        const auto toPlane = [&face](const glm::dvec3& point)
+        {
+            const glm::dvec3 relative = point - face.origin;
+            return glm::dvec2(glm::dot(relative, face.uAxis), glm::dot(relative, face.vAxis));
+        };
+        glm::dvec2 point(s * luxelSize, t * luxelSize);
+
+        // Inside a convex polygon whose corners go counter-clockwise seen from its front, a point is on the left of every
+        // edge. The axes (u, v, normal) are right-handed, so counter-clockwise around the normal is counter-clockwise in
+        // (u, v) too. The nearest point on the outline is looked for only if the point is outside.
+        const std::size_t count = face.polygon.size();
+        bool isInside = true;
+        for (std::size_t i = 0; i < count && isInside; ++i)
+        {
+            const glm::dvec2 a = toPlane(face.polygon[i]), b = toPlane(face.polygon[(i + 1) % count]);
+            const glm::dvec2 edge = b - a, toPoint = point - a;
+            isInside = edge.x * toPoint.y - edge.y * toPoint.x >= -1e-9;
+        }
+        if (!isInside)
+        {
+            glm::dvec2 nearest = point;
+            double nearestDistance = std::numeric_limits<double>::max();
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                const glm::dvec2 a = toPlane(face.polygon[i]), b = toPlane(face.polygon[(i + 1) % count]);
+                const glm::dvec2 edge = b - a;
+                const double along = std::clamp(glm::dot(point - a, edge) / std::max(glm::dot(edge, edge), 1e-12), 0.0, 1.0);
+                const glm::dvec2 onEdge = a + edge * along;
+                if (glm::distance(point, onEdge) < nearestDistance)
+                {
+                    nearestDistance = glm::distance(point, onEdge);
+                    nearest = onEdge;
+                }
+            }
+            point = nearest;
+        }
+
+        // A point on the outline lies on the corner of two faces (a floor and a wall): rays from there would start inside
+        // the wall. Every point is kept LuxelEdgeMargin from every edge, pushed straight away from the edges it is closer
+        // to (for a rectangle, a corner is pushed away from both of its edges).
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const glm::dvec2 a = toPlane(face.polygon[i]), b = toPlane(face.polygon[(i + 1) % count]);
+            const glm::dvec2 edge = b - a;
+            const double edgeLength = glm::length(edge);
+            if (edgeLength < 1e-9)
+                continue;
+            // The normal of the edge pointing inside (to the left of it), and how far inside the point is.
+            const glm::dvec2 inward = glm::dvec2(-edge.y, edge.x) / edgeLength;
+            const double inside = glm::dot(point - a, inward);
+            if (inside < LuxelEdgeMargin)
+                point += inward * (LuxelEdgeMargin - inside);
+        }
+
+        return face.origin + face.uAxis * point.x + face.vAxis * point.y;
     }
 }

@@ -44,6 +44,10 @@ namespace Abomination::World
     //   sun_intensity  the light on a surface facing the sun
     [[nodiscard]] Renderer::Sun ReadMapSun(const MapEntity& world);
 
+    // Towards the sun whose light shines along sun_angles pitch and yaw (degrees, as in the map): what ReadMapSun puts
+    // into Renderer::Sun::towardsSun, and the Renderer window when the sun is moved there.
+    [[nodiscard]] glm::vec3 CalculateSunDirection(float pitchDegrees, float yawDegrees);
+
     // The fog of the map, from the properties of its world, each with a default (see Renderer::Fog):
     //   fog_color     "R G B" from 0 to 255 (sRGB)
     //   fog_distance  how far (units) half of a surface is still seen through the fog at the ground; 0: no fog

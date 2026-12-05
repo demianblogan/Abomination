@@ -30,6 +30,11 @@ namespace Abomination::World
         return TurnMapAxes(mapPosition / Core::UnitsPerMeter);
     }
 
+    glm::vec3 ConvertMapDirection(const glm::dvec3& mapDirection)
+    {
+        return glm::vec3(TurnMapAxes(mapDirection));
+    }
+
     Core::Plane ConvertMapPlane(const Core::Plane& mapPlane)
     {
         return {

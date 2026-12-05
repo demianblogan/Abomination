@@ -42,6 +42,9 @@ namespace Abomination::World
 
         // Where every face (but the sky) lies in the lightmap: the vertices carry their lightmap coordinates.
         LightmapAtlas lightmap;
+
+        // The faces of the sky, in map units: a ray of the baker that reaches one of them sees the sky.
+        std::vector<Core::ConvexPolygon> skyPolygons;
     };
 
     // Gives the size in texels of the texture with this name (as the map writes it: "Episode1/Wall_MossyBrick").

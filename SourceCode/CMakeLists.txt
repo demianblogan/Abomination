@@ -38,6 +38,10 @@ set(LIBRARY_SOURCES
 
     Baking/RayTracer.h
     Baking/RayTracer.cpp
+    Baking/LightmapBaker.h
+    Baking/LightmapBaker.cpp
+    Baking/LightmapFile.h
+    Baking/LightmapFile.cpp
 
     Core/BuildConfiguration.h
     Core/Version.h

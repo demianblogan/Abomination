@@ -85,6 +85,12 @@ namespace Abomination::Renderer
     // The size of the lightmap in luxels (vec2), for the debug view of its grid (see Renderer::ShadingView).
     inline constexpr std::uint32_t LightmapSizeUniform = 21;
 
+    // The baked lightmap of the level (see Renderer/Lightmap.h) and whether this mesh is lit by it: the faces of the level
+    // are, once a lightmap is baked; models and the weapon are not (bool). A mesh lit by the lightmap skips the static
+    // lights and the sun, whose light the lightmap already holds.
+    inline constexpr std::uint32_t LightmapTextureUnit = 5;
+    inline constexpr std::uint32_t UsesLightmapUniform = 22;
+
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 
     // Uniforms: layout(location = N) uniform mat4 ... . DebugLines has no model matrix: its lines are in world coordinates

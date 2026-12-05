@@ -70,6 +70,10 @@ namespace Abomination::World
                     lightmapSources.push_back(LightmapFaceSource{
                         .polygon = geometry.polygon, .normal = mapPlane->normal, .textureName = face.textureName});
                 }
+                else
+                {
+                    result.skyPolygons.push_back(geometry.polygon);
+                }
                 faces.push_back(std::move(geometry));
                 ++counts.faceCount;
             }

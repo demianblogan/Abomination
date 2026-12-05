@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <span>
 #include <string>
 
 namespace Abomination::Core
@@ -55,6 +56,11 @@ namespace Abomination::Renderer
         [[nodiscard]] static std::expected<GLTexture, std::string> CreateFromFile(
             const std::filesystem::path& path, TextureFiltering filtering = TextureFiltering::Pixelated,
             TextureEncoding encoding = TextureEncoding::SRGB);
+
+        // The lightmap of a level (see Renderer/Lightmap.h): size x size texels of light in the shared-exponent format
+        // RGB9E5 (see Baking::PackRGB9E5), row by row, read smoothly (light changes gradually between luxels) and without
+        // mipmap levels (the faces of the atlas would bleed into each other in the smaller ones).
+        [[nodiscard]] static GLTexture CreateLightmap(std::span<const std::uint32_t> texels, int size);
 
         GLTexture(const GLTexture&) = delete;
         GLTexture& operator=(const GLTexture&) = delete;

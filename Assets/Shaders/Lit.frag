@@ -5,10 +5,11 @@
 // glTF. Everything is in the coordinates of the camera (see Lit.vert) and in linear values; the result goes into the HDR
 // framebuffer, and Present fits it onto the screen.
 //
-// The light: the lights of the level (see Renderer::LightBuffer), the sun of the level (only as a preview until the
-// lightmaps, see RenderSettings::sunPreview) and a weak light from everywhere (see Renderer::SceneLighting). Every light
-// is added by the same function (LightSurface), so a torch lights a surface in the same way as the sun, only weaker with
-// the distance.
+// The light: the lights of the level (see Renderer::LightBuffer), the sun of the level and a weak light from everywhere
+// (see Renderer::SceneLighting). Every light is added by the same function (LightSurface), so a torch lights a surface in
+// the same way as the sun, only weaker with the distance. The faces of the level, once their lightmap is baked, take the
+// light of the static lights and the sun from it instead, with shadows (see uniUsesLightmap); before that, the sun lights
+// only as a preview (see RenderSettings::sunPreview).
 
 layout(location = 0) in vec2 TexCoord;
 layout(location = 1) in vec3 ViewPosition;
@@ -23,6 +24,9 @@ layout(binding = 1) uniform sampler2D uniNormalTexture;
 layout(binding = 2) uniform sampler2D uniMetalRoughnessTexture;
 layout(binding = 3) uniform sampler2D uniEmissiveTexture;
 layout(binding = 4) uniform sampler2D uniHeightTexture;
+
+// The baked light of the level (see Renderer/Lightmap.h), read at LightmapTexCoord when uniUsesLightmap is set.
+layout(binding = 5) uniform sampler2D uniLightmap;
 
 // The factors the maps are multiplied by.
 layout(location = 4) uniform vec4 uniBaseColorFactor;
@@ -52,7 +56,7 @@ struct Light
     vec4 positionAndRange;        // xyz where it is, w where its light ends (meters)
     vec4 colorAndType;            // rgb color times intensity (the light at 1 m), w 0 point or 1 spot
     vec4 directionAndOuterCosine; // xyz where a spot shines, w the cosine of its outer cone angle
-    vec4 innerCosine;             // x the cosine of its inner cone angle
+    vec4 innerCosine;             // x the cosine of its inner cone angle, y 1 for a static light
 };
 
 layout(std430, binding = 1) readonly buffer Lights
@@ -71,6 +75,10 @@ layout(location = 20) uniform float uniCameraHeight;
 
 // The size of the lightmap in luxels, for the debug view of its grid.
 layout(location = 21) uniform vec2 uniLightmapSize;
+
+// Whether this mesh is lit by the lightmap: the faces of the level once it is baked. The lightmap holds the light of the
+// static lights and the sun on them, shadows included, so those are not added again.
+layout(location = 22) uniform bool uniUsesLightmap;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -385,8 +393,21 @@ void main()
     vec3 reflectance = mix(DielectricReflectance, baseColor.rgb, metalness);
     Surface surface = Surface(normal, towardsView, baseColor.rgb, reflectance, roughness, metalness);
 
-    // The sun: the same light everywhere, from one direction.
-    vec3 color = LightSurface(surface, uniSunDirection, uniSunColor);
+    vec3 color = vec3(0.0);
+    if (uniUsesLightmap)
+    {
+        // The baked light: what arrives at this bit of the face from the static lights and the sun, already weakened by
+        // the distance, the angle and whatever stands in the way. The surface scatters it in its color, like the light of
+        // a lamp (the diffuse part of LightSurface: color / pi); the baked light has no direction, so it gives no
+        // highlights.
+        vec3 baked = texture(uniLightmap, LightmapTexCoord).rgb;
+        color += baked * (1.0 - metalness) * baseColor.rgb / Pi;
+    }
+    else
+    {
+        // The sun: the same light everywhere, from one direction.
+        color += LightSurface(surface, uniSunDirection, uniSunColor);
+    }
 
     // The lamps of the level, every one for every pixel (forward rendering). A lamp whose light does not reach the pixel
     // (out of its range) or that is behind the surface adds nothing, so its lighting is skipped: in a room most lamps
@@ -395,6 +416,11 @@ void main()
     for (int index = 0; index < uniLightCount; ++index)
     {
         Light lamp = uniLights[index];
+
+        // A static light is already in the lightmap of a face of the level (innerCosine.y is 1 for it).
+        if (uniUsesLightmap && lamp.innerCosine.y > 0.5)
+            continue;
+
         vec3 toLamp = lamp.positionAndRange.xyz - ViewPosition;
         float range = lamp.positionAndRange.w;
         if (dot(toLamp, toLamp) >= range * range || dot(toLamp, normal) <= 0.0)

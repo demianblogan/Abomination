@@ -1,0 +1,124 @@
+#include "Baking/LightmapFile.h"
+#include "Baking/LightmapBaker.h"
+
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <algorithm>
+#include <filesystem>
+#include <vector>
+
+namespace Abomination::Baking
+{
+    namespace
+    {
+        // An atlas of two floors, and every luxel of their rectangles given a different light.
+        World::LightmapAtlas MakeAtlas()
+        {
+            const std::vector<World::LightmapFaceSource> faces = {
+                World::LightmapFaceSource{.polygon = {{0.0, 0.0, 0.0}, {64.0, 0.0, 0.0}, {64.0, 32.0, 0.0}, {0.0, 32.0, 0.0}}},
+                World::LightmapFaceSource{.polygon = {{0.0, 0.0, 8.0}, {16.0, 0.0, 8.0}, {16.0, 16.0, 8.0}, {0.0, 16.0, 8.0}}},
+            };
+            return World::BuildLightmapAtlas(faces);
+        }
+
+        std::vector<std::uint32_t> MakeTexels(const World::LightmapAtlas& atlas)
+        {
+            const std::size_t size = World::LightmapAtlasSize;
+            std::vector<std::uint32_t> texels(size * size, 0);
+            std::uint32_t value = 1;
+            for (const World::LightmapFace& face : atlas.faces)
+                for (int y = 0; y < face.size.y; ++y)
+                    for (int x = 0; x < face.size.x; ++x)
+                        texels[static_cast<std::size_t>(face.position.y + y) * World::LightmapAtlasSize + face.position.x +
+                               x] = value++;
+            return texels;
+        }
+
+        std::filesystem::path GetTemporaryPath()
+        {
+            return std::filesystem::temp_directory_path() / "AbominationLightmapFileTest.lightmap";
+        }
+    }
+
+    TEST(LightmapFile, RGB9E5KeepsLightToAboutThreeDigits)
+    {
+        for (const glm::vec3 color : {glm::vec3(0.0f), glm::vec3(1.0f), glm::vec3(0.02f, 0.5f, 3.0f),
+                                      glm::vec3(120.0f, 40.0f, 2.0f), glm::vec3(1e-4f, 2e-4f, 0.0f)})
+        {
+            const glm::vec3 unpacked = UnpackRGB9E5(PackRGB9E5(color));
+            // The largest channel sets the step for all three: 1/512 of it, rounded to half a step.
+            const float step = std::max({color.r, color.g, color.b}) / 256.0f;
+            EXPECT_NEAR(unpacked.r, color.r, step);
+            EXPECT_NEAR(unpacked.g, color.g, step);
+            EXPECT_NEAR(unpacked.b, color.b, step);
+        }
+    }
+
+    TEST(LightmapFile, RGB9E5TurnsNegativeIntoBlackAndClampsHuge)
+    {
+        EXPECT_EQ(UnpackRGB9E5(PackRGB9E5(glm::vec3(-1.0f))), glm::vec3(0.0f));
+        EXPECT_NEAR(UnpackRGB9E5(PackRGB9E5(glm::vec3(1e9f))).r, 65408.0f, 1.0f);
+    }
+
+    TEST(LightmapFile, FacesArePackedIntoTheirRectangles)
+    {
+        const World::LightmapAtlas atlas = MakeAtlas();
+        BakedLightmap faces;
+        for (const World::LightmapFace& face : atlas.faces)
+            faces.emplace_back(static_cast<std::size_t>(face.size.x) * face.size.y,
+                               glm::vec3(static_cast<float>(faces.size() + 1)));
+
+        const std::vector<std::uint32_t> texels = PackLightmap(atlas, faces);
+        const World::LightmapFace& second = atlas.faces[1];
+        const std::size_t corner = static_cast<std::size_t>(second.position.y) * World::LightmapAtlasSize + second.position.x;
+        EXPECT_EQ(UnpackRGB9E5(texels[corner]), glm::vec3(2.0f));
+    }
+
+    TEST(LightmapFile, SavedLightmapIsLoadedBack)
+    {
+        const World::LightmapAtlas atlas = MakeAtlas();
+        const std::vector<std::uint32_t> texels = MakeTexels(atlas);
+        const std::filesystem::path path = GetTemporaryPath();
+
+        ASSERT_TRUE(SaveLightmap(path, atlas, texels, 42).has_value());
+        const std::optional<std::vector<std::uint32_t>> loaded = LoadLightmap(path, atlas, 42);
+        std::filesystem::remove(path);
+
+        ASSERT_TRUE(loaded.has_value());
+        EXPECT_EQ(*loaded, texels);
+    }
+
+    TEST(LightmapFile, LightmapOfAnotherMapIsNotLoaded)
+    {
+        const World::LightmapAtlas atlas = MakeAtlas();
+        const std::filesystem::path path = GetTemporaryPath();
+
+        ASSERT_TRUE(SaveLightmap(path, atlas, MakeTexels(atlas), 42).has_value());
+        const std::optional<std::vector<std::uint32_t>> loaded = LoadLightmap(path, atlas, 43);
+        std::filesystem::remove(path);
+
+        EXPECT_FALSE(loaded.has_value());
+    }
+
+    TEST(LightmapFile, SignatureChangesWithAnyByteOfTheMap)
+    {
+        std::vector<std::byte> bytes(100, std::byte{7});
+        const std::uint64_t before = CalculateLightmapSignature(bytes, Renderer::Sun{});
+        bytes[50] = std::byte{8};
+        EXPECT_NE(CalculateLightmapSignature(bytes, Renderer::Sun{}), before);
+    }
+
+    TEST(LightmapFile, SignatureChangesWithTheSun)
+    {
+        const std::vector<std::byte> bytes(100, std::byte{7});
+        Renderer::Sun lower;
+        lower.towardsSun = glm::vec3(0.0f, 0.5f, 0.866f);
+        EXPECT_NE(CalculateLightmapSignature(bytes, lower), CalculateLightmapSignature(bytes, Renderer::Sun{}));
+    }
+
+    TEST(LightmapFile, LightmapLiesNextToItsMap)
+    {
+        EXPECT_EQ(GetLightmapPath("Maps/Chapel.map"), std::filesystem::path("Maps/Chapel.lightmap"));
+    }
+}

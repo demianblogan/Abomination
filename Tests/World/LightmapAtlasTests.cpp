@@ -29,9 +29,9 @@ namespace Abomination::World
         ASSERT_EQ(atlas.faces.size(), 1u);
         EXPECT_DOUBLE_EQ(atlas.luxelSize, LightmapLuxelSize);
 
-        // 64 units at 8 per luxel: luxels at 0, 8, ..., 64 (9 of them), and a border on both sides.
-        EXPECT_EQ(atlas.faces[0].size, glm::ivec2(9 + 2, 5 + 2));
-        EXPECT_EQ(atlas.usedLuxelCount, 11 * 7);
+        // 64 units at 4 per luxel: luxels at 0, 4, ..., 64 (17 of them), and a border on both sides.
+        EXPECT_EQ(atlas.faces[0].size, glm::ivec2(17 + 2, 9 + 2));
+        EXPECT_EQ(atlas.usedLuxelCount, 19 * 11);
     }
 
     TEST(LightmapAtlas, CornersFallOnTheCentersOfTheirLuxels)
@@ -96,7 +96,7 @@ namespace Abomination::World
 
     TEST(LightmapAtlas, TooLargeLevelIsLaidOutMoreCoarsely)
     {
-        // Four floors of 400 x 400 m: at 8 units per luxel each would need 1600 x 1600 luxels.
+        // Four floors of 400 x 400 m: at 4 units per luxel each would need 3200 x 3200 luxels.
         std::vector<LightmapFaceSource> faces;
         for (int i = 0; i < 4; ++i)
             faces.push_back(Floor(0.0, 0.0, 12800.0, 12800.0));
@@ -104,5 +104,47 @@ namespace Abomination::World
 
         EXPECT_GT(atlas.luxelSize, LightmapLuxelSize);
         EXPECT_LE(atlas.usedLuxelCount, LightmapAtlasSize * LightmapAtlasSize);
+    }
+
+    TEST(LightmapAtlas, LuxelInsideTheFaceStaysOnItsGrid)
+    {
+        const std::vector<LightmapFaceSource> faces = {Floor(0.0, 0.0, 64.0, 64.0)};
+        const LightmapAtlas atlas = BuildLightmapAtlas(faces);
+
+        // The luxel (2, 3) is 2 and 3 luxels (4 units each) from the corner, on the floor.
+        const glm::dvec3 position = CalculateLuxelPosition(atlas.faces[0], atlas.luxelSize, 2, 3);
+        EXPECT_NEAR(position.x, 8.0, 1e-9);
+        EXPECT_NEAR(position.y, 12.0, 1e-9);
+        EXPECT_NEAR(position.z, 0.0, 1e-9);
+    }
+
+    TEST(LightmapAtlas, LuxelOnTheCornerIsMovedInside)
+    {
+        const std::vector<LightmapFaceSource> faces = {Floor(0.0, 0.0, 64.0, 64.0)};
+        const LightmapAtlas atlas = BuildLightmapAtlas(faces);
+
+        // The luxel (0, 0) lies on the corner, where two walls would stand: it is moved a unit away from both edges.
+        const glm::dvec3 position = CalculateLuxelPosition(atlas.faces[0], atlas.luxelSize, 0, 0);
+        EXPECT_NEAR(position.x, 1.0, 1e-9);
+        EXPECT_NEAR(position.y, 1.0, 1e-9);
+        EXPECT_NEAR(position.z, 0.0, 1e-9);
+    }
+
+    TEST(LightmapAtlas, LuxelOutsideATriangleIsMovedOntoIt)
+    {
+        // A triangle with corners (0, 0), (64, 0) and (0, 64): its grid is the square, half of it outside.
+        const std::vector<LightmapFaceSource> faces = {LightmapFaceSource{
+            .polygon = {{0.0, 0.0, 0.0}, {64.0, 0.0, 0.0}, {0.0, 64.0, 0.0}},
+            .normal = {0.0, 0.0, 1.0},
+        }};
+        const LightmapAtlas atlas = BuildLightmapAtlas(faces);
+
+        // The luxel at (64, 64) is outside; the nearest point of the triangle is (32, 32) on its long edge, and the luxel
+        // goes there and a unit inside, towards the corner (0, 0).
+        const glm::dvec3 position = CalculateLuxelPosition(atlas.faces[0], atlas.luxelSize, 16, 16);
+        const double inside = 1.0 / std::sqrt(2.0);
+        EXPECT_NEAR(position.x, 32.0 - inside, 1e-6);
+        EXPECT_NEAR(position.y, 32.0 - inside, 1e-6);
+        EXPECT_NEAR(position.z, 0.0, 1e-9);
     }
 }

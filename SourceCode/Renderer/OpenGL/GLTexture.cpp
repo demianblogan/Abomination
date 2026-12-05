@@ -79,6 +79,28 @@ namespace Abomination::Renderer
         return CreateFromImage(*image, filtering, encoding);
     }
 
+    GLTexture GLTexture::CreateLightmap(std::span<const std::uint32_t> texels, int size)
+    {
+        assert(size > 0 && texels.size() == static_cast<std::size_t>(size) * static_cast<std::size_t>(size));
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
+
+        // GL_RGB9_E5: three numbers of 9 bits that share one exponent of 5 bits, 4 bytes a texel. Light needs values above
+        // 1 (a torch close by), which 8 bits per channel cannot hold; half floats would take twice as much memory.
+        // GL_UNSIGNED_INT_5_9_9_9_REV says the data is packed the same way, red in the lowest bits.
+        glTextureStorage2D(textureID, 1, GL_RGB9_E5, size, size);
+        glTextureSubImage2D(textureID, 0, 0, 0, size, size, GL_RGB, GL_UNSIGNED_INT_5_9_9_9_REV, texels.data());
+
+        // Blended between the 4 nearest luxels: a luxel is 12.5 cm, and light stepping from square to square would show them.
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, size, size);
+    }
+
     GLTexture::GLTexture(std::uint32_t textureID, int width, int height) noexcept
         : m_textureID(textureID)
         , m_width(width)

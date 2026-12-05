@@ -74,7 +74,7 @@ namespace Abomination::Renderer
 
         // Gives the program the maps and numbers of the material and the light of the scene (see Lit.frag). A map the
         // material does not have is read as a built-in texture of one texel: flat, white (the factor alone) or black.
-        void SetMaterial(const MeshPass& pass, const GLShaderProgram& program, const Material& material)
+        void SetMaterial(const MeshPass& pass, const GLShaderProgram& program, const Material& material, bool usesLightmap)
         {
             const TextureStore& textures = pass.assets.textures;
             textures.Get(material.baseColor).Bind(AlbedoTextureUnit);
@@ -98,6 +98,11 @@ namespace Abomination::Renderer
             program.SetUniform(FogBaseHeightUniform, pass.lighting.fog.baseHeight);
             program.SetUniform(CameraHeightUniform, pass.lighting.cameraHeight);
             program.SetUniform(LightmapSizeUniform, glm::vec2(static_cast<float>(LightmapAtlasSize)));
+
+            // Only the faces of the level are lit by the lightmap (see UsesLightmapUniform); the others never read it.
+            program.SetUniform(UsesLightmapUniform, usesLightmap);
+            if (usesLightmap)
+                pass.lighting.lightmap->Bind(LightmapTextureUnit);
             program.SetUniform(ShadingViewUniform, static_cast<int>(pass.settings.shadingView));
 
             // Without a height map the depth is 0, and the shader skips parallax.
@@ -111,7 +116,7 @@ namespace Abomination::Renderer
         // drawn isSkinned is bent by the pose its model uploaded into the skinning buffer (drawn unbent otherwise).
         // In wireframe mode every mesh is drawn with the wireframe shader instead of its own, which reads no material.
         void DrawMesh(const MeshPass& pass, ShaderHandle shader, const Material& material, MeshHandle meshHandle,
-                      const glm::mat4& modelMatrix, bool isSkinned = false)
+                      const glm::mat4& modelMatrix, bool isSkinned = false, bool usesLightmap = false)
         {
             // The handles are turned into objects at the moment of use (see AssetCache::Get).
             const bool isWireframe = pass.settings.isWireframeEnabled;
@@ -130,7 +135,7 @@ namespace Abomination::Renderer
 
             // The wireframe program has no uniforms of a material: setting one it does not have is an OpenGL error.
             if (!isWireframe)
-                SetMaterial(pass, shaderProgram, material);
+                SetMaterial(pass, shaderProgram, material, usesLightmap);
 
             mesh.Draw();
 
@@ -275,7 +280,8 @@ namespace Abomination::Renderer
             meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
             {
                 const glm::mat4 modelMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
-                DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix);
+                DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix, false,
+                         lighting.lightmap != nullptr);
             });
         }
 

@@ -1,5 +1,6 @@
 #include "Application/Application.h"
 
+#include "Baking/LightmapFile.h"
 #include "Core/BuildConfiguration.h"
 #include "Core/Files/FileSystem.h"
 #include "Core/Files/Image.h"
@@ -27,6 +28,8 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/ColorSpace.h"
 #include "Renderer/Debug/LightDebugLines.h"
+#include "Renderer/Fire.h"
+#include "Renderer/Light.h"
 #include "Renderer/OpenGL/DebugOutput.h"
 #include "Renderer/OpenGL/GLDebugGroup.h"
 #include "Renderer/OpenGL/GPUProfiling.h"
@@ -145,6 +148,7 @@ namespace Abomination
         // lying on the floor), so the store learns how they are split first.
         Gameplay::PrepareGameplayModels(m_renderAssets);
         m_level = World::Level::Create(m_registry, m_renderAssets, map, StartMapPath);
+        LoadLevelLightmap();
 
         // The player appears where the map puts them. The free-fly camera waits at their eyes; F2 switches to it.
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
@@ -238,6 +242,8 @@ namespace Abomination
             m_isLevelReloadRequested = false;
             ReloadLevel();
         }
+
+        UpdateLightmapBake();
 
         // Dead, with GAME OVER on the screen: any key or mouse button starts the level again (see PlayerDeath). Not
         // through the debug overlay or the console, which take the keys for themselves.
@@ -384,9 +390,97 @@ namespace Abomination
         Gameplay::ClearEffects(m_gameplay.effects);
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
+        m_lightmapBake.Cancel();
         m_level = World::Level::Create(m_registry, m_renderAssets, *map, StartMapPath);
+        LoadLevelLightmap();
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+    }
+
+    void Application::LoadLevelLightmap()
+    {
+        m_lightmapTexture.reset();
+        const std::filesystem::path mapPath = m_assetsDirectory / StartMapPath;
+        // The bytes of the map are kept: a bake signs its lightmap with them and with the sun it was baked with.
+        std::expected<std::vector<std::byte>, std::string> mapBytes = Core::ReadBinaryFile(mapPath);
+        m_mapFileBytes = mapBytes.has_value() ? std::move(*mapBytes) : std::vector<std::byte>{};
+
+        const std::uint64_t signature = Baking::CalculateLightmapSignature(m_mapFileBytes, m_level.GetSun());
+        const std::optional<std::vector<std::uint32_t>> texels =
+            Baking::LoadLightmap(Baking::GetLightmapPath(mapPath), m_level.GetLightmapAtlas(), signature);
+        if (!texels.has_value())
+        {
+            Core::Log::Write(LogCategory::World, LogLevel::Info,
+                             "No lightmap baked for {} as it is now: lit without baked shadows", StartMapPath);
+            return;
+        }
+        m_lightmapTexture = Renderer::GLTexture::CreateLightmap(*texels, World::LightmapAtlasSize);
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", StartMapPath);
+    }
+
+    void Application::UpdateLightmapBake()
+    {
+        if (std::exchange(m_lightmapControls.isCancelRequested, false))
+        {
+            m_lightmapBake.Cancel();
+            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap bake cancelled");
+        }
+        if (std::exchange(m_lightmapControls.isBakeRequested, false) && !m_lightmapBake.IsRunning())
+        {
+            m_lightmapSignature = Baking::CalculateLightmapSignature(m_mapFileBytes, m_level.GetSun());
+            m_lightmapBake.Start(CollectBakeScene(), Baking::BakeSettings{});
+            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap bake of {} started", StartMapPath);
+        }
+
+        // A finished bake: packed into the format of the texture, saved next to the map and shown at once. It belongs to the
+        // atlas of the level as it is: a reload cancels the bake (see ReloadLevel).
+        const float seconds = m_lightmapBake.GetElapsedSeconds();
+        if (std::optional<Baking::BakedLightmap> faces = m_lightmapBake.TakeResult(); faces.has_value())
+        {
+            const std::vector<std::uint32_t> texels = Baking::PackLightmap(m_level.GetLightmapAtlas(), *faces);
+            const std::filesystem::path path = Baking::GetLightmapPath(m_assetsDirectory / StartMapPath);
+            if (const std::expected<void, std::string> saved = Baking::SaveLightmap(path, m_level.GetLightmapAtlas(), texels,
+                                                                                    m_lightmapSignature);
+                !saved.has_value())
+                Core::Log::Write(LogCategory::World, LogLevel::Error, "Lightmap not saved: {}", saved.error());
+            m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
+            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
+        }
+
+        m_lightmapControls.isLoaded = m_lightmapTexture.has_value();
+        m_lightmapControls.isBaking = m_lightmapBake.IsRunning();
+        m_lightmapControls.progress = m_lightmapBake.GetProgress();
+        m_lightmapControls.elapsedSeconds = m_lightmapBake.GetElapsedSeconds();
+    }
+
+    Baking::BakeScene Application::CollectBakeScene() const
+    {
+        Baking::BakeScene scene{
+            .atlas = m_level.GetLightmapAtlas(),
+            .skyPolygons = m_level.GetSkyPolygons(),
+            .sun = m_level.GetSun(),
+        };
+
+        // Every static light where it stands. A fire is baked at its steady light: its flicker moves it and changes its
+        // intensity every frame, around these values (see Renderer::Flicker).
+        const auto lights = m_registry.view<const Core::Transform, const Renderer::Light>();
+        lights.each([&](entt::entity entity, const Core::Transform& transform, const Renderer::Light& light)
+        {
+            if (!light.isStatic)
+                return;
+            Baking::BakeLight bakeLight{
+                .position = transform.position,
+                .direction = transform.rotation * Core::LocalForward,
+                .light = light,
+            };
+            if (const Renderer::Flicker* flicker = m_registry.try_get<Renderer::Flicker>(entity); flicker != nullptr)
+            {
+                bakeLight.position = flicker->basePosition;
+                bakeLight.light.intensity = flicker->baseIntensity;
+            }
+            scene.lights.push_back(bakeLight);
+        });
+        return scene;
     }
 
     void Application::Render(const Core::FrameStatistics& frameStatistics, float deltaTime)
@@ -426,6 +520,7 @@ namespace Abomination
             Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
                                                                                 m_level.GetFog());
             lighting.lightCount = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
+            lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
             {
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics = Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
@@ -489,6 +584,8 @@ namespace Abomination
                 .renderStatistics = m_renderStatistics,
                 .levelStatistics = m_level.GetStatistics(),
                 .isLevelReloadRequested = m_isLevelReloadRequested,
+                .lightmap = m_lightmapControls,
+                .sun = m_level.GetSun(),
                 .collisionSettings = m_collisionSettings,
                 .cameraCast = m_cameraCast,
                 .collisionBrushCount = m_level.GetCollisionBrushes().size(),

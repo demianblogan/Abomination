@@ -280,6 +280,7 @@ namespace Abomination::World
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {}: {} faces, {:.0f}% of the atlas", mapPath,
                          levelMesh.lightmap.faces.size(), level.m_statistics.lightmapFill * 100.0);
         level.m_lightmap = std::move(levelMesh.lightmap);
+        level.m_skyPolygons = std::move(levelMesh.skyPolygons);
 
         return level;
     }
@@ -333,6 +334,11 @@ namespace Abomination::World
         return m_sun;
     }
 
+    Renderer::Sun& Level::GetSun() noexcept
+    {
+        return m_sun;
+    }
+
     const Renderer::Fog& Level::GetFog() const noexcept
     {
         return m_fog;
@@ -341,5 +347,10 @@ namespace Abomination::World
     const LightmapAtlas& Level::GetLightmapAtlas() const noexcept
     {
         return m_lightmap;
+    }
+
+    const std::vector<Core::ConvexPolygon>& Level::GetSkyPolygons() const noexcept
+    {
+        return m_skyPolygons;
     }
 }

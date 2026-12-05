@@ -5,9 +5,13 @@
 #include "Renderer/RenderSystem.h"
 #include "UI/UIScale.h"
 #include "UI/Widgets.h"
+#include "Renderer/Light.h"
 #include "World/LevelMesh.h"
+#include "World/MapLights.h"
 
 #include <imgui.h>
+
+#include <cstdio>
 
 namespace Abomination::UI
 {
@@ -18,7 +22,8 @@ namespace Abomination::UI
     }
 
     void DrawRendererWindow(bool* isOpen, Renderer::RenderSettings& settings, const Renderer::RenderStatistics& statistics,
-                            const World::LevelMeshStatistics& levelStatistics, bool& isLevelReloadRequested)
+                            const World::LevelMeshStatistics& levelStatistics, bool& isLevelReloadRequested,
+                            LightmapControls& lightmap, Renderer::Sun& sun)
     {
         ImGui::SetNextWindowPos(ScaleToUI(InitialPosition), ImGuiCond_FirstUseEver);
         if (ImGui::Begin("Renderer", isOpen))
@@ -52,6 +57,17 @@ namespace Abomination::UI
             DrawSlider("Sun preview", settings.sunPreview, 0.0f, 2.0f, "x %.2f",
                        "The sun of the map lighting the level directly, without shadows (also through roofs):\n"
                        "to look at its direction and color. Its real light comes with the lightmaps.");
+            // The sun of the level, moved by its angles as the map gives them: the sky shows it at once, the lightmap after
+            // the next bake. The map keeps its own sun until sun_angles is changed there.
+            bool isSunMoved = DrawSlider("Sun height", sun.pitchDegrees, 0.0f, 90.0f, "%.0f deg",
+                                         "Above the horizon: 90 straight overhead, low for long shadows into the windows.\n"
+                                         "Bake the lightmap again to see the shadows.");
+            isSunMoved |= DrawSlider("Sun turn", sun.yawDegrees, -180.0f, 180.0f, "%.0f deg",
+                                     "Where the sunlight shines, as the angle of an entity on the map (0 along +X).");
+            if (isSunMoved)
+                sun.towardsSun = World::CalculateSunDirection(sun.pitchDegrees, sun.yawDegrees);
+            DrawSlider("Sun intensity", sun.intensity, 0.0f, 10.0f, "%.1f",
+                       "The light of the sun on a surface facing it: 3 lights a white surface fully.");
             DrawSlider("Ambient", settings.ambientIntensity, 0.0f, 2.0f, "%.2f",
                        "Light from everywhere, so the side away from the sun is not black.");
             ImGui::Checkbox("Fog", &settings.isFogEnabled);
@@ -104,6 +120,25 @@ namespace Abomination::UI
                         Renderer::LightmapAtlasSize, Renderer::LightmapAtlasSize, levelStatistics.lightmapLuxelSize);
             ImGui::SetItemTooltip("How much of the lightmap the faces of the level take, and how far apart its luxels\n"
                                   "are on the faces (32 units = 1 m).");
+
+            // The bake runs on threads of its own: the game goes on, and the faces turn baked when it is done.
+            if (lightmap.isBaking)
+            {
+                char label[32];
+                std::snprintf(label, sizeof(label), "%.0f%%  %.0f s", lightmap.progress * 100.0f, lightmap.elapsedSeconds);
+                ImGui::ProgressBar(lightmap.progress, ImVec2(ScaleToUI(160.0f), 0.0f), label);
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel"))
+                    lightmap.isCancelRequested = true;
+            }
+            else
+            {
+                ImGui::TextUnformatted(lightmap.isLoaded ? "Baked light: loaded" : "Baked light: none (lit without shadows)");
+                if (ImGui::Button("Bake lightmap"))
+                    lightmap.isBakeRequested = true;
+                ImGui::SetItemTooltip("Bakes the light of the static lights and the sun into the lightmap, with\n"
+                                      "shadows, and saves it next to the map. A changed map needs a new bake.");
+            }
 
             // Loads the map file next to the executable again. After saving the map in TrenchBroom, building the CopyAssets
             // target copies it there without closing the game (the executable itself cannot be rebuilt while it runs).

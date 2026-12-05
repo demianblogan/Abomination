@@ -2,6 +2,7 @@
 
 #include "Application/LaunchOptions.h"
 #include "Audio/AudioEngine.h"
+#include "Baking/LightmapBaker.h"
 #include "Core/Scene/Transform.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
@@ -16,6 +17,7 @@
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
 #include "Renderer/LightBuffer.h"
+#include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneFramebuffer.h"
@@ -29,10 +31,13 @@
 
 #include <entt/entt.hpp>
 
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace Abomination::Core
 {
@@ -91,6 +96,16 @@ namespace Abomination
         // Reads the start map again and replaces the loaded level with it: the old entities and Level assets are removed,
         // the new ones created. The camera stays where it is. If the map cannot be read, the old level stays.
         void ReloadLevel();
+
+        // The lightmap of the level (see Documentation/ARCHITECTURE.md, section 6, lightmaps):
+        //   LoadLevelLightmap   - after a level is created: reads the lightmap saved next to its map, if it was baked from
+        //                         this very map (see Baking::LoadLightmap), or leaves the level without one;
+        //   UpdateLightmapBake  - once per frame: starts or cancels a bake the Renderer window asked for, and when a bake is
+        //                       done, saves it and lights the level with it;
+        //   CollectBakeScene    - what a bake needs, from the level and its static lights.
+        void LoadLevelLightmap();
+        void UpdateLightmapBake();
+        [[nodiscard]] Baking::BakeScene CollectBakeScene() const;
 
         // Draws the frame (the game, then the debug overlay on top) and shows it on the screen.
         // frameStatistics: the numbers for the overlay; deltaTime: the length of the frame (seconds), for the HUD.
@@ -157,6 +172,15 @@ namespace Abomination
         // Set by the Reload button of the Renderer window; the level is reloaded at the start of the next frame, not in the
         // middle of drawing the overlay.
         bool m_isLevelReloadRequested = false;
+
+        // The baked light of the level in video memory (nothing until it is loaded or baked), the bytes of its map and the
+        // signature of the running bake (see Baking::CalculateLightmapSignature), the bake running in the background and
+        // what the Renderer window shows.
+        std::optional<Renderer::GLTexture> m_lightmapTexture;
+        std::vector<std::byte> m_mapFileBytes;
+        std::uint64_t m_lightmapSignature = 0;
+        Baking::BackgroundBake m_lightmapBake;
+        UI::LightmapControls m_lightmapControls;
 
         // The collision tools of the debug overlay (Collisions in the menu bar) and the camera cast of the last frame.
         World::CollisionDebugSettings m_collisionSettings;

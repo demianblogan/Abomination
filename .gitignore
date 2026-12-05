@@ -23,6 +23,8 @@ CMakeFiles/
 .glsld/
 
 # --- Runtime files written by the game ---
+# Baked lightmaps (Baking::SaveLightmap): large, and baked again after every change of a map; baked when a package is built.
+*.lightmap
 /saves/
 *.log
 DebugOverlay.ini

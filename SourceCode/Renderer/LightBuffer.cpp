@@ -36,7 +36,7 @@ namespace Abomination::Renderer
                 .positionAndRange = {position, light.range},
                 .colorAndType = {light.color * light.intensity, static_cast<float>(light.type)},
                 .directionAndOuterCosine = {direction, std::cos(light.outerConeAngle)},
-                .innerCosine = {std::cos(light.innerConeAngle), 0.0f, 0.0f, 0.0f},
+                .innerCosine = {std::cos(light.innerConeAngle), light.isStatic ? 1.0f : 0.0f, 0.0f, 0.0f},
             });
         }
     }

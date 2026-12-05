@@ -16,9 +16,9 @@
 // lays the faces out; the baker fills the luxels.
 namespace Abomination::World
 {
-    // How far apart the luxels are on a face, in map units: 8 units is 25 cm, about the size of a brick. Smaller gives
-    // sharper shadows and costs a bake four times as long for every halving.
-    inline constexpr double LightmapLuxelSize = 8.0;
+    // How far apart the luxels are on a face, in map units: 4 units is 12.5 cm, about the width of a bar of a grate.
+    // Smaller gives sharper shadows and costs a bake four times as long for every halving.
+    inline constexpr double LightmapLuxelSize = 4.0;
 
     // The width and height of the atlas in luxels (see Renderer::LightmapAtlasSize).
     inline constexpr int LightmapAtlasSize = Renderer::LightmapAtlasSize;
@@ -76,4 +76,10 @@ namespace Abomination::World
     // The coordinates in the lightmap texture (0..1) of a point of a face (map units): the luxel whose center is nearest
     // to it is read there.
     [[nodiscard]] glm::vec2 CalculateLightmapTexCoord(const LightmapFace& face, double luxelSize, const glm::dvec3& point);
+
+    // Where the luxel (s, t) of a face lies, in map units (s and t from 0, without the border; fractions give points
+    // between luxels, for rays spread over the area of a luxel). A point of the grid that falls outside the face (the grid
+    // is a rectangle, the face may be a triangle) is moved to the nearest point of the face, and a little inside it: light
+    // measured outside would be measured inside the wall next to it.
+    [[nodiscard]] glm::dvec3 CalculateLuxelPosition(const LightmapFace& face, double luxelSize, double s, double t);
 }

@@ -1363,4 +1363,51 @@ public static class TextureGen
             }
         }
     }
+
+    // ---------- roof ----------
+    // The outside of the roof of the chapel: rows of old wooden shingles, 16 x 8 texels (half a meter by a quarter at
+    // scale 1), each row shifted by half a shingle and lying over the next one down, rotten dark and grown with moss.
+    // Tileable: 4 shingles across and 8 rows down fit the 64 x 64 texture exactly.
+    static Bitmap Shingles(int seed)
+    {
+        const int shingleW = 16, shingleH = 8;
+        Bitmap bmp = new Bitmap(S, S, PixelFormat.Format32bppArgb);
+        for (int y = 0; y < S; y++)
+            for (int x = 0; x < S; x++)
+            {
+                int row = y / shingleH, ly = y % shingleH;
+                int sx = Wrap(x + (row % 2) * shingleW / 2, S);
+                int col = sx / shingleW, lx = sx % shingleW;
+
+                // The grain runs down the shingle; every shingle has its own tone, some nearly black with rot.
+                double grain = Fbm(x, y, 16, 2, 3, seed + row);
+                double tone = Rand(col, row, seed + 3);
+                double[] c = Mix(WoodDark, RotWood, 0.1 + tone * 0.9);
+                c = Mul(c, 0.7 + grain * 0.4);
+                if (tone < 0.15) c = Mix(Silt, c, 0.5);
+
+                // The gap between two shingles of a row, and the shadow under the edge of the row above (the top
+                // texels of a row lie in the shadow of the row over it).
+                if (lx == 0) c = Mul(Silt, 0.6);
+                else if (lx == 1) c = Mul(c, 0.8);
+                if (ly == 0) c = Mul(c, 0.55);
+                else if (ly == 1) c = Mul(c, 0.75);
+
+                // Moss on the lower edges, where the rain runs off.
+                double m = Fbm(x, y, 4, 4, 4, seed + 7) + (double)ly / shingleH * 0.25;
+                if (m > 0.86) c = Mix(c, Mix(Moss, Olive, Fbm(x, y, 16, 16, 2, seed + 9)), 0.7);
+
+                bmp.SetPixel(x, y, ToColor(c));
+            }
+        return bmp;
+    }
+
+    // Writes Roof_Shingles.png into episode1Directory, and a preview of it tiled 3 x 3 into previewPath.
+    public static void RunRoof(string episode1Directory, string previewPath)
+    {
+        Directory.CreateDirectory(episode1Directory);
+        Bitmap shingles = Shingles(801);
+        shingles.Save(Path.Combine(episode1Directory, "Roof_Shingles.png"), ImageFormat.Png);
+        Sheet(previewPath, new string[] { "Roof_Shingles" }, new Bitmap[] { shingles });
+    }
 }

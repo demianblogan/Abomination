@@ -208,6 +208,90 @@ namespace Abomination::Baking
         EXPECT_GT(ReadLuxel(threeBounces, scene, 1, 16, 8).x, ReadLuxel(oneBounce, scene, 1, 16, 8).x + 0.05f);
     }
 
+    TEST(LightmapBaker, ProbeAboveAnOpenFloorSeesTheSkyAndTheFloor)
+    {
+        // One probe half a meter above the middle of a floor of 4 x 4 m under the open sky.
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0)});
+        scene.sun.skyColor = glm::vec3(1.0f);
+        scene.sun.skyIntensity = 1.0f;
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeLightmap(scene, BakeSettings{}, facesDone);
+
+        LightProbeGrid grid{.origin = {2.0f, 0.5f, -2.0f}, .spacing = 1.0f, .size = {1, 1, 1}};
+        grid.probes.resize(1);
+        BakeLightProbes(scene, BakeSettings{}, baked, grid);
+
+        // A surface facing up gets the whole sky, as the floor does; one facing down the light of the floor, which
+        // reflects half of the sky (the albedo of a face without a texture), less what passes beside the floor.
+        const LightProbe& probe = grid.probes[0];
+        EXPECT_NEAR(CalculateProbeLight(probe, glm::vec3(0.0f, 1.0f, 0.0f)).x, 1.0f, 0.1f);
+        const float fromBelow = CalculateProbeLight(probe, glm::vec3(0.0f, -1.0f, 0.0f)).x;
+        EXPECT_GT(fromBelow, 0.25f);
+        EXPECT_LT(fromBelow, 0.55f);
+        EXPECT_EQ(probe.sunVisibility, 1.0f);
+    }
+
+    TEST(LightmapBaker, ProbeUnderARoofDoesNotSeeTheSun)
+    {
+        // A roof 2 m up (its underside and its top), much wider than the floor, and the sun straight overhead: a probe
+        // under the roof and one above it.
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0), Square(-500.0, -500.0, 1128.0, 1128.0, 64.0, false),
+                                     Square(-500.0, -500.0, 1128.0, 1128.0, 68.0)});
+        scene.sun = Renderer::Sun{.towardsSun = {0.0f, 1.0f, 0.0f}, .intensity = 3.0f};
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeLightmap(scene, BakeSettings{}, facesDone);
+
+        LightProbeGrid grid{.origin = {2.0f, 1.0f, -2.0f}, .spacing = 2.0f, .size = {1, 2, 1}};
+        grid.probes.resize(2);
+        BakeLightProbes(scene, BakeSettings{}, baked, grid);
+
+        EXPECT_EQ(grid.probes[0].sunVisibility, 0.0f);
+        EXPECT_EQ(grid.probes[1].sunVisibility, 1.0f);
+    }
+
+    TEST(LightmapBaker, ProbeInsideAWallTakesTheLightOfItsNeighbors)
+    {
+        // A closed box of 2 x 2 x 2 m (its faces facing out) on nothing, under the sky, and three probes in a row: left of
+        // it, inside it, right of it. The one inside sees only the backs of the faces.
+        const auto face = [](Core::ConvexPolygon polygon, glm::dvec3 normal)
+        {
+            return World::LightmapFaceSource{.polygon = std::move(polygon), .normal = normal, .textureName = "Stone"};
+        };
+        BakeScene scene = MakeScene({
+            Square(0.0, 0.0, 64.0, 64.0, 0.0, false),
+            Square(0.0, 0.0, 64.0, 64.0, 64.0),
+            face({{0.0, 64.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 0.0, 64.0}, {0.0, 64.0, 64.0}}, {-1.0, 0.0, 0.0}),
+            face({{64.0, 0.0, 0.0}, {64.0, 64.0, 0.0}, {64.0, 64.0, 64.0}, {64.0, 0.0, 64.0}}, {1.0, 0.0, 0.0}),
+            face({{0.0, 0.0, 0.0}, {64.0, 0.0, 0.0}, {64.0, 0.0, 64.0}, {0.0, 0.0, 64.0}}, {0.0, -1.0, 0.0}),
+            face({{64.0, 64.0, 0.0}, {0.0, 64.0, 0.0}, {0.0, 64.0, 64.0}, {64.0, 64.0, 64.0}}, {0.0, 1.0, 0.0}),
+        });
+        scene.sun.skyColor = glm::vec3(1.0f);
+        scene.sun.skyIntensity = 1.0f;
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeLightmap(scene, BakeSettings{}, facesDone);
+
+        // The middle of the box, map (32, 32, 32), is game (1, 1, -1).
+        LightProbeGrid grid{.origin = {-1.0f, 1.0f, -1.0f}, .spacing = 2.0f, .size = {3, 1, 1}};
+        grid.probes.resize(3);
+        BakeLightProbes(scene, BakeSettings{}, baked, grid);
+
+        const float left = grid.probes[0].red.x, inside = grid.probes[1].red.x, right = grid.probes[2].red.x;
+        EXPECT_GT(left, 0.1f);
+        EXPECT_NEAR(inside, (left + right) * 0.5f, 1e-5f);
+    }
+
+    TEST(LightmapBaker, ProbesFillTheBoxAroundTheFaces)
+    {
+        // A floor of 4 x 4 m: probes every meter from one edge to the other, 5 x 1 x 5.
+        const BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0)});
+        const LightProbeGrid grid = PlaceLightProbes(scene.atlas, 1.0f);
+
+        EXPECT_EQ(grid.size, glm::ivec3(5, 1, 5));
+        EXPECT_EQ(grid.probes.size(), 25u);
+        EXPECT_EQ(CalculateProbePosition(grid, 0), glm::vec3(0.0f, 0.0f, -4.0f));
+        EXPECT_EQ(CalculateProbePosition(grid, 24), glm::vec3(4.0f, 0.0f, 0.0f));
+    }
+
     // How long the chapel takes to bake on this computer, with all its lights (run by name, it is not a check).
     TEST(LightmapBaker, DISABLED_BenchmarkChapel)
     {
@@ -236,9 +320,9 @@ namespace Abomination::Baking
 
         std::atomic<int> facesDone = 0;
         const auto start = std::chrono::steady_clock::now();
-        const BakedLightmap baked = BakeLightmap(scene, BakeSettings{}, facesDone);
+        const BakeResult baked = BakeLevel(scene, BakeSettings{}, facesDone);
         const std::chrono::duration<double> time = std::chrono::steady_clock::now() - start;
-        std::cout << scene.atlas.faces.size() << " faces, " << scene.lights.size() << " lights, baked in " << time.count()
-                  << " s\n";
+        std::cout << scene.atlas.faces.size() << " faces, " << scene.lights.size() << " lights, " << baked.probes.probes.size()
+                  << " probes, baked in " << time.count() << " s\n";
     }
 }

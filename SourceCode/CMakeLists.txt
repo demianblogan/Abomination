@@ -36,6 +36,8 @@ set(LIBRARY_SOURCES
     Audio/VoiceSelection.h
     Audio/VoiceSelection.cpp
 
+    Baking/LightProbes.h
+    Baking/LightProbes.cpp
     Baking/RayTracer.h
     Baking/RayTracer.cpp
     Baking/LightmapBaker.h
@@ -202,6 +204,7 @@ set(LIBRARY_SOURCES
     Renderer/Light.h
     Renderer/Lightmap.h
     Renderer/LightBuffer.h
+    Renderer/LightProbeVolume.h
     Renderer/LightBuffer.cpp
     Renderer/Material.h
     Renderer/MeshRenderer.h

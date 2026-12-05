@@ -8,8 +8,9 @@
 // The light: the lights of the level (see Renderer::LightBuffer), the sun of the level and a weak light from everywhere
 // (see Renderer::SceneLighting). Every light is added by the same function (LightSurface), so a torch lights a surface in
 // the same way as the sun, only weaker with the distance. The faces of the level, once their lightmap is baked, take the
-// light of the static lights, the sun and the sky from it instead, with shadows (see uniUsesLightmap); before that, the
-// sun lights only as a preview (see RenderSettings::sunPreview).
+// light of the static lights, the sun and the sky from it instead, with shadows (see uniUsesLightmap); the models and the
+// weapon take the sun and the sky from the light probes baked with it (see uniUsesProbes). Before that, the sun lights
+// only as a preview (see RenderSettings::sunPreview).
 
 layout(location = 0) in vec2 TexCoord;
 layout(location = 1) in vec3 ViewPosition;
@@ -27,6 +28,13 @@ layout(binding = 4) uniform sampler2D uniHeightTexture;
 
 // The baked light of the level (see Renderer/Lightmap.h), read at LightmapTexCoord when uniUsesLightmap is set.
 layout(binding = 5) uniform sampler2D uniLightmap;
+
+// The light probes of the level (see Renderer::LightProbeVolume), read at the position of the pixel in the world when
+// uniUsesProbes is set: (a, b) of red, green and blue, and how much of the sun is seen.
+layout(binding = 6) uniform sampler3D uniProbesRed;
+layout(binding = 7) uniform sampler3D uniProbesGreen;
+layout(binding = 8) uniform sampler3D uniProbesBlue;
+layout(binding = 9) uniform sampler3D uniProbesSun;
 
 // The factors the maps are multiplied by.
 layout(location = 4) uniform vec4 uniBaseColorFactor;
@@ -79,6 +87,16 @@ layout(location = 21) uniform vec2 uniLightmapSize;
 // Whether this mesh is lit by the lightmap: the faces of the level once it is baked. The lightmap holds the light of the
 // static lights and the sun on them, shadows included, so those are not added again.
 layout(location = 22) uniform bool uniUsesLightmap;
+
+// Whether this mesh is lit by the light probes: the models and the weapon once the level is baked. They then take the
+// light of the sky and of the faces around from the probes, and the sun as much as the probes see it, instead of the
+// sun preview and the ambient light. The probes are found in the world: uniViewToWorld takes the coordinates of the
+// camera back into the world, and a point of the world is in the box of the probes at (point - corner) * scale.
+layout(location = 23) uniform bool uniUsesProbes;
+layout(location = 24) uniform mat4 uniViewToWorld;
+layout(location = 25) uniform vec3 uniProbeCorner;
+layout(location = 26) uniform vec3 uniProbeScale;
+layout(location = 27) uniform vec3 uniProbeSunColor;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -403,6 +421,30 @@ void main()
         vec3 baked = texture(uniLightmap, LightmapTexCoord).rgb;
         color += baked * (1.0 - metalness) * baseColor.rgb / Pi;
     }
+    else if (uniUsesProbes)
+    {
+        // The light probes around the pixel: where the pixel is in the world, and which way its surface faces there
+        // (mat3 turns a direction without moving it). The weapon is placed relative to the eyes, in the same coordinates
+        // of the camera, so this finds the probes where it really is, in front of the player.
+        vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
+        vec3 worldNormal = normalize(mat3(uniViewToWorld) * normal);
+        vec3 probeCoordinates = (worldPosition - uniProbeCorner) * uniProbeScale;
+
+        // The sun, sharp from its direction like a lamp, as much as the probes see it: none in the hall, all of it in
+        // the courtyard (no shadows of its own: a dog half in a shadow is lit as the probes around it say).
+        float sunSeen = texture(uniProbesSun, probeCoordinates).r;
+        color += LightSurface(surface, uniSunDirection, uniProbeSunColor * sunSeen);
+
+        // The light from everywhere else (the sky and the faces around): a + dot(b, normal) of every color (see
+        // Baking::LightProbe), in the units of the lightmap, so the surface scatters it the same way as the faces do.
+        // A metal reflects its surroundings, which are about that bright.
+        vec4 red = texture(uniProbesRed, probeCoordinates);
+        vec4 green = texture(uniProbesGreen, probeCoordinates);
+        vec4 blue = texture(uniProbesBlue, probeCoordinates);
+        vec3 around = max(vec3(red.x + dot(red.yzw, worldNormal), green.x + dot(green.yzw, worldNormal),
+                               blue.x + dot(blue.yzw, worldNormal)), 0.0);
+        color += around / Pi * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+    }
     else
     {
         // The sun: the same light everywhere, from one direction.
@@ -434,8 +476,8 @@ void main()
     // The light from everywhere, so the side away from the sun is not black: the scattered color, and for a metal the
     // color of its reflection (it would reflect its surroundings, which are about that bright).
     // A face of the level with a lightmap has the real light from everywhere baked into it (the sky it sees, the light
-    // other faces reflect), so it takes none of this weak one.
-    if (!uniUsesLightmap)
+    // other faces reflect), so it takes none of this weak one; nor does a model lit by the probes, which hold it too.
+    if (!uniUsesLightmap && !uniUsesProbes)
         color += uniAmbientColor * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
 
     // Light the surface gives off itself, added on top: no light makes it brighter or darker.

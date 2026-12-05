@@ -101,6 +101,33 @@ namespace Abomination::Renderer
         return GLTexture(textureID, size, size);
     }
 
+    GLTexture GLTexture::CreateVolume(std::span<const float> values, int width, int height, int depth, int channelCount)
+    {
+        assert(width > 0 && height > 0 && depth > 0 && (channelCount == 1 || channelCount == 4));
+        assert(values.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height) *
+                                    static_cast<std::size_t>(depth) * static_cast<std::size_t>(channelCount));
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_3D, 1, &textureID);
+
+        // Half floats (2 bytes a number): the light of a probe may be above 1 and its direction part negative, which
+        // 8 bits cannot hold. The floats given are turned into half floats by OpenGL.
+        const bool isOneChannel = channelCount == 1;
+        glTextureStorage3D(textureID, 1, isOneChannel ? GL_R16F : GL_RGBA16F, width, height, depth);
+        glTextureSubImage3D(textureID, 0, 0, 0, 0, width, height, depth, isOneChannel ? GL_RED : GL_RGBA, GL_FLOAT,
+                            values.data());
+
+        // Blended between the 8 probes around a point (trilinear filtering in the box), so the light changes smoothly
+        // as a model walks from probe to probe. Beyond the box the probes of its edge are used.
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, width, height);
+    }
+
     GLTexture::GLTexture(std::uint32_t textureID, int width, int height) noexcept
         : m_textureID(textureID)
         , m_width(width)

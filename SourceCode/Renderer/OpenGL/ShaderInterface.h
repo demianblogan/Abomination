@@ -91,6 +91,20 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t LightmapTextureUnit = 5;
     inline constexpr std::uint32_t UsesLightmapUniform = 22;
 
+    // The light probes of the level (see Renderer::LightProbeVolume): its four 3D textures, whether this mesh is lit by
+    // them (bool: the models and the weapon, once the level is baked), the matrix from the coordinates of the camera
+    // into the world (mat4, to find the probes of a pixel), where the box of the probes begins and its scale (vec3, see
+    // LightProbeVolume) and the light of the sun (vec3: its color times its intensity, times what the probes see of it).
+    inline constexpr std::uint32_t ProbeRedTextureUnit = 6;
+    inline constexpr std::uint32_t ProbeGreenTextureUnit = 7;
+    inline constexpr std::uint32_t ProbeBlueTextureUnit = 8;
+    inline constexpr std::uint32_t ProbeSunTextureUnit = 9;
+    inline constexpr std::uint32_t UsesProbesUniform = 23;
+    inline constexpr std::uint32_t ViewToWorldUniform = 24;
+    inline constexpr std::uint32_t ProbeCornerUniform = 25;
+    inline constexpr std::uint32_t ProbeScaleUniform = 26;
+    inline constexpr std::uint32_t ProbeSunColorUniform = 27;
+
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 
     // Uniforms: layout(location = N) uniform mat4 ... . DebugLines has no model matrix: its lines are in world coordinates

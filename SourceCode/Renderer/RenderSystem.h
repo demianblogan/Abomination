@@ -5,11 +5,13 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/Fog.h"
 #include "Renderer/Light.h"
+#include "Renderer/LightProbeVolume.h"
 #include "Renderer/ModelPose.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/SkinningBuffer.h"
 
+#include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 #include <entt/entt.hpp>
 
@@ -52,6 +54,13 @@ namespace Abomination::Renderer
         // The baked lightmap of the level, which lights its faces instead of the static lights and the sun; nullptr while
         // the level has none (not baked yet, or its map changed since): then they light it as before.
         const GLTexture* lightmap = nullptr;
+
+        // The baked light probes of the level, which light the models and the weapon instead of the sun preview and the
+        // ambient light; nullptr while the level has none. They need the light of the sun itself (its color times its
+        // intensity, not the preview) and the way from the coordinates of the camera back into the world.
+        const LightProbeVolume* probes = nullptr;
+        glm::vec3 probeSunColor{0.0f};
+        glm::mat4 viewToWorld{1.0f};
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting

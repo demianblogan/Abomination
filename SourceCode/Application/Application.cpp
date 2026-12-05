@@ -72,6 +72,35 @@ namespace Abomination
         // How often a Debug build looks for changed shader files (seconds); a saved shader is used 0.5-1 s later.
         constexpr float ShaderCheckInterval = 0.5f;
 
+        // The probes of a level in video memory (see Renderer::LightProbeVolume): their numbers split into the four
+        // textures; nothing for an empty grid.
+        std::optional<Renderer::LightProbeVolume> CreateLightProbeVolume(const Baking::LightProbeGrid& grid)
+        {
+            if (grid.probes.empty())
+                return std::nullopt;
+            std::vector<float> red, green, blue, sun;
+            for (const Baking::LightProbe& probe : grid.probes)
+            {
+                red.insert(red.end(), {probe.red.x, probe.red.y, probe.red.z, probe.red.w});
+                green.insert(green.end(), {probe.green.x, probe.green.y, probe.green.z, probe.green.w});
+                blue.insert(blue.end(), {probe.blue.x, probe.blue.y, probe.blue.z, probe.blue.w});
+                sun.push_back(probe.sunVisibility);
+            }
+            const glm::ivec3 size = grid.size;
+            const auto create = [&size](const std::vector<float>& values, int channelCount)
+            {
+                return Renderer::GLTexture::CreateVolume(values, size.x, size.y, size.z, channelCount);
+            };
+            return Renderer::LightProbeVolume{
+                .red = create(red, 4),
+                .green = create(green, 4),
+                .blue = create(blue, 4),
+                .sun = create(sun, 1),
+                .corner = grid.origin - glm::vec3(grid.spacing * 0.5f),
+                .scale = 1.0f / (glm::vec3(size) * grid.spacing),
+            };
+        }
+
         // How much of the light a texture reflects (for the bounce of the baked light): the average of its pixels in linear
         // values, so a dark joint between bright stones counts as little light, as it does. Fully transparent pixels (the
         // holes of a grille) reflect nothing and are left out. Kept below 0.9: nothing real reflects all the light, and a
@@ -429,21 +458,23 @@ namespace Abomination
     void Application::LoadLevelLightmap()
     {
         m_lightmapTexture.reset();
+        m_lightProbes.reset();
         const std::filesystem::path mapPath = m_assetsDirectory / StartMapPath;
         // The bytes of the map are kept: a bake signs its lightmap with them and with the sun it was baked with.
         std::expected<std::vector<std::byte>, std::string> mapBytes = Core::ReadBinaryFile(mapPath);
         m_mapFileBytes = mapBytes.has_value() ? std::move(*mapBytes) : std::vector<std::byte>{};
 
         const std::uint64_t signature = Baking::CalculateLightmapSignature(m_mapFileBytes, m_level.GetSun());
-        const std::optional<std::vector<std::uint32_t>> texels =
+        const std::optional<Baking::LoadedLightmap> loaded =
             Baking::LoadLightmap(Baking::GetLightmapPath(mapPath), m_level.GetLightmapAtlas(), signature);
-        if (!texels.has_value())
+        if (!loaded.has_value())
         {
             Core::Log::Write(LogCategory::World, LogLevel::Info,
                              "No lightmap baked for {} as it is now: lit without baked shadows", StartMapPath);
             return;
         }
-        m_lightmapTexture = Renderer::GLTexture::CreateLightmap(*texels, World::LightmapAtlasSize);
+        m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
+        m_lightProbes = CreateLightProbeVolume(loaded->probes);
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", StartMapPath);
     }
 
@@ -464,9 +495,9 @@ namespace Abomination
         // A finished bake: packed into the format of the texture, saved next to the map and shown at once. It belongs to the
         // atlas of the level as it is: a reload cancels the bake (see ReloadLevel).
         const float seconds = m_lightmapBake.GetElapsedSeconds();
-        if (std::optional<Baking::BakedLightmap> faces = m_lightmapBake.TakeResult(); faces.has_value())
+        if (std::optional<Baking::BakeResult> baked = m_lightmapBake.TakeResult(); baked.has_value())
         {
-            const std::vector<std::uint32_t> texels = Baking::PackLightmap(m_level.GetLightmapAtlas(), *faces);
+            const std::vector<std::uint32_t> texels = Baking::PackLightmap(m_level.GetLightmapAtlas(), baked->faces);
             // Next to the map the game reads, and into the repository when a Release build (which reads its own copy of the
             // assets) bakes on the computer it was built on.
             std::vector<std::filesystem::path> folders = {m_assetsDirectory};
@@ -478,11 +509,12 @@ namespace Abomination
             {
                 const std::filesystem::path path = Baking::GetLightmapPath(folder / StartMapPath);
                 const std::expected<void, std::string> saved =
-                    Baking::SaveLightmap(path, m_level.GetLightmapAtlas(), texels, m_lightmapSignature);
+                    Baking::SaveLightmap(path, m_level.GetLightmapAtlas(), texels, baked->probes, m_lightmapSignature);
                 if (!saved.has_value())
                     Core::Log::Write(LogCategory::World, LogLevel::Error, "Lightmap not saved: {}", saved.error());
             }
             m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
+            m_lightProbes = CreateLightProbeVolume(baked->probes);
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
         }
 
@@ -570,6 +602,7 @@ namespace Abomination
                                                                                 m_level.GetFog());
             lighting.lightCount = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
             lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
+            lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
             {
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics = Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,

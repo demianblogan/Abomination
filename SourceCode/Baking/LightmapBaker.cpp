@@ -7,6 +7,7 @@
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
+#include <glm/vector_relational.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -377,6 +378,181 @@ namespace Abomination::Baking
                          [&](std::size_t face) { baked[face] = BakeFace(scene, settings, tree, scene.atlas.faces[face]); });
             return baked;
         }
+
+        // Directions spread evenly over the whole sphere (a Fibonacci sphere): the heights go evenly from the top to the
+        // bottom (slices of a sphere of equal height have equal areas, so the points are even over the area), turning by
+        // the golden angle from one to the next.
+        glm::vec3 SpreadOverSphere(int index, int count)
+        {
+            const float height = 1.0f - (2.0f * static_cast<float>(index) + 1.0f) / static_cast<float>(count);
+            const float radius = std::sqrt(std::max(0.0f, 1.0f - height * height));
+            const float angle = static_cast<float>(index) * GoldenAngle;
+            return glm::vec3(std::cos(angle) * radius, height, std::sin(angle) * radius);
+        }
+
+        // A probe is taken for one inside a wall when more than this part of its rays hit faces from behind.
+        constexpr float InsideWallShare = 0.25f;
+
+        // Bakes one probe at position (meters). Returns false if it stands inside a wall.
+        //
+        // The light of every ray is what a surface facing it would get from its direction if the whole sky looked like that
+        // ray (the units of the lightmap: the sky gives skyIntensity, a face its albedo times its light). Then the light
+        // on a surface facing n is the average over all rays of 2 * max(0, dot(direction, n)) times their light, and the
+        // first two bands of spherical harmonics of that are exactly a = the average light, b = 2 * the average of light
+        // times direction (see LightProbe). Check with an open sky above and nothing below: a = sky / 2, b = sky / 2 up,
+        // so a floor (n up) gets the whole sky and a ceiling (n down) nothing, as on an open floor in the lightmap.
+        bool BakeProbe(const BakeScene& scene, const BakeSettings& settings, const BoundingVolumeHierarchy& tree,
+                       const BakedLightmap& baked, const glm::vec3& position, LightProbe& probe)
+        {
+            const glm::vec3 skyLight = scene.sun.skyColor * scene.sun.skyIntensity;
+            const int count = std::max(1, settings.probeRayCount);
+            glm::vec3 average(0.0f);
+            glm::vec3 towards[3] = {glm::vec3(0.0f), glm::vec3(0.0f), glm::vec3(0.0f)};
+            int backFaceCount = 0;
+            for (int ray = 0; ray < count; ++ray)
+            {
+                const glm::vec3 direction = SpreadOverSphere(ray, count);
+                glm::vec3 light(0.0f);
+                const std::optional<RayHit> hit = tree.Intersect(position, direction, SunRayLength);
+                if (!hit.has_value())
+                    light = direction.y > 0.0f ? skyLight : glm::vec3(0.0f);
+                else if (tree.GetTriangles()[hit->triangle].id == SkyId)
+                    light = skyLight;
+                else
+                {
+                    const std::uint32_t faceIndex = tree.GetTriangles()[hit->triangle].id;
+                    const World::LightmapFace& face = scene.atlas.faces[faceIndex];
+                    if (glm::dot(World::ConvertMapDirection(face.normal), direction) >= 0.0f)
+                        ++backFaceCount;
+                    else
+                    {
+                        const glm::vec3 albedo =
+                            faceIndex < scene.faceAlbedos.size() ? scene.faceAlbedos[faceIndex] : glm::vec3(0.5f);
+                        const glm::dvec3 point = ConvertToMapPosition(position + direction * hit->distance);
+                        light = albedo * ReadFaceLight(face, scene.atlas.luxelSize, baked[faceIndex], point);
+                    }
+                }
+                average += light;
+                for (int color = 0; color < 3; ++color)
+                    towards[color] += light[color] * direction;
+            }
+
+            const float share = 1.0f / static_cast<float>(count);
+            average *= share;
+            for (glm::vec3& direction : towards)
+                direction *= 2.0f * share;
+            probe.red = glm::vec4(average.r, towards[0]);
+            probe.green = glm::vec4(average.g, towards[1]);
+            probe.blue = glm::vec4(average.b, towards[2]);
+
+            // The sun: one ray to it. Between probes the shader blends their visibility, so the edge of a shadow is soft
+            // over the distance between two probes.
+            const std::optional<RayHit> sunHit = tree.Intersect(position, scene.sun.towardsSun, SunRayLength);
+            const bool seesSun = !sunHit.has_value() || tree.GetTriangles()[sunHit->triangle].id == SkyId;
+            probe.sunVisibility = seesSun ? 1.0f : 0.0f;
+
+            return static_cast<float>(backFaceCount) <= InsideWallShare * static_cast<float>(count);
+        }
+
+        // Gives every probe inside a wall the average of its neighbors (left, right, below, above, in front, behind) that
+        // are not, again and again, so the light of the rooms spreads into the walls from their surfaces. A probe deep in
+        // a thick wall may take several rounds; one with no lit probe anywhere near stays dark.
+        void FillProbesInsideWalls(LightProbeGrid& grid, std::vector<char>& isFilled)
+        {
+            const glm::ivec3 steps[6] = {{-1, 0, 0}, {1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}};
+            const auto indexOf = [&grid](const glm::ivec3& cell)
+            {
+                return (static_cast<std::size_t>(cell.z) * static_cast<std::size_t>(grid.size.y) +
+                        static_cast<std::size_t>(cell.y)) * static_cast<std::size_t>(grid.size.x) +
+                       static_cast<std::size_t>(cell.x);
+            };
+            const int roundCount = std::max({grid.size.x, grid.size.y, grid.size.z});
+            for (int round = 0; round < roundCount; ++round)
+            {
+                std::vector<std::size_t> filledNow;
+                for (int z = 0; z < grid.size.z; ++z)
+                    for (int y = 0; y < grid.size.y; ++y)
+                        for (int x = 0; x < grid.size.x; ++x)
+                        {
+                            const glm::ivec3 cell(x, y, z);
+                            const std::size_t index = indexOf(cell);
+                            if (isFilled[index])
+                                continue;
+                            LightProbe sum;
+                            int count = 0;
+                            for (const glm::ivec3& step : steps)
+                            {
+                                const glm::ivec3 next = cell + step;
+                                if (glm::any(glm::lessThan(next, glm::ivec3(0))) ||
+                                    glm::any(glm::greaterThanEqual(next, grid.size)) || !isFilled[indexOf(next)])
+                                    continue;
+                                const LightProbe& neighbor = grid.probes[indexOf(next)];
+                                sum.red += neighbor.red;
+                                sum.green += neighbor.green;
+                                sum.blue += neighbor.blue;
+                                sum.sunVisibility += neighbor.sunVisibility;
+                                ++count;
+                            }
+                            if (count == 0)
+                                continue;
+                            const float share = 1.0f / static_cast<float>(count);
+                            grid.probes[index] = LightProbe{.red = sum.red * share, .green = sum.green * share,
+                                                            .blue = sum.blue * share,
+                                                            .sunVisibility = sum.sunVisibility * share};
+                            filledNow.push_back(index);
+                        }
+                // Marked only after the round: a probe filled in this round does not yet pass its light on in the same one,
+                // so the light spreads evenly from all sides.
+                if (filledNow.empty())
+                    break;
+                for (const std::size_t index : filledNow)
+                    isFilled[index] = 1;
+            }
+        }
+
+        void BakeProbes(const BakeScene& scene, const BakeSettings& settings, const BoundingVolumeHierarchy& tree,
+                        const BakedLightmap& baked, LightProbeGrid& grid, std::stop_token stop)
+        {
+            std::vector<char> isFilled(grid.probes.size(), 0);
+            std::atomic<int> probesDone = 0;
+            ForEveryFace(grid.probes.size(), probesDone, stop, [&](std::size_t index)
+            {
+                const glm::vec3 position = CalculateProbePosition(grid, index);
+                isFilled[index] = BakeProbe(scene, settings, tree, baked, position, grid.probes[index]) ? 1 : 0;
+            });
+            FillProbesInsideWalls(grid, isFilled);
+        }
+
+        BakedLightmap BakeAllFaces(const BakeScene& scene, const BakeSettings& settings,
+                                   const BoundingVolumeHierarchy& tree, std::atomic<int>& facesDone, std::stop_token stop)
+        {
+            // A bounce reads the light of other faces from the pass before, so every pass goes over all the faces before the
+            // next one starts.
+            BakedLightmap baked = BakeDirectFaces(scene, settings, tree, facesDone, stop);
+
+            // What the last pass added: the light the next bounce reflects. First the direct light; then, after every bounce,
+            // only that bounce (the first one with the sky light it brought in).
+            BakedLightmap source = baked;
+            for (int bounce = 0; bounce < settings.bounceCount && !stop.stop_requested(); ++bounce)
+            {
+                const bool isFirst = bounce == 0;
+                const int rayCount = isFirst ? settings.indirectRayCount : settings.bounceRayCount;
+                const int spacing = isFirst ? settings.indirectSpacing : settings.bounceSpacing;
+
+                // This bounce alone, starting from black.
+                BakedLightmap added(baked.size());
+                for (std::size_t face = 0; face < baked.size(); ++face)
+                    added[face].assign(baked[face].size(), glm::vec3(0.0f));
+                ForEveryFace(scene.atlas.faces.size(), facesDone, stop, [&](std::size_t face)
+                {
+                    AddIndirectLight(scene, tree, source, isFirst, rayCount, spacing, face, added[face]);
+                    for (std::size_t luxel = 0; luxel < added[face].size(); ++luxel)
+                        baked[face][luxel] += added[face][luxel];
+                });
+                source = std::move(added);
+            }
+            return baked;
+        }
     }
 
     BakedLightmap BakeDirectLight(const BakeScene& scene, const BakeSettings& settings, std::atomic<int>& facesDone,
@@ -392,33 +568,27 @@ namespace Abomination::Baking
     {
         PROFILE_ZONE();
         const BoundingVolumeHierarchy tree(CollectTriangles(scene));
+        return BakeAllFaces(scene, settings, tree, facesDone, stop);
+    }
 
-        // A bounce reads the light of other faces from the pass before, so every pass goes over all the faces before the
-        // next one starts.
-        BakedLightmap baked = BakeDirectFaces(scene, settings, tree, facesDone, stop);
+    void BakeLightProbes(const BakeScene& scene, const BakeSettings& settings, const BakedLightmap& baked,
+                         LightProbeGrid& grid, std::stop_token stop)
+    {
+        PROFILE_ZONE();
+        const BoundingVolumeHierarchy tree(CollectTriangles(scene));
+        BakeProbes(scene, settings, tree, baked, grid, stop);
+    }
 
-        // What the last pass added: the light the next bounce reflects. First the direct light; then, after every bounce,
-        // only that bounce (the first one with the sky light it brought in).
-        BakedLightmap source = baked;
-        for (int bounce = 0; bounce < settings.bounceCount && !stop.stop_requested(); ++bounce)
-        {
-            const bool isFirst = bounce == 0;
-            const int rayCount = isFirst ? settings.indirectRayCount : settings.bounceRayCount;
-            const int spacing = isFirst ? settings.indirectSpacing : settings.bounceSpacing;
-
-            // This bounce alone, starting from black.
-            BakedLightmap added(baked.size());
-            for (std::size_t face = 0; face < baked.size(); ++face)
-                added[face].assign(baked[face].size(), glm::vec3(0.0f));
-            ForEveryFace(scene.atlas.faces.size(), facesDone, stop, [&](std::size_t face)
-            {
-                AddIndirectLight(scene, tree, source, isFirst, rayCount, spacing, face, added[face]);
-                for (std::size_t luxel = 0; luxel < added[face].size(); ++luxel)
-                    baked[face][luxel] += added[face][luxel];
-            });
-            source = std::move(added);
-        }
-        return baked;
+    BakeResult BakeLevel(const BakeScene& scene, const BakeSettings& settings, std::atomic<int>& facesDone,
+                         std::stop_token stop)
+    {
+        PROFILE_ZONE();
+        const BoundingVolumeHierarchy tree(CollectTriangles(scene));
+        BakeResult result{.faces = BakeAllFaces(scene, settings, tree, facesDone, stop),
+                          .probes = PlaceLightProbes(scene.atlas, settings.probeSpacing)};
+        if (!stop.stop_requested())
+            BakeProbes(scene, settings, tree, result.faces, result.probes, stop);
+        return result;
     }
 
     int CountBakePasses(const BakeSettings& settings) noexcept
@@ -455,7 +625,7 @@ namespace Abomination::Baking
         // passed on to the workers, so Cancel (or the destructor) ends them after the faces they are baking.
         m_thread = std::jthread([state = m_state.get(), settings](std::stop_token stop)
         {
-            state->result = BakeLightmap(state->scene, settings, state->facesDone, stop);
+            state->result = BakeLevel(state->scene, settings, state->facesDone, stop);
             state->isDone = true;
         });
     }
@@ -493,12 +663,12 @@ namespace Abomination::Baking
         return std::chrono::duration<float>(std::chrono::steady_clock::now() - m_state->startTime).count();
     }
 
-    std::optional<BakedLightmap> BackgroundBake::TakeResult()
+    std::optional<BakeResult> BackgroundBake::TakeResult()
     {
         if (m_state == nullptr || !m_state->isDone)
             return std::nullopt;
         m_thread.join();
-        BakedLightmap result = std::move(m_state->result);
+        BakeResult result = std::move(m_state->result);
         m_state.reset();
         return result;
     }

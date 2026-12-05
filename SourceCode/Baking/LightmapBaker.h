@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Baking/LightProbes.h"
 #include "Core/Math/ConvexPolygon.h"
 #include "Renderer/Light.h"
 #include "World/LightmapAtlas.h"
@@ -66,6 +67,11 @@ namespace Abomination::Baking
         int bounceCount = 3;
         int bounceRayCount = 32;
         int bounceSpacing = 4;
+
+        // The light probes (see LightProbes.h): one every probeSpacing meters in every direction, each with probeRayCount
+        // rays spread over the whole sphere around it.
+        float probeSpacing = 1.0f;
+        int probeRayCount = 128;
     };
 
     // The baked light of every face, in the order of the atlas: the luxels of its rectangle (see LightmapFace::size,
@@ -91,6 +97,26 @@ namespace Abomination::Baking
 
     // How many times BakeLightmap goes over all the faces: once for the direct light and once for every bounce.
     [[nodiscard]] int CountBakePasses(const BakeSettings& settings) noexcept;
+
+    // The light of every probe of grid, from the baked faces (see BakeLightmap). Every probe sends rays all around: a ray
+    // that reaches the sky brings its light, one that hits the front of a face the light that face reflects, as in the
+    // bounces of the lightmap. The static lights are not in the probes: the models are lit by them directly, as before. The
+    // sun is apart (see LightProbe::sunVisibility). A probe inside a wall (most of its rays hit faces from behind) would
+    // be black and darken the models next to the wall, so it takes the light of the probes around it instead.
+    void BakeLightProbes(const BakeScene& scene, const BakeSettings& settings, const BakedLightmap& baked,
+                         LightProbeGrid& grid, std::stop_token stop = {});
+
+    // Everything baked for a level: the luxels of its faces and its light probes.
+    struct BakeResult
+    {
+        BakedLightmap faces;
+        LightProbeGrid probes;
+    };
+
+    // The lightmap (see BakeLightmap), then the probes of the level (see BakeLightProbes). The probes take a second or two
+    // at the end and are not counted in facesDone.
+    [[nodiscard]] BakeResult BakeLevel(const BakeScene& scene, const BakeSettings& settings, std::atomic<int>& facesDone,
+                                       std::stop_token stop = {});
 
     // A bake running on threads of its own while the game goes on: started with a scene, asked every frame how far it is
     // and whether it is done. Destroying it (or starting another) stops the running bake and waits for its threads.
@@ -120,8 +146,9 @@ namespace Abomination::Baking
         [[nodiscard]] float GetProgress() const noexcept;
         [[nodiscard]] float GetElapsedSeconds() const noexcept;
 
-        // The luxels (see BakeDirectLight) once the bake is done, only once; nothing while it runs or if none was started.
-        [[nodiscard]] std::optional<BakedLightmap> TakeResult();
+        // The luxels and the probes (see BakeLevel) once the bake is done, only once; nothing while it runs or if none
+        // was started.
+        [[nodiscard]] std::optional<BakeResult> TakeResult();
 
     private:
         // What the bake thread and the game share. On the heap, so it stays where it is when the object moves.
@@ -131,7 +158,7 @@ namespace Abomination::Baking
             int passCount = 1;
             std::atomic<int> facesDone = 0;
             std::atomic<bool> isDone = false;
-            BakedLightmap result;
+            BakeResult result;
             std::chrono::steady_clock::time_point startTime;
         };
 

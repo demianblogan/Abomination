@@ -7,6 +7,8 @@
 #include <cstring>
 #include <fstream>
 
+#include <glm/vector_relational.hpp>
+
 namespace Abomination::Baking
 {
     namespace
@@ -15,7 +17,7 @@ namespace Abomination::Baking
         constexpr std::uint32_t FileMagic = 0x504D4C41u;
 
         // Raised when the layout of the file or what the baker computes changes: old files are then baked again.
-        constexpr std::uint32_t FileVersion = 3;
+        constexpr std::uint32_t FileVersion = 4;
 
         // RGB9E5 (the numbers of the OpenGL extension EXT_texture_shared_exponent): 9 bits of every channel, an exponent
         // stored with a bias of 15 (so 0..31 means 2^-15..2^16), and the largest value it holds, 511/512 * 2^16.
@@ -35,6 +37,19 @@ namespace Abomination::Baking
             std::uint32_t reserved = 0;
         };
         static_assert(sizeof(FileHeader) == 24);
+
+        // After the faces, the grid of probes (see LightProbeGrid), then its probes one after another, 13 floats each.
+        struct ProbeGridHeader
+        {
+            float origin[3] = {0.0f, 0.0f, 0.0f};
+            float spacing = 1.0f;
+            std::int32_t size[3] = {0, 0, 0};
+        };
+        static_assert(sizeof(ProbeGridHeader) == 28);
+        static_assert(sizeof(LightProbe) == 13 * sizeof(float));
+
+        // A grid larger than this on a side is taken for a broken file (a billion probes would not fit in memory).
+        constexpr int LargestProbeGridSide = 1024;
 
         // Copies a value out of the bytes of a file at offset (moved past it); false if the file ends before it.
         template <typename Value>
@@ -125,7 +140,8 @@ namespace Abomination::Baking
     }
 
     std::expected<void, std::string> SaveLightmap(const std::filesystem::path& path, const World::LightmapAtlas& atlas,
-                                                  std::span<const std::uint32_t> texels, std::uint64_t signature)
+                                                  std::span<const std::uint32_t> texels, const LightProbeGrid& probes,
+                                                  std::uint64_t signature)
     {
         std::ofstream file(path, std::ios::binary | std::ios::trunc);
         if (!file)
@@ -147,13 +163,20 @@ namespace Abomination::Baking
             }
         }
 
+        const ProbeGridHeader grid{.origin = {probes.origin.x, probes.origin.y, probes.origin.z},
+                                   .spacing = probes.spacing,
+                                   .size = {probes.size.x, probes.size.y, probes.size.z}};
+        file.write(reinterpret_cast<const char*>(&grid), sizeof(grid));
+        file.write(reinterpret_cast<const char*>(probes.probes.data()),
+                   static_cast<std::streamsize>(probes.probes.size() * sizeof(LightProbe)));
+
         if (!file)
             return std::unexpected("Cannot write " + Core::ToUTF8String(path));
         return {};
     }
 
-    std::optional<std::vector<std::uint32_t>> LoadLightmap(const std::filesystem::path& path,
-                                                           const World::LightmapAtlas& atlas, std::uint64_t signature)
+    std::optional<LoadedLightmap> LoadLightmap(const std::filesystem::path& path, const World::LightmapAtlas& atlas,
+                                               std::uint64_t signature)
     {
         const std::expected<std::vector<std::byte>, std::string> bytes = Core::ReadBinaryFile(path);
         if (!bytes.has_value())
@@ -184,6 +207,25 @@ namespace Abomination::Baking
                 offset += rowBytes;
             }
         }
-        return texels;
+
+        // The probes: a grid of a sane size, and as many probes as it says.
+        ProbeGridHeader grid;
+        if (!ReadValue(*bytes, offset, grid))
+            return std::nullopt;
+        const glm::ivec3 size(grid.size[0], grid.size[1], grid.size[2]);
+        if (glm::any(glm::lessThan(size, glm::ivec3(0))) || glm::any(glm::greaterThan(size, glm::ivec3(LargestProbeGridSide))))
+            return std::nullopt;
+
+        LoadedLightmap loaded{.texels = std::move(texels)};
+        loaded.probes.origin = glm::vec3(grid.origin[0], grid.origin[1], grid.origin[2]);
+        loaded.probes.spacing = grid.spacing;
+        loaded.probes.size = size;
+        loaded.probes.probes.resize(static_cast<std::size_t>(size.x) * static_cast<std::size_t>(size.y) *
+                                    static_cast<std::size_t>(size.z));
+        const std::size_t probeBytes = loaded.probes.probes.size() * sizeof(LightProbe);
+        if (offset + probeBytes > bytes->size())
+            return std::nullopt;
+        std::memcpy(loaded.probes.probes.data(), bytes->data() + offset, probeBytes);
+        return loaded;
     }
 }

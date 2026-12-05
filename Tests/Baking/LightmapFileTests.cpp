@@ -81,12 +81,23 @@ namespace Abomination::Baking
         const std::vector<std::uint32_t> texels = MakeTexels(atlas);
         const std::filesystem::path path = GetTemporaryPath();
 
-        ASSERT_TRUE(SaveLightmap(path, atlas, texels, 42).has_value());
-        const std::optional<std::vector<std::uint32_t>> loaded = LoadLightmap(path, atlas, 42);
+        LightProbeGrid probes{.origin = {1.0f, 2.0f, 3.0f}, .spacing = 0.5f, .size = {2, 1, 1}};
+        probes.probes = {LightProbe{.red = {1.0f, 2.0f, 3.0f, 4.0f}, .sunVisibility = 1.0f},
+                         LightProbe{.blue = {0.5f, 0.0f, 0.0f, -0.5f}}};
+
+        ASSERT_TRUE(SaveLightmap(path, atlas, texels, probes, 42).has_value());
+        const std::optional<LoadedLightmap> loaded = LoadLightmap(path, atlas, 42);
         std::filesystem::remove(path);
 
         ASSERT_TRUE(loaded.has_value());
-        EXPECT_EQ(*loaded, texels);
+        EXPECT_EQ(loaded->texels, texels);
+        EXPECT_EQ(loaded->probes.origin, probes.origin);
+        EXPECT_EQ(loaded->probes.spacing, probes.spacing);
+        EXPECT_EQ(loaded->probes.size, probes.size);
+        ASSERT_EQ(loaded->probes.probes.size(), 2u);
+        EXPECT_EQ(loaded->probes.probes[0].red, probes.probes[0].red);
+        EXPECT_EQ(loaded->probes.probes[0].sunVisibility, 1.0f);
+        EXPECT_EQ(loaded->probes.probes[1].blue, probes.probes[1].blue);
     }
 
     TEST(LightmapFile, LightmapOfAnotherMapIsNotLoaded)
@@ -94,8 +105,8 @@ namespace Abomination::Baking
         const World::LightmapAtlas atlas = MakeAtlas();
         const std::filesystem::path path = GetTemporaryPath();
 
-        ASSERT_TRUE(SaveLightmap(path, atlas, MakeTexels(atlas), 42).has_value());
-        const std::optional<std::vector<std::uint32_t>> loaded = LoadLightmap(path, atlas, 43);
+        ASSERT_TRUE(SaveLightmap(path, atlas, MakeTexels(atlas), LightProbeGrid{}, 42).has_value());
+        const std::optional<LoadedLightmap> loaded = LoadLightmap(path, atlas, 43);
         std::filesystem::remove(path);
 
         EXPECT_FALSE(loaded.has_value());

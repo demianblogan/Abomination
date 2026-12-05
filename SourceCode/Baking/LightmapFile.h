@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Baking/LightProbes.h"
 #include "Renderer/Light.h"
 #include "World/LightmapAtlas.h"
 
@@ -15,8 +16,9 @@
 #include <vector>
 
 // A baked lightmap kept in a file next to its map ("Chapel.map" -> "Chapel.lightmap"), so a level is baked once, not at
-// every start. The file holds only the rectangles of the faces, in the order of the atlas, and the signature of the map
-// it was baked from: a map changed since then gives another signature, and its old lightmap is not used.
+// every start. The file holds only the rectangles of the faces, in the order of the atlas, then the light probes of the
+// level (see LightProbes.h), and the signature of the map it was baked from: a map changed since then gives another
+// signature, and its old lightmap is not used.
 namespace Abomination::Baking
 {
     // A color of light in 4 bytes, the format of the lightmap texture (GL_RGB9_E5): three numbers of 9 bits that share one
@@ -38,15 +40,23 @@ namespace Abomination::Baking
     // The file of the lightmap of a map: the same path with the extension ".lightmap".
     [[nodiscard]] std::filesystem::path GetLightmapPath(const std::filesystem::path& mapPath);
 
-    // Writes the rectangles of the faces of atlas out of texels (LightmapAtlasSize * LightmapAtlasSize packed luxels).
+    // Writes the rectangles of the faces of atlas out of texels (LightmapAtlasSize * LightmapAtlasSize packed luxels) and
+    // the probes.
     [[nodiscard]] std::expected<void, std::string> SaveLightmap(const std::filesystem::path& path,
                                                                 const World::LightmapAtlas& atlas,
                                                                 std::span<const std::uint32_t> texels,
-                                                                std::uint64_t signature);
+                                                                const LightProbeGrid& probes, std::uint64_t signature);
 
-    // Reads a lightmap back into a whole atlas of packed luxels (the luxels no face uses are 0). Nothing if there is no
-    // file, it was baked from another map (signature) or its faces do not match atlas.
-    [[nodiscard]] std::optional<std::vector<std::uint32_t>> LoadLightmap(const std::filesystem::path& path,
-                                                                         const World::LightmapAtlas& atlas,
-                                                                         std::uint64_t signature);
+    // A lightmap read back from its file.
+    struct LoadedLightmap
+    {
+        // A whole atlas of packed luxels (the luxels no face uses are 0).
+        std::vector<std::uint32_t> texels;
+        LightProbeGrid probes;
+    };
+
+    // Reads a lightmap back. Nothing if there is no file, it was baked from another map (signature) or its faces do not
+    // match atlas.
+    [[nodiscard]] std::optional<LoadedLightmap> LoadLightmap(const std::filesystem::path& path,
+                                                             const World::LightmapAtlas& atlas, std::uint64_t signature);
 }

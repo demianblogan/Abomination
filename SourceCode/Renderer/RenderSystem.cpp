@@ -17,6 +17,7 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <glm/matrix.hpp>
 #include <glm/vec4.hpp>
 
 #include <algorithm>
@@ -103,6 +104,22 @@ namespace Abomination::Renderer
             program.SetUniform(UsesLightmapUniform, usesLightmap);
             if (usesLightmap)
                 pass.lighting.lightmap->Bind(LightmapTextureUnit);
+
+            // Everything else (models, the weapon) is lit by the probes, once the level has them.
+            const LightProbeVolume* probes = pass.lighting.probes;
+            const bool usesProbes = !usesLightmap && probes != nullptr;
+            program.SetUniform(UsesProbesUniform, usesProbes);
+            program.SetUniform(ViewToWorldUniform, pass.lighting.viewToWorld);
+            program.SetUniform(ProbeSunColorUniform, pass.lighting.probeSunColor);
+            if (usesProbes)
+            {
+                probes->red.Bind(ProbeRedTextureUnit);
+                probes->green.Bind(ProbeGreenTextureUnit);
+                probes->blue.Bind(ProbeBlueTextureUnit);
+                probes->sun.Bind(ProbeSunTextureUnit);
+                program.SetUniform(ProbeCornerUniform, probes->corner);
+                program.SetUniform(ProbeScaleUniform, probes->scale);
+            }
             program.SetUniform(ShadingViewUniform, static_cast<int>(pass.settings.shadingView));
 
             // Without a height map the depth is 0, and the shader skips parallax.
@@ -220,6 +237,9 @@ namespace Abomination::Renderer
                 .baseHeight = fog.baseHeight,
             },
             .cameraHeight = view.position.y,
+            .probeSunColor = sun.color * sun.intensity,
+            // The view matrix takes the world into the coordinates of the camera; its inverse takes them back.
+            .viewToWorld = glm::inverse(view.viewMatrix),
         };
     }
 

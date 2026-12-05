@@ -17,6 +17,7 @@
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
 #include "Renderer/LightBuffer.h"
+#include "Renderer/LightProbeVolume.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
@@ -176,10 +177,11 @@ namespace Abomination
         // middle of drawing the overlay.
         bool m_isLevelReloadRequested = false;
 
-        // The baked light of the level in video memory (nothing until it is loaded or baked), the bytes of its map and the
-        // signature of the running bake (see Baking::CalculateLightmapSignature), the bake running in the background and
-        // what the Renderer window shows.
+        // The baked light of the level and its probes in video memory (nothing until they are loaded or baked), the bytes
+        // of its map and the signature of the running bake (see Baking::CalculateLightmapSignature), the bake running in
+        // the background and what the Renderer window shows.
         std::optional<Renderer::GLTexture> m_lightmapTexture;
+        std::optional<Renderer::LightProbeVolume> m_lightProbes;
         std::vector<std::byte> m_mapFileBytes;
         std::uint64_t m_lightmapSignature = 0;
         Baking::BackgroundBake m_lightmapBake;

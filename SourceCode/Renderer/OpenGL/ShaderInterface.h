@@ -116,6 +116,10 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t InverseScreenSizeUniform = 29;
     inline constexpr std::uint32_t HasFogVolumeUniform = 30;
 
+    // How many lights at the start of the light buffer are not static (int, see LightBuffer::Upload): a face of the level
+    // with a lightmap is lit only by those, the rest are baked into it.
+    inline constexpr std::uint32_t DynamicLightCountUniform = 31;
+
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 
     // Uniforms: layout(location = N) uniform mat4 ... . DebugLines has no model matrix: its lines are in world coordinates

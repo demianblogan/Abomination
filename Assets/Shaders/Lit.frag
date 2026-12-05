@@ -67,14 +67,17 @@ struct Light
     vec4 positionAndRange;        // xyz where it is, w where its light ends (meters)
     vec4 colorAndType;            // rgb color times intensity (the light at 1 m), w 0 point or 1 spot
     vec4 directionAndOuterCosine; // xyz where a spot shines, w the cosine of its outer cone angle
-    vec4 innerCosine;             // x the cosine of its inner cone angle, y 1 for a static light
+    vec4 innerCosine;             // x the cosine of its inner cone angle
 };
 
+// The lights that are not static come first in the buffer: uniDynamicLightCount of the uniLightCount (see
+// Renderer::LightBuffer).
 layout(std430, binding = 1) readonly buffer Lights
 {
     Light uniLights[];
 };
 layout(location = 15) uniform int uniLightCount;
+layout(location = 31) uniform int uniDynamicLightCount;
 
 // The fog (see Renderer::Fog): its color, its density at its base height, how fast it thins out upwards, and the height
 // of the eyes in the world. Density 0: no fog.
@@ -481,13 +484,12 @@ void main()
     // (out of its range) or that is behind the surface adds nothing, so its lighting is skipped: in a room most lamps
     // are one or the other for most pixels. Neighbouring pixels mostly skip the same lamps, so the GPU, which runs
     // neighbouring pixels together, really saves the work.
-    for (int index = 0; index < uniLightCount; ++index)
+    // The static lights are already in the lightmap of a face of the level; they come after the dynamic ones in the
+    // buffer, so such a face stops at the dynamic ones and does not even read the others.
+    int lampCount = uniUsesLightmap ? uniDynamicLightCount : uniLightCount;
+    for (int index = 0; index < lampCount; ++index)
     {
         Light lamp = uniLights[index];
-
-        // A static light is already in the lightmap of a face of the level (innerCosine.y is 1 for it).
-        if (uniUsesLightmap && lamp.innerCosine.y > 0.5)
-            continue;
 
         vec3 toLamp = lamp.positionAndRange.xyz - ViewPosition;
         float range = lamp.positionAndRange.w;

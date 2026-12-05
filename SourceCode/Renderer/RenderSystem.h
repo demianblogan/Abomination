@@ -44,8 +44,10 @@ namespace Abomination::Renderer
         glm::vec3 sunColor{0.0f};
         glm::vec3 ambientColor{0.0f};
 
-        // How many lights the light buffer holds this frame (see LightBuffer::Upload).
+        // How many lights the light buffer holds this frame, and how many of them, at its start, are not static (see
+        // LightBuffer::Upload).
         int lightCount = 0;
+        int dynamicLightCount = 0;
 
         // The fog of the frame (density 0 when it is off) and the height of the eyes in the world, where every way through
         // the fog starts (see CalculateFogTransmittance).

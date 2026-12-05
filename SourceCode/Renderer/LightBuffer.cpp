@@ -14,10 +14,11 @@
 
 namespace Abomination::Renderer
 {
-    void GatherShaderLights(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor,
-                            std::vector<ShaderLight>& lights)
+    int GatherShaderLights(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor,
+                           std::vector<ShaderLight>& lights)
     {
         lights.clear();
+        int dynamicCount = 0;
         const auto view = registry.view<const Core::Transform, const Light>();
         for (const entt::entity entity : view)
         {
@@ -32,24 +33,33 @@ namespace Abomination::Renderer
 
             // The shader compares cosines, not angles: the cosine of the angle between two directions is their dot
             // product, so no angle has to be worked out per pixel.
-            lights.push_back(ShaderLight{
+            const ShaderLight shaderLight{
                 .positionAndRange = {position, light.range},
                 .colorAndType = {light.color * light.intensity, static_cast<float>(light.type)},
                 .directionAndOuterCosine = {direction, std::cos(light.outerConeAngle)},
-                .innerCosine = {std::cos(light.innerConeAngle), light.isStatic ? 1.0f : 0.0f, 0.0f, 0.0f},
-            });
+                .innerCosine = {std::cos(light.innerConeAngle), 0.0f, 0.0f, 0.0f},
+            };
+
+            // A static light goes to the end, a dynamic one right after the dynamic ones before it. Dynamic lights are
+            // few (a muzzle flash), so moving the static ones back a place costs next to nothing.
+            if (light.isStatic)
+                lights.push_back(shaderLight);
+            else
+                lights.insert(lights.begin() + dynamicCount++, shaderLight);
         }
+        return dynamicCount;
     }
 
     LightBuffer::LightBuffer()
         : m_buffer(GLBuffer::CreateDynamic(MaximumLightCount * sizeof(ShaderLight)))
     {}
 
-    int LightBuffer::Upload(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor)
+    LightCounts LightBuffer::Upload(const entt::registry& registry, const glm::mat4& viewMatrix,
+                                    float interpolationFactor)
     {
         PROFILE_ZONE();
 
-        GatherShaderLights(registry, viewMatrix, interpolationFactor, m_lights);
+        const int dynamicCount = GatherShaderLights(registry, viewMatrix, interpolationFactor, m_lights);
         const std::size_t count = std::min(m_lights.size(), MaximumLightCount);
         if (count > 0)
             m_buffer.Update(std::as_bytes(std::span<const ShaderLight>(m_lights).first(count)));
@@ -57,6 +67,7 @@ namespace Abomination::Renderer
         // Connected even without lights: the shader declares the buffer and must find one at its binding.
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, LightsStorageBinding, m_buffer.GetID());
 
-        return static_cast<int>(count);
+        const int all = static_cast<int>(count);
+        return LightCounts{.all = all, .dynamic = std::min(dynamicCount, all)};
     }
 }

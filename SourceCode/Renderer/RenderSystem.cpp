@@ -94,6 +94,7 @@ namespace Abomination::Renderer
             program.SetUniform(SunColorUniform, pass.lighting.sunColor);
             program.SetUniform(AmbientColorUniform, pass.lighting.ambientColor);
             program.SetUniform(LightCountUniform, pass.lighting.lightCount);
+            program.SetUniform(DynamicLightCountUniform, pass.lighting.dynamicLightCount);
             program.SetUniform(FogColorUniform, pass.lighting.fog.color);
             program.SetUniform(FogDensityUniform, pass.lighting.fog.density);
             program.SetUniform(FogHeightFalloffUniform, pass.lighting.fog.heightFalloff);

@@ -617,7 +617,9 @@ namespace Abomination
             // whatever space the weapon is drawn in.
             Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
                                                                                 m_level.GetFog());
-            lighting.lightCount = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
+            const Renderer::LightCounts lightCounts = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
+            lighting.lightCount = lightCounts.all;
+            lighting.dynamicLightCount = lightCounts.dynamic;
             lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
             if (m_fogVolume.has_value() && lighting.probes != nullptr)

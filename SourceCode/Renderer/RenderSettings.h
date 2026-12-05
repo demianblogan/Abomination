@@ -82,8 +82,10 @@ namespace Abomination::Renderer
         bool isParallaxEnabled = true;
         float parallaxDepthScale = 1.0f;
 
-        // How many steps parallax takes into the relief: more is smoother at a grazing angle and costs more.
-        int parallaxStepCount = 16;
+        // How many steps parallax takes into the relief: more is smoother at a grazing angle and costs more. The height
+        // maps of masonry are flat stones with joints between them (see Tools/MaterialMaps), and 4 steps find the joints
+        // as well as 16 did, with fewer bumps along their straight edges.
+        int parallaxStepCount = 4;
 
         // Highlights widened where the normal changes fast between pixels, so they do not flicker when the camera moves
         // (see Lit.frag).

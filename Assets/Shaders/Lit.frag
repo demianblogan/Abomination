@@ -141,6 +141,10 @@ const float MinimumLightDistanceSquared = 0.01;
 // The most steps parallax occlusion mapping may take, whatever the Renderer window asks (a loop must have a bound).
 const int MaximumParallaxSteps = 64;
 
+// Parallax fades out between these numbers of texels of the height map a pixel covers (see CalculateParallaxFade).
+const float ParallaxFadeStart = 1.0;
+const float ParallaxFadeEnd = 2.0;
+
 // Specular anti-aliasing (see WidenRoughness): how strongly the change of the normal widens the highlight, and the most
 // it may add, the numbers of Filament (the renderer of Google).
 const float SpecularAntiAliasingVariance = 0.25;
@@ -171,13 +175,25 @@ mat3 CalculateTextureAxes()
     return mat3(tangent, bitangent, normal);
 }
 
+// How much of the depth of parallax is left at this pixel: 1 while a texel of the height map covers at least a pixel
+// of the screen, fading to 0 by the time a pixel covers two texels. Farther away the relief is too fine to be seen, and
+// the steps into it are saved. The steps of the texture coordinates from pixel to pixel, times the size of the map,
+// are the texels a pixel covers along x and along y of the screen; their geometric mean is the texels along a side of
+// a square of the same area (at a grazing angle one of them is long, the other short).
+float CalculateParallaxFade()
+{
+    vec2 size = vec2(textureSize(uniHeightTexture, 0));
+    float texelsPerPixel = sqrt(length(TexCoordStepX * size) * length(TexCoordStepY * size));
+    return 1.0 - smoothstep(ParallaxFadeStart, ParallaxFadeEnd, texelsPerPixel);
+}
+
 // Parallax occlusion mapping: where the eye really meets the relief. The surface is drawn flat, but its height map says
 // it has bumps; seen from the side, a stone in front hides the joint behind it. Starting at the flat surface (depth 0,
 // the white of the height map), the ray of the eye goes into the relief in equal steps of depth, moving across the
 // texture as it goes (the steeper the angle, the farther), until it is below the relief: there it has hit it. The
 // texture coordinates of that point are returned, and every map is read there. viewInTexture is the direction towards
 // the eye in the axes of the texture (z out of the surface, above 0).
-vec2 FollowRelief(vec2 texCoord, vec3 viewInTexture)
+vec2 FollowRelief(vec2 texCoord, vec3 viewInTexture, float depth)
 {
     // The same number of steps at every angle: a number that changed with the angle would move the edges of the stones
     // from step to step while the camera turns, and they would ripple.
@@ -187,7 +203,7 @@ vec2 FollowRelief(vec2 texCoord, vec3 viewInTexture)
     // Across the whole depth the eye moves this far over the texture: x and y over z (similar triangles), times the depth
     // of the relief. Away from the eye, so it is subtracted. z is kept above 0.05: at a grazing angle the shift grows
     // without bound.
-    vec2 shiftPerStep = viewInTexture.xy / max(viewInTexture.z, 0.05) * uniParallaxDepth / float(stepCount);
+    vec2 shiftPerStep = viewInTexture.xy / max(viewInTexture.z, 0.05) * depth / float(stepCount);
 
     vec2 current = texCoord;
     float rayDepth = 0.0;
@@ -380,11 +396,12 @@ void main()
     // Where the eye meets the relief, for a material with a height map. The direction to the eye goes into the axes of
     // the texture: the transpose of the axes turns the other way (they are at right angles, so it is their inverse).
     vec2 texCoord = TexCoord;
-    if (uniParallaxDepth > 0.0)
+    float parallaxDepth = uniParallaxDepth * CalculateParallaxFade();
+    if (parallaxDepth > 0.0)
     {
         vec3 viewInTexture = transpose(textureAxes) * towardsView;
         if (viewInTexture.z > 0.0)
-            texCoord = FollowRelief(TexCoord, viewInTexture);
+            texCoord = FollowRelief(TexCoord, viewInTexture, parallaxDepth);
     }
 
     vec4 baseColor = Sample(uniAlbedoTexture, texCoord) * uniBaseColorFactor;

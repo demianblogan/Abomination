@@ -36,7 +36,7 @@ Abomination/
 ├── Documentation/      Project documentation
 ├── SourceCode/         Game source code, one folder per module
 ├── Tests/              GoogleTest unit tests, mirrors SourceCode/
-├── Tools/              Helper tools: TrenchBroom game configuration, texture generator, material maps, Blender scripts, profiling script
+├── Tools/              Helper tools: TrenchBroom game configuration, texture generator, material maps, level builder, Blender scripts, profiling script
 ├── ThirdParty/         Third-party code not available in vcpkg or newer than there (GLAD, EnTT, Tracy)
 ├── CMakeLists.txt
 ├── CMakePresets.json
@@ -440,7 +440,7 @@ Inside the renderer:
   CPU at every draw, 0.3 ms for a dog (section 17).
 - Shaders (`Assets/Shaders/`): `Lit` (the level and models with their
   materials, see *Materials* below; alpha-tested), `Wireframe` (one line color), `DebugLines` and `Sprite` (particles, marks,
-  the muzzle flash), `Present` (the scene onto the screen, see below). Colors
+  the muzzle flash), `Sky` (sky brushes, see *Sky and fog* below), `Present` (the scene onto the screen, see below). Colors
   written in the code are sRGB, the way they were picked; the shaders that
   take them convert them into linear values (`ConvertSRGBToLinear`, the same
   formula as `Renderer/ColorSpace` in C++).
@@ -492,8 +492,8 @@ Inside the renderer:
   What plays which clip is `Gameplay::Animator` (see section 13).
 - **Renderer window** of the debug overlay (Renderer in the menu bar): Solid /
   Wireframe, world axes (arrows along X, Y, Z from the origin, over
-  everything), shading (the view, the made-up sun and ambient, parallax,
-  specular anti-aliasing), lights as debug lines, tone mapping (None, ACES,
+  everything), shading (the view, a preview of the sun, ambient, fog and its
+  density, parallax, specular anti-aliasing), lights as debug lines, tone mapping (None, ACES,
   ACES by Hill, AgX) and exposure, draw calls and
   triangles of the last frame, brushes, faces and
   triangles of the level, and *Reload*, which loads the map again (a Debug
@@ -505,7 +505,8 @@ Inside the renderer:
 ```
 SceneFramebuffer::Begin   the HDR framebuffer of the size of the window, cleared
   World                   DrawMeshes: the level and the models
-  Effects                 sprites: marks, particles
+  Sky                     DrawSky: the faces of sky brushes
+  Effects                 sprites: marks, flames, particles
   Debug lines
   Weapon                  the weapon in the hands, after clearing the depth
 Present                   one triangle over the screen: exposure, tone mapping, sRGB
@@ -571,9 +572,11 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   shadowing between them, Schlick Fresnel (every surface reflects more at a
   grazing angle; a dielectric reflects 4% straight on, a metal its own
   color). One function lights a surface with one light (`LightSurface`):
-  the made-up sun (direction (0.4, 1, 0.6), intensity 3, until the sky of
-  `feat/sky-and-fog`), then every lamp of the level, then an even ambient
-  light (`SceneLighting` from `CalculateSceneLighting`).
+  the sun of the level (only as a preview, `RenderSettings::sunPreview`, 0
+  by default: without shadows it would light through roofs; its real light
+  comes with the lightmaps), then every lamp of the level, then an even
+  ambient light (`SceneLighting` from `CalculateSceneLighting`), and last
+  the fog.
 - **Parallax occlusion mapping**: on a face seen from the side, the texture
   coordinates are moved along the view by a fixed number of steps into the
   height (16 by default, `ParallaxStepCount`) until the ray is below the
@@ -624,6 +627,33 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   (`feat/lightmaps`), and Forward+ (lights sorted into tiles of the screen)
   only if the moving ones grow numerous. No light has shadows yet: it shines
   through walls (`feat/shadows`).
+
+**Sky and fog** (`Renderer/Sky`, `Renderer/Fog`):
+
+- **Sky brushes**, like in Quake: the faces with `Common/Sky` are not walls
+  but windows onto the sky. The level gathers them into one mesh of a
+  `SkySurface` entity, which `DrawSky` draws after the world with the depth
+  test and depth writes (things behind it are hidden). `Sky.frag` uses only
+  the direction from the eyes to the pixel, so the sky stays still when the
+  player walks. The brushes are solid for characters and shots; they also
+  close the level, so nothing leads into the void.
+- **The sky:** a gradient from the haze of the horizon (the color of the fog)
+  to a dark top, and two layers of clouds (`Assets/Sky/<sky>/CloudsBack.png`
+  and `CloudsFront.png`, 128 × 128, from the texture generator) drifting on a
+  flattened dome at their own speeds; near the horizon they fade into the
+  haze, which hides their repeating. No cubemap: what it would hold is
+  computed, and the sun on the sky always matches the sun of the map.
+- **The sun** (`Renderer::Sun`): the world sets its direction, color and
+  intensity (`World::ReadMapSun`). The sky shows it as a glow with a bright
+  core, dimmed by thick clouds. Its light on surfaces waits for the
+  lightmaps, where roofs stop it.
+- **Fog** (`Renderer::Fog`, `World::ReadMapFog`): densest at its base height,
+  halving every few meters upwards. The light from a surface is weakened by
+  all the fog on its way to the eyes: the density at the eyes times the
+  distance times the average of exp(−falloff × rise) along the rise
+  (`CalculateFogTransmittance`, the same formula in `Lit.frag`,
+  `Sprite.frag` and C++, tested). Surfaces and covering sprites fade into
+  its color; sprites of light (fire, sparks) only grow dimmer.
 
 The executable exports `NvOptimusEnablement` and
 `AmdPowerXpressRequestHighPerformance`, so laptops with hybrid graphics run
@@ -1165,6 +1195,17 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   box of the model, so the editor and the game place them alike. Torches,
   braziers and lanterns have a box of clip turned with them (`MakeBoxBrush`),
   added to the brushes of the world for collision and the navmesh.
+- **Layers and groups** of TrenchBroom (`func_group` entities) belong to the
+  world: `GatherWorld` adds their brushes to those of `worldspawn` for the
+  meshes, collision and the navmesh.
+- **Built by code** (`Tools/LevelBuilder`, C# compiled by PowerShell like the
+  other tools): exact pieces that repeat — the shell of the chapel (walls
+  cut into layers around pointed openings, buttresses, gables, a roof of
+  shingles on trusses, grates) and its courtyard (an island in the water,
+  steps, parapet, gate, houses, the box of the sky, the start and the light
+  sources). Each part is written into its own layer of the map and
+  replaced as a whole when the builder runs again; the rest of the map stays
+  as drawn by hand. Running it twice gives the same file.
 - **Clip brushes** (`Common/Clip`, `IsClipBrush`): invisible brushes that
   characters collide with but shots and sight pass through, like the player
   clip of Quake. They are not drawn (no mesh), are in

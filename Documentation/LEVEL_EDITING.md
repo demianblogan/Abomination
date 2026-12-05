@@ -144,3 +144,45 @@ lights in the world of the game: fire and the sky (see `DESIGN.md`).
   shows every light with its range (or cone), to check how far they reach.
 - Every light costs: each pixel goes through all lights that reach it. A dozen
   in a room is fine.
+
+## Sky, sun and fog
+
+- **Sky brushes:** give the faces where the sky is seen the texture
+  `Common/Sky` (blue stripes, *SKY*). The game draws the sky there instead
+  of the face: however near the brush is, it looks infinitely far away.
+  Sky brushes are solid: put a lid of sky over a courtyard high enough not
+  to be jumped at, and sky walls around it above its walls, so the horizon
+  is seen. A level must be closed all around (by walls or by sky).
+- **Properties of the world** (select a brush of the world, the entity
+  `worldspawn`):
+
+  | Property | Default | What it does |
+  |----------|---------|--------------|
+  | `sky` | `Episode1` | The clouds of the sky: a folder in `Assets/Sky` |
+  | `sun_angles` | `50 30 0` | Where the sunlight shines, like the `angles` of a spot (pitch 90 straight down) |
+  | `sun_color` | `255 228 190` | The color of the sun |
+  | `sun_intensity` | `3` | Its light on a surface facing it |
+  | `fog_color` | `107 115 92` | The color of the fog and of the haze of the horizon |
+  | `fog_distance` | `1280` | How far (units) half of a surface is still seen at the ground; 0 is no fog |
+  | `fog_height` | `256` | How much higher (units) the fog is half as dense |
+  | `fog_base` | `0` | The height (units) of the ground where it is densest |
+
+- The sun is seen on the sky now; it lights the level only with the
+  lightmaps (*Sun preview* in the Renderer window shows its light without
+  shadows, through roofs too).
+
+## Layers built by code
+
+`Chapel.map` has two layers made by `Tools/LevelBuilder` (`powershell
+-ExecutionPolicy Bypass -File Tools/LevelBuilder/Build.ps1`): **Chapel
+shell** (the walls, windows, buttresses and roof of the chapel) and
+**Courtyard** (the island, steps, parapet, gate, houses, the box of the sky,
+the player start and the light sources outside).
+
+- **Do not edit these layers by hand:** the builder replaces them whole when
+  it runs again. Change the code instead, or move a piece out of the layer
+  into the world (then it is yours, and the builder no longer touches it).
+- Close the map in TrenchBroom before running the builder, or reload it
+  afterwards: TrenchBroom would save its own copy over the new one.
+- Everything else of the map (the inside of the chapel, the lights and the
+  dogs inside) is drawn by hand as before.

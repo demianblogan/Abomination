@@ -15,7 +15,7 @@ namespace Abomination::Baking
         constexpr std::uint32_t FileMagic = 0x504D4C41u;
 
         // Raised when the layout of the file or what the baker computes changes: old files are then baked again.
-        constexpr std::uint32_t FileVersion = 2;
+        constexpr std::uint32_t FileVersion = 3;
 
         // RGB9E5 (the numbers of the OpenGL extension EXT_texture_shared_exponent): 9 bits of every channel, an exponent
         // stored with a bias of 15 (so 0..31 means 2^-15..2^16), and the largest value it holds, 511/512 * 2^16.
@@ -109,8 +109,9 @@ namespace Abomination::Baking
         };
         for (const std::byte byte : mapFileBytes)
             mix(static_cast<std::uint8_t>(byte));
-        const float sunValues[7] = {sun.towardsSun.x, sun.towardsSun.y, sun.towardsSun.z, sun.color.r,
-                                    sun.color.g,      sun.color.b,      sun.intensity};
+        const float sunValues[11] = {sun.towardsSun.x, sun.towardsSun.y, sun.towardsSun.z, sun.color.r,
+                                     sun.color.g,      sun.color.b,      sun.intensity,    sun.skyColor.r,
+                                     sun.skyColor.g,   sun.skyColor.b,   sun.skyIntensity};
         for (const std::byte byte : std::as_bytes(std::span(sunValues)))
             mix(static_cast<std::uint8_t>(byte));
         for (int shift = 0; shift < 32; shift += 8)

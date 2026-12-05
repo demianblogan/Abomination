@@ -139,6 +139,75 @@ namespace Abomination::Baking
         EXPECT_GT(ReadLuxel(baked, scene, 0, 0, 3).x, 0.0f);
     }
 
+    TEST(LightmapBaker, OpenFloorGetsTheWholeSky)
+    {
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0)});
+        scene.sun.skyColor = glm::vec3(1.0f);
+        scene.sun.skyIntensity = 1.0f;
+
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeLightmap(scene, BakeSettings{}, facesDone);
+
+        // Every ray from the floor reaches the open sky; every pass counted the face.
+        EXPECT_EQ(facesDone, CountBakePasses(BakeSettings{}));
+        EXPECT_NEAR(ReadLuxel(baked, scene, 0, 16, 16).x, 1.0f, 1e-4f);
+    }
+
+    TEST(LightmapBaker, FloorUnderAWideRoofSeesAlmostNoSky)
+    {
+        // A roof 2 m above the floor reaching 15 m beyond it on every side: only rays almost along the floor get out.
+        BakeScene scene =
+            MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0), Square(-500.0, -500.0, 1128.0, 1128.0, 64.0, false)});
+        scene.sun.skyColor = glm::vec3(1.0f);
+        scene.sun.skyIntensity = 1.0f;
+
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeLightmap(scene, BakeSettings{}, facesDone);
+
+        EXPECT_LT(ReadLuxel(baked, scene, 0, 16, 16).x, 0.05f);
+    }
+
+    TEST(LightmapBaker, SunOnTheFloorLightsAWallBesideIt)
+    {
+        // The floor in the sun (straight up) and a wall standing on it at map x 64, facing -X: the sun only grazes the wall,
+        // so its light is the light the floor reflects (half of it, the albedo of a face without a texture).
+        const World::LightmapFaceSource wall{
+            .polygon = {{64.0, 128.0, 0.0}, {64.0, 0.0, 0.0}, {64.0, 0.0, 64.0}, {64.0, 128.0, 64.0}},
+            .normal = {-1.0, 0.0, 0.0},
+        };
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0), wall});
+        scene.sun = Renderer::Sun{.towardsSun = {0.0f, 1.0f, 0.0f}, .intensity = 3.0f, .skyIntensity = 0.0f};
+
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap direct = BakeDirectLight(scene, BakeSettings{}, facesDone);
+        const BakedLightmap baked = BakeLightmap(scene, BakeSettings{}, facesDone);
+
+        // The middle of the wall: no direct light, and about half of what it sees is the lit floor (3 x 0.5 albedo).
+        EXPECT_NEAR(ReadLuxel(direct, scene, 1, 16, 8).x, 0.0f, 1e-4f);
+        EXPECT_GT(ReadLuxel(baked, scene, 1, 16, 8).x, 0.3f);
+        EXPECT_LT(ReadLuxel(baked, scene, 1, 16, 8).x, 1.5f);
+    }
+
+    TEST(LightmapBaker, SkyLightIsReflectedAgainByLaterBounces)
+    {
+        // No sun, only the sky: the wall gets it straight from the half of the sky it sees, and the second bounce adds the
+        // sky light that fell on the floor and is reflected up onto the wall.
+        const World::LightmapFaceSource wall{
+            .polygon = {{64.0, 128.0, 0.0}, {64.0, 0.0, 0.0}, {64.0, 0.0, 64.0}, {64.0, 128.0, 64.0}},
+            .normal = {-1.0, 0.0, 0.0},
+        };
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0), wall});
+        scene.sun = Renderer::Sun{.intensity = 0.0f, .skyColor = glm::vec3(1.0f), .skyIntensity = 1.0f};
+
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap oneBounce = BakeLightmap(scene, BakeSettings{.bounceCount = 1}, facesDone);
+        facesDone = 0;
+        const BakedLightmap threeBounces = BakeLightmap(scene, BakeSettings{.bounceCount = 3}, facesDone);
+
+        EXPECT_EQ(facesDone, 2 * 4);
+        EXPECT_GT(ReadLuxel(threeBounces, scene, 1, 16, 8).x, ReadLuxel(oneBounce, scene, 1, 16, 8).x + 0.05f);
+    }
+
     // How long the chapel takes to bake on this computer, with all its lights (run by name, it is not a check).
     TEST(LightmapBaker, DISABLED_BenchmarkChapel)
     {
@@ -167,7 +236,7 @@ namespace Abomination::Baking
 
         std::atomic<int> facesDone = 0;
         const auto start = std::chrono::steady_clock::now();
-        const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{}, facesDone);
+        const BakedLightmap baked = BakeLightmap(scene, BakeSettings{}, facesDone);
         const std::chrono::duration<double> time = std::chrono::steady_clock::now() - start;
         std::cout << scene.atlas.faces.size() << " faces, " << scene.lights.size() << " lights, baked in " << time.count()
                   << " s\n";

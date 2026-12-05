@@ -84,6 +84,14 @@ vec3 ApplyAgX(vec3 color)
     return pow(clamp(OutsetMatrix * v, 0.0, 1.0), vec3(2.2));
 }
 
+// A number from 0 to 1 for every pixel, as if random, but a fixed pattern: interleaved gradient noise (Jorge Jimenez,
+// "Next Generation Post Processing in Call of Duty: Advanced Warfare", 2014). Neighboring pixels get very different
+// numbers, so the pattern is too fine for the eye to see.
+float CalculatePixelNoise(vec2 pixel)
+{
+    return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+
 void main()
 {
     // The pixel of the scene under this pixel of the screen: both have the same size, so it is read 1:1 by its
@@ -101,5 +109,12 @@ void main()
     else
         color = clamp(color, 0.0, 1.0);
 
-    FragColor = vec4(ConvertLinearToSRGB(color), 1.0);
+    // Dithering: the screen shows only 256 steps of every color, and in a slow dark gradient (a corner fading into the
+    // dark) the steps are seen as stripes. A tiny noise of about one step, different in every pixel, mixes the two
+    // steps next to each other where the real value lies between them: the eye averages them into the value between,
+    // and the stripes are gone. Two noises added give a triangle-shaped spread around 0 (-1..+1 step, mostly near 0),
+    // which hides the stripes best for the least noise.
+    const float StepSize = 1.0 / 255.0;
+    float noise = CalculatePixelNoise(gl_FragCoord.xy) + CalculatePixelNoise(gl_FragCoord.xy + vec2(59.0, 83.0)) - 1.0;
+    FragColor = vec4(ConvertLinearToSRGB(color) + noise * StepSize, 1.0);
 }

@@ -8,8 +8,8 @@
 // The light: the lights of the level (see Renderer::LightBuffer), the sun of the level and a weak light from everywhere
 // (see Renderer::SceneLighting). Every light is added by the same function (LightSurface), so a torch lights a surface in
 // the same way as the sun, only weaker with the distance. The faces of the level, once their lightmap is baked, take the
-// light of the static lights and the sun from it instead, with shadows (see uniUsesLightmap); before that, the sun lights
-// only as a preview (see RenderSettings::sunPreview).
+// light of the static lights, the sun and the sky from it instead, with shadows (see uniUsesLightmap); before that, the
+// sun lights only as a preview (see RenderSettings::sunPreview).
 
 layout(location = 0) in vec2 TexCoord;
 layout(location = 1) in vec3 ViewPosition;
@@ -433,7 +433,10 @@ void main()
 
     // The light from everywhere, so the side away from the sun is not black: the scattered color, and for a metal the
     // color of its reflection (it would reflect its surroundings, which are about that bright).
-    color += uniAmbientColor * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+    // A face of the level with a lightmap has the real light from everywhere baked into it (the sky it sees, the light
+    // other faces reflect), so it takes none of this weak one.
+    if (!uniUsesLightmap)
+        color += uniAmbientColor * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
 
     // Light the surface gives off itself, added on top: no light makes it brighter or darker.
     color += Sample(uniEmissiveTexture, texCoord).rgb * uniEmissiveFactor;

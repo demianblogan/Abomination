@@ -68,8 +68,12 @@ namespace Abomination::UI
                 sun.towardsSun = World::CalculateSunDirection(sun.pitchDegrees, sun.yawDegrees);
             DrawSlider("Sun intensity", sun.intensity, 0.0f, 10.0f, "%.1f",
                        "The light of the sun on a surface facing it: 3 lights a white surface fully.");
+            DrawSlider("Sky intensity", sun.skyIntensity, 0.0f, 4.0f, "%.2f",
+                       "The light of the whole sky on an open floor, baked: a surface gets as much of it as it\n"
+                       "sees of the sky. Bake the lightmap again to see it.");
             DrawSlider("Ambient", settings.ambientIntensity, 0.0f, 2.0f, "%.2f",
-                       "Light from everywhere, so the side away from the sun is not black.");
+                       "Light from everywhere, so the side away from the sun is not black. Only for the models\n"
+                       "and for a level without a baked lightmap: the baked one has the light of the sky.");
             ImGui::Checkbox("Fog", &settings.isFogEnabled);
             ImGui::SetItemTooltip("The fog of the map: far surfaces fade into its color; denser near the ground.");
             DrawSlider("Fog density", settings.fogDensityScale, 0.0f, 4.0f, "x %.2f",

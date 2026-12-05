@@ -413,7 +413,8 @@ add_custom_target(CopyAssets ALL
 )
 add_dependencies(Abomination CopyAssets)
 
-# A Debug build reads the Assets folder of the repository directly (see Main.cpp), so edited assets need no build.
+# Where the Assets folder of the repository is (see Main.cpp): a Debug build reads it directly, so edited assets need no
+# build; a Release build saves the lightmaps it bakes there too.
 target_compile_definitions(Abomination PRIVATE
-    "$<$<CONFIG:Debug>:ABOMINATION_SOURCE_ASSETS_DIRECTORY=\"${PROJECT_SOURCE_DIR}/Assets\">"
+    "ABOMINATION_SOURCE_ASSETS_DIRECTORY=\"${PROJECT_SOURCE_DIR}/Assets\""
 )

@@ -162,6 +162,9 @@ namespace Abomination
         // The folder with the game files, for loading maps after startup.
         std::filesystem::path m_assetsDirectory;
 
+        // The Assets folder of the repository, if this build was made from one (see LaunchOptions::projectAssetsDirectory).
+        std::filesystem::path m_projectAssetsDirectory;
+
         // Not owned: main() owns the history and keeps it alive longer than the application. A pointer, not a reference,
         // so Application stays movable.
         Core::LogHistory* m_logHistory = nullptr;

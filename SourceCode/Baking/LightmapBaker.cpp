@@ -1,6 +1,7 @@
 #include "Baking/LightmapBaker.h"
 
 #include "Baking/RayTracer.h"
+#include "Core/Math/Units.h"
 #include "Core/Profiling/ProfileZone.h"
 #include "World/MapCoordinates.h"
 
@@ -11,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <thread>
 
 namespace Abomination::Baking
@@ -196,34 +198,232 @@ namespace Abomination::Baking
                         at(s, t) = at(std::clamp(s, 0, width - 1), std::clamp(t, 0, height - 1));
             return luxels;
         }
+
+        // Calls bake(face index) for every face on every core: every worker takes the next face not taken yet, until none
+        // are left or a stop is requested. Every face has its own luxels, so the workers never write to the same place.
+        template <typename BakeOneFace>
+        void ForEveryFace(std::size_t faceCount, std::atomic<int>& facesDone, std::stop_token stop,
+                          const BakeOneFace& bake)
+        {
+            std::atomic<std::size_t> nextFace{0};
+            const auto work = [&]()
+            {
+                for (std::size_t face = nextFace++; face < faceCount && !stop.stop_requested(); face = nextFace++)
+                {
+                    bake(face);
+                    ++facesDone;
+                }
+            };
+            std::vector<std::jthread> workers;
+            const unsigned threadCount = std::max(1u, std::thread::hardware_concurrency());
+            for (unsigned i = 0; i < threadCount; ++i)
+                workers.emplace_back(work);
+        }
+
+        // A point of the game (meters) in map units: ConvertMapPosition the other way round.
+        glm::dvec3 ConvertToMapPosition(const glm::vec3& position)
+        {
+            return glm::dvec3(position.x, -position.z, position.y) * Core::UnitsPerMeter;
+        }
+
+        // The baked light of a face at a point of it (map units), blended between the four nearest luxels like the texture
+        // does it.
+        glm::vec3 ReadFaceLight(const World::LightmapFace& face, double luxelSize, const std::vector<glm::vec3>& luxels,
+                                const glm::dvec3& point)
+        {
+            const glm::dvec3 relative = point - face.origin;
+            const double x = std::clamp(glm::dot(relative, face.uAxis) / luxelSize + World::LightmapBorder, 0.0,
+                                        static_cast<double>(face.size.x - 1));
+            const double y = std::clamp(glm::dot(relative, face.vAxis) / luxelSize + World::LightmapBorder, 0.0,
+                                        static_cast<double>(face.size.y - 1));
+            const int x0 = static_cast<int>(x), y0 = static_cast<int>(y);
+            const int x1 = std::min(x0 + 1, face.size.x - 1), y1 = std::min(y0 + 1, face.size.y - 1);
+            const float fx = static_cast<float>(x - x0), fy = static_cast<float>(y - y0);
+            const auto at = [&](int column, int row) { return luxels[static_cast<std::size_t>(row) * face.size.x + column]; };
+            return glm::mix(glm::mix(at(x0, y0), at(x1, y0), fx), glm::mix(at(x0, y1), at(x1, y1), fx), fy);
+        }
+
+        // The light from everywhere around at one point (position and normal in meters): rays spread over the half of all
+        // directions in front of it, more of them near the normal than at a grazing angle (as many as the light from each
+        // direction counts: a surface takes light coming straight at it fully, light from the side hardly). So the average
+        // of what the rays bring is the light on the surface.
+        //
+        // A ray that hits the front of a face brings the light of source there times the albedo of the face. A ray that
+        // reaches the sky brings its light only if isSkySeen: in the first bounce. The later ones reflect again what the
+        // bounce before brought, and the sky light is in it already; counting it once more would add it twice.
+        glm::vec3 GatherIndirectLight(const BakeScene& scene, const BoundingVolumeHierarchy& tree,
+                                      const BakedLightmap& source, bool isSkySeen, int rayCount,
+                                      const glm::vec3& position, const glm::vec3& normal, float turn)
+        {
+            const glm::vec3 start = position + normal * RayOffset;
+            const glm::vec3 skyLight = isSkySeen ? scene.sun.skyColor * scene.sun.skyIntensity : glm::vec3(0.0f);
+            glm::vec3 across, up;
+            CalculatePerpendiculars(normal, across, up);
+
+            glm::vec3 sum(0.0f);
+            const int count = std::max(1, rayCount);
+            for (int ray = 0; ray < count; ++ray)
+            {
+                // A point spread over a disc of radius 1, lifted up onto the half sphere above it: the points are even on
+                // the disc, so the directions are denser near the top, as many as the cosine of their angle asks.
+                const glm::vec2 onDisc = SpreadOverDisc(ray, count, turn);
+                const float height = std::sqrt(std::max(0.0f, 1.0f - glm::dot(onDisc, onDisc)));
+                const glm::vec3 direction = across * onDisc.x + up * onDisc.y + normal * height;
+
+                const std::optional<RayHit> hit = tree.Intersect(start, direction, SunRayLength);
+                // A ray that leaves the level brings the sky only going up: below the level there is no sky, only the
+                // ground the map does not have (an underside open to the void would otherwise glow).
+                if (!hit.has_value())
+                {
+                    if (direction.y > 0.0f)
+                        sum += skyLight;
+                    continue;
+                }
+                if (tree.GetTriangles()[hit->triangle].id == SkyId)
+                {
+                    sum += skyLight;
+                    continue;
+                }
+
+                // A face seen from behind (from inside a wall) reflects nothing.
+                const std::uint32_t faceIndex = tree.GetTriangles()[hit->triangle].id;
+                const World::LightmapFace& face = scene.atlas.faces[faceIndex];
+                if (glm::dot(World::ConvertMapDirection(face.normal), direction) >= 0.0f)
+                    continue;
+
+                const glm::vec3 albedo =
+                    faceIndex < scene.faceAlbedos.size() ? scene.faceAlbedos[faceIndex] : glm::vec3(0.5f);
+                const glm::dvec3 point = ConvertToMapPosition(start + direction * hit->distance);
+                sum += albedo * ReadFaceLight(face, scene.atlas.luxelSize, source[faceIndex], point);
+            }
+            return sum / static_cast<float>(count);
+        }
+
+        // Adds one bounce of the light from everywhere around (see GatherIndirectLight) to the luxels of one face (borders
+        // included): measured at every spacing-th luxel (and the last one of every row and column) and blended between
+        // them, then the border copied from the edge again.
+        void AddIndirectLight(const BakeScene& scene, const BoundingVolumeHierarchy& tree, const BakedLightmap& source,
+                              bool isSkySeen, int rayCount, int spacing, std::size_t faceIndex,
+                              std::vector<glm::vec3>& luxels)
+        {
+            const World::LightmapFace& face = scene.atlas.faces[faceIndex];
+            const glm::vec3 normal = glm::normalize(World::ConvertMapDirection(face.normal));
+            const int border = World::LightmapBorder;
+            const int width = face.size.x - 2 * border, height = face.size.y - 2 * border;
+            const auto at = [&](int s, int t) -> glm::vec3&
+            {
+                return luxels[static_cast<std::size_t>(t + border) * static_cast<std::size_t>(face.size.x) + s + border];
+            };
+
+            // Where it is measured along each direction of the grid.
+            const auto measuredAt = [spacing](int size)
+            {
+                std::vector<int> places;
+                for (int place = 0; place < size; place += std::max(1, spacing))
+                    places.push_back(place);
+                if (places.back() != size - 1)
+                    places.push_back(size - 1);
+                return places;
+            };
+            const std::vector<int> columns = measuredAt(width), rows = measuredAt(height);
+
+            std::vector<glm::vec3> measured(columns.size() * rows.size());
+            for (std::size_t row = 0; row < rows.size(); ++row)
+                for (std::size_t column = 0; column < columns.size(); ++column)
+                {
+                    const int s = columns[column], t = rows[row];
+                    const glm::vec3 position =
+                        World::ConvertMapPosition(World::CalculateLuxelPosition(face, scene.atlas.luxelSize, s, t));
+                    const float turn = CalculateTurn(face.position.x + s, face.position.y + t);
+                    measured[row * columns.size() + column] =
+                        GatherIndirectLight(scene, tree, source, isSkySeen, rayCount, position, normal, turn);
+                }
+
+            // Every luxel blends the four measured places around it.
+            std::size_t row = 0;
+            for (int t = 0; t < height; ++t)
+            {
+                while (row + 2 < rows.size() && rows[row + 1] <= t)
+                    ++row;
+                const std::size_t nextRow = std::min(row + 1, rows.size() - 1);
+                const float fy = nextRow == row ? 0.0f : static_cast<float>(t - rows[row]) / (rows[nextRow] - rows[row]);
+                std::size_t column = 0;
+                for (int s = 0; s < width; ++s)
+                {
+                    while (column + 2 < columns.size() && columns[column + 1] <= s)
+                        ++column;
+                    const std::size_t nextColumn = std::min(column + 1, columns.size() - 1);
+                    const float fx = nextColumn == column
+                                         ? 0.0f
+                                         : static_cast<float>(s - columns[column]) / (columns[nextColumn] - columns[column]);
+                    const auto value = [&](std::size_t r, std::size_t c) { return measured[r * columns.size() + c]; };
+                    at(s, t) += glm::mix(glm::mix(value(row, column), value(row, nextColumn), fx),
+                                         glm::mix(value(nextRow, column), value(nextRow, nextColumn), fx), fy);
+                }
+            }
+
+            for (int t = -border; t < height + border; ++t)
+                for (int s = -border; s < width + border; ++s)
+                    if (s < 0 || t < 0 || s >= width || t >= height)
+                        at(s, t) = at(std::clamp(s, 0, width - 1), std::clamp(t, 0, height - 1));
+        }
+
+        BakedLightmap BakeDirectFaces(const BakeScene& scene, const BakeSettings& settings,
+                                      const BoundingVolumeHierarchy& tree, std::atomic<int>& facesDone,
+                                      std::stop_token stop)
+        {
+            BakedLightmap baked(scene.atlas.faces.size());
+            ForEveryFace(scene.atlas.faces.size(), facesDone, stop,
+                         [&](std::size_t face) { baked[face] = BakeFace(scene, settings, tree, scene.atlas.faces[face]); });
+            return baked;
+        }
     }
 
     BakedLightmap BakeDirectLight(const BakeScene& scene, const BakeSettings& settings, std::atomic<int>& facesDone,
                                   std::stop_token stop)
     {
         PROFILE_ZONE();
-
         const BoundingVolumeHierarchy tree(CollectTriangles(scene));
-        BakedLightmap baked(scene.atlas.faces.size());
+        return BakeDirectFaces(scene, settings, tree, facesDone, stop);
+    }
 
-        // Every worker takes the next face not taken yet, until none are left. Every face has its own luxels, so the
-        // workers never write to the same place.
-        std::atomic<std::size_t> nextFace{0};
-        const auto work = [&]()
+    BakedLightmap BakeLightmap(const BakeScene& scene, const BakeSettings& settings, std::atomic<int>& facesDone,
+                               std::stop_token stop)
+    {
+        PROFILE_ZONE();
+        const BoundingVolumeHierarchy tree(CollectTriangles(scene));
+
+        // A bounce reads the light of other faces from the pass before, so every pass goes over all the faces before the
+        // next one starts.
+        BakedLightmap baked = BakeDirectFaces(scene, settings, tree, facesDone, stop);
+
+        // What the last pass added: the light the next bounce reflects. First the direct light; then, after every bounce,
+        // only that bounce (the first one with the sky light it brought in).
+        BakedLightmap source = baked;
+        for (int bounce = 0; bounce < settings.bounceCount && !stop.stop_requested(); ++bounce)
         {
-            for (std::size_t face = nextFace++; face < scene.atlas.faces.size() && !stop.stop_requested(); face = nextFace++)
+            const bool isFirst = bounce == 0;
+            const int rayCount = isFirst ? settings.indirectRayCount : settings.bounceRayCount;
+            const int spacing = isFirst ? settings.indirectSpacing : settings.bounceSpacing;
+
+            // This bounce alone, starting from black.
+            BakedLightmap added(baked.size());
+            for (std::size_t face = 0; face < baked.size(); ++face)
+                added[face].assign(baked[face].size(), glm::vec3(0.0f));
+            ForEveryFace(scene.atlas.faces.size(), facesDone, stop, [&](std::size_t face)
             {
-                baked[face] = BakeFace(scene, settings, tree, scene.atlas.faces[face]);
-                ++facesDone;
-            }
-        };
-        {
-            std::vector<std::jthread> workers;
-            const unsigned threadCount = std::max(1u, std::thread::hardware_concurrency());
-            for (unsigned i = 0; i < threadCount; ++i)
-                workers.emplace_back(work);
+                AddIndirectLight(scene, tree, source, isFirst, rayCount, spacing, face, added[face]);
+                for (std::size_t luxel = 0; luxel < added[face].size(); ++luxel)
+                    baked[face][luxel] += added[face][luxel];
+            });
+            source = std::move(added);
         }
         return baked;
+    }
+
+    int CountBakePasses(const BakeSettings& settings) noexcept
+    {
+        return 1 + std::max(0, settings.bounceCount);
     }
 
     BackgroundBake::~BackgroundBake()
@@ -248,13 +448,14 @@ namespace Abomination::Baking
 
         m_state = std::make_unique<State>();
         m_state->scene = std::move(scene);
+        m_state->passCount = CountBakePasses(settings);
         m_state->startTime = std::chrono::steady_clock::now();
 
         // The thread gets the state by pointer: the object may move, the state does not. The stop token of the jthread is
         // passed on to the workers, so Cancel (or the destructor) ends them after the faces they are baking.
         m_thread = std::jthread([state = m_state.get(), settings](std::stop_token stop)
         {
-            state->result = BakeDirectLight(state->scene, settings, state->facesDone, stop);
+            state->result = BakeLightmap(state->scene, settings, state->facesDone, stop);
             state->isDone = true;
         });
     }
@@ -279,7 +480,10 @@ namespace Abomination::Baking
     {
         if (m_state == nullptr || m_state->scene.atlas.faces.empty())
             return 0.0f;
-        return static_cast<float>(m_state->facesDone) / static_cast<float>(m_state->scene.atlas.faces.size());
+        // Every face is counted once in every pass (see BakeLightmap).
+        const float total =
+            static_cast<float>(m_state->passCount) * static_cast<float>(m_state->scene.atlas.faces.size());
+        return static_cast<float>(m_state->facesDone) / total;
     }
 
     float BackgroundBake::GetElapsedSeconds() const noexcept

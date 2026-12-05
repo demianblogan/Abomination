@@ -45,6 +45,9 @@
 #include <glm/vec4.hpp>
 
 #include <chrono>
+#include <filesystem>
+#include <system_error>
+#include <unordered_map>
 #include <span>
 #include <utility>
 #include <vector>
@@ -68,6 +71,31 @@ namespace Abomination
 
         // How often a Debug build looks for changed shader files (seconds); a saved shader is used 0.5-1 s later.
         constexpr float ShaderCheckInterval = 0.5f;
+
+        // How much of the light a texture reflects (for the bounce of the baked light): the average of its pixels in linear
+        // values, so a dark joint between bright stones counts as little light, as it does. Fully transparent pixels (the
+        // holes of a grille) reflect nothing and are left out. Kept below 0.9: nothing real reflects all the light, and a
+        // bright surface reflecting almost all would make the bounce too strong. Half gray if the image cannot be read.
+        glm::vec3 CalculateTextureAlbedo(const std::filesystem::path& path)
+        {
+            const std::expected<Core::Image, std::string> image = Core::LoadImageFile(path);
+            if (!image.has_value())
+                return glm::vec3(0.5f);
+
+            glm::dvec3 sum(0.0);
+            std::size_t count = 0;
+            for (std::size_t index = 0; index + 3 < image->pixels.size(); index += Core::ImageChannelCount)
+            {
+                if (image->pixels[index + 3] < 128)
+                    continue;
+                const glm::vec3 color(image->pixels[index], image->pixels[index + 1], image->pixels[index + 2]);
+                sum += glm::dvec3(Renderer::ConvertSRGBToLinear(color / 255.0f));
+                ++count;
+            }
+            if (count == 0)
+                return glm::vec3(0.5f);
+            return glm::min(glm::vec3(sum / static_cast<double>(count)), glm::vec3(0.9f));
+        }
     }
 
     std::expected<Application, std::string> Application::Create(const std::filesystem::path& assetsDirectory,
@@ -134,6 +162,7 @@ namespace Abomination
         , m_audio(std::move(audio))
         , m_renderAssets(std::move(renderAssets))
         , m_assetsDirectory(std::move(assetsDirectory))
+        , m_projectAssetsDirectory(options.projectAssetsDirectory)
         , m_logHistory(&logHistory)
         , m_debugOverlay(std::move(debugOverlay))
         , m_gameUI(std::move(gameUI))
@@ -438,11 +467,21 @@ namespace Abomination
         if (std::optional<Baking::BakedLightmap> faces = m_lightmapBake.TakeResult(); faces.has_value())
         {
             const std::vector<std::uint32_t> texels = Baking::PackLightmap(m_level.GetLightmapAtlas(), *faces);
-            const std::filesystem::path path = Baking::GetLightmapPath(m_assetsDirectory / StartMapPath);
-            if (const std::expected<void, std::string> saved = Baking::SaveLightmap(path, m_level.GetLightmapAtlas(), texels,
-                                                                                    m_lightmapSignature);
-                !saved.has_value())
-                Core::Log::Write(LogCategory::World, LogLevel::Error, "Lightmap not saved: {}", saved.error());
+            // Next to the map the game reads, and into the repository when a Release build (which reads its own copy of the
+            // assets) bakes on the computer it was built on.
+            std::vector<std::filesystem::path> folders = {m_assetsDirectory};
+            std::error_code error;
+            if (!m_projectAssetsDirectory.empty() &&
+                !std::filesystem::equivalent(m_projectAssetsDirectory, m_assetsDirectory, error))
+                folders.push_back(m_projectAssetsDirectory);
+            for (const std::filesystem::path& folder : folders)
+            {
+                const std::filesystem::path path = Baking::GetLightmapPath(folder / StartMapPath);
+                const std::expected<void, std::string> saved =
+                    Baking::SaveLightmap(path, m_level.GetLightmapAtlas(), texels, m_lightmapSignature);
+                if (!saved.has_value())
+                    Core::Log::Write(LogCategory::World, LogLevel::Error, "Lightmap not saved: {}", saved.error());
+            }
             m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
         }
@@ -460,6 +499,16 @@ namespace Abomination
             .skyPolygons = m_level.GetSkyPolygons(),
             .sun = m_level.GetSun(),
         };
+
+        // How much every face reflects: the average color of its texture, for the bounce. Every texture is read once.
+        std::unordered_map<std::string, glm::vec3> albedos;
+        for (const World::LightmapFace& face : scene.atlas.faces)
+        {
+            auto [place, isNew] = albedos.try_emplace(face.textureName, glm::vec3(0.5f));
+            if (isNew)
+                place->second = CalculateTextureAlbedo(m_assetsDirectory / ("Textures/" + face.textureName + ".png"));
+            scene.faceAlbedos.push_back(place->second);
+        }
 
         // Every static light where it stands. A fire is baked at its steady light: its flicker moves it and changes its
         // intensity every frame, around these values (see Renderer::Flicker).

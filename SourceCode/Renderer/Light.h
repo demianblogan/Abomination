@@ -66,5 +66,10 @@ namespace Abomination::Renderer
         // Linear values, and the light on a surface facing it (3 lights a white surface fully).
         glm::vec3 color{1.0f};
         float intensity = 3.0f;
+
+        // The light of the sky around the sun (sky_color, sky_intensity): what an open floor gets from the whole sky, in
+        // the same units. It is baked too: a surface gets as much of it as it sees of the sky (see Baking::BakeLightmap).
+        glm::vec3 skyColor{1.0f};
+        float skyIntensity = 1.0f;
     };
 }

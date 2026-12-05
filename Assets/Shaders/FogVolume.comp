@@ -1,0 +1,88 @@
+#version 460 core
+
+// Fills the fog volume of a frame (see Renderer::FogVolume): a box of cells ("froxels", frustum voxels) that follows the
+// camera. The screen is cut into columns, and every column into slices along the depth, nearer slices thinner. Each
+// cell gets the color of the fog between the eyes and the far side of its slice, so a pixel of Lit.frag or Sprite.frag
+// finds the color of the fog in front of it with one read of this box, instead of walking along its way itself.
+//
+// One invocation walks one column from the eyes into the depth, slice after slice. In every slice it reads how brightly
+// the fog is lit there (from the light probes, see Renderer::LightProbeVolume::fog) and how dense it is, and adds it to
+// what lies in front: fog nearer the eyes hides the fog behind it, so a slice adds its light only as much as is still
+// seen through the slices before it. The cell keeps the average light of all the fog in front of it, each part counted
+// as much as it is seen; times the fog color of the map, that is the color of the fog in front of the pixel. How much
+// of the pixel is hidden is still computed exactly in the pixel (CalculateFogTransmittance of Lit.frag).
+
+// 8 x 8 columns a work group: the GPU runs the invocations of a group together.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+// The fog volume: rgb the average light of the fog in front of the cell (1 in the open air).
+layout(binding = 0, rgba16f) uniform writeonly image3D uniFogVolume;
+
+// How brightly fog is lit at every probe (see Renderer::LightProbeVolume) and where a point of the world is in it.
+layout(binding = 10) uniform sampler3D uniProbesFog;
+layout(location = 0) uniform vec3 uniProbeCorner;
+layout(location = 1) uniform vec3 uniProbeScale;
+
+// The camera: from the screen into the coordinates of the camera (the inverse of the projection), from those into the
+// world (the inverse of the view).
+layout(location = 2) uniform mat4 uniInverseProjection;
+layout(location = 3) uniform mat4 uniViewToWorld;
+
+// The fog of the map (see Renderer::Fog): its density at its base height, how fast it thins out upwards, the base height.
+layout(location = 4) uniform float uniFogDensity;
+layout(location = 5) uniform float uniFogHeightFalloff;
+layout(location = 6) uniform float uniFogBaseHeight;
+
+// The depth (meters in front of the eyes) where the first slice ends and where the last one ends (see
+// Renderer::FogVolume): the slices in between end at depths growing by the same factor every time.
+layout(location = 7) uniform float uniNearDepth;
+layout(location = 8) uniform float uniFarDepth;
+
+// The depth where slice k ends.
+float CalculateSliceEnd(int slice, int sliceCount)
+{
+    return uniNearDepth * pow(uniFarDepth / uniNearDepth, float(slice) / float(sliceCount - 1));
+}
+
+void main()
+{
+    ivec3 size = imageSize(uniFogVolume);
+    ivec2 column = ivec2(gl_GlobalInvocationID.xy);
+    if (column.x >= size.x || column.y >= size.y)
+        return;
+
+    // The direction of the column: the middle of its cell on the screen (-1..1 both ways) taken back through the
+    // projection to a point on the near plane, then scaled to the point of that direction 1 m deep (depth is along -Z).
+    vec2 onScreen = (vec2(column) + 0.5) / vec2(size.xy) * 2.0 - 1.0;
+    vec4 onNearPlane = uniInverseProjection * vec4(onScreen, -1.0, 1.0);
+    vec3 oneMeterDeep = onNearPlane.xyz / onNearPlane.w;
+    oneMeterDeep /= -oneMeterDeep.z;
+
+    // A meter of depth is this long along the way (longer towards the edges of the screen).
+    float wayPerDepth = length(oneMeterDeep);
+
+    vec3 light = vec3(0.0);
+    float seen = 1.0;
+    float start = 0.0;
+    for (int slice = 0; slice < size.z; ++slice)
+    {
+        float end = CalculateSliceEnd(slice, size.z);
+
+        // The middle of the slice in the world, its light and its density there.
+        vec3 middle = (uniViewToWorld * vec4(oneMeterDeep * (start + end) * 0.5, 1.0)).xyz;
+        vec3 sliceLight = texture(uniProbesFog, (middle - uniProbeCorner) * uniProbeScale).rgb;
+        float density = uniFogDensity * exp(-uniFogHeightFalloff * (middle.y - uniFogBaseHeight));
+
+        // The part of what is behind that this slice hides, exp of the fog along it; it adds its light by that part of
+        // what is still seen through the slices in front.
+        float hidden = 1.0 - exp(-density * (end - start) * wayPerDepth);
+        light += seen * hidden * sliceLight;
+        seen *= 1.0 - hidden;
+
+        // The average light of all the fog in front: what was added, divided by how much it hides together. Where there
+        // is almost no fog yet, the light of this slice.
+        vec3 average = 1.0 - seen > 1e-5 ? light / (1.0 - seen) : sliceLight;
+        imageStore(uniFogVolume, ivec3(column, slice), vec4(average, 1.0));
+        start = end;
+    }
+}

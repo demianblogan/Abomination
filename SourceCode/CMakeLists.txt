@@ -200,6 +200,8 @@ set(LIBRARY_SOURCES
     Renderer/DrawOffset.h
     Renderer/Fog.h
     Renderer/Fog.cpp
+    Renderer/FogVolume.h
+    Renderer/FogVolume.cpp
     Renderer/Fire.h
     Renderer/Light.h
     Renderer/Lightmap.h

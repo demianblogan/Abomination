@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
+#include <vector>
 
 namespace Abomination::Baking
 {
@@ -53,5 +55,39 @@ namespace Abomination::Baking
             return std::max(0.0f, color.x + glm::dot(glm::vec3(color.y, color.z, color.w), normal));
         };
         return glm::vec3(one(probe.red), one(probe.green), one(probe.blue));
+    }
+    glm::vec3 CalculateProbeFogLight(const LightProbe& probe, const glm::vec3& sunLight)
+    {
+        return glm::vec3(probe.red.x, probe.green.x, probe.blue.x) + sunLight * (0.25f * probe.sunVisibility);
+    }
+
+    glm::vec3 CalculateOpenAirFogLight(const LightProbeGrid& grid, const glm::vec3& sunLight)
+    {
+        const bool anySeesSun = std::ranges::any_of(grid.probes, [](const LightProbe& probe)
+        {
+            return probe.sunVisibility > 0.5f;
+        });
+        std::vector<float> colors[3];
+        for (const LightProbe& probe : grid.probes)
+        {
+            if (anySeesSun && probe.sunVisibility <= 0.5f)
+                continue;
+            const glm::vec3 light = CalculateProbeFogLight(probe, sunLight);
+            for (int color = 0; color < 3; ++color)
+                colors[color].push_back(light[color]);
+        }
+
+        // nth_element puts the middle value where it would be if all were sorted, without sorting the rest.
+        glm::vec3 median(0.0f);
+        for (int color = 0; color < 3; ++color)
+        {
+            std::vector<float>& values = colors[color];
+            if (values.empty())
+                continue;
+            const auto middle = values.begin() + static_cast<std::ptrdiff_t>(values.size() / 2);
+            std::ranges::nth_element(values, middle);
+            median[color] = *middle;
+        }
+        return median;
     }
 }

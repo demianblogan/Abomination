@@ -45,8 +45,8 @@ namespace Abomination::Renderer
             return log;
         }
 
-        // Compiles one shader stage (GL_VERTEX_SHADER or GL_FRAGMENT_SHADER). The driver compiles GLSL itself,
-        // while the game is running; errors are known only now, not when the game is built.
+        // Compiles one shader stage (GL_VERTEX_SHADER, GL_FRAGMENT_SHADER or GL_COMPUTE_SHADER). The driver compiles GLSL
+        // itself, while the game is running; errors are known only now, not when the game is built.
         std::expected<GLuint, std::string> CompileShader(GLenum stage, std::string_view source, std::string_view debugName)
         {
             const GLuint shaderID = glCreateShader(stage);
@@ -65,7 +65,9 @@ namespace Abomination::Renderer
                 const std::string log = GetShaderInfoLog(shaderID);
                 glDeleteShader(shaderID);
 
-                const std::string_view stageName = stage == GL_VERTEX_SHADER ? "vertex" : "fragment";
+                const std::string_view stageName = stage == GL_VERTEX_SHADER     ? "vertex"
+                                                   : stage == GL_FRAGMENT_SHADER ? "fragment"
+                                                                                 : "compute";
 
                 return std::unexpected(
                     std::format("Failed to compile the {} shader of \"{}\":\n{}", stageName, debugName, log));
@@ -137,6 +139,37 @@ namespace Abomination::Renderer
                                                   Core::ToUTF8String(fragmentShaderPath.filename()));
 
         return Create(*vertexShaderSource, *fragmentShaderSource, debugName);
+    }
+
+    std::expected<GLShaderProgram, std::string> GLShaderProgram::CreateComputeFromFile(
+        const std::filesystem::path& computeShaderPath)
+    {
+        const std::expected<std::string, std::string> source = Core::ReadTextFile(computeShaderPath);
+        if (!source.has_value())
+            return std::unexpected(source.error());
+
+        const std::string debugName = Core::ToUTF8String(computeShaderPath.filename());
+        const std::expected<GLuint, std::string> shaderID = CompileShader(GL_COMPUTE_SHADER, *source, debugName);
+        if (!shaderID.has_value())
+            return std::unexpected(shaderID.error());
+
+        // Linked alone: a compute program has no other stages.
+        const GLuint programID = glCreateProgram();
+        glAttachShader(programID, *shaderID);
+        glLinkProgram(programID);
+        glDetachShader(programID, *shaderID);
+        glDeleteShader(*shaderID);
+
+        GLint linkStatus = GL_FALSE;
+        glGetProgramiv(programID, GL_LINK_STATUS, &linkStatus);
+        if (linkStatus == GL_FALSE)
+        {
+            const std::string log = GetProgramInfoLog(programID);
+            glDeleteProgram(programID);
+            return std::unexpected(std::format("Failed to link the shader program \"{}\":\n{}", debugName, log));
+        }
+        glObjectLabel(GL_PROGRAM, programID, static_cast<GLsizei>(debugName.size()), debugName.data());
+        return GLShaderProgram(programID);
     }
 
     GLShaderProgram::GLShaderProgram(std::uint32_t programID) noexcept

@@ -280,6 +280,23 @@ namespace Abomination::Baking
         EXPECT_NEAR(inside, (left + right) * 0.5f, 1e-5f);
     }
 
+    TEST(LightmapBaker, OpenAirFogLightIsTheMiddleOfTheProbesInTheSun)
+    {
+        // Three probes in the sun (light around 1, 2 and 10) and one in the shade, which does not count. The sun of 4 adds a
+        // quarter of it, 1, to those in the sun: 2, 3 and 11, the middle one is 3 (the bright 11 does not pull it up).
+        const auto probe = [](float around, float sunVisibility)
+        {
+            return LightProbe{.red = {around, 0.0f, 0.0f, 0.0f}, .green = {around, 0.0f, 0.0f, 0.0f},
+                              .blue = {around, 0.0f, 0.0f, 0.0f}, .sunVisibility = sunVisibility};
+        };
+        LightProbeGrid grid{.size = {4, 1, 1}};
+        grid.probes = {probe(1.0f, 1.0f), probe(2.0f, 1.0f), probe(10.0f, 1.0f), probe(0.0f, 0.0f)};
+
+        EXPECT_EQ(CalculateProbeFogLight(grid.probes[1], glm::vec3(4.0f)), glm::vec3(3.0f));
+        EXPECT_EQ(CalculateProbeFogLight(grid.probes[3], glm::vec3(4.0f)), glm::vec3(0.0f));
+        EXPECT_EQ(CalculateOpenAirFogLight(grid, glm::vec3(4.0f)), glm::vec3(3.0f));
+    }
+
     TEST(LightmapBaker, ProbesFillTheBoxAroundTheFaces)
     {
         // A floor of 4 x 4 m: probes every meter from one edge to the other, 5 x 1 x 5.

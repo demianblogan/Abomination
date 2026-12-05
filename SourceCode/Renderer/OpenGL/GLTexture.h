@@ -64,7 +64,8 @@ namespace Abomination::Renderer
 
         // A 3D texture (a box of texels, read by a sampler3D) of width x height x depth texels of channelCount floats
         // (1 or 4), x changing fastest, then y, then z: the light probes of a level (see Renderer/LightProbeVolume.h).
-        // Kept as half floats, read smoothly between the 8 nearest texels, without mipmap levels.
+        // Kept as half floats, read smoothly between the 8 nearest texels, without mipmap levels. No values (an empty span):
+        // only the memory, for a compute shader to fill (see BindAsImage).
         [[nodiscard]] static GLTexture CreateVolume(std::span<const float> values, int width, int height, int depth,
                                                     int channelCount);
 
@@ -79,6 +80,10 @@ namespace Abomination::Renderer
         // Connects the texture to a texture unit: a numbered slot a sampler in the shader reads from.
         // unit must match layout(binding = N) of the sampler2D in the shader.
         void Bind(std::uint32_t unit) const;
+
+        // Connects a volume of four half floats (see CreateVolume) to an image unit for a compute shader to write into:
+        // unit must match layout(binding = N, rgba16f) of the image3D in the shader. All its layers, write only.
+        void BindAsImage(std::uint32_t unit) const;
 
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;

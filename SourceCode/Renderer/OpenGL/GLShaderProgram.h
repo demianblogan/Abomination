@@ -13,7 +13,7 @@
 
 namespace Abomination::Renderer
 {
-    // An OpenGL shader program: a vertex shader and a fragment shader compiled and linked together.
+    // An OpenGL shader program: a vertex shader and a fragment shader compiled and linked together (or one compute shader).
     // The program is deleted in the destructor. Move-only: two objects must never delete the same program.
     class GLShaderProgram
     {
@@ -27,6 +27,11 @@ namespace Abomination::Renderer
         // Reads both shaders from files and calls Create(). The debug name is made of the file names.
         [[nodiscard]] static std::expected<GLShaderProgram, std::string> CreateFromFiles(
             const std::filesystem::path& vertexShaderPath, const std::filesystem::path& fragmentShaderPath);
+
+        // A compute program: one compute shader, which the GPU runs not for vertices or pixels but for a grid of work it is
+        // given (glDispatchCompute), writing its results into images. Read from a file; the debug name is its file name.
+        [[nodiscard]] static std::expected<GLShaderProgram, std::string> CreateComputeFromFile(
+            const std::filesystem::path& computeShaderPath);
 
         GLShaderProgram(const GLShaderProgram&) = delete;
         GLShaderProgram& operator=(const GLShaderProgram&) = delete;

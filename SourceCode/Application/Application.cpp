@@ -28,6 +28,7 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/ColorSpace.h"
 #include "Renderer/Debug/LightDebugLines.h"
+#include "Renderer/FogVolume.h"
 #include "Renderer/Fire.h"
 #include "Renderer/Light.h"
 #include "Renderer/OpenGL/DebugOutput.h"
@@ -72,19 +73,25 @@ namespace Abomination
         // How often a Debug build looks for changed shader files (seconds); a saved shader is used 0.5-1 s later.
         constexpr float ShaderCheckInterval = 0.5f;
 
-        // The probes of a level in video memory (see Renderer::LightProbeVolume): their numbers split into the four
-        // textures; nothing for an empty grid.
-        std::optional<Renderer::LightProbeVolume> CreateLightProbeVolume(const Baking::LightProbeGrid& grid)
+        // The probes of a level in video memory (see Renderer::LightProbeVolume): their numbers split into the five
+        // textures, and how brightly fog is lit at every probe compared with the open air under sun (see
+        // Baking::CalculateOpenAirFogLight); nothing for an empty grid.
+        std::optional<Renderer::LightProbeVolume> CreateLightProbeVolume(const Baking::LightProbeGrid& grid,
+                                                                         const Renderer::Sun& sun)
         {
             if (grid.probes.empty())
                 return std::nullopt;
-            std::vector<float> red, green, blue, sun;
+            const glm::vec3 sunLight = sun.color * sun.intensity;
+            const glm::vec3 openAir = glm::max(Baking::CalculateOpenAirFogLight(grid, sunLight), glm::vec3(1e-4f));
+            std::vector<float> red, green, blue, sunSeen, fog;
             for (const Baking::LightProbe& probe : grid.probes)
             {
                 red.insert(red.end(), {probe.red.x, probe.red.y, probe.red.z, probe.red.w});
                 green.insert(green.end(), {probe.green.x, probe.green.y, probe.green.z, probe.green.w});
                 blue.insert(blue.end(), {probe.blue.x, probe.blue.y, probe.blue.z, probe.blue.w});
-                sun.push_back(probe.sunVisibility);
+                sunSeen.push_back(probe.sunVisibility);
+                const glm::vec3 fogLight = Baking::CalculateProbeFogLight(probe, sunLight) / openAir;
+                fog.insert(fog.end(), {fogLight.r, fogLight.g, fogLight.b, 1.0f});
             }
             const glm::ivec3 size = grid.size;
             const auto create = [&size](const std::vector<float>& values, int channelCount)
@@ -95,7 +102,8 @@ namespace Abomination
                 .red = create(red, 4),
                 .green = create(green, 4),
                 .blue = create(blue, 4),
-                .sun = create(sun, 1),
+                .sun = create(sunSeen, 1),
+                .fog = create(fog, 4),
                 .corner = grid.origin - glm::vec3(grid.spacing * 0.5f),
                 .scale = 1.0f / (glm::vec3(size) * grid.spacing),
             };
@@ -197,6 +205,15 @@ namespace Abomination
         , m_gameUI(std::move(gameUI))
     {
         m_systemShaders = Renderer::LoadSystemShaders(m_renderAssets.shaders);
+
+        // The fog volume, lit by the light probes once the level has them. Without it (its shader failed) the fog keeps the
+        // color of the map everywhere.
+        if (std::expected<Renderer::FogVolume, std::string> fogVolume =
+                Renderer::FogVolume::Create(m_assetsDirectory / "Shaders" / "FogVolume.comp");
+            fogVolume.has_value())
+            m_fogVolume = std::move(*fogVolume);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Fog volume not created: {}", fogVolume.error());
 
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
@@ -474,7 +491,7 @@ namespace Abomination
             return;
         }
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
-        m_lightProbes = CreateLightProbeVolume(loaded->probes);
+        m_lightProbes = CreateLightProbeVolume(loaded->probes, m_level.GetSun());
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", StartMapPath);
     }
 
@@ -514,7 +531,7 @@ namespace Abomination
                     Core::Log::Write(LogCategory::World, LogLevel::Error, "Lightmap not saved: {}", saved.error());
             }
             m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
-            m_lightProbes = CreateLightProbeVolume(baked->probes);
+            m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun());
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
         }
 
@@ -603,6 +620,13 @@ namespace Abomination
             lighting.lightCount = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
             lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
+            if (m_fogVolume.has_value() && lighting.probes != nullptr)
+            {
+                m_fogVolume->Update(view, *lighting.probes, lighting.fog);
+                lighting.fogVolume = &m_fogVolume->GetTexture();
+            }
+            lighting.inverseScreenSize =
+                1.0f / glm::vec2(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
             {
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics = Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
@@ -720,7 +744,8 @@ namespace Abomination
         m_renderStatistics.drawCallCount += m_spriteRenderer.Draw(m_sprites, view.viewMatrix, view.projectionMatrix,
                                                                   m_renderAssets.textures,
                                                                   m_renderAssets.shaders.Get(m_systemShaders.sprites),
-                                                                  lighting.fog, lighting.cameraHeight);
+                                                                  lighting.fog, lighting.cameraHeight, lighting.fogVolume,
+                                                                  lighting.inverseScreenSize);
     }
 
     void Application::AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor)

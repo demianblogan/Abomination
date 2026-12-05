@@ -12,6 +12,7 @@
 #include "Renderer/SkinningBuffer.h"
 
 #include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <entt/entt.hpp>
 
@@ -61,6 +62,11 @@ namespace Abomination::Renderer
         const LightProbeVolume* probes = nullptr;
         glm::vec3 probeSunColor{0.0f};
         glm::mat4 viewToWorld{1.0f};
+
+        // The fog volume of the frame (see FogVolume), filled while the level has probes, and 1 / the size of the scene in
+        // pixels, to find the column of a pixel in it.
+        const GLTexture* fogVolume = nullptr;
+        glm::vec2 inverseScreenSize{0.0f};
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting

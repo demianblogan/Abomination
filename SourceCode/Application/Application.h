@@ -17,6 +17,7 @@
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
 #include "Renderer/LightBuffer.h"
+#include "Renderer/FogVolume.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
@@ -182,6 +183,10 @@ namespace Abomination
         // the background and what the Renderer window shows.
         std::optional<Renderer::GLTexture> m_lightmapTexture;
         std::optional<Renderer::LightProbeVolume> m_lightProbes;
+
+        // The color of the fog in front of every pixel, lit by the probes (see Renderer::FogVolume); nothing if its shader
+        // could not be compiled.
+        std::optional<Renderer::FogVolume> m_fogVolume;
         std::vector<std::byte> m_mapFileBytes;
         std::uint64_t m_lightmapSignature = 0;
         Baking::BackgroundBake m_lightmapBake;

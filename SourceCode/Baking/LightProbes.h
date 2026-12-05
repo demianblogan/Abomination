@@ -50,4 +50,16 @@ namespace Abomination::Baking
 
     // The light from everywhere that probe gives a surface facing normal (length 1): see LightProbe. The sun not included.
     [[nodiscard]] glm::vec3 CalculateProbeLight(const LightProbe& probe, const glm::vec3& normal);
+
+    // How brightly fog is lit at probe: haze scatters the light from every direction alike, so it is the average of the
+    // light all around (a of every color) and a quarter of the light of the sun as much as the probe sees it (the sun
+    // shines on one side of the sphere of directions; spread over all of them it gives a quarter, the same units as a).
+    // sunLight is the color of the sun times its intensity. Lit.frag reads it from a texture (see LightProbeVolume::fog).
+    [[nodiscard]] glm::vec3 CalculateProbeFogLight(const LightProbe& probe, const glm::vec3& sunLight);
+
+    // How brightly fog is lit in the open air of the level: the middle value (the median, of every color apart) of the
+    // fog light of the probes that see the sun (of all of them if none does). The fog color of the map is the color
+    // there; the shader makes fog darker where its light is less than this (in the hall) and brighter where it is more.
+    // The median, not the average: a few probes beside a bright wall or deep in the ground do not move it.
+    [[nodiscard]] glm::vec3 CalculateOpenAirFogLight(const LightProbeGrid& grid, const glm::vec3& sunLight);
 }

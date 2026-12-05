@@ -91,19 +91,30 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t LightmapTextureUnit = 5;
     inline constexpr std::uint32_t UsesLightmapUniform = 22;
 
-    // The light probes of the level (see Renderer::LightProbeVolume): its four 3D textures, whether this mesh is lit by
-    // them (bool: the models and the weapon, once the level is baked), the matrix from the coordinates of the camera
-    // into the world (mat4, to find the probes of a pixel), where the box of the probes begins and its scale (vec3, see
-    // LightProbeVolume) and the light of the sun (vec3: its color times its intensity, times what the probes see of it).
+    // The light probes of the level (see Renderer::LightProbeVolume): its five 3D textures, whether the level has them
+    // (bool: once it is baked; they then light the meshes without a lightmap, the models and the weapon, and the fog in
+    // front of every mesh), the matrix from the coordinates of the camera into the world (mat4, to find the probes of a
+    // pixel), where the box of the probes begins and its scale (vec3, see LightProbeVolume), the light of the sun (vec3:
+    // its color times its intensity, times what the probes see of it). The fog of the probes (ProbeFogTextureUnit) is read
+    // only by the compute shader of the fog volume.
     inline constexpr std::uint32_t ProbeRedTextureUnit = 6;
     inline constexpr std::uint32_t ProbeGreenTextureUnit = 7;
     inline constexpr std::uint32_t ProbeBlueTextureUnit = 8;
     inline constexpr std::uint32_t ProbeSunTextureUnit = 9;
-    inline constexpr std::uint32_t UsesProbesUniform = 23;
+    inline constexpr std::uint32_t ProbeFogTextureUnit = 10;
+    inline constexpr std::uint32_t HasProbesUniform = 23;
     inline constexpr std::uint32_t ViewToWorldUniform = 24;
     inline constexpr std::uint32_t ProbeCornerUniform = 25;
     inline constexpr std::uint32_t ProbeScaleUniform = 26;
     inline constexpr std::uint32_t ProbeSunColorUniform = 27;
+
+    // The fog volume of the frame (see Renderer::FogVolume): the box of the light of the fog in front of every pixel, the
+    // depths where its first and last slices end (vec2) and 1 / the size of the scene in pixels (vec2), to find the
+    // column of a pixel, and whether there is one this frame (bool; the level has probes). Sprite.frag reads it too.
+    inline constexpr std::uint32_t FogVolumeTextureUnit = 11;
+    inline constexpr std::uint32_t FogVolumeDepthsUniform = 28;
+    inline constexpr std::uint32_t InverseScreenSizeUniform = 29;
+    inline constexpr std::uint32_t HasFogVolumeUniform = 30;
 
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 
@@ -160,6 +171,13 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SpriteCameraHeightUniform = 7;
     inline constexpr std::uint32_t SpriteIsAdditiveUniform = 8;
 
+    // The fog volume, so the fog in front of a sprite is lit like the fog in front of the world (FogVolumeTextureUnit):
+    // whether there is one this frame (bool), 1 / the size of the scene in pixels (vec2), the depths of the first and last
+    // slices (vec2).
+    inline constexpr std::uint32_t SpriteHasFogVolumeUniform = 9;
+    inline constexpr std::uint32_t SpriteInverseScreenSizeUniform = 10;
+    inline constexpr std::uint32_t SpriteFogVolumeDepthsUniform = 11;
+
     // --- GameUI (see RmlUiRendererBackend) ---
 
     // Vertex inputs: the corner in window pixels, its color (4 bytes, alpha premultiplied) and texture coordinates.
@@ -183,4 +201,22 @@ namespace Abomination::Renderer
     // Uniforms: the exposure as a multiplier (float) and the tone mapping (int, the value of Renderer::ToneMapping).
     inline constexpr std::uint32_t PresentExposureUniform = 0;
     inline constexpr std::uint32_t PresentToneMappingUniform = 1;
+
+    // --- FogVolume.comp (see Renderer::FogVolume) ---
+
+    // The box it fills: layout(binding = 0, rgba16f) uniform writeonly image3D. It reads the fog of the probes at
+    // ProbeFogTextureUnit.
+    inline constexpr std::uint32_t FogVolumeImageUnit = 0;
+
+    // Uniforms: the box of the probes (vec3 corner, vec3 scale), the inverse of the projection and of the view (mat4), the
+    // fog (float density, height falloff, base height) and the depths of the first and last slices (float).
+    inline constexpr std::uint32_t FogVolumeProbeCornerUniform = 0;
+    inline constexpr std::uint32_t FogVolumeProbeScaleUniform = 1;
+    inline constexpr std::uint32_t FogVolumeInverseProjectionUniform = 2;
+    inline constexpr std::uint32_t FogVolumeViewToWorldUniform = 3;
+    inline constexpr std::uint32_t FogVolumeDensityUniform = 4;
+    inline constexpr std::uint32_t FogVolumeHeightFalloffUniform = 5;
+    inline constexpr std::uint32_t FogVolumeBaseHeightUniform = 6;
+    inline constexpr std::uint32_t FogVolumeNearDepthUniform = 7;
+    inline constexpr std::uint32_t FogVolumeFarDepthUniform = 8;
 }

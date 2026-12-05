@@ -104,7 +104,7 @@ namespace Abomination::Renderer
     GLTexture GLTexture::CreateVolume(std::span<const float> values, int width, int height, int depth, int channelCount)
     {
         assert(width > 0 && height > 0 && depth > 0 && (channelCount == 1 || channelCount == 4));
-        assert(values.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height) *
+        assert(values.empty() || values.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height) *
                                     static_cast<std::size_t>(depth) * static_cast<std::size_t>(channelCount));
 
         GLuint textureID = 0;
@@ -114,8 +114,9 @@ namespace Abomination::Renderer
         // 8 bits cannot hold. The floats given are turned into half floats by OpenGL.
         const bool isOneChannel = channelCount == 1;
         glTextureStorage3D(textureID, 1, isOneChannel ? GL_R16F : GL_RGBA16F, width, height, depth);
-        glTextureSubImage3D(textureID, 0, 0, 0, 0, width, height, depth, isOneChannel ? GL_RED : GL_RGBA, GL_FLOAT,
-                            values.data());
+        if (!values.empty())
+            glTextureSubImage3D(textureID, 0, 0, 0, 0, width, height, depth, isOneChannel ? GL_RED : GL_RGBA, GL_FLOAT,
+                                values.data());
 
         // Blended between the 8 probes around a point (trilinear filtering in the box), so the light changes smoothly
         // as a model walks from probe to probe. Beyond the box the probes of its edge are used.
@@ -163,6 +164,12 @@ namespace Abomination::Renderer
     {
         // Direct State Access: one call instead of glActiveTexture(GL_TEXTURE0 + unit) + glBindTexture(GL_TEXTURE_2D, id).
         glBindTextureUnit(unit, m_textureID);
+    }
+
+    void GLTexture::BindAsImage(std::uint32_t unit) const
+    {
+        // Level 0, layered (GL_TRUE: every layer of the volume, not one of them), write only, as four half floats.
+        glBindImageTexture(unit, m_textureID, 0, GL_TRUE, 0, GL_WRITE_ONLY, GL_RGBA16F);
     }
 
     int GLTexture::GetWidth() const noexcept

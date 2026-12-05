@@ -9,7 +9,7 @@
 // (see Renderer::SceneLighting). Every light is added by the same function (LightSurface), so a torch lights a surface in
 // the same way as the sun, only weaker with the distance. The faces of the level, once their lightmap is baked, take the
 // light of the static lights, the sun and the sky from it instead, with shadows (see uniUsesLightmap); the models and the
-// weapon take the sun and the sky from the light probes baked with it (see uniUsesProbes). Before that, the sun lights
+// weapon take the sun and the sky from the light probes baked with it (see uniHasProbes). Before that, the sun lights
 // only as a preview (see RenderSettings::sunPreview).
 
 layout(location = 0) in vec2 TexCoord;
@@ -29,12 +29,15 @@ layout(binding = 4) uniform sampler2D uniHeightTexture;
 // The baked light of the level (see Renderer/Lightmap.h), read at LightmapTexCoord when uniUsesLightmap is set.
 layout(binding = 5) uniform sampler2D uniLightmap;
 
-// The light probes of the level (see Renderer::LightProbeVolume), read at the position of the pixel in the world when
-// uniUsesProbes is set: (a, b) of red, green and blue, and how much of the sun is seen.
+// The light probes of the level (see Renderer::LightProbeVolume), read in the world when uniHasProbes is set: (a, b) of
+// red, green and blue, and how much of the sun is seen.
 layout(binding = 6) uniform sampler3D uniProbesRed;
 layout(binding = 7) uniform sampler3D uniProbesGreen;
 layout(binding = 8) uniform sampler3D uniProbesBlue;
 layout(binding = 9) uniform sampler3D uniProbesSun;
+
+// The fog volume of the frame (see CalculateFogColor): the light of the fog in front of every pixel.
+layout(binding = 11) uniform sampler3D uniFogVolume;
 
 // The factors the maps are multiplied by.
 layout(location = 4) uniform vec4 uniBaseColorFactor;
@@ -88,15 +91,21 @@ layout(location = 21) uniform vec2 uniLightmapSize;
 // static lights and the sun on them, shadows included, so those are not added again.
 layout(location = 22) uniform bool uniUsesLightmap;
 
-// Whether this mesh is lit by the light probes: the models and the weapon once the level is baked. They then take the
-// light of the sky and of the faces around from the probes, and the sun as much as the probes see it, instead of the
-// sun preview and the ambient light. The probes are found in the world: uniViewToWorld takes the coordinates of the
-// camera back into the world, and a point of the world is in the box of the probes at (point - corner) * scale.
-layout(location = 23) uniform bool uniUsesProbes;
+// Whether the level has light probes (once it is baked). A mesh without a lightmap (the models, the weapon) then takes
+// the light of the sky and of the faces around from them, and the sun as much as they see it, instead of the sun
+// preview and the ambient light. The probes are found in the world: uniViewToWorld takes the coordinates of the camera
+// back into the world, and a point of the world is in the box of the probes at (point - corner) * scale.
+layout(location = 23) uniform bool uniHasProbes;
 layout(location = 24) uniform mat4 uniViewToWorld;
 layout(location = 25) uniform vec3 uniProbeCorner;
 layout(location = 26) uniform vec3 uniProbeScale;
 layout(location = 27) uniform vec3 uniProbeSunColor;
+
+// Whether there is a fog volume this frame (the level has probes), the depths where its first and last slices end, and
+// 1 / the size of the scene in pixels (see CalculateFogColor).
+layout(location = 28) uniform vec2 uniFogVolumeDepths;
+layout(location = 29) uniform vec2 uniInverseScreenSize;
+layout(location = 30) uniform bool uniHasFogVolume;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -328,6 +337,23 @@ float CalculateFogTransmittance(float distance, float pointHeight)
     return exp(-atEyes * distance * average);
 }
 
+// The color of the fog between the eyes and a pixel depth meters in front of them, from the fog volume of the frame (see
+// Renderer::FogVolume). Its column is where the pixel is on the screen; its slice where the depth is among the slices,
+// which end at depths growing by the same factor, so the number of the slice is the logarithm of the depth, scaled
+// (slice k ends at the depth of its texel center, (k + 0.5) / count). The volume holds the average light of the fog in
+// front of the pixel, 1 in the open air: the fog color of the map times that is the color of the fog.
+vec3 CalculateFogColor(float depth)
+{
+    if (!uniHasFogVolume)
+        return uniFogColor;
+
+    float sliceCount = float(textureSize(uniFogVolume, 0).z);
+    float slice = log(max(depth, 1e-3) / uniFogVolumeDepths.x) / log(uniFogVolumeDepths.y / uniFogVolumeDepths.x) *
+                  (sliceCount - 1.0);
+    vec3 at = vec3(gl_FragCoord.xy * uniInverseScreenSize, (slice + 0.5) / sliceCount);
+    return uniFogColor * texture(uniFogVolume, at).rgb;
+}
+
 // A value 0..1 shown as gray on the screen as it is: Present turns linear values into sRGB, so data is turned the other
 // way first (the formula of Renderer::ConvertSRGBToLinear).
 vec3 ShowData(vec3 value)
@@ -421,7 +447,7 @@ void main()
         vec3 baked = texture(uniLightmap, LightmapTexCoord).rgb;
         color += baked * (1.0 - metalness) * baseColor.rgb / Pi;
     }
-    else if (uniUsesProbes)
+    else if (uniHasProbes)
     {
         // The light probes around the pixel: where the pixel is in the world, and which way its surface faces there
         // (mat3 turns a direction without moving it). The weapon is placed relative to the eyes, in the same coordinates
@@ -477,14 +503,15 @@ void main()
     // color of its reflection (it would reflect its surroundings, which are about that bright).
     // A face of the level with a lightmap has the real light from everywhere baked into it (the sky it sees, the light
     // other faces reflect), so it takes none of this weak one; nor does a model lit by the probes, which hold it too.
-    if (!uniUsesLightmap && !uniUsesProbes)
+    if (!uniUsesLightmap && !uniHasProbes)
         color += uniAmbientColor * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
 
     // Light the surface gives off itself, added on top: no light makes it brighter or darker.
     color += Sample(uniEmissiveTexture, texCoord).rgb * uniEmissiveFactor;
 
     // Last, the fog between the surface and the eyes: what is not seen of the surface is the color of the fog.
-    color = mix(uniFogColor, color, CalculateFogTransmittance(length(ViewPosition), WorldHeight));
+    float seen = CalculateFogTransmittance(length(ViewPosition), WorldHeight);
+    color = mix(CalculateFogColor(-ViewPosition.z), color, seen);
 
     FragColor = vec4(color, baseColor.a);
 }

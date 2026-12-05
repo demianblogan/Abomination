@@ -4,6 +4,7 @@
 #include "Core/Scene/Transform.h"
 #include "Core/Scene/TransformInterpolation.h"
 #include "Renderer/DrawOffset.h"
+#include "Renderer/FogVolume.h"
 #include "Renderer/Lightmap.h"
 #include "Renderer/MeshRenderer.h"
 #include "Renderer/ModelPose.h"
@@ -105,13 +106,12 @@ namespace Abomination::Renderer
             if (usesLightmap)
                 pass.lighting.lightmap->Bind(LightmapTextureUnit);
 
-            // Everything else (models, the weapon) is lit by the probes, once the level has them.
+            // The probes, once the level has them: they light everything without a lightmap (models, the weapon).
             const LightProbeVolume* probes = pass.lighting.probes;
-            const bool usesProbes = !usesLightmap && probes != nullptr;
-            program.SetUniform(UsesProbesUniform, usesProbes);
+            program.SetUniform(HasProbesUniform, probes != nullptr);
             program.SetUniform(ViewToWorldUniform, pass.lighting.viewToWorld);
             program.SetUniform(ProbeSunColorUniform, pass.lighting.probeSunColor);
-            if (usesProbes)
+            if (probes != nullptr)
             {
                 probes->red.Bind(ProbeRedTextureUnit);
                 probes->green.Bind(ProbeGreenTextureUnit);
@@ -120,6 +120,13 @@ namespace Abomination::Renderer
                 program.SetUniform(ProbeCornerUniform, probes->corner);
                 program.SetUniform(ProbeScaleUniform, probes->scale);
             }
+
+            // The light of the fog in front of the pixel, from the fog volume of the frame.
+            if (pass.lighting.fogVolume != nullptr)
+                pass.lighting.fogVolume->Bind(FogVolumeTextureUnit);
+            program.SetUniform(FogVolumeDepthsUniform, glm::vec2(FogVolume::NearDepth, FogVolume::FarDepth));
+            program.SetUniform(InverseScreenSizeUniform, pass.lighting.inverseScreenSize);
+            program.SetUniform(HasFogVolumeUniform, pass.lighting.fogVolume != nullptr);
             program.SetUniform(ShadingViewUniform, static_cast<int>(pass.settings.shadingView));
 
             // Without a height map the depth is 0, and the shader skips parallax.

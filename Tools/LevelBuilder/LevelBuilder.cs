@@ -1,0 +1,333 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+// Builds parts of maps from code, where exact measures and many repeating pieces matter more than drawing by hand: the
+// shell of the chapel (walls with pointed openings, buttresses, the plinth, a gabled roof with its trusses, grates). The
+// pieces go into a layer of TrenchBroom (a func_group entity), which the generator replaces as a whole when it runs again;
+// everything else of the map (the world drawn by hand, all entities) is kept as it is. The game reads layers as part of
+// the world (World::GatherWorld).
+//
+// All measures are map units (32 = 1 m), Z up, as in TrenchBroom. Run it with Build.ps1.
+//
+// Written for the C# compiler built into Windows PowerShell (C# 5): no string interpolation, no tuples.
+public static class LevelBuilder
+{
+    // --- Geometry ------------------------------------------------------------------------------------------------------
+
+    public struct Vec
+    {
+        public double X, Y, Z;
+        public Vec(double x, double y, double z) { X = x; Y = y; Z = z; }
+        public static Vec operator +(Vec a, Vec b) { return new Vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z); }
+        public static Vec operator -(Vec a, Vec b) { return new Vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z); }
+        public static Vec operator *(Vec a, double k) { return new Vec(a.X * k, a.Y * k, a.Z * k); }
+        public static Vec operator -(Vec a) { return new Vec(-a.X, -a.Y, -a.Z); }
+        public double Dot(Vec b) { return X * b.X + Y * b.Y + Z * b.Z; }
+        public Vec Cross(Vec b) { return new Vec(Y * b.Z - Z * b.Y, Z * b.X - X * b.Z, X * b.Y - Y * b.X); }
+        public double Length() { return Math.Sqrt(Dot(this)); }
+        public Vec Normalized() { double l = Length(); return new Vec(X / l, Y / l, Z / l); }
+    }
+
+    // One face of a brush: a plane through Point, facing out along Normal, with its texture.
+    public class Face
+    {
+        public Vec Point, Normal;
+        public string Texture;
+    }
+
+    public class Brush
+    {
+        public List<Face> Faces = new List<Face>();
+    }
+
+    // Chooses the texture of a face by its outward normal (a unit vector).
+    public delegate string TextureChooser(Vec normal);
+
+    public static TextureChooser All(string texture) { return n => texture; }
+
+    // An axis-aligned box.
+    public static Brush Box(double x0, double y0, double z0, double x1, double y1, double z1, TextureChooser texture)
+    {
+        Brush brush = new Brush();
+        Vec low = new Vec(Math.Min(x0, x1), Math.Min(y0, y1), Math.Min(z0, z1));
+        Vec high = new Vec(Math.Max(x0, x1), Math.Max(y0, y1), Math.Max(z0, z1));
+        Vec[] normals = { new Vec(-1, 0, 0), new Vec(1, 0, 0), new Vec(0, -1, 0), new Vec(0, 1, 0), new Vec(0, 0, -1), new Vec(0, 0, 1) };
+        foreach (Vec n in normals)
+        {
+            Vec point = new Vec(n.X < 0 ? low.X : high.X, n.Y < 0 ? low.Y : high.Y, n.Z < 0 ? low.Z : high.Z);
+            brush.Faces.Add(new Face { Point = point, Normal = n, Texture = texture(n) });
+        }
+        return brush;
+    }
+
+    // A prism: a convex polygon in the plane of two axes, pushed along the third from depth0 to depth1. axis is the axis it
+    // is pushed along ('x', 'y' or 'z'); the polygon gives (a, b) pairs in the other two axes in the order (y, z) for 'x',
+    // (x, z) for 'y', (x, y) for 'z'. The order of its corners does not matter: every edge faces away from the middle.
+    public static Brush Prism(char axis, double[] polygon, double depth0, double depth1, TextureChooser texture)
+    {
+        Func<double, double, double, Vec> place = (a, b, d) =>
+            axis == 'x' ? new Vec(d, a, b) : axis == 'y' ? new Vec(a, d, b) : new Vec(a, b, d);
+        int count = polygon.Length / 2;
+        double ma = 0, mb = 0;
+        for (int i = 0; i < count; i++) { ma += polygon[i * 2] / count; mb += polygon[i * 2 + 1] / count; }
+
+        Brush brush = new Brush();
+        for (int i = 0; i < count; i++)
+        {
+            int j = (i + 1) % count;
+            double ea = polygon[j * 2] - polygon[i * 2], eb = polygon[j * 2 + 1] - polygon[i * 2 + 1];
+            // The normal of the edge in the plane: perpendicular to it, turned away from the middle.
+            double na = eb, nb = -ea;
+            if ((polygon[i * 2] - ma) * na + (polygon[i * 2 + 1] - mb) * nb < 0) { na = -na; nb = -nb; }
+            Vec n = (place(na, nb, 0)).Normalized();
+            Vec point = place(polygon[i * 2], polygon[i * 2 + 1], depth0);
+            brush.Faces.Add(new Face { Point = point, Normal = n, Texture = texture(n) });
+        }
+        Vec back = place(0, 0, -1), front = place(0, 0, 1);
+        brush.Faces.Add(new Face { Point = place(ma, mb, Math.Min(depth0, depth1)), Normal = back, Texture = texture(back) });
+        brush.Faces.Add(new Face { Point = place(ma, mb, Math.Max(depth0, depth1)), Normal = front, Texture = texture(front) });
+        return brush;
+    }
+
+    // A beam of square section between two points in the plane of two axes (see Prism), thickness wide across it.
+    public static Brush Beam(char axis, double a0, double b0, double a1, double b1, double thickness, double depth0, double depth1,
+                             TextureChooser texture)
+    {
+        double ea = a1 - a0, eb = b1 - b0, length = Math.Sqrt(ea * ea + eb * eb);
+        double na = -eb / length * thickness / 2, nb = ea / length * thickness / 2;
+        return Prism(axis, new double[] { a0 + na, b0 + nb, a1 + na, b1 + nb, a1 - na, b1 - nb, a0 - na, b0 - nb },
+                     depth0, depth1, texture);
+    }
+
+    // --- Writing --------------------------------------------------------------------------------------------------------
+
+    static string Number(double value)
+    {
+        double rounded = Math.Round(value, 4);
+        if (Math.Abs(rounded - Math.Round(rounded)) < 1e-9) rounded = Math.Round(rounded);
+        return rounded.ToString("0.####", CultureInfo.InvariantCulture);
+    }
+
+    static string Point(Vec p) { return "( " + Number(p.X) + " " + Number(p.Y) + " " + Number(p.Z) + " )"; }
+
+    // The texture axes of a face (Valve 220): U across, V down the texture. Walls and floors get the axes TrenchBroom gives
+    // them; a sloped face (the roof) gets U along its level edge and V down its slope, so rows of shingles lie level.
+    static void TextureAxes(Vec n, out Vec u, out Vec v)
+    {
+        double ax = Math.Abs(n.X), ay = Math.Abs(n.Y), az = Math.Abs(n.Z);
+        if (az > 0.999) { u = new Vec(1, 0, 0); v = new Vec(0, -1, 0); return; }
+        if (az < 0.001)
+        {
+            if (ax >= ay) { u = new Vec(0, 1, 0); v = new Vec(0, 0, -1); }
+            else { u = new Vec(1, 0, 0); v = new Vec(0, 0, -1); }
+            return;
+        }
+        u = new Vec(0, 0, 1).Cross(n).Normalized();
+        v = n.Cross(u).Normalized();
+        if (v.Z > 0) v = -v;
+    }
+
+    static string FaceLine(Face face)
+    {
+        // Three points on the plane, in the order whose cross product faces out (see World::MapFace): with p1 on the
+        // plane, p0 = p1 + a and p2 = p1 + b, cross(a, b) must be the normal: a any direction in the plane, b = n x a.
+        Vec n = face.Normal.Normalized();
+        Vec helper = Math.Abs(n.Z) < 0.9 ? new Vec(0, 0, 1) : new Vec(1, 0, 0);
+        Vec a = helper.Cross(n).Normalized() * 64;
+        Vec b = n.Cross(a);
+        Vec p1 = face.Point, p0 = p1 + a, p2 = p1 + b;
+        Vec u, v;
+        TextureAxes(n, out u, out v);
+        return Point(p0) + " " + Point(p1) + " " + Point(p2) + " " + face.Texture + " [ " + Number(u.X) + " " + Number(u.Y) + " " +
+               Number(u.Z) + " 0 ] [ " + Number(v.X) + " " + Number(v.Y) + " " + Number(v.Z) + " 0 ] 0 1 1";
+    }
+
+    static string BrushText(Brush brush, int index)
+    {
+        StringBuilder text = new StringBuilder();
+        text.Append("// brush " + index + "\n{\n");
+        foreach (Face face in brush.Faces) text.Append(FaceLine(face) + "\n");
+        text.Append("}\n");
+        return text.ToString();
+    }
+
+    // --- The map file ---------------------------------------------------------------------------------------------------
+
+    // An entity of the map as text: its comment line, its lines, and where its brushes start.
+    class EntityText
+    {
+        public List<string> Lines = new List<string>();
+        public string Property(string key)
+        {
+            string prefix = "\"" + key + "\" \"";
+            foreach (string line in Lines)
+                if (line.StartsWith(prefix)) return line.Substring(prefix.Length, line.Length - prefix.Length - 1);
+            return null;
+        }
+    }
+
+    // Splits the text of a map into its header (comments before the first entity) and entities, by the braces at the top
+    // level. Brushes are kept as lines inside their entity.
+    static List<EntityText> ReadEntities(string[] lines, List<string> header)
+    {
+        List<EntityText> entities = new List<EntityText>();
+        EntityText current = null;
+        int depth = 0;
+        foreach (string raw in lines)
+        {
+            string line = raw.TrimEnd('\r');
+            if (depth == 0 && line.StartsWith("{")) { current = new EntityText(); entities.Add(current); }
+            if (current == null) { if (!line.StartsWith("// entity")) header.Add(line); continue; }
+            if (depth == 0 && line.StartsWith("// entity")) continue;
+            if (line.StartsWith("{")) depth++;
+            if (line.StartsWith("}")) depth--;
+            if (depth > 0 || line.StartsWith("}")) current.Lines.Add(line);
+            if (depth == 0) current = null;
+        }
+        return entities;
+    }
+
+    // The brushes of an entity: for every brush, its lines (from "{" to "}"), with the bounds of the points of its faces.
+    class BrushText2
+    {
+        public List<string> Lines = new List<string>();
+        public double MinX = 1e9, MinY = 1e9, MinZ = 1e9, MaxX = -1e9, MaxY = -1e9, MaxZ = -1e9;
+        public HashSet<string> Textures = new HashSet<string>();
+    }
+
+    static List<BrushText2> SplitBrushes(EntityText entity, List<string> otherLines)
+    {
+        List<BrushText2> brushes = new List<BrushText2>();
+        BrushText2 current = null;
+        for (int i = 1; i < entity.Lines.Count - 1; i++)
+        {
+            string line = entity.Lines[i];
+            if (line.StartsWith("// brush")) continue;
+            if (line.StartsWith("{")) { current = new BrushText2(); brushes.Add(current); }
+            if (current == null) { otherLines.Add(line); continue; }
+            current.Lines.Add(line);
+            if (line.StartsWith("("))
+            {
+                string[] parts = line.Split(' ');
+                for (int k = 0; k < 3; k++)
+                {
+                    double x = double.Parse(parts[1 + k * 5], CultureInfo.InvariantCulture);
+                    double y = double.Parse(parts[2 + k * 5], CultureInfo.InvariantCulture);
+                    double z = double.Parse(parts[3 + k * 5], CultureInfo.InvariantCulture);
+                    current.MinX = Math.Min(current.MinX, x); current.MaxX = Math.Max(current.MaxX, x);
+                    current.MinY = Math.Min(current.MinY, y); current.MaxY = Math.Max(current.MaxY, y);
+                    current.MinZ = Math.Min(current.MinZ, z); current.MaxZ = Math.Max(current.MaxZ, z);
+                }
+                current.Textures.Add(parts[15]);
+            }
+            if (line.StartsWith("}")) current = null;
+        }
+        return brushes;
+    }
+
+    // Writes the map again: its header, every entity, and the layer layerName holding layerBrushes and pointEntities (all
+    // replaced if the map has the layer, added otherwise; a point entity belongs to a layer by its _tb_layer property).
+    // removeFromWorld picks brushes of the world drawn by hand that the layer replaces, and removeEntity entities of other
+    // layers it replaces (both once: later runs find none). Returns how many brushes and entities were removed.
+    public static int WriteLayer(string mapPath, string layerName, List<Brush> layerBrushes,
+                                 Func<double, double, double, double, double, double, HashSet<string>, bool> removeFromWorld,
+                                 List<Dictionary<string, string>> pointEntities, Func<string, bool> removeEntity)
+    {
+        List<string> header = new List<string>();
+        List<EntityText> entities = ReadEntities(File.ReadAllLines(mapPath), header);
+        StringBuilder text = new StringBuilder();
+        foreach (string line in header) text.Append(line + "\n");
+
+        // The id of the layer: its own if the map has it, otherwise the next free one.
+        int largestLayerId = 0;
+        string layerId = null;
+        foreach (EntityText entity in entities)
+        {
+            int id;
+            if (entity.Property("_tb_id") != null && int.TryParse(entity.Property("_tb_id"), out id))
+                largestLayerId = Math.Max(largestLayerId, id);
+            if (entity.Property("classname") == "func_group" && entity.Property("_tb_name") == layerName)
+                layerId = entity.Property("_tb_id");
+        }
+        bool hasLayer = layerId != null;
+        if (!hasLayer) layerId = (largestLayerId + 1).ToString();
+
+        int removed = 0, index = 0;
+        foreach (EntityText entity in entities)
+        {
+            string className = entity.Property("classname");
+            bool isWorld = className == "worldspawn";
+            bool isLayer = className == "func_group" && entity.Property("_tb_name") == layerName;
+
+            // The point entities of the layer are written anew below; those it replaces are left out.
+            if (entity.Property("_tb_layer") == layerId) continue;
+            if (!isWorld && !isLayer && className != null && removeEntity != null && removeEntity(className)) { removed++; continue; }
+
+            text.Append("// entity " + index++ + "\n");
+            if (!isWorld && !isLayer) { foreach (string line in entity.Lines) text.Append(line + "\n"); continue; }
+
+            List<string> properties = new List<string>();
+            List<BrushText2> brushes = SplitBrushes(entity, properties);
+            text.Append("{\n");
+            foreach (string line in properties) text.Append(line + "\n");
+            int brushIndex = 0;
+            if (isWorld)
+            {
+                foreach (BrushText2 brush in brushes)
+                {
+                    if (removeFromWorld != null &&
+                        removeFromWorld(brush.MinX, brush.MaxX, brush.MinY, brush.MaxY, brush.MinZ, brush.MaxZ, brush.Textures))
+                    {
+                        removed++;
+                        continue;
+                    }
+                    text.Append("// brush " + brushIndex++ + "\n");
+                    foreach (string line in brush.Lines) text.Append(line + "\n");
+                }
+            }
+            else
+            {
+                foreach (Brush brush in layerBrushes) text.Append(BrushText(brush, brushIndex++));
+            }
+            text.Append("}\n");
+        }
+
+        if (!hasLayer)
+        {
+            text.Append("// entity " + index++ + "\n{\n\"classname\" \"func_group\"\n\"_tb_type\" \"_tb_layer\"\n");
+            text.Append("\"_tb_name\" \"" + layerName + "\"\n\"_tb_id\" \"" + layerId + "\"\n");
+            text.Append("\"_tb_layer_sort_index\" \"" + largestLayerId + "\"\n");
+            int brushIndex = 0;
+            foreach (Brush brush in layerBrushes) text.Append(BrushText(brush, brushIndex++));
+            text.Append("}\n");
+        }
+
+        if (pointEntities != null)
+        {
+            foreach (Dictionary<string, string> properties in pointEntities)
+            {
+                text.Append("// entity " + index++ + "\n{\n");
+                foreach (KeyValuePair<string, string> property in properties)
+                    text.Append("\"" + property.Key + "\" \"" + property.Value + "\"\n");
+                text.Append("\"_tb_layer\" \"" + layerId + "\"\n}\n");
+            }
+        }
+
+        File.WriteAllText(mapPath, text.ToString().Replace("\n", "\r\n"), new UTF8Encoding(false));
+        return removed;
+    }
+
+    // The properties of a point entity, in the order they are written: its class, its origin, then the rest in pairs.
+    public static Dictionary<string, string> Entity(string className, double x, double y, double z, params string[] properties)
+    {
+        Dictionary<string, string> entity = new Dictionary<string, string>();
+        entity["classname"] = className;
+        entity["origin"] = Number(x) + " " + Number(y) + " " + Number(z);
+        for (int i = 0; i + 1 < properties.Length; i += 2) entity[properties[i]] = properties[i + 1];
+        return entity;
+    }
+}

@@ -88,7 +88,36 @@ close to its concept art as possible, and every version makes it bigger.
 - **The plan of the level** is a top-down scheme in meters, drawn from the
   timings above (seconds of running turned into distances), with the places
   of the enemies, the weapons and the lines of sight. The level is built from
-  it in TrenchBroom.
+  it in TrenchBroom, or by code where exact measures and many repeating pieces
+  matter (`Tools/LevelBuilder`: the shell of the chapel and the courtyard, each
+  in its own layer of the map).
+
+### The chapel and its courtyard (0.5)
+
+After the second concept art: the chapel stands on an island of stone in the
+water, with wooden houses over the water around it. The player comes in
+through an open iron gate in a low parapet with posts, walks a path of wet
+flagstones and climbs the steps to the open door. The chapel has a plinth,
+buttresses, pointed windows open to the sky with iron grates, and a gabled roof
+of shingles on wooden trusses.
+
+The courtyard is built now; what stands in it comes as models later
+(`feat/level-expansion`). Their places, in map units (32 = 1 m):
+
+| Thing | Where (x, y) |
+|-------|--------------|
+| Gallows with a cage | post at (168, −280), cage at (216, −290) |
+| Grave cross | (40, −208) |
+| Six graves: mounds with stones | x −96 and 0, y −360, −456, −552 (64 × 32 each) |
+| Dead bare trees | (−80, −620), (832, −560), (864, −160) |
+| Dry bushes | (−130, −280), (120, −620), (640, −640), (880, −320) |
+| Barrels | around (580, −150) |
+| Crates | (248, −616), (620, −260) |
+| A plague cart with bodies under rags | (700, −488) |
+| Bodies in sacks by the wall | (752, −376), (760, −328) |
+| A well boarded up | (96, −96) |
+| Chains between the posts of the parapet | every 4 m along it |
+| Puddles on the flagstones | with the water branch |
 
 ### Light sources
 

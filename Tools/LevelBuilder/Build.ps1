@@ -1,0 +1,11 @@
+# Builds the parts of maps made by code (see LevelBuilder.cs) and writes them into their layers of the maps.
+# Run from any folder:  powershell -ExecutionPolicy Bypass -File Tools/LevelBuilder/Build.ps1
+# Close the map in TrenchBroom first, or reload it there afterwards: TrenchBroom would write its own copy over this one.
+# Windows PowerShell 5.1 compiles the C# files on the fly (Add-Type).
+
+$repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+Add-Type -Path (Join-Path $PSScriptRoot "LevelBuilder.cs"), (Join-Path $PSScriptRoot "ChapelShell.cs"),
+               (Join-Path $PSScriptRoot "Courtyard.cs")
+$chapel = Join-Path $repositoryRoot "Assets\Maps\Chapel.map"
+[ChapelShell]::Run($chapel)
+[Courtyard]::Run($chapel)

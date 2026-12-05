@@ -121,13 +121,14 @@ namespace Abomination::World
         Level level;
         level.m_playerStart = ReadPlayerStart(map);
 
-        const MapEntity* world = FindEntity(map, "worldspawn");
-        if (world == nullptr)
+        const std::optional<MapEntity> gatheredWorld = GatherWorld(map);
+        if (!gatheredWorld.has_value())
         {
             Core::Log::Write(LogCategory::World, LogLevel::Error, "The map {} has no worldspawn entity", mapPath);
 
             return level;
         }
+        const MapEntity* world = &*gatheredWorld;
 
         // Texture coordinates need the size of every texture, so the textures of the level are loaded here, into the Level
         // lifetime group like the meshes below: Unload() removes them all at once. A missing texture gets the

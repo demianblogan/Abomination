@@ -3,6 +3,7 @@
 #include <glm/vec3.hpp>
 
 #include <array>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -60,6 +61,11 @@ namespace Abomination::World
 
     // The value of a property, or nullptr if the entity does not have it.
     [[nodiscard]] const std::string* FindProperty(const MapEntity& entity, const std::string& key);
+
+    // The world of a map with every brush that belongs to it: its own, and those of the groups and layers of TrenchBroom
+    // (func_group entities: a way to sort brushes in the editor, like the generated shell of the chapel in its own layer).
+    // The properties are those of worldspawn. Nothing if the map has no worldspawn.
+    [[nodiscard]] std::optional<MapEntity> GatherWorld(const MapData& map);
 
     // The number of a property, or fallback if the entity does not have it or it is not a number.
     [[nodiscard]] double ReadNumberProperty(const MapEntity& entity, const std::string& key, double fallback);

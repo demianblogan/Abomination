@@ -18,6 +18,7 @@ layout(location = 2) in vec3 ViewNormal;
 layout(location = 3) in vec4 ViewTangent;
 layout(location = 4) in float WorldHeight;
 layout(location = 5) in vec2 LightmapTexCoord;
+layout(location = 6) flat in uvec4 Fires;
 
 // The maps of the material. A map the material does not have is a built-in texture of one texel (flat, white, black).
 layout(binding = 0) uniform sampler2D uniAlbedoTexture;
@@ -28,6 +29,10 @@ layout(binding = 4) uniform sampler2D uniHeightTexture;
 
 // The baked light of the level (see Renderer/Lightmap.h), read at LightmapTexCoord when uniUsesLightmap is set.
 layout(binding = 5) uniform sampler2D uniLightmap;
+
+// The light of the four fires of the face (see Fires) as white fires of intensity 1, a fire in a channel, at the same place
+// (see Renderer::GLTexture::CreateFireLightmap): a channel holds sqrt(light / LargestFireLight).
+layout(binding = 12) uniform sampler2D uniFireLightmap;
 
 // The light probes of the level (see Renderer::LightProbeVolume), read in the world when uniHasProbes is set: (a, b) of
 // red, green and blue, and how much of the sun is seen.
@@ -78,6 +83,15 @@ layout(std430, binding = 1) readonly buffer Lights
 };
 layout(location = 15) uniform int uniLightCount;
 layout(location = 31) uniform int uniDynamicLightCount;
+
+// How the light of every fire of the level differs this frame from the steady light it was baked at: rgb its color times
+// (intensity now - steady intensity), see Renderer::FireBuffer. uniFireCount of them; 0 on a mesh without the light of
+// the fires.
+layout(std430, binding = 2) readonly buffer FireFlickers
+{
+    vec4 uniFireFlickers[];
+};
+layout(location = 32) uniform int uniFireCount;
 
 // The fog (see Renderer::Fog): its color, its density at its base height, how fast it thins out upwards, and the height
 // of the eyes in the world. Density 0: no fog.
@@ -131,6 +145,10 @@ const int ShadingViewRoughness = 3;
 const int ShadingViewMetalness = 4;
 const int ShadingViewHeight = 5;
 const int ShadingViewLightmapLuxels = 6;
+const int ShadingViewFireLayers = 7;
+
+// The brightest light the lightmap of the fires holds (see Baking::LargestFireLight).
+const float LargestFireLight = 16.0;
 
 const float LightTypeSpot = 1.0;
 
@@ -452,6 +470,16 @@ void main()
         FragColor = vec4(ShowData(vec3(0.35 + 0.4 * checker)), 1.0);
         return;
     }
+    if (uniShadingView == ShadingViewFireLayers)
+    {
+        // Each fire of the face in its color: red, green, blue, yellow. The square roots as they are stored, so the dim
+        // edge of the light of a fire still shows; a face without the light of the fires (a model) is black.
+        vec4 layers = uniFireCount > 0 ? texture(uniFireLightmap, LightmapTexCoord) : vec4(0.0);
+        vec3 shown = layers.r * vec3(1.0, 0.0, 0.0) + layers.g * vec3(0.0, 1.0, 0.0) + layers.b * vec3(0.0, 0.0, 1.0) +
+                     layers.a * vec3(1.0, 1.0, 0.0);
+        FragColor = vec4(ShowData(min(shown, 1.0)), 1.0);
+        return;
+    }
 
     // A metal reflects its own color and scatters nothing; anything else reflects 4% and scatters the rest in its color.
     vec3 reflectance = mix(DielectricReflectance, baseColor.rgb, metalness);
@@ -465,6 +493,25 @@ void main()
         // a lamp (the diffuse part of LightSurface: color / pi); the baked light has no direction, so it gives no
         // highlights.
         vec3 baked = texture(uniLightmap, LightmapTexCoord).rgb;
+
+        // The fires flicker: the lightmap holds each at its steady light, and its layer is the light it gives here as a
+        // white fire of intensity 1, its shadows included. So layer * (color * (intensity now - steady intensity)) is
+        // what this bit of the face gains (or loses, when the fire is dimmer) this frame. The layer is stored as its
+        // square root (finer for dim light), so it is squared back. A fire 20% brighter than its steady light adds a
+        // fifth of what it gave here; its bounces stay steady (see Baking::BakedFires).
+        if (uniFireCount > 0)
+        {
+            vec4 layers = texture(uniFireLightmap, LightmapTexCoord);
+            layers = layers * layers * LargestFireLight;
+            for (int place = 0; place < 4; ++place)
+            {
+                uint fire = Fires[place];
+                if (fire < uint(uniFireCount))
+                    baked += layers[place] * uniFireFlickers[fire].rgb;
+            }
+            baked = max(baked, 0.0);
+        }
+
         color += baked * (1.0 - metalness) * baseColor.rgb / Pi;
     }
     else if (uniHasProbes)

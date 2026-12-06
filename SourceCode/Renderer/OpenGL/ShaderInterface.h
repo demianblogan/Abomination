@@ -26,7 +26,7 @@ namespace Abomination::Renderer
     // Where the vertex lies in the lightmap of the level (vec2, see MeshVertex::lightmapTexCoord).
     inline constexpr std::uint32_t MeshLightmapTexCoordAttribute = 6;
 
-    // The fires of the face of the level a vertex belongs to (uvec4 of bytes, see MeshVertex::fires).
+    // The fires of the face of the level a vertex belongs to (4 bytes read as byte / 255, see MeshVertex::fires).
     inline constexpr std::uint32_t MeshFiresAttribute = 7;
 
     // The uniform that tells Lit and Wireframe whether the mesh is skinned: layout(location = 3) uniform bool.
@@ -122,6 +122,14 @@ namespace Abomination::Renderer
     // How many lights at the start of the light buffer are not static (int, see LightBuffer::Upload): a face of the level
     // with a lightmap is lit only by those, the rest are baked into it.
     inline constexpr std::uint32_t DynamicLightCountUniform = 31;
+
+    // The flicker of the fires (see FireBuffer): how much the light of every fire differs this frame from the light it was
+    // baked at, a shader storage buffer of vec4, layout(std430, binding = 2) readonly buffer, and how many fires it holds
+    // (int). The light of each of the four fires of a face, as a white fire of intensity 1: the lightmap of the fires (see
+    // GLTexture::CreateFireLightmap), read at the same place as the lightmap.
+    inline constexpr std::uint32_t FiresStorageBinding = 2;
+    inline constexpr std::uint32_t FireCountUniform = 32;
+    inline constexpr std::uint32_t FireLightmapTextureUnit = 12;
 
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 

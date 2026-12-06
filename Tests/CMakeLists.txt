@@ -76,6 +76,7 @@ set(TEST_SOURCES
     Renderer/Assets/ModelPartSplitTests.cpp
     Renderer/Camera/ViewTests.cpp
     Renderer/ColorSpaceTests.cpp
+    Renderer/FireBufferTests.cpp
     Renderer/FogTests.cpp
     Renderer/LightBufferTests.cpp
     Renderer/Debug/DebugLinesTests.cpp

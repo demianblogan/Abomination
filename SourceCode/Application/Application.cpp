@@ -630,6 +630,8 @@ namespace Abomination
             lighting.lightCount = lightCounts.all;
             lighting.dynamicLightCount = lightCounts.dynamic;
             lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
+            lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
+            lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
             if (m_fogVolume.has_value() && lighting.probes != nullptr)
             {

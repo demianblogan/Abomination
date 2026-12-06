@@ -43,6 +43,10 @@ namespace Abomination::Renderer
 
         // The luxels of the lightmap as a checkerboard on the faces of the level: how finely it is lit.
         LightmapLuxels = 6,
+
+        // The light of the four fires of every face of the level (see Baking::BakedFires), each in its own color: red the
+        // first, green the second, blue the third, yellow the fourth. Where they mix, several fires flicker together.
+        FireLayers = 7,
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.

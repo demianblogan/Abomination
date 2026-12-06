@@ -16,6 +16,7 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
+#include "Renderer/FireBuffer.h"
 #include "Renderer/LightBuffer.h"
 #include "Renderer/FogVolume.h"
 #include "Renderer/LightProbeVolume.h"
@@ -157,6 +158,9 @@ namespace Abomination
 
         // The lights of the level seen by the camera of the frame, read by the Lit shader.
         Renderer::LightBuffer m_lightBuffer;
+
+        // How the fires of the level flicker this frame, read by the Lit shader on the faces with a lightmap.
+        Renderer::FireBuffer m_fireBuffer;
 
         // The HDR framebuffer the 3D scene is drawn into before it goes onto the screen.
         Renderer::SceneFramebuffer m_sceneFramebuffer;

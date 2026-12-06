@@ -58,6 +58,11 @@ namespace Abomination::Renderer
         // the level has none (not baked yet, or its map changed since): then they light it as before.
         const GLTexture* lightmap = nullptr;
 
+        // The light of the fires of its faces, baked with it (see GLTexture::CreateFireLightmap), and how many fires the
+        // fire buffer holds this frame (see FireBuffer): the faces flicker with their fires. nullptr and 0 without them.
+        const GLTexture* fireLightmap = nullptr;
+        int fireCount = 0;
+
         // The baked light probes of the level, which light the models and the weapon instead of the sun preview and the
         // ambient light; nullptr while the level has none. They need the light of the sun itself (its color times its
         // intensity, not the preview) and the way from the coordinates of the camera back into the world.

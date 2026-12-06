@@ -107,6 +107,12 @@ namespace Abomination::Renderer
             if (usesLightmap)
                 pass.lighting.lightmap->Bind(LightmapTextureUnit);
 
+            // The flicker of the fires on the faces with a lightmap; without the light of the fires, no fires to add.
+            const bool hasFireLightmap = usesLightmap && pass.lighting.fireLightmap != nullptr;
+            program.SetUniform(FireCountUniform, hasFireLightmap ? pass.lighting.fireCount : 0);
+            if (hasFireLightmap)
+                pass.lighting.fireLightmap->Bind(FireLightmapTextureUnit);
+
             // The probes, once the level has them: they light everything without a lightmap (models, the weapon).
             const LightProbeVolume* probes = pass.lighting.probes;
             program.SetUniform(HasProbesUniform, probes != nullptr);

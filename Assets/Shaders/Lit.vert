@@ -23,6 +23,10 @@ layout(location = 5) in vec4 aTangent;
 // Where the vertex lies in the lightmap of the level (0 for models).
 layout(location = 6) in vec2 aLightmapTexCoord;
 
+// The fires whose light flickers on the face of the level the vertex belongs to: their numbers in the fire buffer, 255 for
+// none (see Renderer::MeshVertex::fires). Models have none. The bytes arrive as byte / 255 (see Renderer::Mesh::Create).
+layout(location = 7) in vec4 aFires;
+
 layout(location = 0) uniform mat4 uniModel;
 layout(location = 1) uniform mat4 uniView;
 layout(location = 2) uniform mat4 uniProjection;
@@ -45,6 +49,9 @@ layout(location = 3) out vec4 ViewTangent;
 layout(location = 4) out float WorldHeight;
 layout(location = 5) out vec2 LightmapTexCoord;
 
+// flat: whole numbers cannot be blended between the vertices; every vertex of a face carries the same ones anyway.
+layout(location = 6) flat out uvec4 Fires;
+
 void main()
 {
     // Skinning: the vertex is moved by each of its joints, as much as that joint's weight. A vertex of an elbow is
@@ -64,6 +71,8 @@ void main()
     WorldHeight = (uniModel * skin * vec4(aPosition, 1.0)).y;
     TexCoord = aTexCoord;
     LightmapTexCoord = aLightmapTexCoord;
+    // Back into whole numbers: 7 / 255 * 255 is 7 give or take a rounding error, so round, not cut off.
+    Fires = uvec4(round(aFires * 255.0));
     ViewPosition = viewPosition.xyz;
 
     // Directions are turned with the model and the camera (mat3 keeps the rotation and drops the translation). This is

@@ -32,11 +32,13 @@ public static class LevelBuilder
         public Vec Normalized() { double l = Length(); return new Vec(X / l, Y / l, Z / l); }
     }
 
-    // One face of a brush: a plane through Point, facing out along Normal, with its texture.
+    // One face of a brush: a plane through Point, facing out along Normal, with its texture, shifted by OffsetU and OffsetV
+    // pixels along its axes (see TextureAxes; a picture such as a door is put in place this way).
     public class Face
     {
         public Vec Point, Normal;
         public string Texture;
+        public double OffsetU, OffsetV;
     }
 
     public class Brush
@@ -93,6 +95,26 @@ public static class LevelBuilder
         return brush;
     }
 
+    // A pyramid: a base rectangle x0..x1, y0..y1 at height zBase, and four sloped sides meeting in a point at apexZ above
+    // its middle (a spire). The normal of a side is perpendicular to its base edge and to the line from that edge up to
+    // the apex: for the west side the line goes (middleX - x0) east and (apexZ - zBase) up, so the normal points
+    // (-(apexZ - zBase), 0, middleX - x0): west and up.
+    public static Brush Pyramid(double x0, double y0, double x1, double y1, double zBase, double apexZ, TextureChooser texture)
+    {
+        double middleX = (x0 + x1) / 2, middleY = (y0 + y1) / 2, rise = apexZ - zBase;
+        Vec[] points = { new Vec(x0, middleY, zBase), new Vec(x1, middleY, zBase), new Vec(middleX, y0, zBase),
+                         new Vec(middleX, y1, zBase), new Vec(middleX, middleY, zBase) };
+        Vec[] normals = { new Vec(-rise, 0, middleX - x0), new Vec(rise, 0, x1 - middleX), new Vec(0, -rise, middleY - y0),
+                          new Vec(0, rise, y1 - middleY), new Vec(0, 0, -1) };
+        Brush brush = new Brush();
+        for (int i = 0; i < points.Length; i++)
+        {
+            Vec n = normals[i].Normalized();
+            brush.Faces.Add(new Face { Point = points[i], Normal = n, Texture = texture(n) });
+        }
+        return brush;
+    }
+
     // A beam of square section between two points in the plane of two axes (see Prism), thickness wide across it.
     public static Brush Beam(char axis, double a0, double b0, double a1, double b1, double thickness, double depth0, double depth1,
                              TextureChooser texture)
@@ -143,7 +165,8 @@ public static class LevelBuilder
         Vec u, v;
         TextureAxes(n, out u, out v);
         return Point(p0) + " " + Point(p1) + " " + Point(p2) + " " + face.Texture + " [ " + Number(u.X) + " " + Number(u.Y) + " " +
-               Number(u.Z) + " 0 ] [ " + Number(v.X) + " " + Number(v.Y) + " " + Number(v.Z) + " 0 ] 0 1 1";
+               Number(u.Z) + " " + Number(face.OffsetU) + " ] [ " + Number(v.X) + " " + Number(v.Y) + " " + Number(v.Z) + " " +
+               Number(face.OffsetV) + " ] 0 1 1";
     }
 
     static string BrushText(Brush brush, int index)

@@ -19,6 +19,7 @@ public static class ChapelShell
     const string Planks = "Episode1/Wall_RottenPlanks";
     const string Shingles = "Episode1/Roof_Shingles";
     const string Flagstone = "Episode1/Floor_MossyFlagstone";
+    const string TowerDoorPicture = "Episode1/Door_Chapel";
 
     // The nave inside, the thickness of the walls, their height, the ground outside.
     const double Width = 768, Length = 1280, Wall = 32, Height = 320, Ground = -48;
@@ -29,6 +30,9 @@ public static class ChapelShell
     // The side door in the east wall (y along it), and the passage to the crypt that leaves the east wall (drawn by hand).
     const double SideDoorSouth = 896, SideDoorNorth = 960, CryptSouth = 640, CryptNorth = 768;
 
+    // The closed door into the bell tower in the south wall (x TowerDoorLeft..+64), where the tower stands against it.
+    const double TowerDoorLeft = 16;
+
     // The roof: its underside rises Pitch units per unit across, from the inner top edge of the long walls (x 0 and 768,
     // z 320) to the ridge over the middle; it is Thickness thick (measured upwards) and overhangs the walls.
     const double Pitch = 0.75, RoofThickness = 20, Overhang = 48;
@@ -36,7 +40,7 @@ public static class ChapelShell
 
     // A pointed opening in a wall: from along0 to along1, from bottom up to springing straight, then Steps steps of
     // StepHeight, each narrower on both sides (the pixel arch of the concept art).
-    class Opening
+    public class Opening
     {
         public double Along0, Along1, Bottom, Springing;
         public int Steps = 3;
@@ -66,9 +70,11 @@ public static class ChapelShell
     // A straight wall: thickness from t0 to t1 across, from a0 to a1 along, from z0 to z1. alongX: the wall runs along x
     // (south and north) or along y (west and east). insideSign: which way the room is, across the wall (+1 or -1). The wall
     // is cut into layers at every height where something changes (a band of texture, an opening, a step of an arch), and
-    // every layer into the pieces between the openings.
-    static void AddWall(List<LevelBuilder.Brush> brushes, bool alongX, double t0, double t1, double a0, double a1, double z0,
-                        double z1, int insideSign, List<Opening> openings)
+    // every layer into the pieces between the openings. insideTexture gives the texture inside at a height; by default the
+    // bands of the chapel (InsideBand). The bell tower builds its walls with it too.
+    public static void AddWall(List<LevelBuilder.Brush> brushes, bool alongX, double t0, double t1, double a0, double a1,
+                               double z0, double z1, int insideSign, List<Opening> openings,
+                               Func<double, string> insideTexture = null)
     {
         SortedSet<double> heights = new SortedSet<double> { z0, z1, 32, 176, 208 };
         foreach (Opening o in openings)
@@ -82,7 +88,7 @@ public static class ChapelShell
         for (int l = 0; l + 1 < levels.Count; l++)
         {
             double za = levels[l], zb = levels[l + 1];
-            string band = InsideBand(za);
+            string band = insideTexture != null ? insideTexture(za) : InsideBand(za);
             LevelBuilder.TextureChooser texture = n =>
             {
                 double across = alongX ? n.Y : n.X;
@@ -153,9 +159,12 @@ public static class ChapelShell
         // fit between them. Windows stand between the pillars (y 288, 544, 800, 1056): five in the west wall, high above
         // the balcony; three in the east wall, which also has the passage to the crypt and the side door. The north wall
         // opens into the apse with a wide pointed arch. The main door is no higher than the bottom of the choir loft over
-        // it (z 112, see ChapelInterior.cs), and the first window of the east wall starts above the loft.
+        // it (z 112, see ChapelInterior.cs), and the first window of the east wall starts above the loft. West of the main
+        // door, in the corner under the loft, the door into the bell tower (see BellTower.cs).
         AddWall(brushes, true, -Wall, 0, -Wall, Width + Wall, 0, Height, +1, new List<Opening> {
-            new Opening { Along0 = 352, Along1 = 416, Bottom = 0, Springing = 64, HasGrate = false } });
+            new Opening { Along0 = 352, Along1 = 416, Bottom = 0, Springing = 64, HasGrate = false },
+            new Opening { Along0 = TowerDoorLeft, Along1 = TowerDoorLeft + 64, Bottom = 0, Springing = 64,
+                          HasGrate = false } });
         AddWall(brushes, true, Length, Length + Wall, -Wall, Width + Wall, 0, Height, -1, new List<Opening> {
             new Opening { Along0 = ApseLeft, Along1 = ApseRight, Bottom = 0, Springing = 224, StepHeight = 24,
                           HasGrate = false } });
@@ -179,6 +188,21 @@ public static class ChapelShell
         brushes.Add(LevelBuilder.Box(416, 0, 0, 424, 64, 112, planks));
         brushes.Add(LevelBuilder.Box(Width - 64, SideDoorSouth - 8, 0, Width, SideDoorSouth, 128, planks));
         brushes.Add(LevelBuilder.Box(Width - 64, SideDoorNorth, 0, Width, SideDoorNorth + 8, 128, planks));
+
+        // The door into the bell tower is closed: planks set into the opening a little behind the face of the wall, a
+        // rectangle up to the springing and a narrower one for every step of the arch (as Opening.Inset closes it: 8 more
+        // on each side per step of 16). The face to the nave shows the picture of a door (64 x 128 pixels), shifted so its
+        // left edge is at the left side of the opening (u = x - TowerDoorLeft) and its top at the top of the arch
+        // (v = 112 - z), so the arch of the picture fits the arch of the opening.
+        for (int step = 0; step <= 3; step++)
+        {
+            double inset = 8 * step, z0 = step == 0 ? 0 : 48 + 16 * step, z1 = 64 + 16 * step;
+            LevelBuilder.Brush door = LevelBuilder.Box(TowerDoorLeft + inset, -12, z0, TowerDoorLeft + 64 - inset, -4, z1,
+                                                       n => n.Y > 0.5 ? TowerDoorPicture : Planks);
+            foreach (LevelBuilder.Face face in door.Faces)
+                if (face.Normal.Y > 0.5) { face.OffsetU = -TowerDoorLeft; face.OffsetV = 112; }
+            brushes.Add(door);
+        }
 
         // The foundation under the walls, up to the floor (z 0, flagstones on top), from the ground outside; under the
         // apse too.

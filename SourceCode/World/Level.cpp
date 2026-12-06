@@ -142,7 +142,7 @@ namespace Abomination::World
         };
         level.m_sun = ReadMapSun(*world);
         level.m_fog = ReadMapFog(*world);
-        LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize);
+        LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize, ReadMapFires(map));
         level.m_statistics = levelMesh.statistics;
 
         // What characters bump into: the brushes of the world and the boxes of the light sources (torches, braziers),
@@ -233,6 +233,10 @@ namespace Abomination::World
                     const entt::entity light = CreateLightEntity(registry, source->name + " light", *source->light);
                     registry.emplace<Renderer::Flicker>(light, source->flicker);
                     level.m_entities.push_back(light);
+
+                    // In the order of the entities of the map, as ReadMapFires lists them: its number in this list is
+                    // its number among the fires of the faces.
+                    level.m_fireLights.push_back(light);
                     ++lightCount;
                 }
                 for (const MapLightSource::PlacedFlame& placed : source->flames)
@@ -352,5 +356,10 @@ namespace Abomination::World
     const std::vector<Core::ConvexPolygon>& Level::GetSkyPolygons() const noexcept
     {
         return m_skyPolygons;
+    }
+
+    const std::vector<entt::entity>& Level::GetFireLights() const noexcept
+    {
+        return m_fireLights;
     }
 }

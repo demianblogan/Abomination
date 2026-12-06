@@ -42,6 +42,14 @@ namespace Abomination::Baking
             return baked[index][static_cast<std::size_t>(y) * face.size.x + x];
         }
 
+        // The light of the fires of the luxel (s, t) of face number index (past its border).
+        glm::vec4 ReadFireLuxel(const BakedFires& fires, const BakeScene& scene, std::size_t index, int s, int t)
+        {
+            const World::LightmapFace& face = scene.atlas.faces[index];
+            const int x = World::LightmapBorder + s, y = World::LightmapBorder + t;
+            return fires[index][static_cast<std::size_t>(y) * face.size.x + x];
+        }
+
         // A scene without the sun.
         BakeScene MakeScene(const std::vector<World::LightmapFaceSource>& faces)
         {
@@ -96,30 +104,27 @@ namespace Abomination::Baking
         // The floor, an orange fire 2 m above its middle, and a plate of 1 x 1 m between them, 1 m above the floor, facing
         // down (away from the fire).
         BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0), Square(48.0, 48.0, 32.0, 32.0, 32.0, false)});
-        BakeLight fire{.position = {2.0f, 2.0f, -2.0f}, .flickers = true};
+        BakeLight fire{.position = {2.0f, 2.0f, -2.0f}, .fire = 0};
         fire.light.color = {1.0f, 0.5f, 0.2f};
         fire.light.intensity = 5.0f;
         fire.light.radius = 0.01f;
         scene.lights.push_back(fire);
+
+        // The floor gets the fire in its first place; the plate faces away from it and gets none.
+        const std::vector<World::FireSource> levelFires = {World::FireSource{.position = fire.position, .light = fire.light}};
+        World::ChooseFaceFires(scene.atlas, levelFires);
+        const std::array<int, World::MaximumFiresPerFace> floorFires{0, World::NoFire, World::NoFire, World::NoFire};
+        EXPECT_EQ(scene.atlas.faces[0].fires, floorFires);
+        EXPECT_EQ(scene.atlas.faces[1].fires[0], World::NoFire);
 
         std::atomic<int> facesDone = 0;
         BakedFires fires;
         const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{}, facesDone, {}, &fires);
         ASSERT_EQ(fires.size(), 2u);
 
-        // The floor has the fire in its first place; the plate faces away from it and has none.
-        const std::array<int, MaximumFiresPerFace> floorFires{0, -1, -1, -1}, noFires{-1, -1, -1, -1};
-        EXPECT_EQ(fires[0].lights, floorFires);
-        EXPECT_EQ(fires[1].lights, noFires);
-
         // Where the floor is lit, its light is the light of the fire times its color and intensity: the fire is the only
         // light. Under the plate both are 0.
-        const World::LightmapFace& floor = scene.atlas.faces[0];
-        const auto fireLight = [&](int s, int t)
-        {
-            const int x = World::LightmapBorder + s, y = World::LightmapBorder + t;
-            return fires[0].luxels[static_cast<std::size_t>(y) * floor.size.x + x].x;
-        };
+        const auto fireLight = [&](int s, int t) { return ReadFireLuxel(fires, scene, 0, s, t).x; };
         const glm::vec3 lit = ReadLuxel(baked, scene, 0, 4, 4);
         EXPECT_GT(fireLight(4, 4), 0.05f);
         EXPECT_NEAR(lit.r, 5.0f * fireLight(4, 4), 1e-5f);
@@ -127,28 +132,27 @@ namespace Abomination::Baking
         EXPECT_FLOAT_EQ(fireLight(16, 16), 0.0f);
     }
 
-    TEST(LightmapBaker, FaceKeepsItsFourStrongestFires)
+    TEST(LightmapBaker, OnlyTheFiresOfAFaceAreBakedApart)
     {
-        // The floor, a lamp that does not flicker right above it, and five fires above its middle, from 5 m up to 1 m: the
-        // lower, the stronger on the floor.
+        // The floor, two fires above it and a lamp. The floor is given only fire 1, in its first place.
         BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0)});
-        BakeLight lamp{.position = {2.0f, 0.5f, -2.0f}};
-        lamp.light.range = 10.0f;
-        scene.lights.push_back(lamp);
-        for (int index = 0; index < 5; ++index)
-        {
-            BakeLight fire{.position = {2.0f, 5.0f - static_cast<float>(index), -2.0f}, .flickers = true};
-            fire.light.range = 10.0f;
-            scene.lights.push_back(fire);
-        }
+        scene.lights.push_back(BakeLight{.position = {1.0f, 2.0f, -1.0f}, .fire = 0});
+        scene.lights.push_back(BakeLight{.position = {3.0f, 2.0f, -3.0f}, .fire = 1});
+        scene.lights.push_back(BakeLight{.position = {2.0f, 2.0f, -2.0f}});
+        for (BakeLight& lamp : scene.lights)
+            lamp.light.radius = 0.01f;
+        scene.atlas.faces[0].fires = {1, World::NoFire, World::NoFire, World::NoFire};
 
         std::atomic<int> facesDone = 0;
         BakedFires fires;
-        static_cast<void>(BakeDirectLight(scene, BakeSettings{.sampleCount = 1}, facesDone, {}, &fires));
+        const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{}, facesDone, {}, &fires);
 
-        // The fires 1, 2, 3 and 4 m up (lights 5, 4, 3, 2), strongest first; the highest one and the lamp are left out.
-        const std::array<int, MaximumFiresPerFace> strongest{5, 4, 3, 2};
-        EXPECT_EQ(fires[0].lights, strongest);
+        // Its first channel has the light of fire 1 (white, intensity 1: a fifth of its light of 5), the others nothing;
+        // the luxel gets far more, from all three.
+        const glm::vec4 fireLight = ReadFireLuxel(fires, scene, 0, 24, 24);
+        EXPECT_GT(fireLight.x, 0.05f);
+        EXPECT_EQ(glm::vec3(fireLight.y, fireLight.z, fireLight.w), glm::vec3(0.0f));
+        EXPECT_GT(ReadLuxel(baked, scene, 0, 24, 24).x, 5.0f * fireLight.x * 1.5f);
     }
 
     TEST(LightmapBaker, SunShinesThroughTheSkyButNotThroughARoof)
@@ -377,24 +381,28 @@ namespace Abomination::Baking
         ASSERT_TRUE(map.has_value());
         const std::optional<World::MapEntity> world = World::GatherWorld(*map);
         ASSERT_TRUE(world.has_value());
-        World::LevelMesh mesh = World::BuildLevelMesh(*world, [](const std::string&) { return glm::ivec2(64); });
+        World::LevelMesh mesh =
+            World::BuildLevelMesh(*world, [](const std::string&) { return glm::ivec2(64); }, World::ReadMapFires(*map));
 
         BakeScene scene{.atlas = std::move(mesh.lightmap), .skyPolygons = std::move(mesh.skyPolygons),
                         .sun = World::ReadMapSun(*world)};
-        const auto addLight = [&scene](const World::MapLight& mapLight, bool flickers)
+        const auto addLight = [&scene](const World::MapLight& mapLight, int fire)
         {
             scene.lights.push_back(BakeLight{.position = mapLight.transform.position,
                                              .direction = mapLight.transform.rotation * glm::vec3(0.0f, 0.0f, -1.0f),
                                              .light = mapLight.light,
-                                             .flickers = flickers});
+                                             .fire = fire});
         };
+
+        // The fires are numbered in the order of the entities, as ReadMapFires lists them.
+        int fireCount = 0;
         for (const World::MapEntity& entity : map->entities)
         {
             if (const std::optional<World::MapLight> light = World::ReadMapLight(entity); light.has_value())
-                addLight(*light, false);
+                addLight(*light, World::NoFire);
             else if (const std::optional<World::MapLightSource> source = World::ReadMapLightSource(entity);
                      source.has_value() && source->light.has_value())
-                addLight(*source->light, true);
+                addLight(*source->light, fireCount++);
         }
 
         std::atomic<int> facesDone = 0;
@@ -405,9 +413,9 @@ namespace Abomination::Baking
                   << " probes, baked in " << time.count() << " s\n";
 
         // How many faces flicker, and how many with every number of fires.
-        std::array<int, MaximumFiresPerFace + 1> facesByFireCount{};
-        for (const FaceFires& fires : baked.fires)
-            ++facesByFireCount[std::ranges::count_if(fires.lights, [](int light) { return light >= 0; })];
+        std::array<int, World::MaximumFiresPerFace + 1> facesByFireCount{};
+        for (const World::LightmapFace& face : scene.atlas.faces)
+            ++facesByFireCount[std::ranges::count_if(face.fires, [](int fire) { return fire != World::NoFire; })];
         std::cout << "Faces with 0..4 fires:";
         for (const int count : facesByFireCount)
             std::cout << ' ' << count;

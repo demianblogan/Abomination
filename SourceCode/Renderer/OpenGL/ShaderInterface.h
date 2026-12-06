@@ -26,6 +26,9 @@ namespace Abomination::Renderer
     // Where the vertex lies in the lightmap of the level (vec2, see MeshVertex::lightmapTexCoord).
     inline constexpr std::uint32_t MeshLightmapTexCoordAttribute = 6;
 
+    // The fires of the face of the level a vertex belongs to (uvec4 of bytes, see MeshVertex::fires).
+    inline constexpr std::uint32_t MeshFiresAttribute = 7;
+
     // The uniform that tells Lit and Wireframe whether the mesh is skinned: layout(location = 3) uniform bool.
     inline constexpr std::uint32_t IsSkinnedUniform = 3;
 

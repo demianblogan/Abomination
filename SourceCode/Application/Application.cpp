@@ -560,7 +560,9 @@ namespace Abomination
         }
 
         // Every static light where it stands. A fire is baked at its steady light: its flicker moves it and changes its
-        // intensity every frame, around these values (see Renderer::Flicker).
+        // intensity every frame, around these values (see Renderer::Flicker). It carries its number among the fires of
+        // the level, the number the faces it lights know it by (see World::LightmapFace::fires).
+        const std::vector<entt::entity>& fireLights = m_level.GetFireLights();
         const auto lights = m_registry.view<const Core::Transform, const Renderer::Light>();
         lights.each([&](entt::entity entity, const Core::Transform& transform, const Renderer::Light& light)
         {
@@ -575,8 +577,9 @@ namespace Abomination
             {
                 bakeLight.position = flicker->basePosition;
                 bakeLight.light.intensity = flicker->baseIntensity;
-                bakeLight.flickers = true;
             }
+            if (const auto fire = std::ranges::find(fireLights, entity); fire != fireLights.end())
+                bakeLight.fire = static_cast<int>(fire - fireLights.begin());
             scene.lights.push_back(bakeLight);
         });
         return scene;

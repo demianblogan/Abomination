@@ -7,6 +7,7 @@
 #include <glm/vec2.hpp>
 
 #include <functional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -54,6 +55,8 @@ namespace Abomination::World
     // Builds the geometry of all brushes of an entity in the game's meters and axes: every face is built from its
     // planes (BuildBrushPolygons) and cut into triangles. Every vertex gets the normal of its face, its texture coordinates
     // (CalculateTextureCoordinates, with the texture size from getTextureSize) and its lightmap coordinates (every face but
-    // the sky is laid out in the lightmap, see BuildLightmapAtlas); every face goes to the part of its texture.
-    [[nodiscard]] LevelMesh BuildLevelMesh(const MapEntity& entity, const TextureSizeLookup& getTextureSize);
+    // the sky is laid out in the lightmap, see BuildLightmapAtlas); every face goes to the part of its texture. The fires
+    // of the level (see FireSource) are chosen for every face of the lightmap (ChooseFaceFires) and given to its vertices.
+    [[nodiscard]] LevelMesh BuildLevelMesh(const MapEntity& entity, const TextureSizeLookup& getTextureSize,
+                                           std::span<const FireSource> fires = {});
 }

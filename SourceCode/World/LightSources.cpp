@@ -186,3 +186,16 @@ namespace Abomination::World
         return source;
     }
 }
+
+namespace Abomination::World
+{
+    std::vector<FireSource> ReadMapFires(const MapData& map)
+    {
+        std::vector<FireSource> fires;
+        for (const MapEntity& entity : map.entities)
+            if (const std::optional<MapLightSource> source = ReadMapLightSource(entity);
+                source.has_value() && source->light.has_value())
+                fires.push_back(FireSource{.position = source->light->transform.position, .light = source->light->light});
+        return fires;
+    }
+}

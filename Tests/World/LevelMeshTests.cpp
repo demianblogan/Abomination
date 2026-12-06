@@ -178,4 +178,30 @@ namespace Abomination::World
         EXPECT_EQ(mesh.statistics.faceCount, 6);
         EXPECT_EQ(mesh.statistics.triangleCount, 12);
     }
+
+    TEST(LevelMesh, VerticesCarryTheFiresOfTheirFace)
+    {
+        // A fire 1 m above the middle of the top of the cube (game y 3: the cube is 2 m tall): it reaches the top, the
+        // other faces turn their backs to it or have it beside their plane.
+        const std::expected<MapData, std::string> map = ParseMap(CubeMap);
+        ASSERT_TRUE(map.has_value());
+        const std::vector<FireSource> fires = {FireSource{.position = {1.0f, 3.0f, -1.0f}}};
+        const LevelMesh mesh =
+            BuildLevelMesh(map.value().entities.at(0), [](const std::string&) { return glm::ivec2(64, 64); }, fires);
+
+        // The 4 corners of the top carry fire 0; every other vertex none.
+        int withFire = 0;
+        for (const Renderer::MeshVertex& vertex : GetOnlyPart(mesh).vertices)
+        {
+            EXPECT_EQ(vertex.fires[1], Renderer::NoFireIndex);
+            if (vertex.fires[0] == 0)
+            {
+                ++withFire;
+                EXPECT_NEAR(vertex.position.y, 2.0f, Tolerance);
+            }
+            else
+                EXPECT_EQ(vertex.fires[0], Renderer::NoFireIndex);
+        }
+        EXPECT_EQ(withFire, 4);
+    }
 }

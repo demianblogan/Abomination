@@ -40,6 +40,7 @@ namespace Abomination::Renderer
         vertexArray.SetFloatAttribute(MeshTangentAttribute, VertexBufferBinding, 4, offsetof(MeshVertex, tangent));
         vertexArray.SetFloatAttribute(MeshLightmapTexCoordAttribute, VertexBufferBinding, 2,
                                       offsetof(MeshVertex, lightmapTexCoord));
+        vertexArray.SetUnsignedByteAttribute(MeshFiresAttribute, VertexBufferBinding, 4, offsetof(MeshVertex, fires));
         vertexArray.SetIndexBuffer(indexBuffer);
 
         // A skinned mesh: the joints and weights of every vertex in a second buffer, so a rigid mesh does not carry them.

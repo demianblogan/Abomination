@@ -1,11 +1,15 @@
 #include "World/LightmapAtlas.h"
 
+#include "World/MapCoordinates.h"
+
 #include <glm/geometric.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numeric>
+#include <utility>
+#include <vector>
 
 namespace Abomination::World
 {
@@ -168,5 +172,54 @@ namespace Abomination::World
         }
 
         return face.origin + face.uAxis * point.x + face.vAxis * point.y;
+    }
+}
+
+namespace Abomination::World
+{
+    void ChooseFaceFires(LightmapAtlas& atlas, std::span<const FireSource> fires)
+    {
+        for (LightmapFace& face : atlas.faces)
+        {
+            const glm::vec3 normal = glm::normalize(glm::vec3(ConvertMapDirection(face.normal)));
+            const int width = face.size.x - 2 * LightmapBorder, height = face.size.y - 2 * LightmapBorder;
+
+            // (strength, index) of every fire that reaches the face: how strongly it would light the middle of its
+            // brightest luxel if nothing stood in the way (its intensity, the brightness of its color for the eye, which
+            // sees green brightest and blue darkest, the distance and the angle).
+            std::vector<std::pair<float, int>> reached;
+            for (std::size_t index = 0; index < fires.size(); ++index)
+            {
+                const FireSource& fire = fires[index];
+                const glm::vec3 color = fire.light.color;
+                const float brightness = fire.light.intensity * (0.299f * color.r + 0.587f * color.g + 0.114f * color.b);
+                float strongest = 0.0f;
+                for (int t = 0; t < height; ++t)
+                    for (int s = 0; s < width; ++s)
+                    {
+                        const glm::vec3 position = ConvertMapPosition(CalculateLuxelPosition(face, atlas.luxelSize, s, t));
+                        const glm::vec3 toFire = fire.position - position;
+                        const float distanceSquared = glm::dot(toFire, toFire);
+                        if (distanceSquared <= 0.0f)
+                            continue;
+                        const float facing = glm::dot(normal, toFire) / std::sqrt(distanceSquared);
+                        if (facing > 0.0f)
+                            strongest = std::max(strongest, brightness * facing *
+                                                                Renderer::CalculateLightFalloff(fire.light.range,
+                                                                                                distanceSquared));
+                    }
+                if (strongest > 0.0f)
+                    reached.emplace_back(strongest, static_cast<int>(index));
+            }
+
+            // The strongest first; at equal strength the fire found first, so every load chooses the same.
+            std::ranges::sort(reached, [](const auto& a, const auto& b)
+            {
+                return a.first != b.first ? a.first > b.first : a.second < b.second;
+            });
+            face.fires.fill(NoFire);
+            for (std::size_t place = 0; place < face.fires.size() && place < reached.size(); ++place)
+                face.fires[place] = reached[place].second;
+        }
     }
 }

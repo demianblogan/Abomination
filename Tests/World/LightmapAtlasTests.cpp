@@ -3,6 +3,7 @@
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -146,5 +147,37 @@ namespace Abomination::World
         EXPECT_NEAR(position.x, 32.0 - inside, 1e-6);
         EXPECT_NEAR(position.y, 32.0 - inside, 1e-6);
         EXPECT_NEAR(position.z, 0.0, 1e-9);
+    }
+}
+
+namespace Abomination::World
+{
+    TEST(LightmapAtlas, FaceKeepsItsFourStrongestFires)
+    {
+        // A floor of 4 x 4 m and five fires above its middle, from 5 m up to 1 m (game y): the lower, the stronger on the
+        // floor. A sixth fire under the floor faces its back and does not reach it.
+        LightmapAtlas atlas = BuildLightmapAtlas(std::vector<LightmapFaceSource>{Floor(0.0, 0.0, 128.0, 128.0)});
+        std::vector<FireSource> fires;
+        for (int index = 0; index < 5; ++index)
+            fires.push_back(FireSource{.position = {2.0f, 5.0f - static_cast<float>(index), -2.0f}});
+        fires.push_back(FireSource{.position = {2.0f, -1.0f, -2.0f}});
+
+        ChooseFaceFires(atlas, fires);
+
+        // The fires 1, 2, 3 and 4 m up (numbers 4, 3, 2, 1), strongest first.
+        const std::array<int, MaximumFiresPerFace> strongest{4, 3, 2, 1};
+        EXPECT_EQ(atlas.faces[0].fires, strongest);
+    }
+
+    TEST(LightmapAtlas, FaceNoFireReachesHasNone)
+    {
+        LightmapAtlas atlas = BuildLightmapAtlas(std::vector<LightmapFaceSource>{Floor(0.0, 0.0, 128.0, 128.0)});
+
+        // 20 m away, beyond its range of 10 m.
+        const std::vector<FireSource> fires = {FireSource{.position = {22.0f, 1.0f, -2.0f}}};
+        ChooseFaceFires(atlas, fires);
+
+        const std::array<int, MaximumFiresPerFace> none{NoFire, NoFire, NoFire, NoFire};
+        EXPECT_EQ(atlas.faces[0].fires, none);
     }
 }

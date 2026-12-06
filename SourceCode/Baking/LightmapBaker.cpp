@@ -84,10 +84,7 @@ namespace Abomination::Baking
         // faded out at the range, for a spot also towards the edge of its cone. The same as ReachLight of Lit.frag.
         float CalculateFalloff(const BakeLight& lamp, const glm::vec3& towardsLight, float distanceSquared)
         {
-            const float range = lamp.light.range;
-            const float ratioSquared = distanceSquared / (range * range);
-            const float window = std::clamp(1.0f - ratioSquared * ratioSquared, 0.0f, 1.0f);
-            float falloff = window * window / std::max(distanceSquared, 0.01f);
+            float falloff = Renderer::CalculateLightFalloff(lamp.light.range, distanceSquared);
             if (lamp.light.type == Renderer::LightType::Spot)
             {
                 const float cosine = glm::dot(lamp.direction, -towardsLight);
@@ -110,11 +107,11 @@ namespace Abomination::Baking
 
         // The light straight from the lights and the sun at one point of a luxel (position and normal in meters), with one
         // ray to each: sample is the number of the point, for the spot of the light the ray aims at. The light of the
-        // fires of the face (fires, see FaceFires) is also added to fireLight, white with an intensity of 1, a channel for
-        // each.
+        // fires of the face (fires, see World::LightmapFace::fires) is also added to fireLight, as if they were white with
+        // an intensity of 1, a channel for each.
         glm::vec3 LightPoint(const BakeScene& scene, const BakeSettings& settings, const BoundingVolumeHierarchy& tree,
                              const glm::vec3& position, const glm::vec3& normal, int sample, float turn,
-                             const std::array<int, MaximumFiresPerFace>& fires, glm::vec4& fireLight)
+                             const std::array<int, World::MaximumFiresPerFace>& fires, glm::vec4& fireLight)
         {
             glm::vec3 light(0.0f);
             const glm::vec3 start = position + normal * RayOffset;
@@ -149,9 +146,10 @@ namespace Abomination::Baking
                 if (tree.IsOccluded(start, way / length, length - RayOffset))
                     continue;
                 light += lamp.light.color * lamp.light.intensity * falloff * facing;
-                for (int place = 0; place < MaximumFiresPerFace; ++place)
-                    if (fires[place] == static_cast<int>(lampIndex))
-                        fireLight[place] += falloff * facing;
+                if (lamp.fire != World::NoFire)
+                    for (int place = 0; place < World::MaximumFiresPerFace; ++place)
+                        if (fires[place] == lamp.fire)
+                            fireLight[place] += falloff * facing;
             }
 
             // The sun: a ray that reaches the sky (or leaves the level) brings its light.
@@ -171,77 +169,24 @@ namespace Abomination::Baking
             return light;
         }
 
-        // The fires that light a face most (see FaceFires::lights): how strongly each would light the middle of every
-        // luxel if nothing stood in the way (its intensity, the brightness of its color, the distance and the angle), the
-        // largest of those for each fire, and the strongest MaximumFiresPerFace fires that reach the face at all. No rays:
-        // what stands in the way is found by the rays of the bake itself, and a fire hidden from the face entirely just
-        // keeps 0 on all its luxels.
-        std::array<int, MaximumFiresPerFace> ChooseFires(const BakeScene& scene, const World::LightmapFace& face)
-        {
-            const glm::vec3 normal = glm::normalize(World::ConvertMapDirection(face.normal));
-            const int width = face.size.x - 2 * World::LightmapBorder, height = face.size.y - 2 * World::LightmapBorder;
-
-            // (strength, index of the light) of every fire that reaches the face.
-            std::vector<std::pair<float, int>> reached;
-            for (std::size_t index = 0; index < scene.lights.size(); ++index)
-            {
-                const BakeLight& lamp = scene.lights[index];
-                if (!lamp.flickers)
-                    continue;
-
-                // The eye sees green brightest and blue darkest (the weights of the brightness, as in MaterialMaps).
-                const glm::vec3 color = lamp.light.color;
-                const float brightness = lamp.light.intensity * (0.299f * color.r + 0.587f * color.g + 0.114f * color.b);
-                float strongest = 0.0f;
-                for (int t = 0; t < height; ++t)
-                    for (int s = 0; s < width; ++s)
-                    {
-                        const glm::vec3 position =
-                            World::ConvertMapPosition(World::CalculateLuxelPosition(face, scene.atlas.luxelSize, s, t));
-                        const glm::vec3 toLight = lamp.position - position;
-                        const float distanceSquared = glm::dot(toLight, toLight);
-                        if (distanceSquared >= lamp.light.range * lamp.light.range || distanceSquared <= 0.0f)
-                            continue;
-                        const glm::vec3 towardsLight = toLight / std::sqrt(distanceSquared);
-                        const float facing = glm::dot(normal, towardsLight);
-                        if (facing > 0.0f)
-                            strongest = std::max(strongest,
-                                                 brightness * CalculateFalloff(lamp, towardsLight, distanceSquared) * facing);
-                    }
-                if (strongest > 0.0f)
-                    reached.emplace_back(strongest, static_cast<int>(index));
-            }
-
-            // The strongest first; at equal strength the light found first, so every bake chooses the same.
-            std::ranges::sort(reached, [](const auto& a, const auto& b)
-            {
-                return a.first != b.first ? a.first > b.first : a.second < b.second;
-            });
-            std::array<int, MaximumFiresPerFace> fires{-1, -1, -1, -1};
-            for (std::size_t place = 0; place < fires.size() && place < reached.size(); ++place)
-                fires[place] = reached[place].second;
-            return fires;
-        }
-
         // Bakes one face: every luxel of its grid as the average of its points (see BakeSettings::sampleCount), then the
         // border copied from the edge of the grid. The light of its fires goes into fires the same way.
         std::vector<glm::vec3> BakeFace(const BakeScene& scene, const BakeSettings& settings,
                                         const BoundingVolumeHierarchy& tree, const World::LightmapFace& face,
-                                        FaceFires& fires)
+                                        std::vector<glm::vec4>& fires)
         {
             const glm::vec3 normal = glm::normalize(World::ConvertMapDirection(face.normal));
             const int border = World::LightmapBorder;
             const int width = face.size.x - 2 * border, height = face.size.y - 2 * border;
             const std::size_t luxelCount = static_cast<std::size_t>(face.size.x) * static_cast<std::size_t>(face.size.y);
             std::vector<glm::vec3> luxels(luxelCount);
-            fires.lights = ChooseFires(scene, face);
-            fires.luxels.assign(luxelCount, glm::vec4(0.0f));
+            fires.assign(luxelCount, glm::vec4(0.0f));
             const auto indexOf = [&](int s, int t)
             {
                 return static_cast<std::size_t>(t + border) * static_cast<std::size_t>(face.size.x) + s + border;
             };
             const auto at = [&](int s, int t) -> glm::vec3& { return luxels[indexOf(s, t)]; };
-            const auto fireAt = [&](int s, int t) -> glm::vec4& { return fires.luxels[indexOf(s, t)]; };
+            const auto fireAt = [&](int s, int t) -> glm::vec4& { return fires[indexOf(s, t)]; };
 
             for (int t = 0; t < height; ++t)
                 for (int s = 0; s < width; ++s)
@@ -256,7 +201,7 @@ namespace Abomination::Baking
                         const glm::vec2 offset = SpreadOverSquare(sample, settings.sampleCount, shift);
                         const glm::vec3 position = World::ConvertMapPosition(
                             World::CalculateLuxelPosition(face, scene.atlas.luxelSize, s + offset.x, t + offset.y));
-                        sum += LightPoint(scene, settings, tree, position, normal, sample, turn, fires.lights, fireSum);
+                        sum += LightPoint(scene, settings, tree, position, normal, sample, turn, face.fires, fireSum);
                     }
                     at(s, t) = sum / static_cast<float>(settings.sampleCount);
                     fireAt(s, t) = fireSum / static_cast<float>(settings.sampleCount);
@@ -448,7 +393,7 @@ namespace Abomination::Baking
                                       std::stop_token stop, BakedFires& fires)
         {
             BakedLightmap baked(scene.atlas.faces.size());
-            fires.assign(scene.atlas.faces.size(), FaceFires{});
+            fires.assign(scene.atlas.faces.size(), {});
             ForEveryFace(scene.atlas.faces.size(), facesDone, stop, [&](std::size_t face)
             {
                 baked[face] = BakeFace(scene, settings, tree, scene.atlas.faces[face], fires[face]);
@@ -600,7 +545,7 @@ namespace Abomination::Baking
             FillProbesInsideWalls(grid, isFilled);
         }
 
-        // The fires flicker only in their direct light (see FaceFires): what they bring by the bounces is smooth and weak,
+        // The fires flicker only in their direct light (see BakedFires): what they bring by the bounces is smooth and weak,
         // and stays at their steady light.
         BakedLightmap BakeAllFaces(const BakeScene& scene, const BakeSettings& settings,
                                    const BoundingVolumeHierarchy& tree, std::atomic<int>& facesDone, std::stop_token stop,

@@ -49,6 +49,17 @@ namespace Abomination::Renderer
         float radius = 0.05f;
     };
 
+    // How much of the light of a light reaches a point distanceSquared (meters^2) away, without a spot's cone: weaker
+    // with the square of the distance, closer than 10 cm no stronger (the light would grow without bound), and faded to
+    // 0 at its range by the window of Unreal Engine 4, (1 - (d / range)^4)^2, which hardly changes it nearer. The same as
+    // ReachLight of Lit.frag; the baker and the choice of the fires of a face use it.
+    [[nodiscard]] inline float CalculateLightFalloff(float range, float distanceSquared) noexcept
+    {
+        const float ratioSquared = distanceSquared / (range * range);
+        const float window = ratioSquared >= 1.0f ? 0.0f : 1.0f - ratioSquared * ratioSquared;
+        return window * window / (distanceSquared > 0.01f ? distanceSquared : 0.01f);
+    }
+
     // The sun of a level: a light infinitely far away, so it comes from the same direction everywhere and does not weaken
     // with the distance. The level reads it from its map (see World::ReadMapSun); the sky shows it, and its light is
     // baked into the lightmaps, where roofs stop it (until then it lights only as a preview, see

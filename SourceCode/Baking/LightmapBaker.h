@@ -8,7 +8,6 @@
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <memory>
@@ -29,32 +28,19 @@ namespace Abomination::Baking
         glm::vec3 direction{0.0f, -1.0f, 0.0f};
         Renderer::Light light;
 
-        // A fire: its light flickers in the game (see Renderer::Flicker). It is baked at its steady light like every
-        // light, and its share of the light of every luxel is baked apart too (see FaceFires), so the game can make the
-        // walls around it brighter and dimmer with it.
-        bool flickers = false;
+        // A fire: its number among the fires of the level (see World::ReadMapFires), World::NoFire for any other light.
+        // Its light flickers in the game (see Renderer::Flicker). It is baked at its steady light like every light, and
+        // on the faces it is one of the fires of (World::LightmapFace::fires) its light is baked apart too (see
+        // BakedFires), so the game can make the walls around it brighter and dimmer with it.
+        int fire = World::NoFire;
     };
 
-    // How many fires flicker on one face: the light of each is kept in one channel of a texture of 4 (see FaceFires).
-    inline constexpr int MaximumFiresPerFace = 4;
-
-    // The fires that light one face and how much each lights every luxel of it, apart from the rest of the light. In
-    // the game a fire burning brighter than its steady light by some part adds that part of its light to the lightmap:
-    // shadows and all, since the light of a fire behind a pillar was not counted here either.
-    struct FaceFires
-    {
-        // The fires, as their indices in BakeScene::lights; -1 for an empty place. The strongest on the face first; a face
-        // that more fires reach keeps the MaximumFiresPerFace strongest, the rest of its fires do not flicker on it.
-        std::array<int, MaximumFiresPerFace> lights{-1, -1, -1, -1};
-
-        // For every luxel of the face (borders included, as in BakedLightmap), the light of every fire of lights there
-        // as if the fire were white with an intensity of 1: what reaches the luxel, already times how much the surface
-        // faces the fire, and 0 in its shadow. Times the color and intensity of the fire it is the light it brings.
-        std::vector<glm::vec4> luxels;
-    };
-
-    // The fires of every face, in the order of the atlas.
-    using BakedFires = std::vector<FaceFires>;
+    // The light of the fires of every face apart from the rest, in the order of the atlas: for every luxel of a face
+    // (borders included, as in BakedLightmap), the light of each of its fires (see World::LightmapFace::fires, a channel
+    // for each place) as if the fire were white with an intensity of 1: what reaches the luxel, already times how much the
+    // surface faces the fire, and 0 in its shadow. Times the color and intensity of the fire it is the light the fire
+    // brings, so a fire burning brighter than its steady light by some part adds that part of it to the lightmap.
+    using BakedFires = std::vector<std::vector<glm::vec4>>;
 
     // Everything a bake needs: the faces (their places in the lightmap), the faces of the sky (in map units: a ray that
     // reaches one sees the sky), the lights, the sun and the light of the sky (see Renderer::Sun::skyColor).
@@ -111,7 +97,7 @@ namespace Abomination::Baking
     // units of Renderer::Light (3 lights a white surface fully), already times how much the surface faces the light. Uses
     // every core of the processor. facesDone counts the faces finished, for a progress bar; a stop requested through stop
     // ends it early (the result is then incomplete). The light of the fires is measured by the same rays and written
-    // into fires, if given (see FaceFires).
+    // into fires, if given (see BakedFires).
     [[nodiscard]] BakedLightmap BakeDirectLight(const BakeScene& scene, const BakeSettings& settings,
                                                 std::atomic<int>& facesDone, std::stop_token stop = {},
                                                 BakedFires* fires = nullptr);

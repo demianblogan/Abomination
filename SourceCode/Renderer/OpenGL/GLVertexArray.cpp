@@ -80,6 +80,15 @@ namespace Abomination::Renderer
         glVertexArrayAttribBinding(m_vertexArrayID, attributeIndex, bindingIndex);
     }
 
+    void GLVertexArray::SetUnsignedByteAttribute(std::uint32_t attributeIndex, std::uint32_t bindingIndex,
+                                                 int componentCount, std::size_t offset)
+    {
+        glEnableVertexArrayAttrib(m_vertexArrayID, attributeIndex);
+        glVertexArrayAttribIFormat(m_vertexArrayID, attributeIndex, componentCount, GL_UNSIGNED_BYTE,
+                                   static_cast<GLuint>(offset));
+        glVertexArrayAttribBinding(m_vertexArrayID, attributeIndex, bindingIndex);
+    }
+
     void GLVertexArray::SetIndexBuffer(const GLBuffer& buffer)
     {
         // The old way: glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, id) while the vertex array is bound.

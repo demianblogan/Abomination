@@ -28,7 +28,8 @@ namespace Abomination::World
         };
     }
 
-    LevelMesh BuildLevelMesh(const MapEntity& entity, const TextureSizeLookup& getTextureSize)
+    LevelMesh BuildLevelMesh(const MapEntity& entity, const TextureSizeLookup& getTextureSize,
+                             std::span<const FireSource> fires)
     {
         LevelMesh result;
         LevelMeshStatistics& counts = result.statistics;
@@ -80,6 +81,7 @@ namespace Abomination::World
         }
 
         result.lightmap = BuildLightmapAtlas(lightmapSources);
+        ChooseFaceFires(result.lightmap, fires);
         counts.lightmapLuxelSize = result.lightmap.luxelSize;
         counts.lightmapFill = static_cast<double>(result.lightmap.usedLuxelCount) / (LightmapAtlasSize * LightmapAtlasSize);
 
@@ -103,6 +105,17 @@ namespace Abomination::World
             // in map coordinates, the space the texture axes and the lightmap grid of the face are given in.
             const glm::ivec2 textureSize = getTextureSize(face.textureName);
             const auto firstVertex = static_cast<std::uint32_t>(data.vertices.size());
+
+            // The fires of the face, a byte each (the list of the fires of a level is far shorter than 255).
+            glm::u8vec4 faceFires(Renderer::NoFireIndex);
+            if (geometry.lightmapFace.has_value())
+                for (int place = 0; place < MaximumFiresPerFace; ++place)
+                {
+                    const int fire = result.lightmap.faces[*geometry.lightmapFace].fires[place];
+                    if (fire != NoFire && fire < Renderer::NoFireIndex)
+                        faceFires[place] = static_cast<std::uint8_t>(fire);
+                }
+
             for (const glm::dvec3& polygonVertex : geometry.polygon)
             {
                 glm::vec2 lightmapTexCoord(0.0f);
@@ -115,6 +128,7 @@ namespace Abomination::World
                     .normal = normal,
                     .tangent = tangent,
                     .lightmapTexCoord = lightmapTexCoord,
+                    .fires = faceFires,
                 });
             }
 

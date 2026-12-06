@@ -13,6 +13,10 @@ public static class Courtyard
     const string MossyFlagstone = "Episode1/Floor_MossyFlagstone";
     const string WetFlagstone = "Episode1/Floor_WetFlagstone";
     const string Mud = "Episode1/Floor_Mud";
+    const string Cobblestones = "Episode1/Floor_Cobblestones";
+    const string DeadGrass = "Episode1/Floor_DeadGrass";
+    const string Gravel = "Episode1/Floor_Gravel";
+    const string GraveEarth = "Episode1/Floor_GraveEarth";
     const string IronBand = "Episode1/Trim_IronBand";
     const string Planks = "Episode1/Wall_RottenPlanks";
     const string Floorboards = "Episode1/Floor_RottenPlanks";
@@ -31,6 +35,10 @@ public static class Courtyard
 
     // The path from the gate to the steps (6 m, as wide as the steps), and the steps.
     const double PathLeft = 288, PathRight = 480, StepsLeft = 288, StepsRight = 480, StepsSouth = -176;
+
+    // The square of cobblestones on both sides of the path before the steps (SquareWidth wide on each side, from
+    // SquareSouth to the steps), and the mossy flagstones around the chapel (x ApronLeft..ApronRight, up to ApronNorth).
+    const double SquareWidth = 128, SquareSouth = -400, ApronLeft = -96, ApronRight = 832, ApronNorth = 1600;
 
     // The causeway from the dock to the gate (as wide as the path), its curbs, and the dock where the player starts.
     const double CausewaySouth = -1216, CurbWidth = 16, DockLeft = 192, DockRight = 576, DockSouth = -1344;
@@ -56,15 +64,49 @@ public static class Courtyard
         brushes.Add(LevelBuilder.Box(SkyLeft + 32, SkySouth + 32, SkyBottom + 32, SkyRight - 32, SkyNorth - 32, Water,
                                      topOf(Mud)));
 
-        // The island: a base of stone in two boxes (the courtyard and the part north of it), and its top in pieces: the
-        // path of wet flagstones and mossy flagstones everywhere else, around the chapel (under it too) and in the
-        // graveyard. Not mud: mud is the bed of the lake, the island must not look like water.
+        // The island: a base of stone in two boxes (the courtyard and the part north of it), and its top in pieces that
+        // never overlap (each a slab of its own ground). Not mud: mud is the bed of the lake, the island must not look like
+        // water.
         brushes.Add(LevelBuilder.Box(IslandLeft, IslandSouth, Water - 32, CourtyardRight, StepsSouth, Ground - 16, blocks));
         brushes.Add(LevelBuilder.Box(IslandLeft, StepsSouth, Water - 32, IslandRight, IslandNorth, Ground - 16, blocks));
+
+        // The courtyard: the path of wet flagstones from the gate to the steps, a square of cobblestones on both sides of
+        // it before the steps, dead grass everywhere else.
         ground(PathLeft, IslandSouth, PathRight, StepsSouth, WetFlagstone);
-        ground(IslandLeft, IslandSouth, PathLeft, StepsSouth, MossyFlagstone);
-        ground(PathRight, IslandSouth, CourtyardRight, StepsSouth, MossyFlagstone);
-        ground(IslandLeft, StepsSouth, IslandRight, IslandNorth, MossyFlagstone);
+        foreach (double[] side in new double[][] {
+                     new double[] { PathLeft - SquareWidth, PathLeft }, new double[] { PathRight, PathRight + SquareWidth } })
+        {
+            ground(side[0], SquareSouth, side[1], StepsSouth, Cobblestones);
+            ground(side[0], IslandSouth, side[1], SquareSouth, DeadGrass);
+        }
+        ground(IslandLeft, IslandSouth, PathLeft - SquareWidth, StepsSouth, DeadGrass);
+        ground(PathRight + SquareWidth, IslandSouth, CourtyardRight, StepsSouth, DeadGrass);
+
+        // North of the courtyard, in bands along y. Along the chapel: the west path of gravel, mossy flagstones around the
+        // chapel (under it too), then the graveyard (see Graveyard.cs): dead grass south of its fence, grave earth inside,
+        // the alley of gravel from the gate north, and the path of gravel from the side door to the alley.
+        double fenceY = -16, alleyLeft = 1056, alleyRight = 1152, sidePathSouth = 880, sidePathNorth = 976;
+        ground(IslandLeft, StepsSouth, ApronLeft, ApronNorth, Gravel);
+        ground(ApronLeft, StepsSouth, ApronRight, ApronNorth, MossyFlagstone);
+        ground(alleyLeft, StepsSouth, alleyRight, ApronNorth, Gravel);
+        ground(ApronRight, StepsSouth, alleyLeft, fenceY, DeadGrass);
+        ground(alleyRight, StepsSouth, IslandRight, fenceY, DeadGrass);
+        ground(ApronRight, fenceY, alleyLeft, sidePathSouth, GraveEarth);
+        ground(ApronRight, sidePathSouth, alleyLeft, sidePathNorth, Gravel);
+        ground(ApronRight, sidePathNorth, alleyLeft, ApronNorth, GraveEarth);
+        ground(alleyRight, fenceY, IslandRight, ApronNorth, GraveEarth);
+
+        // Behind the apse: the west path goes on in gravel round the apse into the alley (the loop round the chapel), the
+        // square of the mausoleum in grave earth, dead grass north of it all, grave earth under the row of graves along
+        // the north parapet.
+        double loopNorth = ApronNorth + 96, northRowSouth = 1760, northRowNorth = 1824;
+        ground(IslandLeft, ApronNorth, alleyRight, loopNorth, Gravel);
+        ground(alleyRight, ApronNorth, IslandRight, loopNorth, GraveEarth);
+        ground(IslandLeft, loopNorth, IslandRight, northRowSouth, DeadGrass);
+        ground(IslandLeft, northRowSouth, -240, northRowNorth, DeadGrass);
+        ground(-240, northRowSouth, 1136, northRowNorth, GraveEarth);
+        ground(1136, northRowSouth, IslandRight, northRowNorth, DeadGrass);
+        ground(IslandLeft, northRowNorth, IslandRight, IslandNorth, DeadGrass);
 
         // The causeway: a dam of stone from the dock to the gate, wet flagstones on top, a low curb of blocks along both
         // edges (32 high: the player sees over it, the posts with chains come later).

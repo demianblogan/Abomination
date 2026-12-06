@@ -145,26 +145,12 @@ public static class ChapelInterior
     // Where the altar stands on the platform (its south side), and the top of it.
     const double AltarSouth = 1440, AltarTop = PlatformTop + 48;
 
-    // The light sources inside (see the boxes of their models in Abomination.fgd: an origin is the middle of the model):
-    // torches on the pillars of the first and the third pair, facing the middle of the nave; two braziers in the middle
-    // of the nave; two lanterns hanging under the edge of the balcony; candles on the altar.
+    // The entities inside. The light sources (torches, braziers, lanterns, candles) were taken out while the chapel is
+    // rebuilt: they are placed again for the finished geometry (see the boxes of their models in Abomination.fgd: an
+    // origin is the middle of the model; candles stand on the altar at AltarTop + 4.1).
     public static List<Dictionary<string, string>> Entities()
     {
-        List<Dictionary<string, string>> entities = new List<Dictionary<string, string>>();
-        foreach (double y in new double[] { PillarYs[0], PillarYs[2] })
-        {
-            entities.Add(LevelBuilder.Entity("torch", PillarXs[0] + 36.8, y, 73.1, "angle", "345"));
-            entities.Add(LevelBuilder.Entity("torch", PillarXs[1] - 36.8, y, 70.9, "angle", "165"));
-        }
-        entities.Add(LevelBuilder.Entity("brazier", 370.2, 386.2, 18.9));
-        entities.Add(LevelBuilder.Entity("brazier", 370.2, 565.8, 18.9));
-        entities.Add(LevelBuilder.Entity("lantern", 156.6, 484.6, 106.1));
-        entities.Add(LevelBuilder.Entity("lantern", 156.6, 587.4, 106.1));
-        foreach (double[] candles in new double[][] {
-                     new double[] { 347.8, 20.2 }, new double[] { 356.2, 20.2 }, new double[] { 388.2, 36.2 },
-                     new double[] { 420.2, 20.2 } })
-            entities.Add(LevelBuilder.Entity("candles", candles[0], AltarSouth + candles[1], AltarTop + 4.1));
-        return entities;
+        return new List<Dictionary<string, string>>();
     }
 
     // Which brushes of the world drawn by hand the interior replaces: everything that lay inside the nave (the pillars,

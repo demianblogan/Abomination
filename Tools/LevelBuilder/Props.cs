@@ -34,7 +34,11 @@ public static class Props
     //   - tipped: fallen over backwards onto its back: turned 90 degrees about its south bottom edge, so a part at depth
     //     d and height h now lies at y = y0 - h (south of where the pew stood) and z = floor + d. Example: the top of the
     //     back (d 0..4, h 40) ends up at y0 - 40, lying flat at z floor..floor + 4.
-    //   - broken: the east end board is gone, and the seat and the back end 20 units short of it.
+    //   - broken: the east end board is gone, the seat and the back end 20 units short of it, and with nothing under
+    //     them at that end they have sunk to the floor: still held by the west end board at x0 + 4, they slope down to
+    //     the broken end, everything there 14 lower (the bottom of the seat, 14 high, reaches the floor). Each is a
+    //     prism along y through its outline in x and z, a parallelogram: the seat (14..18 at the west end) goes to
+    //     0..4 at the broken end, the back (14..40) to 0..26. A broken pew that fell over keeps its parts flat.
     static void AddPew(List<LevelBuilder.Brush> brushes, double x0, double x1, double y0, double floor, bool tipped,
                        bool broken)
     {
@@ -43,8 +47,21 @@ public static class Props
                 ? LevelBuilder.Box(px0, y0 - h1, floor + d0, px1, y0 - h0, floor + d1, boards)
                 : LevelBuilder.Box(px0, y0 + d0, floor + h0, px1, y0 + d1, floor + h1, boards));
         double inner1 = broken ? x1 - 24 : x1 - 4;
-        part(x0 + 4, inner1, 0, 4, 14, 40);
-        part(x0 + 4, inner1, 4, 20, 14, 18);
+        if (broken && !tipped)
+        {
+            // A board sloping from heights h0..h1 at the west end to 14 lower at the broken end, from depth d0 to d1.
+            Action<double, double, double, double> sunk = (d0, d1, h0, h1) =>
+                brushes.Add(LevelBuilder.Prism('y', new double[] {
+                    x0 + 4, floor + h0, x0 + 4, floor + h1, inner1, floor + h1 - 14, inner1, floor + h0 - 14 },
+                    y0 + d0, y0 + d1, boards));
+            sunk(0, 4, 14, 40);
+            sunk(4, 20, 14, 18);
+        }
+        else
+        {
+            part(x0 + 4, inner1, 0, 4, 14, 40);
+            part(x0 + 4, inner1, 4, 20, 14, 18);
+        }
         part(x0, x0 + 4, 0, 20, 0, 40);
         if (!broken) part(x1 - 4, x1, 0, 20, 0, 40);
     }

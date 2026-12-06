@@ -27,8 +27,59 @@ public static class ChapelShell
     // The apse inside: from the arch in the north wall of the nave (y Length) to its own north wall.
     const double ApseLeft = 192, ApseRight = 576, ApseNorth = Length + 256;
 
-    // The side door in the east wall (y along it), and the passage to the crypt that leaves the east wall (drawn by hand).
-    const double SideDoorSouth = 896, SideDoorNorth = 960, CryptSouth = 640, CryptNorth = 768;
+    // The main door in the south wall (x MainDoorLeft..MainDoorRight, 4 m) and the side door in the east wall (y along
+    // it, 3 m), and the passage to the crypt that leaves the east wall (drawn by hand). Both doors have a low, flat arch:
+    // straight sides up to the springing, then three steps of 8, each closing a quarter of the half width more. The main
+    // door ends at 112 under the choir loft (88 + 3 * 8); its steps close 16, 32 and 48 on each side, so its arch rises
+    // 24 over 128: a gentle curve instead of a tall point.
+    const double MainDoorLeft = 320, MainDoorRight = 448, MainDoorSpringing = 88;
+    const double SideDoorSouth = 880, SideDoorNorth = 976, SideDoorSpringing = 104, CryptSouth = 640, CryptNorth = 768;
+    const double FlatArchStep = 8;
+
+    // The leaves of the doors show the picture of one leaf (64 x 64 pixels: planks, iron straps with the hinges on its
+    // left, a ring on its right), stretched over the whole leaf.
+    const string LeafPicture = "Episode1/Door_Leaf";
+
+    // One leaf of an open door, width wide, shaped as its half of the doorway: straight up to the springing, then the
+    // three steps of the arch, each starting a quarter of width further from the hinge (Opening.Inset closes the doorway
+    // the same way from its sides, so the two leaves closed would fill the arch without a gap). The door is swung
+    // inside through 90 degrees: the leaf stands across the wall, its hinge edge at hinge (on the wall) and its free
+    // edge at hinge + sign * width.
+    //   - alongY: the leaf runs along y (the main door in the south wall) and is thin along x (thin0..thin1); otherwise it
+    //     runs along x (the side door in the east wall) and is thin along y.
+    //   - Example: the main door, width 64, springing 88: the leaf is 88 high for its whole width, 96 high from 16 to
+    //     64 from the hinge, 104 high from 32, 112 high from 48 (the middle of the doorway, its top).
+    // Its two wide faces show the picture: u = c / ScaleU + OffsetU along the leaf (c is y or x, see
+    // LevelBuilder.TextureAxes), v = -z / ScaleV + OffsetV down. ScaleU = sign * width / 64 makes u run 0..64 from the
+    // hinge to the free edge (the hinges of the picture at the wall), OffsetU = -hinge / ScaleU puts u = 0 at the hinge;
+    // ScaleV = top / 64 and OffsetV = 64 put the bottom row of the picture at the floor (v = 64 at z 0) and its top row
+    // at the top of the arch.
+    static void AddOpenLeaf(List<LevelBuilder.Brush> brushes, bool alongY, double thin0, double thin1, double hinge,
+                            double sign, double width, double springing)
+    {
+        double top = springing + 3 * FlatArchStep;
+        double scaleU = sign * width / 64, scaleV = top / 64;
+        for (int part = 0; part <= 3; part++)
+        {
+            // Part 0 is the straight leaf up to the springing; part s (1..3) is the step s of the arch above it.
+            double d0 = part == 0 ? 0 : width / 4 * part, d1 = width;
+            double z0 = part == 0 ? 0 : springing + (part - 1) * FlatArchStep, z1 = springing + part * FlatArchStep;
+            double c0 = hinge + sign * d0, c1 = hinge + sign * d1;
+            LevelBuilder.Brush leaf = alongY
+                ? LevelBuilder.Box(thin0, c0, z0, thin1, c1, z1, LevelBuilder.All(Planks))
+                : LevelBuilder.Box(c0, thin0, z0, c1, thin1, z1, LevelBuilder.All(Planks));
+            foreach (LevelBuilder.Face face in leaf.Faces)
+                if (alongY ? Math.Abs(face.Normal.X) > 0.5 : Math.Abs(face.Normal.Y) > 0.5)
+                {
+                    face.Texture = LeafPicture;
+                    face.ScaleU = scaleU;
+                    face.ScaleV = scaleV;
+                    face.OffsetU = -hinge / scaleU;
+                    face.OffsetV = 64;
+                }
+            brushes.Add(leaf);
+        }
+    }
 
     // The closed door into the bell tower in the south wall (x TowerDoorLeft..+64), where the tower stands against it.
     const double TowerDoorLeft = 16;
@@ -162,7 +213,8 @@ public static class ChapelShell
         // it (z 112, see ChapelInterior.cs), and the first window of the east wall starts above the loft. West of the main
         // door, in the corner under the loft, the door into the bell tower (see BellTower.cs).
         AddWall(brushes, true, -Wall, 0, -Wall, Width + Wall, 0, Height, +1, new List<Opening> {
-            new Opening { Along0 = 352, Along1 = 416, Bottom = 0, Springing = 64, HasGrate = false },
+            new Opening { Along0 = MainDoorLeft, Along1 = MainDoorRight, Bottom = 0, Springing = MainDoorSpringing,
+                          StepHeight = FlatArchStep, HasGrate = false },
             new Opening { Along0 = TowerDoorLeft, Along1 = TowerDoorLeft + 64, Bottom = 0, Springing = 64,
                           HasGrate = false } });
         AddWall(brushes, true, Length, Length + Wall, -Wall, Width + Wall, 0, Height, -1, new List<Opening> {
@@ -173,7 +225,8 @@ public static class ChapelShell
         AddWall(brushes, false, Width, Width + Wall, 0, Length, 0, Height, -1, new List<Opening> {
             Window(112, 176), Window(368, 112), Window(1136, 112),
             new Opening { Along0 = CryptSouth, Along1 = CryptNorth, Bottom = 0, Springing = 160, Steps = 0, HasGrate = false },
-            new Opening { Along0 = SideDoorSouth, Along1 = SideDoorNorth, Bottom = 0, Springing = 128, HasGrate = false } });
+            new Opening { Along0 = SideDoorSouth, Along1 = SideDoorNorth, Bottom = 0, Springing = SideDoorSpringing,
+                          StepHeight = FlatArchStep, HasGrate = false } });
 
         // The walls of the apse: its west and east walls fit between the nave and its north wall. A window in each.
         AddWall(brushes, false, ApseLeft - Wall, ApseLeft, Length + Wall, ApseNorth, 0, Height, +1,
@@ -183,11 +236,13 @@ public static class ChapelShell
         AddWall(brushes, true, ApseNorth, ApseNorth + Wall, ApseLeft - Wall, ApseRight + Wall, 0, Height, -1,
                 new List<Opening> { Window(336, 112) });
 
-        // The doors stand open: two leaves of planks each, turned inside against the walls of the doorway.
-        brushes.Add(LevelBuilder.Box(344, 0, 0, 352, 64, 112, planks));
-        brushes.Add(LevelBuilder.Box(416, 0, 0, 424, 64, 112, planks));
-        brushes.Add(LevelBuilder.Box(Width - 64, SideDoorSouth - 8, 0, Width, SideDoorSouth, 128, planks));
-        brushes.Add(LevelBuilder.Box(Width - 64, SideDoorNorth, 0, Width, SideDoorNorth + 8, 128, planks));
+        // The doors stand open: two leaves each, half as wide as the doorway, swung inside through 90 degrees, so each
+        // stands across the wall it closed, its hinge on the side of the doorway (see AddOpenLeaf).
+        double mainLeaf = (MainDoorRight - MainDoorLeft) / 2, sideLeaf = (SideDoorNorth - SideDoorSouth) / 2;
+        AddOpenLeaf(brushes, true, MainDoorLeft - 8, MainDoorLeft, 0, +1, mainLeaf, MainDoorSpringing);
+        AddOpenLeaf(brushes, true, MainDoorRight, MainDoorRight + 8, 0, +1, mainLeaf, MainDoorSpringing);
+        AddOpenLeaf(brushes, false, SideDoorSouth - 8, SideDoorSouth, Width, -1, sideLeaf, SideDoorSpringing);
+        AddOpenLeaf(brushes, false, SideDoorNorth, SideDoorNorth + 8, Width, -1, sideLeaf, SideDoorSpringing);
 
         // The door into the bell tower is closed: planks set into the opening a little behind the face of the wall, a
         // rectangle up to the springing and a narrower one for every step of the arch (as Opening.Inset closes it: 8 more
@@ -219,8 +274,8 @@ public static class ChapelShell
 
         // The plinth: a wider base around the walls, 16 out and up to z 32 (not in the doorways, nor where the passage
         // to the crypt leaves the east wall). Nave first: south, north (on both sides of the apse), west, east.
-        brushes.Add(LevelBuilder.Box(-48, -48, Ground, 352, -Wall, 32, blocks));
-        brushes.Add(LevelBuilder.Box(416, -48, Ground, Width + 48, -Wall, 32, blocks));
+        brushes.Add(LevelBuilder.Box(-48, -48, Ground, MainDoorLeft, -Wall, 32, blocks));
+        brushes.Add(LevelBuilder.Box(MainDoorRight, -48, Ground, Width + 48, -Wall, 32, blocks));
         brushes.Add(LevelBuilder.Box(-48, Length + Wall, Ground, ApseLeft - Wall, Length + 48, 32, blocks));
         brushes.Add(LevelBuilder.Box(ApseRight + Wall, Length + Wall, Ground, Width + 48, Length + 48, 32, blocks));
         brushes.Add(LevelBuilder.Box(-48, -Wall, Ground, -Wall, Length + Wall, 32, blocks));

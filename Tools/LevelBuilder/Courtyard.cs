@@ -85,7 +85,7 @@ public static class Courtyard
         // North of the courtyard, in bands along y. Along the chapel: the west path of gravel, mossy flagstones around the
         // chapel (under it too), then the graveyard (see Graveyard.cs): dead grass south of its fence, grave earth inside,
         // the alley of gravel from the gate north, and the path of gravel from the side door to the alley.
-        double fenceY = -16, alleyLeft = 1056, alleyRight = 1152, sidePathSouth = 880, sidePathNorth = 976;
+        double fenceY = -16, alleyLeft = 1056, alleyRight = 1152, sidePathSouth = 864, sidePathNorth = 992;
         ground(IslandLeft, StepsSouth, ApronLeft, ApronNorth, Gravel);
         ground(ApronLeft, StepsSouth, ApronRight, ApronNorth, MossyFlagstone);
         ground(alleyLeft, StepsSouth, alleyRight, ApronNorth, Gravel);
@@ -135,7 +135,7 @@ public static class Courtyard
         // ground; the landing reaches into the gap of the plinth in the doorway. A ramp of clip over them, so characters
         // walk up smoothly (see World::IsClipBrush).
         brushes.Add(LevelBuilder.Box(StepsLeft, -112, Ground, StepsRight, -48, 0, topOf(WetFlagstone)));
-        brushes.Add(LevelBuilder.Box(352, -48, Ground, 416, -32, 0, topOf(WetFlagstone)));
+        brushes.Add(LevelBuilder.Box(320, -48, Ground, 448, -32, 0, topOf(WetFlagstone)));
         brushes.Add(LevelBuilder.Box(StepsLeft, -144, Ground, StepsRight, -112, -16, topOf(WetFlagstone)));
         brushes.Add(LevelBuilder.Box(StepsLeft, StepsSouth, Ground, StepsRight, -144, -32, topOf(WetFlagstone)));
         brushes.Add(LevelBuilder.Prism('x', new double[] { StepsSouth, Ground, -112, 0, -48, 0, -48, Ground },
@@ -220,19 +220,13 @@ public static class Courtyard
         return brushes;
     }
 
-    // The entities of the courtyard: the start of the player on the dock, facing the causeway, the braziers at the steps,
-    // the torches at the door and the lanterns on the posts of the gate (see the boxes of their models in Abomination.fgd:
-    // an origin is the middle of the model).
+    // The entities of the courtyard: the start of the player on the dock, facing the causeway. The light sources (the
+    // braziers at the steps, the torches at the door, the lanterns on the posts of the gate) were taken out while the
+    // level is rebuilt: they are placed again for the finished geometry.
     public static List<Dictionary<string, string>> Entities()
     {
         return new List<Dictionary<string, string>> {
             LevelBuilder.Entity("info_player_start", 384, DockSouth + 64, Ground + 24, "angle", "90"),
-            LevelBuilder.Entity("brazier", 240, -208, Ground + 18.9),
-            LevelBuilder.Entity("brazier", 528, -208, Ground + 18.9),
-            LevelBuilder.Entity("torch", 320, -37, 112, "angle", "270"),
-            LevelBuilder.Entity("torch", 448, -37, 112, "angle", "270"),
-            LevelBuilder.Entity("lantern", PathLeft, IslandSouth + 16, Ground + 128 + 5.9),
-            LevelBuilder.Entity("lantern", PathRight, IslandSouth + 16, Ground + 128 + 5.9),
         };
     }
 

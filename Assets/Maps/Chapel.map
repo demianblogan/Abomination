@@ -8563,134 +8563,1235 @@
 }
 // entity 7
 {
+"classname" "func_group"
+"_tb_type" "_tb_layer"
+"_tb_name" "Props"
+"_tb_id" "6"
+"_tb_layer_sort_index" "5"
+// brush 0
+{
+( 276 164 40 ) ( 276 228 40 ) ( 276 228 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 292 40 ) ( 340 228 40 ) ( 340 228 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 224 40 ) ( 340 224 40 ) ( 340 224 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 228 40 ) ( 340 228 40 ) ( 340 228 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 292 14 ) ( 340 228 14 ) ( 404 228 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 164 40 ) ( 340 228 40 ) ( 404 228 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 1
+{
+( 276 180 18 ) ( 276 244 18 ) ( 276 244 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 308 18 ) ( 340 244 18 ) ( 340 244 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 228 18 ) ( 340 228 18 ) ( 340 228 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 244 18 ) ( 340 244 18 ) ( 340 244 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 308 14 ) ( 340 244 14 ) ( 404 244 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 180 18 ) ( 340 244 18 ) ( 404 244 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 2
+{
+( 272 180 40 ) ( 272 244 40 ) ( 272 244 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 308 40 ) ( 276 244 40 ) ( 276 244 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 224 40 ) ( 276 224 40 ) ( 276 224 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 212 244 40 ) ( 276 244 40 ) ( 276 244 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 308 0 ) ( 276 244 0 ) ( 340 244 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 276 180 40 ) ( 276 244 40 ) ( 340 244 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 3
+{
+( 340 180 40 ) ( 340 244 40 ) ( 340 244 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 308 40 ) ( 344 244 40 ) ( 344 244 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 408 224 40 ) ( 344 224 40 ) ( 344 224 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 280 244 40 ) ( 344 244 40 ) ( 344 244 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 308 0 ) ( 344 244 0 ) ( 408 244 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 344 180 40 ) ( 344 244 40 ) ( 408 244 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 4
+{
+( 428 164 40 ) ( 428 228 40 ) ( 428 228 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 292 40 ) ( 492 228 40 ) ( 492 228 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 224 40 ) ( 492 224 40 ) ( 492 224 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 228 40 ) ( 492 228 40 ) ( 492 228 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 292 14 ) ( 492 228 14 ) ( 556 228 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 164 40 ) ( 492 228 40 ) ( 556 228 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 5
+{
+( 428 180 18 ) ( 428 244 18 ) ( 428 244 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 308 18 ) ( 492 244 18 ) ( 492 244 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 228 18 ) ( 492 228 18 ) ( 492 228 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 244 18 ) ( 492 244 18 ) ( 492 244 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 308 14 ) ( 492 244 14 ) ( 556 244 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 180 18 ) ( 492 244 18 ) ( 556 244 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 6
+{
+( 424 180 40 ) ( 424 244 40 ) ( 424 244 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 308 40 ) ( 428 244 40 ) ( 428 244 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 224 40 ) ( 428 224 40 ) ( 428 224 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 364 244 40 ) ( 428 244 40 ) ( 428 244 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 308 0 ) ( 428 244 0 ) ( 492 244 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 428 180 40 ) ( 428 244 40 ) ( 492 244 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 7
+{
+( 492 180 40 ) ( 492 244 40 ) ( 492 244 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 308 40 ) ( 496 244 40 ) ( 496 244 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 560 224 40 ) ( 496 224 40 ) ( 496 224 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 432 244 40 ) ( 496 244 40 ) ( 496 244 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 308 0 ) ( 496 244 0 ) ( 560 244 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 496 180 40 ) ( 496 244 40 ) ( 560 244 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 8
+{
+( 276 292 40 ) ( 276 356 40 ) ( 276 356 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 420 40 ) ( 340 356 40 ) ( 340 356 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 352 40 ) ( 340 352 40 ) ( 340 352 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 356 40 ) ( 340 356 40 ) ( 340 356 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 420 14 ) ( 340 356 14 ) ( 404 356 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 292 40 ) ( 340 356 40 ) ( 404 356 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 9
+{
+( 276 308 18 ) ( 276 372 18 ) ( 276 372 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 436 18 ) ( 340 372 18 ) ( 340 372 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 356 18 ) ( 340 356 18 ) ( 340 356 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 372 18 ) ( 340 372 18 ) ( 340 372 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 436 14 ) ( 340 372 14 ) ( 404 372 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 308 18 ) ( 340 372 18 ) ( 404 372 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 10
+{
+( 272 308 40 ) ( 272 372 40 ) ( 272 372 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 436 40 ) ( 276 372 40 ) ( 276 372 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 352 40 ) ( 276 352 40 ) ( 276 352 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 212 372 40 ) ( 276 372 40 ) ( 276 372 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 436 0 ) ( 276 372 0 ) ( 340 372 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 276 308 40 ) ( 276 372 40 ) ( 340 372 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 11
+{
+( 340 308 40 ) ( 340 372 40 ) ( 340 372 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 436 40 ) ( 344 372 40 ) ( 344 372 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 408 352 40 ) ( 344 352 40 ) ( 344 352 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 280 372 40 ) ( 344 372 40 ) ( 344 372 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 436 0 ) ( 344 372 0 ) ( 408 372 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 344 308 40 ) ( 344 372 40 ) ( 408 372 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 12
+{
+( 428 292 40 ) ( 428 356 40 ) ( 428 356 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 420 40 ) ( 492 356 40 ) ( 492 356 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 352 40 ) ( 492 352 40 ) ( 492 352 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 356 40 ) ( 492 356 40 ) ( 492 356 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 420 14 ) ( 492 356 14 ) ( 556 356 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 292 40 ) ( 492 356 40 ) ( 556 356 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 13
+{
+( 428 308 18 ) ( 428 372 18 ) ( 428 372 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 436 18 ) ( 492 372 18 ) ( 492 372 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 356 18 ) ( 492 356 18 ) ( 492 356 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 372 18 ) ( 492 372 18 ) ( 492 372 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 436 14 ) ( 492 372 14 ) ( 556 372 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 308 18 ) ( 492 372 18 ) ( 556 372 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 14
+{
+( 424 308 40 ) ( 424 372 40 ) ( 424 372 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 436 40 ) ( 428 372 40 ) ( 428 372 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 352 40 ) ( 428 352 40 ) ( 428 352 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 364 372 40 ) ( 428 372 40 ) ( 428 372 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 436 0 ) ( 428 372 0 ) ( 492 372 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 428 308 40 ) ( 428 372 40 ) ( 492 372 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 15
+{
+( 492 308 40 ) ( 492 372 40 ) ( 492 372 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 436 40 ) ( 496 372 40 ) ( 496 372 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 560 352 40 ) ( 496 352 40 ) ( 496 352 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 432 372 40 ) ( 496 372 40 ) ( 496 372 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 436 0 ) ( 496 372 0 ) ( 560 372 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 496 308 40 ) ( 496 372 40 ) ( 560 372 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 16
+{
+( 276 402 4 ) ( 276 466 4 ) ( 276 466 68 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 530 4 ) ( 340 466 4 ) ( 340 466 68 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 440 4 ) ( 340 440 4 ) ( 340 440 68 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 466 4 ) ( 340 466 4 ) ( 340 466 68 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 530 0 ) ( 340 466 0 ) ( 404 466 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 402 4 ) ( 340 466 4 ) ( 404 466 4 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 17
+{
+( 276 402 20 ) ( 276 466 20 ) ( 276 466 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 530 20 ) ( 340 466 20 ) ( 340 466 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 462 20 ) ( 340 462 20 ) ( 340 462 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 466 20 ) ( 340 466 20 ) ( 340 466 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 530 4 ) ( 340 466 4 ) ( 404 466 4 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 402 20 ) ( 340 466 20 ) ( 404 466 20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 18
+{
+( 272 416 20 ) ( 272 480 20 ) ( 272 480 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 544 20 ) ( 276 480 20 ) ( 276 480 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 440 20 ) ( 276 440 20 ) ( 276 440 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 212 480 20 ) ( 276 480 20 ) ( 276 480 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 544 0 ) ( 276 480 0 ) ( 340 480 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 276 416 20 ) ( 276 480 20 ) ( 340 480 20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 19
+{
+( 340 416 20 ) ( 340 480 20 ) ( 340 480 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 544 20 ) ( 344 480 20 ) ( 344 480 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 408 440 20 ) ( 344 440 20 ) ( 344 440 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 280 480 20 ) ( 344 480 20 ) ( 344 480 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 544 0 ) ( 344 480 0 ) ( 408 480 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 344 416 20 ) ( 344 480 20 ) ( 408 480 20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 20
+{
+( 428 420 40 ) ( 428 484 40 ) ( 428 484 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 548 40 ) ( 492 484 40 ) ( 492 484 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 480 40 ) ( 492 480 40 ) ( 492 480 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 484 40 ) ( 492 484 40 ) ( 492 484 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 548 14 ) ( 492 484 14 ) ( 556 484 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 420 40 ) ( 492 484 40 ) ( 556 484 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 21
+{
+( 428 436 18 ) ( 428 500 18 ) ( 428 500 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 564 18 ) ( 492 500 18 ) ( 492 500 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 484 18 ) ( 492 484 18 ) ( 492 484 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 500 18 ) ( 492 500 18 ) ( 492 500 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 564 14 ) ( 492 500 14 ) ( 556 500 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 436 18 ) ( 492 500 18 ) ( 556 500 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 22
+{
+( 424 436 40 ) ( 424 500 40 ) ( 424 500 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 564 40 ) ( 428 500 40 ) ( 428 500 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 480 40 ) ( 428 480 40 ) ( 428 480 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 364 500 40 ) ( 428 500 40 ) ( 428 500 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 564 0 ) ( 428 500 0 ) ( 492 500 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 428 436 40 ) ( 428 500 40 ) ( 492 500 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 23
+{
+( 492 436 40 ) ( 492 500 40 ) ( 492 500 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 564 40 ) ( 496 500 40 ) ( 496 500 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 560 480 40 ) ( 496 480 40 ) ( 496 480 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 432 500 40 ) ( 496 500 40 ) ( 496 500 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 564 0 ) ( 496 500 0 ) ( 560 500 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 496 436 40 ) ( 496 500 40 ) ( 560 500 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 24
+{
+( 276 548 40 ) ( 276 612 40 ) ( 276 612 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 676 40 ) ( 340 612 40 ) ( 340 612 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 608 40 ) ( 340 608 40 ) ( 340 608 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 612 40 ) ( 340 612 40 ) ( 340 612 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 676 14 ) ( 340 612 14 ) ( 404 612 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 548 40 ) ( 340 612 40 ) ( 404 612 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 25
+{
+( 276 564 18 ) ( 276 628 18 ) ( 276 628 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 692 18 ) ( 340 628 18 ) ( 340 628 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 612 18 ) ( 340 612 18 ) ( 340 612 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 628 18 ) ( 340 628 18 ) ( 340 628 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 692 14 ) ( 340 628 14 ) ( 404 628 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 564 18 ) ( 340 628 18 ) ( 404 628 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 26
+{
+( 272 564 40 ) ( 272 628 40 ) ( 272 628 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 692 40 ) ( 276 628 40 ) ( 276 628 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 608 40 ) ( 276 608 40 ) ( 276 608 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 212 628 40 ) ( 276 628 40 ) ( 276 628 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 692 0 ) ( 276 628 0 ) ( 340 628 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 276 564 40 ) ( 276 628 40 ) ( 340 628 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 27
+{
+( 340 564 40 ) ( 340 628 40 ) ( 340 628 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 692 40 ) ( 344 628 40 ) ( 344 628 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 408 608 40 ) ( 344 608 40 ) ( 344 608 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 280 628 40 ) ( 344 628 40 ) ( 344 628 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 692 0 ) ( 344 628 0 ) ( 408 628 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 344 564 40 ) ( 344 628 40 ) ( 408 628 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 28
+{
+( 428 548 40 ) ( 428 612 40 ) ( 428 612 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 676 40 ) ( 492 612 40 ) ( 492 612 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 608 40 ) ( 492 608 40 ) ( 492 608 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 612 40 ) ( 492 612 40 ) ( 492 612 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 676 14 ) ( 492 612 14 ) ( 556 612 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 548 40 ) ( 492 612 40 ) ( 556 612 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 29
+{
+( 428 564 18 ) ( 428 628 18 ) ( 428 628 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 692 18 ) ( 492 628 18 ) ( 492 628 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 612 18 ) ( 492 612 18 ) ( 492 612 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 628 18 ) ( 492 628 18 ) ( 492 628 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 692 14 ) ( 492 628 14 ) ( 556 628 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 564 18 ) ( 492 628 18 ) ( 556 628 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 30
+{
+( 424 564 40 ) ( 424 628 40 ) ( 424 628 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 692 40 ) ( 428 628 40 ) ( 428 628 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 608 40 ) ( 428 608 40 ) ( 428 608 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 364 628 40 ) ( 428 628 40 ) ( 428 628 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 692 0 ) ( 428 628 0 ) ( 492 628 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 428 564 40 ) ( 428 628 40 ) ( 492 628 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 31
+{
+( 492 564 40 ) ( 492 628 40 ) ( 492 628 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 692 40 ) ( 496 628 40 ) ( 496 628 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 560 608 40 ) ( 496 608 40 ) ( 496 608 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 432 628 40 ) ( 496 628 40 ) ( 496 628 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 692 0 ) ( 496 628 0 ) ( 560 628 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 496 564 40 ) ( 496 628 40 ) ( 560 628 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 32
+{
+( 276 676 40 ) ( 276 740 40 ) ( 276 740 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 804 40 ) ( 340 740 40 ) ( 340 740 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 736 40 ) ( 340 736 40 ) ( 340 736 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 740 40 ) ( 340 740 40 ) ( 340 740 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 804 14 ) ( 340 740 14 ) ( 404 740 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 676 40 ) ( 340 740 40 ) ( 404 740 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 33
+{
+( 276 692 18 ) ( 276 756 18 ) ( 276 756 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 820 18 ) ( 340 756 18 ) ( 340 756 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 740 18 ) ( 340 740 18 ) ( 340 740 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 756 18 ) ( 340 756 18 ) ( 340 756 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 820 14 ) ( 340 756 14 ) ( 404 756 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 692 18 ) ( 340 756 18 ) ( 404 756 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 34
+{
+( 272 692 40 ) ( 272 756 40 ) ( 272 756 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 820 40 ) ( 276 756 40 ) ( 276 756 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 736 40 ) ( 276 736 40 ) ( 276 736 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 212 756 40 ) ( 276 756 40 ) ( 276 756 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 820 0 ) ( 276 756 0 ) ( 340 756 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 276 692 40 ) ( 276 756 40 ) ( 340 756 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 35
+{
+( 340 692 40 ) ( 340 756 40 ) ( 340 756 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 820 40 ) ( 344 756 40 ) ( 344 756 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 408 736 40 ) ( 344 736 40 ) ( 344 736 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 280 756 40 ) ( 344 756 40 ) ( 344 756 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 820 0 ) ( 344 756 0 ) ( 408 756 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 344 692 40 ) ( 344 756 40 ) ( 408 756 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 36
+{
+( 428 658 4 ) ( 428 722 4 ) ( 428 722 68 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 786 4 ) ( 492 722 4 ) ( 492 722 68 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 696 4 ) ( 492 696 4 ) ( 492 696 68 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 722 4 ) ( 492 722 4 ) ( 492 722 68 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 786 0 ) ( 492 722 0 ) ( 556 722 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 658 4 ) ( 492 722 4 ) ( 556 722 4 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 37
+{
+( 428 658 20 ) ( 428 722 20 ) ( 428 722 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 786 20 ) ( 492 722 20 ) ( 492 722 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 718 20 ) ( 492 718 20 ) ( 492 718 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 722 20 ) ( 492 722 20 ) ( 492 722 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 786 4 ) ( 492 722 4 ) ( 556 722 4 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 658 20 ) ( 492 722 20 ) ( 556 722 20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 38
+{
+( 424 672 20 ) ( 424 736 20 ) ( 424 736 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 800 20 ) ( 428 736 20 ) ( 428 736 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 696 20 ) ( 428 696 20 ) ( 428 696 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 364 736 20 ) ( 428 736 20 ) ( 428 736 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 800 0 ) ( 428 736 0 ) ( 492 736 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 428 672 20 ) ( 428 736 20 ) ( 492 736 20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 39
+{
+( 492 672 20 ) ( 492 736 20 ) ( 492 736 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 800 20 ) ( 496 736 20 ) ( 496 736 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 560 696 20 ) ( 496 696 20 ) ( 496 696 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 432 736 20 ) ( 496 736 20 ) ( 496 736 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 800 0 ) ( 496 736 0 ) ( 560 736 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 496 672 20 ) ( 496 736 20 ) ( 560 736 20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 40
+{
+( 428 804 40 ) ( 428 868 40 ) ( 428 868 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 472 932 40 ) ( 472 868 40 ) ( 472 868 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 536 864 40 ) ( 472 864 40 ) ( 472 864 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 408 868 40 ) ( 472 868 40 ) ( 472 868 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 472 932 14 ) ( 472 868 14 ) ( 536 868 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 472 804 40 ) ( 472 868 40 ) ( 536 868 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 41
+{
+( 428 820 18 ) ( 428 884 18 ) ( 428 884 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 472 948 18 ) ( 472 884 18 ) ( 472 884 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 536 868 18 ) ( 472 868 18 ) ( 472 868 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 408 884 18 ) ( 472 884 18 ) ( 472 884 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 472 948 14 ) ( 472 884 14 ) ( 536 884 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 472 820 18 ) ( 472 884 18 ) ( 536 884 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 42
+{
+( 424 820 40 ) ( 424 884 40 ) ( 424 884 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 948 40 ) ( 428 884 40 ) ( 428 884 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 864 40 ) ( 428 864 40 ) ( 428 864 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 364 884 40 ) ( 428 884 40 ) ( 428 884 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 948 0 ) ( 428 884 0 ) ( 492 884 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 428 820 40 ) ( 428 884 40 ) ( 492 884 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 43
+{
+( 276 932 40 ) ( 276 996 40 ) ( 276 996 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 1060 40 ) ( 340 996 40 ) ( 340 996 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 992 40 ) ( 340 992 40 ) ( 340 992 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 996 40 ) ( 340 996 40 ) ( 340 996 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 1060 14 ) ( 340 996 14 ) ( 404 996 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 932 40 ) ( 340 996 40 ) ( 404 996 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 44
+{
+( 276 948 18 ) ( 276 1012 18 ) ( 276 1012 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 1076 18 ) ( 340 1012 18 ) ( 340 1012 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 404 996 18 ) ( 340 996 18 ) ( 340 996 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 1012 18 ) ( 340 1012 18 ) ( 340 1012 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 1076 14 ) ( 340 1012 14 ) ( 404 1012 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 340 948 18 ) ( 340 1012 18 ) ( 404 1012 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 45
+{
+( 272 948 40 ) ( 272 1012 40 ) ( 272 1012 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 1076 40 ) ( 276 1012 40 ) ( 276 1012 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 340 992 40 ) ( 276 992 40 ) ( 276 992 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 212 1012 40 ) ( 276 1012 40 ) ( 276 1012 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 276 1076 0 ) ( 276 1012 0 ) ( 340 1012 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 276 948 40 ) ( 276 1012 40 ) ( 340 1012 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 46
+{
+( 340 948 40 ) ( 340 1012 40 ) ( 340 1012 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 1076 40 ) ( 344 1012 40 ) ( 344 1012 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 408 992 40 ) ( 344 992 40 ) ( 344 992 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 280 1012 40 ) ( 344 1012 40 ) ( 344 1012 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 344 1076 0 ) ( 344 1012 0 ) ( 408 1012 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 344 948 40 ) ( 344 1012 40 ) ( 408 1012 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 47
+{
+( 428 932 40 ) ( 428 996 40 ) ( 428 996 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 1060 40 ) ( 492 996 40 ) ( 492 996 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 992 40 ) ( 492 992 40 ) ( 492 992 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 996 40 ) ( 492 996 40 ) ( 492 996 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 1060 14 ) ( 492 996 14 ) ( 556 996 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 932 40 ) ( 492 996 40 ) ( 556 996 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 48
+{
+( 428 948 18 ) ( 428 1012 18 ) ( 428 1012 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 1076 18 ) ( 492 1012 18 ) ( 492 1012 82 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 556 996 18 ) ( 492 996 18 ) ( 492 996 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 1012 18 ) ( 492 1012 18 ) ( 492 1012 82 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 1076 14 ) ( 492 1012 14 ) ( 556 1012 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 492 948 18 ) ( 492 1012 18 ) ( 556 1012 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 49
+{
+( 424 948 40 ) ( 424 1012 40 ) ( 424 1012 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 1076 40 ) ( 428 1012 40 ) ( 428 1012 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 492 992 40 ) ( 428 992 40 ) ( 428 992 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 364 1012 40 ) ( 428 1012 40 ) ( 428 1012 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 428 1076 0 ) ( 428 1012 0 ) ( 492 1012 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 428 948 40 ) ( 428 1012 40 ) ( 492 1012 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 50
+{
+( 492 948 40 ) ( 492 1012 40 ) ( 492 1012 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 1076 40 ) ( 496 1012 40 ) ( 496 1012 104 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 560 992 40 ) ( 496 992 40 ) ( 496 992 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 432 1012 40 ) ( 496 1012 40 ) ( 496 1012 104 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496 1076 0 ) ( 496 1012 0 ) ( 560 1012 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 496 948 40 ) ( 496 1012 40 ) ( 560 1012 40 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 51
+{
+( 656 1124 0 ) ( 592 1124 0 ) ( 592 1124 64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 623.5223 1186.0891 0 ) ( 608 1124 0 ) ( 608 1124 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 605.3692 1203.6556 0 ) ( 612 1140 0 ) ( 612 1140 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 543 1188 0 ) ( 607 1188 0 ) ( 607 1188 64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 586.3692 1124.3444 0 ) ( 593 1188 0 ) ( 593 1188 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 603.5223 1077.9109 0 ) ( 588 1140 0 ) ( 588 1140 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 600 1214.6667 0 ) ( 600 1150.6667 0 ) ( 664 1150.6667 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 600 1086.6667 14 ) ( 600 1150.6667 14 ) ( 664 1150.6667 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 52
+{
+( 659 1128 14 ) ( 595 1128 14 ) ( 595 1128 78 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 626.5223 1190.0891 14 ) ( 611 1128 14 ) ( 611 1128 78 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 608.3692 1207.6556 14 ) ( 615 1144 14 ) ( 615 1144 78 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 546 1192 14 ) ( 610 1192 14 ) ( 610 1192 78 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 589.3692 1128.3444 14 ) ( 596 1192 14 ) ( 596 1192 78 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 606.5223 1081.9109 14 ) ( 591 1144 14 ) ( 591 1144 78 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 603 1218.6667 14 ) ( 603 1154.6667 14 ) ( 667 1154.6667 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 603 1090.6667 17 ) ( 603 1154.6667 17 ) ( 667 1154.6667 17 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 53
+{
+( 704 1132 0 ) ( 640 1132 0 ) ( 640 1132 64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 671.5223 1194.0891 0 ) ( 656 1132 0 ) ( 656 1132 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 653.3692 1211.6556 0 ) ( 660 1148 0 ) ( 660 1148 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 591 1196 0 ) ( 655 1196 0 ) ( 655 1196 64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 634.3692 1132.3444 0 ) ( 641 1196 0 ) ( 641 1196 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 651.5223 1085.9109 0 ) ( 636 1148 0 ) ( 636 1148 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 648 1222.6667 0 ) ( 648 1158.6667 0 ) ( 712 1158.6667 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 648 1094.6667 14 ) ( 648 1158.6667 14 ) ( 712 1158.6667 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 54
+{
+( 707 1136 14 ) ( 643 1136 14 ) ( 643 1136 78 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 674.5223 1198.0891 14 ) ( 659 1136 14 ) ( 659 1136 78 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 656.3692 1215.6556 14 ) ( 663 1152 14 ) ( 663 1152 78 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 594 1200 14 ) ( 658 1200 14 ) ( 658 1200 78 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 637.3692 1136.3444 14 ) ( 644 1200 14 ) ( 644 1200 78 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 654.5223 1089.9109 14 ) ( 639 1152 14 ) ( 639 1152 78 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 651 1226.6667 14 ) ( 651 1162.6667 14 ) ( 715 1162.6667 14 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 651 1098.6667 17 ) ( 651 1162.6667 17 ) ( 715 1162.6667 17 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 55
+{
+( 32 416 32 ) ( 32 480 32 ) ( 32 480 96 ) Episode1/Crate_Rotten [ 0 1 0 -896 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 64 544 32 ) ( 64 480 32 ) ( 64 480 96 ) Episode1/Crate_Rotten [ 0 1 0 -896 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 128 448 32 ) ( 64 448 32 ) ( 64 448 96 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 0 480 32 ) ( 64 480 32 ) ( 64 480 96 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 64 544 0 ) ( 64 480 0 ) ( 128 480 0 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 -1 0 960 ] 0 0.5 0.5
+( 64 416 32 ) ( 64 480 32 ) ( 128 480 32 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 -1 0 960 ] 0 0.5 0.5
+}
+// brush 56
+{
+( 32 448 32 ) ( 32 512 32 ) ( 32 512 96 ) Episode1/Crate_Rotten [ 0 1 0 -960 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 64 576 32 ) ( 64 512 32 ) ( 64 512 96 ) Episode1/Crate_Rotten [ 0 1 0 -960 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 128 480 32 ) ( 64 480 32 ) ( 64 480 96 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 0 512 32 ) ( 64 512 32 ) ( 64 512 96 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 64 576 0 ) ( 64 512 0 ) ( 128 512 0 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 -1 0 1024 ] 0 0.5 0.5
+( 64 448 32 ) ( 64 512 32 ) ( 128 512 32 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 -1 0 1024 ] 0 0.5 0.5
+}
+// brush 57
+{
+( 32 432 64 ) ( 32 496 64 ) ( 32 496 128 ) Episode1/Crate_Rotten [ 0 1 0 -928 ] [ 0 0 -1 128 ] 0 0.5 0.5
+( 64 560 64 ) ( 64 496 64 ) ( 64 496 128 ) Episode1/Crate_Rotten [ 0 1 0 -928 ] [ 0 0 -1 128 ] 0 0.5 0.5
+( 128 464 64 ) ( 64 464 64 ) ( 64 464 128 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 0 -1 128 ] 0 0.5 0.5
+( 0 496 64 ) ( 64 496 64 ) ( 64 496 128 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 0 -1 128 ] 0 0.5 0.5
+( 64 560 32 ) ( 64 496 32 ) ( 128 496 32 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 -1 0 992 ] 0 0.5 0.5
+( 64 432 64 ) ( 64 496 64 ) ( 128 496 64 ) Episode1/Crate_Rotten [ 1 0 0 -64 ] [ 0 -1 0 992 ] 0 0.5 0.5
+}
+// brush 58
+{
+( 64 704 32 ) ( 64 768 32 ) ( 64 768 96 ) Episode1/Crate_Rotten [ 0 1 0 -1472 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 96 832 32 ) ( 96 768 32 ) ( 96 768 96 ) Episode1/Crate_Rotten [ 0 1 0 -1472 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 160 736 32 ) ( 96 736 32 ) ( 96 736 96 ) Episode1/Crate_Rotten [ 1 0 0 -128 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 32 768 32 ) ( 96 768 32 ) ( 96 768 96 ) Episode1/Crate_Rotten [ 1 0 0 -128 ] [ 0 0 -1 64 ] 0 0.5 0.5
+( 96 832 0 ) ( 96 768 0 ) ( 160 768 0 ) Episode1/Crate_Rotten [ 1 0 0 -128 ] [ 0 -1 0 1536 ] 0 0.5 0.5
+( 96 704 32 ) ( 96 768 32 ) ( 160 768 32 ) Episode1/Crate_Rotten [ 1 0 0 -128 ] [ 0 -1 0 1536 ] 0 0.5 0.5
+}
+// brush 59
+{
+( 44 882 4 ) ( 44 946 4 ) ( 44 946 68 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 88 1010 4 ) ( 88 946 4 ) ( 88 946 68 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 152 920 4 ) ( 88 920 4 ) ( 88 920 68 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 24 946 4 ) ( 88 946 4 ) ( 88 946 68 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 88 1010 0 ) ( 88 946 0 ) ( 152 946 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 88 882 4 ) ( 88 946 4 ) ( 152 946 4 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 60
+{
+( 44 882 20 ) ( 44 946 20 ) ( 44 946 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 88 1010 20 ) ( 88 946 20 ) ( 88 946 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 152 942 20 ) ( 88 942 20 ) ( 88 942 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 24 946 20 ) ( 88 946 20 ) ( 88 946 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 88 1010 4 ) ( 88 946 4 ) ( 152 946 4 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 88 882 20 ) ( 88 946 20 ) ( 152 946 20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 61
+{
+( 40 896 20 ) ( 40 960 20 ) ( 40 960 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 44 1024 20 ) ( 44 960 20 ) ( 44 960 84 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 108 920 20 ) ( 44 920 20 ) ( 44 920 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -20 960 20 ) ( 44 960 20 ) ( 44 960 84 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 44 1024 0 ) ( 44 960 0 ) ( 108 960 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 44 896 20 ) ( 44 960 20 ) ( 108 960 20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 62
+{
+( -96 -528 0 ) ( -96 -464 0 ) ( -96 -464 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 32 -400 0 ) ( 32 -464 0 ) ( 32 -464 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 96 -560 0 ) ( 32 -560 0 ) ( 32 -560 64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -32 -464 0 ) ( 32 -464 0 ) ( 32 -464 64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 32 -400 -8 ) ( 32 -464 -8 ) ( 96 -464 -8 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 32 -528 0 ) ( 32 -464 0 ) ( 96 -464 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 63
+{
+( -96 -616 -8 ) ( -96 -552 -8 ) ( -96 -552 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -88 -488 -8 ) ( -88 -552 -8 ) ( -88 -552 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -24 -560 -8 ) ( -88 -560 -8 ) ( -88 -560 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -152 -552 -8 ) ( -88 -552 -8 ) ( -88 -552 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -88 -488 -48 ) ( -88 -552 -48 ) ( -24 -552 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -88 -616 -8 ) ( -88 -552 -8 ) ( -24 -552 -8 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 64
+{
+( -96 -528 -8 ) ( -96 -464 -8 ) ( -96 -464 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -88 -400 -8 ) ( -88 -464 -8 ) ( -88 -464 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -24 -472 -8 ) ( -88 -472 -8 ) ( -88 -472 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -152 -464 -8 ) ( -88 -464 -8 ) ( -88 -464 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -88 -400 -48 ) ( -88 -464 -48 ) ( -24 -464 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -88 -528 -8 ) ( -88 -464 -8 ) ( -24 -464 -8 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 65
+{
+( 24 -616 -8 ) ( 24 -552 -8 ) ( 24 -552 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 32 -488 -8 ) ( 32 -552 -8 ) ( 32 -552 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 96 -560 -8 ) ( 32 -560 -8 ) ( 32 -560 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -32 -552 -8 ) ( 32 -552 -8 ) ( 32 -552 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 32 -488 -48 ) ( 32 -552 -48 ) ( 96 -552 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 32 -616 -8 ) ( 32 -552 -8 ) ( 96 -552 -8 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 66
+{
+( 24 -528 -8 ) ( 24 -464 -8 ) ( 24 -464 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 32 -400 -8 ) ( 32 -464 -8 ) ( 32 -464 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 96 -472 -8 ) ( 32 -472 -8 ) ( 32 -472 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -32 -464 -8 ) ( 32 -464 -8 ) ( 32 -464 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 32 -400 -48 ) ( 32 -464 -48 ) ( 96 -464 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 32 -528 -8 ) ( 32 -464 -8 ) ( 96 -464 -8 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 67
+{
+( 32 -552 -32 ) ( 32 -488 -32 ) ( 32 -488 32 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 80 -424 -32 ) ( 80 -488 -32 ) ( 80 -488 32 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 144 -536 -32 ) ( 80 -536 -32 ) ( 80 -536 32 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 16 -488 -32 ) ( 80 -488 -32 ) ( 80 -488 32 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 80 -424 -48 ) ( 80 -488 -48 ) ( 144 -488 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 80 -552 -32 ) ( 80 -488 -32 ) ( 144 -488 -32 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 68
+{
+( 32 -552 -16 ) ( 32 -488 -16 ) ( 32 -488 48 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 64 -424 -16 ) ( 64 -488 -16 ) ( 64 -488 48 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 128 -536 -16 ) ( 64 -536 -16 ) ( 64 -536 48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 0 -488 -16 ) ( 64 -488 -16 ) ( 64 -488 48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 64 -424 -48 ) ( 64 -488 -48 ) ( 128 -488 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 64 -552 -16 ) ( 64 -488 -16 ) ( 128 -488 -16 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 69
+{
+( 32 -552 0 ) ( 32 -488 0 ) ( 32 -488 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 48 -424 0 ) ( 48 -488 0 ) ( 48 -488 64 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 112 -536 0 ) ( 48 -536 0 ) ( 48 -536 64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -16 -488 0 ) ( 48 -488 0 ) ( 48 -488 64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 48 -424 -48 ) ( 48 -488 -48 ) ( 112 -488 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 48 -552 0 ) ( 48 -488 0 ) ( 112 -488 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 70
+{
+( 96 -472 -48 ) ( 96 -536 -48 ) ( 44.8 -536 -9.6 ) Common/Clip [ 0 1 0 0 ] [ 0.8 0 -0.6 0 ] 0 1 1
+( 32 -600 0 ) ( 32 -536 0 ) ( 32 -536 64 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 32 -472 -48 ) ( 32 -536 -48 ) ( 96 -536 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 117.3333 -536 -32 ) ( 53.3333 -536 -32 ) ( 53.3333 -536 32 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -10.6667 -488 -32 ) ( 53.3333 -488 -32 ) ( 53.3333 -488 32 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 71
+{
+( -72 -572 140 ) ( -72 -508 140 ) ( -72 -508 204 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -60 -444 140 ) ( -60 -508 140 ) ( -60 -508 204 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 4 -520 140 ) ( -60 -520 140 ) ( -60 -520 204 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -124 -508 140 ) ( -60 -508 140 ) ( -60 -508 204 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -60 -444 0 ) ( -60 -508 0 ) ( 4 -508 0 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -60 -572 140 ) ( -60 -508 140 ) ( 4 -508 140 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 72
+{
+( -72 -572 140 ) ( -72 -508 140 ) ( -72 -508 204 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 8 -444 140 ) ( 8 -508 140 ) ( 8 -508 204 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 72 -520 140 ) ( 8 -520 140 ) ( 8 -520 204 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -56 -508 140 ) ( 8 -508 140 ) ( 8 -508 204 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 8 -444 128 ) ( 8 -508 128 ) ( 72 -508 128 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 8 -572 140 ) ( 8 -508 140 ) ( 72 -508 140 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 73
+{
+( -68.8966 -582 90.7586 ) ( -68.8966 -518 90.7586 ) ( -24.7586 -518 137.1034 ) Episode1/Wood_WeatheredBoards [ 0 -1 0 0 ] [ -0.6897 0 -0.7241 0 ] 0 1 1
+( -28.8966 -454 132.7586 ) ( -28.8966 -518 132.7586 ) ( -75.2414 -518 176.8966 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0.7241 0 -0.6897 0 ] 0 1 1
+( -23.1034 -454 127.2414 ) ( -23.1034 -518 127.2414 ) ( 21.0345 -518 173.5862 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ -0.6897 0 -0.7241 0 ] 0 1 1
+( -63.1034 -582 85.2414 ) ( -63.1034 -518 85.2414 ) ( -109.4483 -518 129.3793 ) Episode1/Wood_WeatheredBoards [ 0 -1 0 0 ] [ 0.7241 0 -0.6897 0 ] 0 1 1
+( 18 -518 109 ) ( -46 -518 109 ) ( -46 -518 173 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -110 -510 109 ) ( -46 -510 109 ) ( -46 -510 173 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 74
+{
+( -6 -575 128 ) ( -6 -511 128 ) ( -6 -511 192 ) Episode1/Floor_Straw [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -2 -447 128 ) ( -2 -511 128 ) ( -2 -511 192 ) Episode1/Floor_Straw [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 62 -515 128 ) ( -2 -515 128 ) ( -2 -515 192 ) Episode1/Floor_Straw [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -66 -511 128 ) ( -2 -511 128 ) ( -2 -511 192 ) Episode1/Floor_Straw [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -2 -447 88 ) ( -2 -511 88 ) ( 62 -511 88 ) Episode1/Floor_Straw [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -2 -575 128 ) ( -2 -511 128 ) ( 62 -511 128 ) Episode1/Floor_Straw [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 75
+{
+( -192 -484 -20 ) ( -192 -420 -20 ) ( -192 -420 44 ) Episode1/Stone_Limestone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -128 -356 -20 ) ( -128 -420 -20 ) ( -128 -420 44 ) Episode1/Stone_Limestone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -64 -432 -20 ) ( -128 -432 -20 ) ( -128 -432 44 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -192 -420 -20 ) ( -128 -420 -20 ) ( -128 -420 44 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -128 -356 -48 ) ( -128 -420 -48 ) ( -64 -420 -48 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -128 -484 -20 ) ( -128 -420 -20 ) ( -64 -420 -20 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 76
+{
+( -192 -432 -20 ) ( -192 -368 -20 ) ( -192 -368 44 ) Episode1/Stone_Limestone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -128 -304 -20 ) ( -128 -368 -20 ) ( -128 -368 44 ) Episode1/Stone_Limestone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -64 -380 -20 ) ( -128 -380 -20 ) ( -128 -380 44 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -192 -368 -20 ) ( -128 -368 -20 ) ( -128 -368 44 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -128 -304 -48 ) ( -128 -368 -48 ) ( -64 -368 -48 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -128 -432 -20 ) ( -128 -368 -20 ) ( -64 -368 -20 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 77
+{
+( -192 -444 -20 ) ( -192 -380 -20 ) ( -192 -380 44 ) Episode1/Stone_Limestone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -180 -316 -20 ) ( -180 -380 -20 ) ( -180 -380 44 ) Episode1/Stone_Limestone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -116 -420 -20 ) ( -180 -420 -20 ) ( -180 -420 44 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -244 -380 -20 ) ( -180 -380 -20 ) ( -180 -380 44 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -180 -316 -48 ) ( -180 -380 -48 ) ( -116 -380 -48 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -180 -444 -20 ) ( -180 -380 -20 ) ( -116 -380 -20 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 78
+{
+( -140 -444 -20 ) ( -140 -380 -20 ) ( -140 -380 44 ) Episode1/Stone_Limestone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -128 -316 -20 ) ( -128 -380 -20 ) ( -128 -380 44 ) Episode1/Stone_Limestone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -64 -420 -20 ) ( -128 -420 -20 ) ( -128 -420 44 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -192 -380 -20 ) ( -128 -380 -20 ) ( -128 -380 44 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -128 -316 -48 ) ( -128 -380 -48 ) ( -64 -380 -48 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -128 -444 -20 ) ( -128 -380 -20 ) ( -64 -380 -20 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 79
+{
+( -180 -444 -44 ) ( -180 -380 -44 ) ( -180 -380 20 ) Episode1/Stone_Limestone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -140 -316 -44 ) ( -140 -380 -44 ) ( -140 -380 20 ) Episode1/Stone_Limestone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -76 -420 -44 ) ( -140 -420 -44 ) ( -140 -420 20 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -204 -380 -44 ) ( -140 -380 -44 ) ( -140 -380 20 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -140 -316 -48 ) ( -140 -380 -48 ) ( -76 -380 -48 ) Episode1/Stone_Limestone [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -140 -444 -44 ) ( -140 -380 -44 ) ( -76 -380 -44 ) Episode1/Floor_Mud [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 80
+{
+( -192 -461 52 ) ( -192 -397 52 ) ( -192 -397 116 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -186 -333 52 ) ( -186 -397 52 ) ( -186 -397 116 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -122 -403 52 ) ( -186 -403 52 ) ( -186 -403 116 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -250 -397 52 ) ( -186 -397 52 ) ( -186 -397 116 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -186 -333 -20 ) ( -186 -397 -20 ) ( -122 -397 -20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -186 -461 52 ) ( -186 -397 52 ) ( -122 -397 52 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 81
+{
+( -134 -461 52 ) ( -134 -397 52 ) ( -134 -397 116 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -128 -333 52 ) ( -128 -397 52 ) ( -128 -397 116 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -64 -403 52 ) ( -128 -403 52 ) ( -128 -403 116 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -192 -397 52 ) ( -128 -397 52 ) ( -128 -397 116 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -128 -333 -20 ) ( -128 -397 -20 ) ( -64 -397 -20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -128 -461 52 ) ( -128 -397 52 ) ( -64 -397 52 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 82
+{
+( -122 -406 26 ) ( -186 -406 26 ) ( -186 -451.2548 71.2548 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -186 -338 22 ) ( -186 -402 22 ) ( -122 -402 22 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -250 -398 22 ) ( -186 -398 22 ) ( -186 -352.7452 67.2548 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -250 -394 26 ) ( -186 -394 26 ) ( -186 -394 90 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -250 -394 30 ) ( -186 -394 30 ) ( -186 -439.2548 75.2548 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -186 -462 34 ) ( -186 -398 34 ) ( -122 -398 34 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -122 -402 34 ) ( -186 -402 34 ) ( -186 -356.7452 79.2548 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -122 -406 30 ) ( -186 -406 30 ) ( -186 -406 94 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -186 -464 28 ) ( -186 -400 28 ) ( -186 -400 92 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -134 -336 28 ) ( -134 -400 28 ) ( -134 -400 92 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 83
+{
+( -128 -462 40 ) ( -128 -398 40 ) ( -128 -398 104 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -124 -334 40 ) ( -124 -398 40 ) ( -124 -398 104 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -60 -402 40 ) ( -124 -402 40 ) ( -124 -402 104 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -188 -398 40 ) ( -124 -398 40 ) ( -124 -398 104 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -124 -334 28 ) ( -124 -398 28 ) ( -60 -398 28 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -124 -462 40 ) ( -124 -398 40 ) ( -60 -398 40 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 84
+{
+( -200 -380 52 ) ( -200 -444 52 ) ( -136 -444 52 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -264 -356 52 ) ( -200 -356 52 ) ( -200 -409.9943 86.36 ) Episode1/Roof_Shingles [ -1 0 0 0 ] [ 0 0.8437 -0.5369 0 ] 0 1 1
+( -136 -400 80 ) ( -200 -400 80 ) ( -200 -346.0057 114.36 ) Episode1/Roof_Shingles [ 1 0 0 0 ] [ 0 -0.8437 -0.5369 0 ] 0 1 1
+( -200 -464 61.3333 ) ( -200 -400 61.3333 ) ( -200 -400 125.3333 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -120 -336 61.3333 ) ( -120 -400 61.3333 ) ( -120 -400 125.3333 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 85
+{
+( -138 -430 -8 ) ( -138 -366 -8 ) ( -138 -366 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -126 -302 -8 ) ( -126 -366 -8 ) ( -126 -366 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -62 -378 -8 ) ( -126 -378 -8 ) ( -126 -378 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -190 -366 -8 ) ( -126 -366 -8 ) ( -126 -366 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -126 -302 -20 ) ( -126 -366 -20 ) ( -62 -366 -20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -126 -430 -8 ) ( -126 -366 -8 ) ( -62 -366 -8 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 86
+{
+( -336 -224 -36.64 ) ( -272 -224 -36.64 ) ( -272 -269.2548 8.6148 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -292.64 -32 ) ( -272 -228.64 -32 ) ( -208 -228.64 -32 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -208 -235.36 -32 ) ( -272 -235.36 -32 ) ( -272 -190.1052 13.2548 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -208 -240 -36.64 ) ( -272 -240 -36.64 ) ( -272 -240 27.36 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -240 -43.36 ) ( -272 -240 -43.36 ) ( -272 -285.2548 1.8948 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -171.36 -48 ) ( -272 -235.36 -48 ) ( -208 -235.36 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -336 -228.64 -48 ) ( -272 -228.64 -48 ) ( -272 -183.3852 -2.7452 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -336 -224 -43.36 ) ( -272 -224 -43.36 ) ( -272 -224 20.64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -296 -40 ) ( -272 -232 -40 ) ( -272 -232 24 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -168 -40 ) ( -208 -232 -40 ) ( -208 -232 24 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 87
+{
+( -336 -208 -36.64 ) ( -272 -208 -36.64 ) ( -272 -253.2548 8.6148 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -276.64 -32 ) ( -272 -212.64 -32 ) ( -208 -212.64 -32 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -208 -219.36 -32 ) ( -272 -219.36 -32 ) ( -272 -174.1052 13.2548 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -208 -224 -36.64 ) ( -272 -224 -36.64 ) ( -272 -224 27.36 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -224 -43.36 ) ( -272 -224 -43.36 ) ( -272 -269.2548 1.8948 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -155.36 -48 ) ( -272 -219.36 -48 ) ( -208 -219.36 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -336 -212.64 -48 ) ( -272 -212.64 -48 ) ( -272 -167.3852 -2.7452 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -336 -208 -43.36 ) ( -272 -208 -43.36 ) ( -272 -208 20.64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -280 -40 ) ( -272 -216 -40 ) ( -272 -216 24 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -152 -40 ) ( -208 -216 -40 ) ( -208 -216 24 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 88
+{
+( -336 -192 -36.64 ) ( -272 -192 -36.64 ) ( -272 -237.2548 8.6148 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -260.64 -32 ) ( -272 -196.64 -32 ) ( -208 -196.64 -32 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -208 -203.36 -32 ) ( -272 -203.36 -32 ) ( -272 -158.1052 13.2548 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -208 -208 -36.64 ) ( -272 -208 -36.64 ) ( -272 -208 27.36 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -208 -43.36 ) ( -272 -208 -43.36 ) ( -272 -253.2548 1.8948 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -139.36 -48 ) ( -272 -203.36 -48 ) ( -208 -203.36 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -336 -196.64 -48 ) ( -272 -196.64 -48 ) ( -272 -151.3852 -2.7452 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -336 -192 -43.36 ) ( -272 -192 -43.36 ) ( -272 -192 20.64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -264 -40 ) ( -272 -200 -40 ) ( -272 -200 24 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -136 -40 ) ( -208 -200 -40 ) ( -208 -200 24 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 89
+{
+( -336 -216 -22.64 ) ( -272 -216 -22.64 ) ( -272 -261.2548 22.6148 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -284.64 -18 ) ( -272 -220.64 -18 ) ( -208 -220.64 -18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -208 -227.36 -18 ) ( -272 -227.36 -18 ) ( -272 -182.1052 27.2548 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -208 -232 -22.64 ) ( -272 -232 -22.64 ) ( -272 -232 41.36 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -232 -29.36 ) ( -272 -232 -29.36 ) ( -272 -277.2548 15.8948 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -163.36 -34 ) ( -272 -227.36 -34 ) ( -208 -227.36 -34 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -336 -220.64 -34 ) ( -272 -220.64 -34 ) ( -272 -175.3852 11.2548 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -336 -216 -29.36 ) ( -272 -216 -29.36 ) ( -272 -216 34.64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -288 -26 ) ( -272 -224 -26 ) ( -272 -224 38 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -160 -26 ) ( -208 -224 -26 ) ( -208 -224 38 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 90
+{
+( -336 -200 -22.64 ) ( -272 -200 -22.64 ) ( -272 -245.2548 22.6148 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -268.64 -18 ) ( -272 -204.64 -18 ) ( -208 -204.64 -18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -208 -211.36 -18 ) ( -272 -211.36 -18 ) ( -272 -166.1052 27.2548 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -208 -216 -22.64 ) ( -272 -216 -22.64 ) ( -272 -216 41.36 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -216 -29.36 ) ( -272 -216 -29.36 ) ( -272 -261.2548 15.8948 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -147.36 -34 ) ( -272 -211.36 -34 ) ( -208 -211.36 -34 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -336 -204.64 -34 ) ( -272 -204.64 -34 ) ( -272 -159.3852 11.2548 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -336 -200 -29.36 ) ( -272 -200 -29.36 ) ( -272 -200 34.64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -272 -26 ) ( -272 -208 -26 ) ( -272 -208 38 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -144 -26 ) ( -208 -208 -26 ) ( -208 -208 38 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 91
+{
+( -336 -208 -8.64 ) ( -272 -208 -8.64 ) ( -272 -253.2548 36.6148 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -276.64 -4 ) ( -272 -212.64 -4 ) ( -208 -212.64 -4 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -208 -219.36 -4 ) ( -272 -219.36 -4 ) ( -272 -174.1052 41.2548 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -208 -224 -8.64 ) ( -272 -224 -8.64 ) ( -272 -224 55.36 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -224 -15.36 ) ( -272 -224 -15.36 ) ( -272 -269.2548 29.8948 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -272 -155.36 -20 ) ( -272 -219.36 -20 ) ( -208 -219.36 -20 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -336 -212.64 -20 ) ( -272 -212.64 -20 ) ( -272 -167.3852 25.2548 ) Episode1/Wood_WeatheredBoards [ -1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -336 -208 -15.36 ) ( -272 -208 -15.36 ) ( -272 -208 48.64 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -280 -12 ) ( -272 -216 -12 ) ( -272 -216 52 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -152 -12 ) ( -208 -216 -12 ) ( -208 -216 52 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 92
+{
+( -152 -253 -35.22 ) ( -88 -253 -35.22 ) ( -88 -298.2548 10.0348 ) Episode1/Cloth_Sackcloth [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -88 -322.22 -30 ) ( -88 -258.22 -30 ) ( -24 -258.22 -30 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -24 -265.78 -30 ) ( -88 -265.78 -30 ) ( -88 -220.5252 15.2548 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -24 -271 -35.22 ) ( -88 -271 -35.22 ) ( -88 -271 28.78 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -24 -271 -42.78 ) ( -88 -271 -42.78 ) ( -88 -316.2548 2.4748 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -88 -201.78 -48 ) ( -88 -265.78 -48 ) ( -24 -265.78 -48 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -152 -258.22 -48 ) ( -88 -258.22 -48 ) ( -88 -212.9652 -2.7452 ) Episode1/Cloth_Sackcloth [ -1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -152 -253 -42.78 ) ( -88 -253 -42.78 ) ( -88 -253 21.22 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -88 -326 -39 ) ( -88 -262 -39 ) ( -88 -262 25 ) Episode1/Cloth_Sackcloth [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -32 -198 -39 ) ( -32 -262 -39 ) ( -32 -262 25 ) Episode1/Cloth_Sackcloth [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 93
+{
+( -88 -257 -35.22 ) ( -24 -257 -35.22 ) ( -24 -302.2548 10.0348 ) Episode1/Cloth_Sackcloth [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -24 -326.22 -30 ) ( -24 -262.22 -30 ) ( 40 -262.22 -30 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 40 -269.78 -30 ) ( -24 -269.78 -30 ) ( -24 -224.5252 15.2548 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( 40 -275 -35.22 ) ( -24 -275 -35.22 ) ( -24 -275 28.78 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 40 -275 -42.78 ) ( -24 -275 -42.78 ) ( -24 -320.2548 2.4748 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -24 -205.78 -48 ) ( -24 -269.78 -48 ) ( 40 -269.78 -48 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -88 -262.22 -48 ) ( -24 -262.22 -48 ) ( -24 -216.9652 -2.7452 ) Episode1/Cloth_Sackcloth [ -1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -88 -257 -42.78 ) ( -24 -257 -42.78 ) ( -24 -257 21.22 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -24 -330 -39 ) ( -24 -266 -39 ) ( -24 -266 25 ) Episode1/Cloth_Sackcloth [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 32 -202 -39 ) ( 32 -266 -39 ) ( 32 -266 25 ) Episode1/Cloth_Sackcloth [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 94
+{
+( -120 -255 -18.22 ) ( -56 -255 -18.22 ) ( -56 -300.2548 27.0348 ) Episode1/Cloth_Sackcloth [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -56 -324.22 -13 ) ( -56 -260.22 -13 ) ( 8 -260.22 -13 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 8 -267.78 -13 ) ( -56 -267.78 -13 ) ( -56 -222.5252 32.2548 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( 8 -273 -18.22 ) ( -56 -273 -18.22 ) ( -56 -273 45.78 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 8 -273 -25.78 ) ( -56 -273 -25.78 ) ( -56 -318.2548 19.4748 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -56 -203.78 -31 ) ( -56 -267.78 -31 ) ( 8 -267.78 -31 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -120 -260.22 -31 ) ( -56 -260.22 -31 ) ( -56 -214.9652 14.2548 ) Episode1/Cloth_Sackcloth [ -1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -120 -255 -25.78 ) ( -56 -255 -25.78 ) ( -56 -255 38.22 ) Episode1/Cloth_Sackcloth [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -56 -328 -22 ) ( -56 -264 -22 ) ( -56 -264 42 ) Episode1/Cloth_Sackcloth [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 0 -200 -22 ) ( 0 -264 -22 ) ( 0 -264 42 ) Episode1/Cloth_Sackcloth [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 95
+{
+( -272 -656 -24 ) ( -272 -592 -24 ) ( -272 -592 40 ) Episode1/Floor_Straw [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -528 -24 ) ( -208 -592 -24 ) ( -208 -592 40 ) Episode1/Floor_Straw [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -144 -656 -24 ) ( -208 -656 -24 ) ( -208 -656 40 ) Episode1/Floor_Straw [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -592 -24 ) ( -208 -592 -24 ) ( -208 -592 40 ) Episode1/Floor_Straw [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -528 -48 ) ( -208 -592 -48 ) ( -144 -592 -48 ) Episode1/Floor_Straw [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -208 -656 -24 ) ( -208 -592 -24 ) ( -144 -592 -24 ) Episode1/Floor_Straw [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 96
+{
+( -276 -688 -24 ) ( -276 -624 -24 ) ( -230.7452 -624 21.2548 ) Episode1/Floor_Straw [ 0 -1 0 0 ] [ -0.7071 0 -0.7071 0 ] 0 1 1
+( -204 -560 -24 ) ( -204 -624 -24 ) ( -249.2548 -624 21.2548 ) Episode1/Floor_Straw [ 0 1 0 0 ] [ 0.7071 0 -0.7071 0 ] 0 1 1
+( -176 -660 -24 ) ( -240 -660 -24 ) ( -240 -614.7452 21.2548 ) Episode1/Floor_Straw [ 1 0 0 0 ] [ 0 -0.7071 -0.7071 0 ] 0 1 1
+( -304 -588 -24 ) ( -240 -588 -24 ) ( -240 -633.2548 21.2548 ) Episode1/Floor_Straw [ -1 0 0 0 ] [ 0 0.7071 -0.7071 0 ] 0 1 1
+( -240 -560 -24 ) ( -240 -624 -24 ) ( -176 -624 -24 ) Episode1/Floor_Straw [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 97
+{
+( -277 -618 -8 ) ( -277 -554 -8 ) ( -277 -554 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -271 -490 -8 ) ( -271 -554 -8 ) ( -271 -554 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -207 -560 -8 ) ( -271 -560 -8 ) ( -271 -560 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -335 -554 -8 ) ( -271 -554 -8 ) ( -271 -554 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -271 -490 -48 ) ( -271 -554 -48 ) ( -207 -554 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -271 -618 -8 ) ( -271 -554 -8 ) ( -207 -554 -8 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 98
+{
+( -276 -560 -28 ) ( -276 -496 -28 ) ( -276 -496 36 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -432 -28 ) ( -272 -496 -28 ) ( -272 -496 36 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -554 -28 ) ( -272 -554 -28 ) ( -272 -554 36 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -336 -496 -28 ) ( -272 -496 -28 ) ( -272 -496 36 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -432 -34 ) ( -272 -496 -34 ) ( -208 -496 -34 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -272 -560 -28 ) ( -272 -496 -28 ) ( -208 -496 -28 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 99
+{
+( -276 -560 -12 ) ( -276 -496 -12 ) ( -276 -496 52 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -432 -12 ) ( -272 -496 -12 ) ( -272 -496 52 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -554 -12 ) ( -272 -554 -12 ) ( -272 -554 52 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -336 -496 -12 ) ( -272 -496 -12 ) ( -272 -496 52 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -432 -18 ) ( -272 -496 -18 ) ( -208 -496 -18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -272 -560 -12 ) ( -272 -496 -12 ) ( -208 -496 -12 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 100
+{
+( -277 -554 -8 ) ( -277 -490 -8 ) ( -277 -490 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -271 -426 -8 ) ( -271 -490 -8 ) ( -271 -490 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -207 -496 -8 ) ( -271 -496 -8 ) ( -271 -496 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -335 -490 -8 ) ( -271 -490 -8 ) ( -271 -490 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -271 -426 -48 ) ( -271 -490 -48 ) ( -207 -490 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -271 -554 -8 ) ( -271 -490 -8 ) ( -207 -490 -8 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 101
+{
+( -277 -490 -8 ) ( -277 -426 -8 ) ( -277 -426 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -271 -362 -8 ) ( -271 -426 -8 ) ( -271 -426 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -207 -432 -8 ) ( -271 -432 -8 ) ( -271 -432 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -335 -426 -8 ) ( -271 -426 -8 ) ( -271 -426 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -271 -362 -48 ) ( -271 -426 -48 ) ( -207 -426 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -271 -490 -8 ) ( -271 -426 -8 ) ( -207 -426 -8 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 102
+{
+( -276 -432 -28 ) ( -276 -368 -28 ) ( -276 -368 36 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -304 -28 ) ( -272 -368 -28 ) ( -272 -368 36 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -426 -28 ) ( -272 -426 -28 ) ( -272 -426 36 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -336 -368 -28 ) ( -272 -368 -28 ) ( -272 -368 36 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -304 -34 ) ( -272 -368 -34 ) ( -208 -368 -34 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -272 -432 -28 ) ( -272 -368 -28 ) ( -208 -368 -28 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 103
+{
+( -276 -432 -12 ) ( -276 -368 -12 ) ( -276 -368 52 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -304 -12 ) ( -272 -368 -12 ) ( -272 -368 52 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -208 -426 -12 ) ( -272 -426 -12 ) ( -272 -426 52 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -336 -368 -12 ) ( -272 -368 -12 ) ( -272 -368 52 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -272 -304 -18 ) ( -272 -368 -18 ) ( -208 -368 -18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -272 -432 -12 ) ( -272 -368 -12 ) ( -208 -368 -12 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 104
+{
+( -276.846 -432 -47.0513 ) ( -276.846 -368 -47.0513 ) ( -256.6075 -368 13.6644 ) Episode1/Wood_WeatheredBoards [ 0 -1 0 0 ] [ -0.3162 0 -0.9487 0 ] 0 1 1
+( -264.846 -432 -11.0513 ) ( -264.846 -368 -11.0513 ) ( -204.1303 -368 -31.2899 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0.9487 0 -0.3162 0 ] 0 1 1
+( -259.154 -304 -12.9487 ) ( -259.154 -368 -12.9487 ) ( -238.9154 -368 47.767 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ -0.3162 0 -0.9487 0 ] 0 1 1
+( -271.154 -304 -48.9487 ) ( -271.154 -368 -48.9487 ) ( -210.4382 -368 -69.1873 ) Episode1/Wood_WeatheredBoards [ 0 -1 0 0 ] [ 0.9487 0 -0.3162 0 ] 0 1 1
+( -204 -368 -30 ) ( -268 -368 -30 ) ( -268 -368 34 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -332 -362 -30 ) ( -268 -362 -30 ) ( -268 -362 34 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 105
+{
+( -277 -362 -8 ) ( -277 -298 -8 ) ( -277 -298 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -271 -234 -8 ) ( -271 -298 -8 ) ( -271 -298 56 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -207 -304 -8 ) ( -271 -304 -8 ) ( -271 -304 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -335 -298 -8 ) ( -271 -298 -8 ) ( -271 -298 56 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -271 -234 -48 ) ( -271 -298 -48 ) ( -207 -298 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -271 -362 -8 ) ( -271 -298 -8 ) ( -207 -298 -8 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 106
+{
+( 224 -672 -16 ) ( 224 -608 -16 ) ( 224 -608 48 ) Episode1/Crate_Rotten [ 0 1 0 1280 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 256 -544 -16 ) ( 256 -608 -16 ) ( 256 -608 48 ) Episode1/Crate_Rotten [ 0 1 0 1280 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 320 -640 -16 ) ( 256 -640 -16 ) ( 256 -640 48 ) Episode1/Crate_Rotten [ 1 0 0 -448 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 192 -608 -16 ) ( 256 -608 -16 ) ( 256 -608 48 ) Episode1/Crate_Rotten [ 1 0 0 -448 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 256 -544 -48 ) ( 256 -608 -48 ) ( 320 -608 -48 ) Episode1/Crate_Rotten [ 1 0 0 -448 ] [ 0 -1 0 -1216 ] 0 0.5 0.5
+( 256 -672 -16 ) ( 256 -608 -16 ) ( 320 -608 -16 ) Episode1/Crate_Rotten [ 1 0 0 -448 ] [ 0 -1 0 -1216 ] 0 0.5 0.5
+}
+// brush 107
+{
+( 608 -320 -16 ) ( 608 -256 -16 ) ( 608 -256 48 ) Episode1/Crate_Rotten [ 0 1 0 576 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 640 -192 -16 ) ( 640 -256 -16 ) ( 640 -256 48 ) Episode1/Crate_Rotten [ 0 1 0 576 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 704 -288 -16 ) ( 640 -288 -16 ) ( 640 -288 48 ) Episode1/Crate_Rotten [ 1 0 0 -1216 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 576 -256 -16 ) ( 640 -256 -16 ) ( 640 -256 48 ) Episode1/Crate_Rotten [ 1 0 0 -1216 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 640 -192 -48 ) ( 640 -256 -48 ) ( 704 -256 -48 ) Episode1/Crate_Rotten [ 1 0 0 -1216 ] [ 0 -1 0 -512 ] 0 0.5 0.5
+( 640 -320 -16 ) ( 640 -256 -16 ) ( 704 -256 -16 ) Episode1/Crate_Rotten [ 1 0 0 -1216 ] [ 0 -1 0 -512 ] 0 0.5 0.5
+}
+// brush 108
+{
+( 608 -288 -16 ) ( 608 -224 -16 ) ( 608 -224 48 ) Episode1/Crate_Rotten [ 0 1 0 512 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 640 -160 -16 ) ( 640 -224 -16 ) ( 640 -224 48 ) Episode1/Crate_Rotten [ 0 1 0 512 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 704 -256 -16 ) ( 640 -256 -16 ) ( 640 -256 48 ) Episode1/Crate_Rotten [ 1 0 0 -1216 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 576 -224 -16 ) ( 640 -224 -16 ) ( 640 -224 48 ) Episode1/Crate_Rotten [ 1 0 0 -1216 ] [ 0 0 -1 -32 ] 0 0.5 0.5
+( 640 -160 -48 ) ( 640 -224 -48 ) ( 704 -224 -48 ) Episode1/Crate_Rotten [ 1 0 0 -1216 ] [ 0 -1 0 -448 ] 0 0.5 0.5
+( 640 -288 -16 ) ( 640 -224 -16 ) ( 704 -224 -16 ) Episode1/Crate_Rotten [ 1 0 0 -1216 ] [ 0 -1 0 -448 ] 0 0.5 0.5
+}
+// brush 109
+{
+( 1200 1444 -46 ) ( 1200 1508 -46 ) ( 1200 1508 18 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1264 1572 -46 ) ( 1264 1508 -46 ) ( 1264 1508 18 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1328 1500 -46 ) ( 1264 1500 -46 ) ( 1264 1500 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1200 1508 -46 ) ( 1264 1508 -46 ) ( 1264 1508 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1264 1572 -48 ) ( 1264 1508 -48 ) ( 1328 1508 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1264 1444 -46 ) ( 1264 1508 -46 ) ( 1328 1508 -46 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 110
+{
+( 1200 1468 -46 ) ( 1200 1532 -46 ) ( 1200 1532 18 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1264 1596 -46 ) ( 1264 1532 -46 ) ( 1264 1532 18 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1328 1524 -46 ) ( 1264 1524 -46 ) ( 1264 1524 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1200 1532 -46 ) ( 1264 1532 -46 ) ( 1264 1532 18 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1264 1596 -48 ) ( 1264 1532 -48 ) ( 1328 1532 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1264 1468 -46 ) ( 1264 1532 -46 ) ( 1328 1532 -46 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 111
+{
+( 1196 1608 -48 ) ( 1196 1544 -48 ) ( 1260 1544 -48 ) Episode1/Floor_GraveEarth [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1132 1576 -48 ) ( 1196 1576 -48 ) ( 1196 1550.0071 10.4839 ) Episode1/Floor_GraveEarth [ -1 0 0 0 ] [ 0 0.4061 -0.9138 0 ] 0 1 1
+( 1196 1504 -30 ) ( 1196 1568 -30 ) ( 1260 1568 -30 ) Episode1/Floor_GraveEarth [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1260 1552 -30 ) ( 1196 1552 -30 ) ( 1196 1577.9929 28.4839 ) Episode1/Floor_GraveEarth [ 1 0 0 0 ] [ 0 -0.4061 -0.9138 0 ] 0 1 1
+( 1196 1496 -39 ) ( 1196 1560 -39 ) ( 1196 1560 25 ) Episode1/Floor_GraveEarth [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1268 1624 -39 ) ( 1268 1560 -39 ) ( 1268 1560 25 ) Episode1/Floor_GraveEarth [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+// brush 112
+{
+( 1230 1499 4 ) ( 1230 1563 4 ) ( 1230 1563 68 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1234 1627 4 ) ( 1234 1563 4 ) ( 1234 1563 68 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1298 1559 4 ) ( 1234 1559 4 ) ( 1234 1559 68 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1170 1563 4 ) ( 1234 1563 4 ) ( 1234 1563 68 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1234 1627 -38 ) ( 1234 1563 -38 ) ( 1298 1563 -38 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1234 1499 4 ) ( 1234 1563 4 ) ( 1298 1563 4 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 113
+{
+( 1226 1501 -30 ) ( 1226 1565 -30 ) ( 1226 1565 34 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1238 1629 -30 ) ( 1238 1565 -30 ) ( 1238 1565 34 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1302 1557 -30 ) ( 1238 1557 -30 ) ( 1238 1557 34 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1174 1565 -30 ) ( 1238 1565 -30 ) ( 1238 1565 34 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1238 1629 -44 ) ( 1238 1565 -44 ) ( 1302 1565 -44 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1238 1501 -30 ) ( 1238 1565 -30 ) ( 1302 1565 -30 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 114
+{
+( 1376 1488 -48 ) ( 1312 1488 -48 ) ( 1312 1488 16 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1343.5223 1550.0891 -48 ) ( 1328 1488 -48 ) ( 1328 1488 16 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1325.3692 1567.6556 -48 ) ( 1332 1504 -48 ) ( 1332 1504 16 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1263 1552 -48 ) ( 1327 1552 -48 ) ( 1327 1552 16 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1306.3692 1488.3444 -48 ) ( 1313 1552 -48 ) ( 1313 1552 16 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1323.5223 1441.9109 -48 ) ( 1308 1504 -48 ) ( 1308 1504 16 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1320 1578.6667 -48 ) ( 1320 1514.6667 -48 ) ( 1384 1514.6667 -48 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1320 1450.6667 -34 ) ( 1320 1514.6667 -34 ) ( 1384 1514.6667 -34 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 115
+{
+( 1379 1492 -34 ) ( 1315 1492 -34 ) ( 1315 1492 30 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1346.5223 1554.0891 -34 ) ( 1331 1492 -34 ) ( 1331 1492 30 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1328.3692 1571.6556 -34 ) ( 1335 1508 -34 ) ( 1335 1508 30 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1266 1556 -34 ) ( 1330 1556 -34 ) ( 1330 1556 30 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1309.3692 1492.3444 -34 ) ( 1316 1556 -34 ) ( 1316 1556 30 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1326.5223 1445.9109 -34 ) ( 1311 1508 -34 ) ( 1311 1508 30 ) Episode1/Wood_WeatheredBoards [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1323 1582.6667 -34 ) ( 1323 1518.6667 -34 ) ( 1387 1518.6667 -34 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1323 1454.6667 -31 ) ( 1323 1518.6667 -31 ) ( 1387 1518.6667 -31 ) Episode1/Wood_WeatheredBoards [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+}
+// entity 8
+{
 "classname" "torch"
 "origin" "260.8 288 73.1"
 "angle" "345"
 "_tb_layer" "3"
 }
-// entity 8
+// entity 9
 {
 "classname" "torch"
 "origin" "507.2 288 70.9"
 "angle" "165"
 "_tb_layer" "3"
 }
-// entity 9
+// entity 10
 {
 "classname" "torch"
 "origin" "260.8 800 73.1"
 "angle" "345"
 "_tb_layer" "3"
 }
-// entity 10
+// entity 11
 {
 "classname" "torch"
 "origin" "507.2 800 70.9"
 "angle" "165"
 "_tb_layer" "3"
 }
-// entity 11
+// entity 12
 {
 "classname" "brazier"
 "origin" "370.2 386.2 18.9"
 "_tb_layer" "3"
 }
-// entity 12
+// entity 13
 {
 "classname" "brazier"
 "origin" "370.2 565.8 18.9"
 "_tb_layer" "3"
 }
-// entity 13
+// entity 14
 {
 "classname" "lantern"
 "origin" "156.6 484.6 106.1"
 "_tb_layer" "3"
 }
-// entity 14
+// entity 15
 {
 "classname" "lantern"
 "origin" "156.6 587.4 106.1"
 "_tb_layer" "3"
 }
-// entity 15
+// entity 16
 {
 "classname" "candles"
 "origin" "347.8 1460.2 100.1"
 "_tb_layer" "3"
 }
-// entity 16
+// entity 17
 {
 "classname" "candles"
 "origin" "356.2 1460.2 100.1"
 "_tb_layer" "3"
 }
-// entity 17
+// entity 18
 {
 "classname" "candles"
 "origin" "388.2 1476.2 100.1"
 "_tb_layer" "3"
 }
-// entity 18
+// entity 19
 {
 "classname" "candles"
 "origin" "420.2 1460.2 100.1"
 "_tb_layer" "3"
 }
-// entity 19
+// entity 20
 {
 "classname" "candles"
 "origin" "1232 1744 -27.9"
 "spawnflags" "1"
 "_tb_layer" "5"
 }
-// entity 20
+// entity 21
 {
 "classname" "candles"
 "origin" "1328 1744 -27.9"
 "spawnflags" "1"
 "_tb_layer" "5"
 }
-// entity 21
+// entity 22
 {
 "classname" "info_player_start"
 "origin" "384 -1280 -24"
 "angle" "90"
 "_tb_layer" "2"
 }
-// entity 22
+// entity 23
 {
 "classname" "brazier"
 "origin" "240 -208 -29.1"
 "_tb_layer" "2"
 }
-// entity 23
+// entity 24
 {
 "classname" "brazier"
 "origin" "528 -208 -29.1"
 "_tb_layer" "2"
 }
-// entity 24
+// entity 25
 {
 "classname" "torch"
 "origin" "320 -37 112"
 "angle" "270"
 "_tb_layer" "2"
 }
-// entity 25
+// entity 26
 {
 "classname" "torch"
 "origin" "448 -37 112"
 "angle" "270"
 "_tb_layer" "2"
 }
-// entity 26
+// entity 27
 {
 "classname" "lantern"
 "origin" "288 -688 85.9"
 "_tb_layer" "2"
 }
-// entity 27
+// entity 28
 {
 "classname" "lantern"
 "origin" "480 -688 85.9"

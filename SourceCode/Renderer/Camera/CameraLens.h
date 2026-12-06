@@ -14,8 +14,10 @@ namespace Abomination::Renderer
         float verticalFOV = glm::radians(60.0f);
 
         // Nothing closer than the near plane or farther than the far plane (in meters) is drawn. The depth buffer has
-        // limited precision between them, so the near plane should not be closer than needed.
+        // limited precision between them, so the near plane should not be closer than needed. The far plane must reach
+        // every corner of the box of the sky of a level (the chapel: about 220 m from one corner to the opposite one),
+        // or the sky is cut there and the empty black background shows through.
         float nearPlane = 0.1f;
-        float farPlane = 100.0f;
+        float farPlane = 300.0f;
     };
 }

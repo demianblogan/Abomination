@@ -5,9 +5,11 @@
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <expected>
 #include <filesystem>
 #include <format>
+#include <iostream>
 #include <string>
 
 namespace Abomination::Navigation
@@ -110,5 +112,34 @@ namespace Abomination::Navigation
         ASSERT_GE(path.size(), 2u);
         EXPECT_NEAR(path.back().x, dog.x, 0.2f);
         EXPECT_NEAR(path.back().y, 2.05f, 0.2f);
+    }
+
+    TEST(NavMesh, SkyBrushesAreLeftOut)
+    {
+        // A floor, and a lid of sky over it: only the floor gives triangles.
+        const std::string map = "{\n\"classname\" \"worldspawn\"\n" + Box(-256, -256, -16, 256, 256, 0) +
+                                Box(-256, -256, 256, 256, 256, 272) + "}\n";
+        auto parsed = World::ParseMap(map);
+        ASSERT_TRUE(parsed.has_value());
+        const std::size_t floorTriangles = World::BuildNavMeshGeometry(parsed->entities.at(0)).indices.size();
+        for (World::MapFace& face : parsed->entities.at(0).brushes.at(1).faces)
+            face.textureName = World::SkyTextureName;
+
+        EXPECT_EQ(World::BuildNavMeshGeometry(parsed->entities.at(0)).indices.size(), floorTriangles / 2);
+    }
+
+    // How long the navmesh of the chapel takes to build: run it on purpose, in Release
+    // (AbominationTests --gtest_filter=*Benchmark* --gtest_also_run_disabled_tests).
+    TEST(NavMesh, DISABLED_BenchmarkChapel)
+    {
+        const auto map = World::LoadMapFile(std::filesystem::path(ABOMINATION_TEST_ASSETS_DIRECTORY) / "Maps" / "Chapel.map");
+        ASSERT_TRUE(map.has_value());
+
+        const auto start = std::chrono::steady_clock::now();
+        const auto navMesh = NavMesh::Build(World::BuildNavMeshGeometry(*World::GatherWorld(*map)), NavMeshSettings{});
+        const std::chrono::duration<double, std::milli> time = std::chrono::steady_clock::now() - start;
+        ASSERT_TRUE(navMesh.has_value()) << navMesh.error();
+        std::cout << "Navmesh of the chapel built in " << time.count() << " ms: " << navMesh->GetPolygons().size()
+                  << " polygons\n";
     }
 }

@@ -12,6 +12,8 @@
 
 #include <entt/entt.hpp>
 
+#include <expected>
+#include <future>
 #include <optional>
 #include <string>
 #include <vector>
@@ -55,8 +57,15 @@ namespace Abomination::World
         // The brushes that stop shots, shells and sight: all but clip.
         [[nodiscard]] const std::vector<CollisionBrush>& GetShotBrushes() const noexcept;
 
-        // The navmesh of the world, built for the size of the dog; nullptr if it could not be built (logged).
+        // The navmesh of the world, built for the size of the dog; nullptr while it is still being built (see
+        // CollectNavMesh) or if it could not be built (logged).
         [[nodiscard]] const Navigation::NavMesh* GetNavMesh() const noexcept;
+
+        // The navmesh takes seconds to build for a large level, so Create() builds it on a thread of its own and the game
+        // starts at once. CollectNavMesh takes it when it is done (called every tick, it costs nothing before and after);
+        // FinishNavMesh waits for it (the benchmark, whose dogs must behave the same in every run).
+        void CollectNavMesh();
+        void FinishNavMesh();
 
         // The sun of the map (see ReadMapSun): shown by the sky, baked into the lightmaps.
         [[nodiscard]] const Renderer::Sun& GetSun() const noexcept;
@@ -85,6 +94,15 @@ namespace Abomination::World
         std::vector<CollisionBrush> m_collisionBrushes;
         std::vector<CollisionBrush> m_shotBrushes;
         std::optional<Navigation::NavMesh> m_navMesh;
+
+        // The navmesh being built in the background, with how long it took and the map it is for (for the log).
+        struct NavMeshBuild
+        {
+            std::expected<Navigation::NavMesh, std::string> navMesh;
+            double milliseconds = 0.0;
+            std::string mapPath;
+        };
+        std::future<NavMeshBuild> m_navMeshBuild;
 
         PlayerStart m_playerStart;
         std::vector<MonsterStart> m_monsterStarts;

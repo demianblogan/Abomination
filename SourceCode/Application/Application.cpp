@@ -235,6 +235,9 @@ namespace Abomination
         {
             m_gameplay.isPlayerInvulnerable = true;
             m_benchmarkTicksLeft = BenchmarkDuration * SimulationTicksPerSecond;
+
+            // The dogs find their way by the navmesh from the first tick, as in every run, however long it takes to build.
+            m_level.FinishNavMesh();
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark: {} s, the player is invulnerable, input is ignored",
                              BenchmarkDuration);
         }
@@ -388,6 +391,9 @@ namespace Abomination
 
         // First of all: remember where every interpolated entity is before this tick moves anything.
         Core::StorePreviousTransforms(m_registry);
+
+        // The navmesh is built in the background after the level is loaded: the monsters use it once it is done.
+        m_level.CollectNavMesh();
 
         // Characters collide with clip; shots and sight go through it (see World::IsClipBrush).
         const std::span<const World::CollisionBrush> brushes = m_level.GetCollisionBrushes();

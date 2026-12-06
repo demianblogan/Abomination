@@ -19,6 +19,7 @@
 #include <charconv>
 #include <chrono>
 #include <expected>
+#include <future>
 #include <optional>
 #include <string>
 #include <utility>
@@ -156,21 +157,19 @@ namespace Abomination::World
         level.m_shotBrushes = BuildCollisionBrushes(solidWorld, BrushSelection::WithoutClip);
 
         // The navmesh: where the dogs can walk and how they find their way (see Navigation::NavMesh). The dogs walk around
-        // the light sources too.
-        const auto navMeshStart = std::chrono::steady_clock::now();
-        std::expected<Navigation::NavMesh, std::string> navMesh =
-            Navigation::NavMesh::Build(BuildNavMeshGeometry(solidWorld), Navigation::NavMeshSettings{});
-        const std::chrono::duration<double, std::milli> navMeshTime = std::chrono::steady_clock::now() - navMeshStart;
-        if (navMesh.has_value())
+        // the light sources too. It is built on a thread of its own from a copy of the triangles (the lambda owns them),
+        // so the game starts without waiting for it; CollectNavMesh takes it when it is done. Until then the dogs run
+        // straight at the player (see Gameplay::UpdateMonsters).
+        auto buildNavMesh = [geometry = BuildNavMeshGeometry(solidWorld), mapPath]
         {
-            Core::Log::Write(LogCategory::World, LogLevel::Info, "Navmesh built in {:.1f} ms: {} polygons",
-                             navMeshTime.count(), navMesh->GetPolygons().size());
-            level.m_navMesh = std::move(*navMesh);
-        }
-        else
-        {
-            Core::Log::Write(LogCategory::World, LogLevel::Warning, "No navmesh for {}: {}", mapPath, navMesh.error());
-        }
+            const auto start = std::chrono::steady_clock::now();
+            NavMeshBuild build{.navMesh = Navigation::NavMesh::Build(geometry, Navigation::NavMeshSettings{}),
+                               .mapPath = mapPath};
+            const std::chrono::duration<double, std::milli> time = std::chrono::steady_clock::now() - start;
+            build.milliseconds = time.count();
+            return build;
+        };
+        level.m_navMeshBuild = std::async(std::launch::async, std::move(buildNavMesh));
 
         // One entity per texture: every one is one draw call with its own material, found by the name of the texture (its
         // maps lie next to it, see Renderer::LoadMaterialByFileNames). The colors were loaded above, so their handles are
@@ -331,6 +330,33 @@ namespace Abomination::World
     const Navigation::NavMesh* Level::GetNavMesh() const noexcept
     {
         return m_navMesh.has_value() ? &*m_navMesh : nullptr;
+    }
+
+    void Level::CollectNavMesh()
+    {
+        // A future that was never started or was already taken is not valid; one still working is not ready.
+        if (!m_navMeshBuild.valid() || m_navMeshBuild.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            return;
+
+        NavMeshBuild build = m_navMeshBuild.get();
+        if (build.navMesh.has_value())
+        {
+            Core::Log::Write(LogCategory::World, LogLevel::Info, "Navmesh built in the background in {:.1f} ms: {} polygons",
+                             build.milliseconds, build.navMesh->GetPolygons().size());
+            m_navMesh = std::move(*build.navMesh);
+        }
+        else
+        {
+            Core::Log::Write(LogCategory::World, LogLevel::Warning, "No navmesh for {}: {}", build.mapPath,
+                             build.navMesh.error());
+        }
+    }
+
+    void Level::FinishNavMesh()
+    {
+        if (m_navMeshBuild.valid())
+            m_navMeshBuild.wait();
+        CollectNavMesh();
     }
 
     const Renderer::Sun& Level::GetSun() const noexcept

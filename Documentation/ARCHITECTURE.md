@@ -1444,8 +1444,9 @@ dog entity
 
 - **The navigation mesh** (`Navigation::NavMesh`): when a level loads, Recast
   builds its floor as convex polygons from the triangles of every brush, clip
-  included (`World::BuildNavMeshGeometry`), on the main thread (the chapel:
-  97 polygons in 84 ms in a Debug build). It is built for the dog
+  included and sky left out (`World::BuildNavMeshGeometry`), on a thread of its own (the chapel of 0.5:
+  1224 polygons in 1.7 s in Release): the game starts at once, the dogs run straight at the player until
+  `Level::CollectNavMesh` takes it, and the benchmark waits for it (`FinishNavMesh`). It is built for the dog
   (`NavMeshSettings`): the radius is that of the corners of its box (0.9 m: a box that never turns reaches further at
   its corners than at its sides), 0.9 m high, steps of 0.5625 m, slopes up to
   46° (the clip ramps are 45°). Detour answers the queries: `FindPath` (the
@@ -1546,7 +1547,7 @@ cancels it.
 | 0.3 | Audio (miniaudio) | Sound must not stutter when a frame is slow. miniaudio runs its own thread; the game only sends it commands ("play the shot") | Low: the library owns the thread |
 | 0.5 ✅ | Lightmap baking (in the background of the game) | Every face of a level is calculated on its own; on 8 cores the chapel takes 42 s | Low: the tasks share no data (the first thread code written) |
 | 0.6 | Loading a level in the background | Level transitions without a frozen picture: images and models are decoded on a worker thread while the main thread shows a loading screen | Medium: decoding may run anywhere, but uploading to OpenGL only on the main thread |
-| Later | Navmesh and AI | The navmesh is built on the main thread when a level loads (84 ms for the chapel in Debug); a worker thread only if large levels make loading stutter, path queries only if there are very many enemies | Only if the profiler shows the need |
+| 0.5 ✅ | Navmesh (built when a level loads) | The arena of the chapel took seconds to build and held the start of the game; now it is built in the background (`std::async`) and taken when done. Path queries stay on the main thread until there are very many enemies | Low: the build owns its triangles, the result is moved to the main thread |
 
 **Rules:**
 

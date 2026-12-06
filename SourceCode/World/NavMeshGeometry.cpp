@@ -3,6 +3,7 @@
 #include "World/BrushGeometry.h"
 #include "World/MapCoordinates.h"
 
+#include <algorithm>
 #include <vector>
 
 namespace Abomination::World
@@ -12,6 +13,11 @@ namespace Abomination::World
         Navigation::NavMeshGeometry geometry;
         for (const MapBrush& brush : entity.brushes)
         {
+            // Sky brushes close the level from outside, where no dog ever goes; the lid of the sky over the whole level
+            // would be the largest floor of all and take most of the time of the build.
+            if (std::ranges::any_of(brush.faces, [](const MapFace& face) { return face.textureName == SkyTextureName; }))
+                continue;
+
             for (const Core::ConvexPolygon& polygon : BuildBrushPolygons(brush))
             {
                 if (polygon.size() < 3)

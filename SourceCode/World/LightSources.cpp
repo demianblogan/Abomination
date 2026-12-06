@@ -88,6 +88,23 @@ namespace Abomination::World
                             .flickerSpeed = 5.0f,
                             .fireRadius = 0.1f,
                             .collisionHalfSize = {3.4, 3.0, 5.9}},
+            // The lantern of the lamppost: its fire as MakeLightSources.py prints it ("FIRE Lamppost"), the light the
+            // lantern gives standing alone. The post is 0.12 m square with an iron cap 0.15 m across (half 2.4 units);
+            // its middle is 0.325 m (10.4 units) behind the middle of the model, which the model's box of 0.8 m deep
+            // (half 12.8 units) and the post at its back (0.075 m from the back) give: 12.8 - 2.4 = 10.4.
+            LightSourceType{.className = "lamppost",
+                            .name = "Lamppost",
+                            .modelPath = "Models/Props/Lamppost.glb",
+                            .outModelPath = "Models/Props/LamppostOut.glb",
+                            .fireOffset = {0.0f, 0.635f, 0.295f},
+                            .color = {255.0f, 170.0f, 80.0f},
+                            .intensity = 5.0f,
+                            .range = 7.0f,
+                            .flickerStrength = 0.08f,
+                            .flickerSpeed = 5.0f,
+                            .fireRadius = 0.1f,
+                            .collisionHalfSize = {2.4, 2.4, 42.1},
+                            .collisionOffset = {-10.4, 0.0, 0.0}},
         };
 
         // A phase (radians) that every place gives differently but always the same: two torches never flicker together,
@@ -125,9 +142,9 @@ namespace Abomination::World
             .transform = ReadMapModelTransform(entity),
         };
 
-        // The box characters bump into, in map units around the origin of the entity (the middle of the model), turned
-        // by its angle: its front is the direction of the angle, across it is a quarter turn more, up is up. A burnt-out
-        // torch is still in the way.
+        // The box characters bump into, in map units around the origin of the entity (the middle of the model) moved by
+        // the offset of the type, turned by its angle: its front is the direction of the angle, across it is a quarter
+        // turn more, up is up. A burnt-out torch is still in the way.
         if (type->collisionHalfSize != glm::dvec3(0.0))
         {
             glm::dvec3 origin(0.0);
@@ -137,7 +154,9 @@ namespace Abomination::World
             const std::array<glm::dvec3, 3> axes = {glm::dvec3(std::cos(angle), std::sin(angle), 0.0),
                                                     glm::dvec3(-std::sin(angle), std::cos(angle), 0.0),
                                                     glm::dvec3(0.0, 0.0, 1.0)};
-            source.collisionBrush = MakeBoxBrush(origin, axes, type->collisionHalfSize, std::string(ClipTextureName));
+            const glm::dvec3 middle = origin + axes[0] * type->collisionOffset.x + axes[1] * type->collisionOffset.y +
+                                      axes[2] * type->collisionOffset.z;
+            source.collisionBrush = MakeBoxBrush(middle, axes, type->collisionHalfSize, std::string(ClipTextureName));
         }
 
         if (isOut)

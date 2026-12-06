@@ -89,7 +89,7 @@ public static class MaterialMaps
         settings["Window_Chapel"] = new Settings { Relief = 1.0, Roughness = 0.4, RoughnessFromDarkness = 0.3 };
 
         // The pillars and their bases: the same pictures as the blocks of the walls and the wet flagstones, without
-        // parallax. Parallax fakes depth inside one flat face; on the narrow faces of an octagonal pillar every face shows
+        // parallax (the blocks also on the long walls of the island and the bridge outside, seen at a grazing angle). Parallax fakes depth inside one flat face; on the narrow faces of an octagonal pillar every face shows
         // its own relief, cut off at its edges like a picture behind glass. (A variant of the material without a copy of the
         // picture comes with material files, 0.6.)
         settings["Pillar_MossyBlocks"] = new Settings { Relief = 3.0, Roughness = 0.85 };
@@ -115,15 +115,16 @@ public static class MaterialMaps
         settings["Cloth_Sackcloth"] = new Settings { Relief = 1.5, Roughness = 1.0, RoughnessFromDarkness = 0.0 };
         settings["Grave_Headstone"] = new Settings { Relief = 2.5, Roughness = 0.85 };
 
-        // The outside of the chapel and the props of the courtyard (0.5). Parallax on the masonry of the chapel (the
-        // ashlar, the cornice, the plinth); the pictures, the cloth, the bark and the loose ground without it. The
-        // stained glass is smooth and shiny, its dark lead lines included.
+        // The outside of the chapel and the props of the courtyard (0.5). Parallax only on the clean ashlar of the upper
+        // walls, at half depth like the floors (at full depth its joints swam when seen at a slant); the pictures, the
+        // cloth, the bark and the loose ground without it. The stained glass is smooth and shiny, its dark lead lines
+        // included.
         settings["Wall_SandstoneAshlar"] =
-            new Settings { Relief = 2.5, Roughness = 0.8, HasParallax = true, HasJoints = true };
-        settings["Wall_WeatheredAshlar"] =
-            new Settings { Relief = 2.5, Roughness = 0.85, HasParallax = true, HasJoints = true };
-        settings["Trim_GothicCornice"] = new Settings { Relief = 3.0, Roughness = 0.8, HasParallax = true };
-        settings["Stone_DarkPlinth"] = new Settings { Relief = 3.0, Roughness = 0.85, HasParallax = true, HasJoints = true };
+            new Settings { Relief = 2.0, Roughness = 0.8, HasParallax = true, ParallaxStrength = 0.5, HasJoints = true };
+        // The weathered ashlar and the plinth without parallax: on the low outside walls, seen from close by and at a
+        // slant, their deep joints swam too much (and they cost frames over large walls); the normal map is enough.
+        settings["Wall_WeatheredAshlar"] = new Settings { Relief = 2.0, Roughness = 0.85, HasJoints = true };
+        settings["Stone_DarkPlinth"] = new Settings { Relief = 2.0, Roughness = 0.85, HasJoints = true };
         settings["Door_Leaf"] = new Settings { Relief = 2.5, Roughness = 0.8 };
         settings["Door_Planks"] = new Settings { Relief = 2.0, Roughness = 0.85 };
         settings["Window_CorpseGlass"] = new Settings { Relief = 1.5, Roughness = 0.3, RoughnessFromDarkness = 0.0 };

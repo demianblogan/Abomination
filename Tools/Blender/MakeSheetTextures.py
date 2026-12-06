@@ -45,12 +45,12 @@ SHEETS = {
         "columns": [12, 373, 734, 1096], "rows": [12, 373, 734], "crop": 340,
     },
     # The outside of the chapel and the props of the courtyard (0.5), 1448 x 1086: the sandstone of the chapel, its
-    # cornice and plinth, a leaf of its doors (a picture) and its planks, burnt wood and ash for the pyre, canvas, bark,
+    # plinth (its gothic cornice, tile 2 of row 0, is not used), a leaf of its doors (a picture) and its planks, burnt wood and ash for the pyre, canvas, bark,
     # dark beams and rubble. Its stained glass came out orange and is replaced by the sheet "glass".
     "exterior": {
         "tiles": [
             ("Wall_SandstoneAshlar", 0, 0, "both"), ("Wall_WeatheredAshlar", 1, 0, "both"),
-            ("Trim_GothicCornice", 2, 0, "across"), ("Stone_DarkPlinth", 3, 0, "both"), ("Door_Leaf", 0, 1, "none"),
+            ("Stone_DarkPlinth", 3, 0, "both"), ("Door_Leaf", 0, 1, "none"),
             ("Wood_Charred", 2, 1, "both"), ("Floor_AshEmbers", 3, 1, "both"), ("Cloth_FadedCanvas", 0, 2, "both"),
             ("Bark_DeadTree", 1, 2, "both"), ("Wood_DarkBeams", 2, 2, "both"), ("Floor_Rubble", 3, 2, "both"),
             # The planks of the leaf alone, for leaves of any shape with straps of brushes: the band between its middle
@@ -61,7 +61,7 @@ SHEETS = {
         "columns": [6, 367, 729, 1091], "rows": [5, 367, 728], "crop": 350,
         # The sandstone came out warm orange, against the green-grey of the level: these tiles are recoloured into the
         # palette of its stone (see recolor).
-        "recolor": ["Wall_SandstoneAshlar", "Wall_WeatheredAshlar", "Trim_GothicCornice", "Stone_DarkPlinth"],
+        "recolor": ["Wall_SandstoneAshlar", "Wall_WeatheredAshlar", "Stone_DarkPlinth"],
     },
     # The stained glass of the front windows (0.5), one picture of 1254 x 1254: a corpse on a slab in green glass. Kept
     # at 128 pixels (four times the pixels of the stone), or the body would melt into a few blots; the black around the

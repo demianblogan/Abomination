@@ -106,6 +106,15 @@ public static class Props
         }
     }
 
+    // A barrel standing upright, its middle at (x, y), from z0: an octagonal prism of boards 24 across and 30 high,
+    // with two hoops of rusty iron round it (a little wider, 3 high, 4 from the top and the bottom).
+    static void AddBarrel(List<LevelBuilder.Brush> brushes, double x, double y, double z0)
+    {
+        brushes.Add(LevelBuilder.Prism('z', RoundSection(x, y, 12), z0, z0 + 30, boards));
+        foreach (double z in new double[] { z0 + 4, z0 + 23 })
+            brushes.Add(LevelBuilder.Prism('z', RoundSection(x, y, 12.6), z, z + 3, LevelBuilder.All(RustyIron)));
+    }
+
     // The section of a log or a body in a sack: an octagon around (a, b), half its width half, for a prism along an axis.
     static double[] RoundSection(double a, double b, double half)
     {
@@ -255,12 +264,44 @@ public static class Props
         AddCoffin(brushes, 600, 1124, Floor);
         AddCoffin(brushes, 648, 1132, Floor);
 
-        // Under the balcony: crates, two of them stacked, and a broken pew lying on its back.
+        // Under the balcony, against the west wall: barrels, crates (two of them stacked), sacks, a pile of logs,
+        // coffins one on the other, a broken pew lying on its back, two bodies in sacks. Everything stays within x 0..112,
+        // so more than 2 m stay clear to the bases of the pillars (x 184).
+        AddBarrel(brushes, 16, 208, Floor);
+        AddBarrel(brushes, 16, 236, Floor);
+        AddBarrel(brushes, 40, 222, Floor);
+        AddBarrel(brushes, 28, 222, Floor + 30);
+        brushes.Add(LyingAlongY(300, 352, 12, Floor + 9, 9, Sackcloth));
+        brushes.Add(LyingAlongY(304, 348, 30, Floor + 9, 9, Sackcloth));
         AddCrate(brushes, 32, 448, Floor);
         AddCrate(brushes, 32, 480, Floor);
         AddCrate(brushes, 32, 464, Floor + 32);
+        // The logs: three lying along the wall, two on them, one on top (each 12 across, in the hollows of the row under).
+        for (int layer = 0; layer < 3; layer++)
+            for (int log = 0; log < 3 - layer; log++)
+                brushes.Add(LyingAlongY(576, 640, 8 + 12 * log + 6 * layer, Floor + 6 + 10.4 * layer, 6, DarkBeams));
         AddCrate(brushes, 64, 736, Floor);
+        AddCoffin(brushes, 20, 800, Floor);
+        AddCoffin(brushes, 20, 806, Floor + 17);
         AddPew(brushes, 40, 112, 960, Floor, true, true);
+        brushes.Add(LyingAlongY(1012, 1068, 13, Floor + 8, 8, Sackcloth));
+        brushes.Add(LyingAlongY(1020, 1076, 33, Floor + 8, 8, Sackcloth));
+
+        // Under the choir loft, against the south wall (y 0..40), clear of the door of the tower (x 16..80), of the
+        // leaves of the main door (x 312..456) and of the foot of the south stair (x 672..768): west of the door a table
+        // with a crate on it and a barrel beside it; east of it crates and sacks of grain.
+        brushes.Add(LevelBuilder.Box(168, 4, Floor + 26, 248, 36, Floor + 30, boards));
+        foreach (double x in new double[] { 170, 242 })
+            foreach (double y in new double[] { 6, 30 })
+                brushes.Add(LevelBuilder.Box(x, y, Floor, x + 4, y + 4, Floor + 26, boards));
+        AddCrate(brushes, 200, 4, Floor + 30);
+        AddBarrel(brushes, 270, 18, Floor);
+        AddCrate(brushes, 488, 4, Floor);
+        AddCrate(brushes, 520, 4, Floor);
+        AddCrate(brushes, 504, 4, Floor + 32);
+        brushes.Add(Lying(560, 616, 12, Floor + 9, 9, Sackcloth));
+        brushes.Add(Lying(564, 612, 30, Floor + 9, 9, Sackcloth));
+        brushes.Add(Lying(568, 608, 21, Floor + 25, 8, Sackcloth));
 
         // --- The balcony and the choir loft (their floor at z 128, see ChapelInterior.cs) -------------------------------
 
@@ -410,7 +451,7 @@ public static class Props
 
         // --- The courtyard, east of the path ----------------------------------------------------------------------------
 
-        // The free part east of the cobblestones: x 608..928 (the parapet stands at 928..960), y -672 (the south parapet)
+        // The free part in the south-east: x 608..928 (the parapet stands at 928..960), y -672 (the south parapet)
         // to -176 (the steps). Everything stands along its edges, the middle (x 640..832, y -540..-176) stays open for a
         // crowd of enemies; between any two props a way of at least 2.5 m (80 units), or none at all where a corner is
         // closed off.
@@ -467,11 +508,11 @@ public static class Props
         // A heap of rubble piled in the north-east corner, with blocks of the
         // sandstone of the chapel and of the dark plinth lying round it.
         brushes.Add(LevelBuilder.Pyramid(840, -280, 928, -184, Ground, Ground + 30, LevelBuilder.All(Rubble)));
-        brushes.Add(LevelBuilder.Box(816, -304, Ground, 840, -288, Ground + 12, sandstone));
+        brushes.Add(LevelBuilder.Box(804, -268, Ground, 828, -252, Ground + 12, sandstone));
         brushes.Add(LevelBuilder.Box(820, -232, Ground, 836, -208, Ground + 16, plinth));
-        brushes.Add(LevelBuilder.Box(868, -312, Ground, 896, -296, Ground + 10, sandstone));
+        brushes.Add(LevelBuilder.Box(880, -296, Ground, 908, -282, Ground + 10, sandstone));
 
-        // A wayside cross at the south-east corner of the cobblestones, facing the path: two steps of dark plinth and a
+        // A wayside cross south-east of the steps, 4 m from the path, facing the path: two steps of dark plinth and a
         // cross of limestone 2.75 m high, its arms across y.
         brushes.Add(LevelBuilder.Box(624, -436, Ground, 664, -396, Ground + 8, plinth));
         brushes.Add(LevelBuilder.Box(632, -428, Ground + 8, 656, -404, Ground + 16, plinth));
@@ -487,7 +528,7 @@ public static class Props
         brushes.Add(LevelBuilder.Prism('x', new double[] {
             1544, Ground, 1576, Ground, 1568, Ground + 18, 1552, Ground + 18 }, 1196, 1268, LevelBuilder.All(Earth)));
         brushes.Add(LevelBuilder.Box(1230, 1559, Ground + 10, 1234, 1563, Ground + 52, boards));
-        brushes.Add(LevelBuilder.Box(1226, 1557, Ground + 4, 1238, 1565, Ground + 18, iron));
+        brushes.Add(LevelBuilder.Box(1226, 1557, Ground + 4, 1238, 1565, Ground + 22, iron));
         AddCoffin(brushes, 1320, 1488, Ground);
 
         // --- Behind the fence west of the chapel ----------------------------------------------------------------------
@@ -499,7 +540,8 @@ public static class Props
         // A lean-to shed against the parapet (x -288..-204, y 128..256): a back wall of boards above the parapet, two
         // posts in front, side walls, and a roof of shingles sloping down to the front (72 above the ground at the
         // back, 56 at the front); logs stacked inside along y.
-        brushes.Add(LevelBuilder.Box(-288, 128, Ground, -284, 256, Ground + 72, boards));
+        // (The back wall is 12 thick, so its front is not in the plane of the posts of the parapet.)
+        brushes.Add(LevelBuilder.Box(-288, 128, Ground, -276, 256, Ground + 72, boards));
         foreach (double y in new double[] { 128, 252 })
             brushes.Add(LevelBuilder.Box(-284, y, Ground, -212, y + 4, Ground + 56, boards));
         foreach (double y in new double[] { 132, 246 })
@@ -530,9 +572,9 @@ public static class Props
         brushes.Add(LevelBuilder.Box(-184, 940, Ground + 16, -160, 956, Ground + 28, sandstone));
 
         // Crates and sacks by the parapet further north.
-        AddCrate(brushes, -284, 1120, Ground);
-        AddCrate(brushes, -284, 1152, Ground);
-        AddCrate(brushes, -284, 1136, Ground + 32);
+        AddCrate(brushes, -278, 1120, Ground);
+        AddCrate(brushes, -278, 1152, Ground);
+        AddCrate(brushes, -278, 1136, Ground + 32);
         brushes.Add(LyingAlongY(1196, 1250, -270, Ground + 9, 9, Sackcloth));
 
         // --- Fences closing off the back of the chapel ----------------------------------------------------------------
@@ -554,10 +596,34 @@ public static class Props
         return brushes;
     }
 
+    // The light sources that belong to the props (see the boxes of their models in Abomination.fgd: an origin is the
+    // middle of the model, so a model standing on something has its origin half its height above it):
+    //   - the balcony (its floor at z 128): a lantern on the workbench (its top at 160), beside the crate on it, and
+    //     candles on the floor at the foot of the coffins; the loft: two groups of candles on the ledge of the keys of
+    //     the organ (y 24..34, its top at 160);
+    //   - the courtyard: a lantern on the deck of the gallows (Ground + 48) in the corner by its steps; a lantern on the
+    //     ground under the canvas of the shelter, between the second and the third cot (y -396..-372); and the glow of
+    //     the embers of the plague pyre: a light with no model, low over the middle of the crib (x 800..900,
+    //     y -640..-540), dull red, short.
+    public static List<Dictionary<string, string>> Entities()
+    {
+        const double balcony = 128;
+        return new List<Dictionary<string, string>> {
+            LevelBuilder.Entity("lantern", 18, 616, balcony + 32 + 5.9),
+            LevelBuilder.Entity("candles", 40, 770, balcony + 4.1),
+            LevelBuilder.Entity("candles", 360, 29, balcony + 32 + 4.1),
+            LevelBuilder.Entity("candles", 408, 29, balcony + 32 + 4.1),
+            LevelBuilder.Entity("lantern", 16, -552, Ground + 48 + 5.9),
+            LevelBuilder.Entity("lantern", 846, -384, Ground + 5.9),
+            LevelBuilder.Entity("point_light", 850, -590, Ground + 24, "intensity", "6", "range", "224",
+                                "_color", "255 80 30"),
+        };
+    }
+
     public static void Run(string mapPath)
     {
         List<LevelBuilder.Brush> brushes = Build();
-        LevelBuilder.WriteLayer(mapPath, "Props", brushes, null, null, null);
-        Console.WriteLine("Props: " + brushes.Count + " brushes written");
+        LevelBuilder.WriteLayer(mapPath, "Props", brushes, null, Entities(), null);
+        Console.WriteLine("Props: " + brushes.Count + " brushes and " + Entities().Count + " entities written");
     }
 }

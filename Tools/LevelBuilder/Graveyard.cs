@@ -24,7 +24,7 @@ public static class Graveyard
 
     // The fence along y FenceY, from the east wall of the chapel (its plinth, x FenceWest) to the east parapet, its bars
     // FenceHeight high; the gate in it (x GateLeft..GateRight) is the south end of the alley.
-    const double FenceY = -16, FenceWest = 816, FenceEast = 1404, FenceHeight = 48;
+    const double FenceY = -16, FenceWest = 816, FenceEast = 1408, FenceHeight = 48;
     const double GateLeft = 1056, GateRight = 1152;
 
     // The graves: rows every RowStep along y from FirstRow to LastRow; the x of their headstones in the block west of the
@@ -33,11 +33,12 @@ public static class Graveyard
     static readonly double[] WestColumns = { 880, 968 };
     static readonly double[] EastColumns = { 1200, 1304 };
 
-    // Where the west block stays free: the passage to the crypt (drawn by hand, out of the east wall) and the path from
-    // the side door to the alley.
-    static readonly double[][] WestGaps = { new double[] { 576, 832 }, new double[] { 864, 992 } };
+    // Where the west block stays free: the stair house of the crypt (y 480..800, see ChapelShell.AddCryptStair) and the
+    // path from the side door to the alley.
+    static readonly double[][] WestGaps = { new double[] { 480, 832 }, new double[] { 864, 992 } };
 
-    // The row behind the apse, along the north parapet: its y and the x of its headstones.
+    // The row behind the apse, along the north parapet: its south edge (the feet of its graves) and the x of the west
+    // sides of its graves.
     const double NorthRowY = 1776, NorthRowWest = -224, NorthRowEast = 1056;
 
     // The mausoleum: x MausoleumLeft..MausoleumRight, y MausoleumSouth..MausoleumNorth, its door in the middle of the
@@ -91,12 +92,13 @@ public static class Graveyard
         return headstone;
     }
 
-    // One grave with its head at x headX, from y y0. kind (0..9) picks how it looks:
+    // One grave, built with its head at x headX, from y y0, its foot east (AddGrave turns it). kind (0..9) picks how it
+    // looks:
     //   - what lies on it: a mound of earth with sloping sides, or (kinds 5, 8, 9) a ledger, a slab of granite;
     //   - what stands at its head: a headstone of granite with a rounded top and the picture of its face (kinds 5-7, 9),
     //     leaning north (2) or broken off (4); a cross of limestone on a little base (0, 8); a cross of rusty iron with
     //     its arms ending in knobs (1); a cross of weathered boards under a little gabled roof (3).
-    static void AddGrave(List<LevelBuilder.Brush> brushes, double headX, double y0, int kind)
+    static void AddGraveFacingEast(List<LevelBuilder.Brush> brushes, double headX, double y0, int kind)
     {
         double middle = y0 + GraveWidth / 2, footX = headX + GraveLength;
         LevelBuilder.TextureChooser granite = LevelBuilder.All(Granite), limestone = LevelBuilder.All(Limestone);
@@ -151,6 +153,36 @@ public static class Graveyard
         }
     }
 
+    // One grave with the middle of its head at (headX, headY), its foot (and the face of its headstone, with the
+    // picture) towards facing: 0 east (+x), 1 north (+y), 2 west, 3 south; so every grave faces the path beside it.
+    // It is built facing east with its head at the origin (AddGraveFacingEast), then turned by quarter turns about z
+    // and moved there (LevelBuilder.Turned).
+    // The picture on the headstone is fitted again where it ended up. Its middle across is headY (on a face along y)
+    // or headX (on a face along x), its width is 64 pixels times ScaleU. TextureAxes gives U = +y on both faces along x
+    // and U = +x on both faces along y; seen from the front, the picture's right is +y on the east face and +x on the
+    // south face, but -y on the west face and -x on the north face, so there ScaleU is negative (the picture is not
+    // mirrored). With u = p / ScaleU + OffsetU along U, u = 0 must be at the left edge of the picture seen from the front:
+    // OffsetU = -left / ScaleU. Example: facing west at headY 1000, width 24 (ScaleU -0.375): left is y 1012,
+    // OffsetU = 1012 / 0.375, and u = (1012 - y) / 0.375 runs from 0 at y 1012 to 64 at y 988.
+    static void AddGrave(List<LevelBuilder.Brush> brushes, double headX, double headY, int facing, int kind)
+    {
+        List<LevelBuilder.Brush> grave = new List<LevelBuilder.Brush>();
+        AddGraveFacingEast(grave, 0, -GraveWidth / 2, kind);
+        foreach (LevelBuilder.Brush brush in grave)
+        {
+            foreach (LevelBuilder.Face face in LevelBuilder.Turned(brush, facing, headX, headY).Faces)
+            {
+                if (face.Texture != Headstone) continue;
+                double scale = Math.Abs(face.ScaleU), half = scale * 32;
+                bool alongY = Math.Abs(face.Normal.X) > 0.9, flipped = face.Normal.X < -0.9 || face.Normal.Y > 0.9;
+                double middle = alongY ? headY : headX;
+                face.ScaleU = flipped ? -scale : scale;
+                face.OffsetU = -(flipped ? middle + half : middle - half) / face.ScaleU;
+            }
+            brushes.Add(brush);
+        }
+    }
+
     // The kind of a grave from its place: the same place always gives the same kind, neighbours mostly differ.
     static int KindAt(int column, int row)
     {
@@ -173,9 +205,10 @@ public static class Graveyard
         double curbTop = Ground + 8, top = Ground + FenceHeight;
         brushes.Add(LevelBuilder.Box(x0, FenceY - 8, Ground, x1, FenceY + 8, curbTop, limestone));
         foreach (double z in new double[] { curbTop + 8, top - 12 })
-            brushes.Add(LevelBuilder.Box(x0, FenceY - 3, z, x1, FenceY + 3, z + 3, iron));
+            brushes.Add(LevelBuilder.Box(x0 + 8, FenceY - 3, z, x1 - 8, FenceY + 3, z + 3, iron));
 
-        // The posts: at both ends and every 128 between them; the bars fill the gaps between the posts.
+        // The posts: at both ends and every 128 between them; the bars fill the gaps between the posts. (The rails end
+        // inside the end posts, so their ends do not lie in the planes of the faces of the posts.)
         List<double> posts = new List<double>();
         for (double x = x0; x < x1 - 64; x += 128) posts.Add(x);
         posts.Add(x1 - 16);
@@ -242,33 +275,40 @@ public static class Graveyard
         AddFence(brushes, GateRight + 24, FenceEast);
         AddGate(brushes);
 
-        // The two blocks of graves along the alley; the east one ends 5 m before the mausoleum, a square in front of it.
+        // The two blocks of graves along the alley, their feet towards it: the west block faces east (heads at x
+        // WestColumns), the east block west (feet at x EastColumns, heads 64 further east). The east one ends 5 m before
+        // the mausoleum, a square in front of it.
         int row = 0;
         for (double y0 = FirstRow; y0 <= LastRow; y0 += RowStep, row++)
         {
             for (int c = 0; c < WestColumns.Length; c++)
-                if (!InWestGap(y0)) AddGrave(brushes, WestColumns[c], y0, KindAt(c, row));
+                if (!InWestGap(y0)) AddGrave(brushes, WestColumns[c], y0 + GraveWidth / 2, 0, KindAt(c, row));
             for (int c = 0; c < EastColumns.Length; c++)
-                if (y0 <= MausoleumSouth - 160) AddGrave(brushes, EastColumns[c], y0, KindAt(c + 2, row));
+                if (y0 <= MausoleumSouth - 160)
+                    AddGrave(brushes, EastColumns[c] + GraveLength, y0 + GraveWidth / 2, 2, KindAt(c + 2, row));
         }
 
-        // The row behind the apse.
+        // The row behind the apse faces south, towards the loop: heads along the north parapet (y 1840), feet at
+        // NorthRowY.
         int column = 0;
         for (double x = NorthRowWest; x <= NorthRowEast; x += 96, column++)
-            AddGrave(brushes, x, NorthRowY, KindAt(column, 17));
+            AddGrave(brushes, x + GraveWidth / 2, NorthRowY + GraveLength, 3, KindAt(column, 17));
 
         // The old graves behind the fence (see Props.cs: the player sees them through the bars and the locked gate but
         // never reaches them), in two blocks on both sides of the apse, between the north wall of the nave (its plinth
-        // ends at y 1328) and the gravel loop round the apse (from y 1600): rows at y 1376, 1472 and 1552. West of the
-        // apse (its plinth starts at x 144) four columns from the west parapet; east of it (the plinth ends at x 624) two,
-        // the last ending at x 800, short of the fence at 816. Their kinds are picked from other columns and rows than
+        // ends at y 1328) and the gravel path behind the apse (from y 1624). They face north, towards that path: rows
+        // with their heads at y 1352, 1440 and 1528, their feet 64 further north (the last at 1592). West of the apse
+        // (its plinth starts at x 144) five columns;
+        // east of the apse (its plinth ends at x 624) three, the last ending at x 800, short of the fence at 816. The
+        // columns give the west sides of the graves (32 wide). Their kinds are picked from other columns and rows than
         // the graves in front, so the two parts of the graveyard do not repeat each other.
-        double[] oldRows = { 1376, 1472, 1552 };
-        double[][] oldColumns = { new double[] { -224, -128, -32, 48 }, new double[] { 640, 736 } };
+        double[] oldRows = { 1352, 1440, 1528 };
+        double[][] oldColumns = { new double[] { -256, -96, -32, 32, 96 }, new double[] { 640, 704, 768 } };
         for (int r = 0; r < oldRows.Length; r++)
             for (int block = 0; block < oldColumns.Length; block++)
                 for (int c = 0; c < oldColumns[block].Length; c++)
-                    AddGrave(brushes, oldColumns[block][c], oldRows[r], KindAt(c + 5 + block * 4, r + 20));
+                    AddGrave(brushes, oldColumns[block][c] + GraveWidth / 2, oldRows[r], 1,
+                             KindAt(c + 5 + block * 5, r + 20));
 
         // The mausoleum: a base of granite one step above the ground, reaching south under a portico; walls of dirty marble
         // with pilasters of limestone at the corners and the door in the south wall; in front of the door two octagonal
@@ -325,14 +365,35 @@ public static class Graveyard
         return brushes;
     }
 
-    // The candles beside the sarcophagus, burnt out (Out: no fire, no light; see Abomination.fgd), standing on the floor
-    // of the mausoleum (their origin is the middle of their model, 4.1 above its foot).
+    // The light sources of the graveyard (see the boxes of their models in Abomination.fgd: an origin is the middle of
+    // the model):
+    //   - the candles beside the sarcophagus, burning: seen through the closed grate, they draw the player to the
+    //     mausoleum, the end of the loop round the chapel (a way into the crypt later). They stand on the floor of the
+    //     mausoleum (their origin is 4.1 above their foot);
+    //   - lampposts along the east edge of the alley (x 1056..1152), their arms reaching west over it, between two rows of
+    //     graves each (y 160, 544, 1312) and at the side path from the side door (y 928); and one north of the loop by
+    //     the locked gate, its arm reaching south over the loop. A lamppost's model is 84.2 high (its origin 42.1 above
+    //     the ground), and its post stands 10.4 behind its origin (World/LightSources.cpp): facing west, the post is at
+    //     x 1168, 16 into the grass beside the alley and 32 from the east block of graves (x 1200);
+    //   - two torches on the south faces of the posts of the gate (x 1032..1056 and 1152..1176, y -28..-4, 88 high), 2 m
+    //     above the ground, facing the courtyard: a torch is 9.6 deep, so its origin is 4.8 out of the face;
+    //   - lampposts in the closed part behind the fences, seen through the bars: three north of the gravel path behind
+    //     the apse (y 1624..1672, from the locked gate west to x -96; their posts at y 1688), arms reaching south over
+    //     it, the last one at its end.
     public static List<Dictionary<string, string>> Entities()
     {
-        double middle = (MausoleumLeft + MausoleumRight) / 2;
-        return new List<Dictionary<string, string>> {
-            LevelBuilder.Entity("candles", middle - 48, 1744, Floor + 4.1, "spawnflags", "1"),
-            LevelBuilder.Entity("candles", middle + 48, 1744, Floor + 4.1, "spawnflags", "1") };
+        double middle = (MausoleumLeft + MausoleumRight) / 2, lamppostZ = Ground + 42.1, postX = 1168;
+        List<Dictionary<string, string>> entities = new List<Dictionary<string, string>> {
+            LevelBuilder.Entity("candles", middle - 48, 1744, Floor + 4.1),
+            LevelBuilder.Entity("candles", middle + 48, 1744, Floor + 4.1) };
+        foreach (double y in new double[] { 160, 544, 928, 1312 })
+            entities.Add(LevelBuilder.Entity("lamppost", postX - 10.4, y, lamppostZ, "angle", "180"));
+        entities.Add(LevelBuilder.Entity("lamppost", 1040, 1720 - 10.4, lamppostZ, "angle", "270"));
+        foreach (double x in new double[] { GateLeft - 12, GateRight + 12 })
+            entities.Add(LevelBuilder.Entity("torch", x, FenceY - 12 - 4.8, Ground + 64, "angle", "270"));
+        foreach (double x in new double[] { -64, 352, 736 })
+            entities.Add(LevelBuilder.Entity("lamppost", x, 1688 - 10.4, lamppostZ, "angle", "270"));
+        return entities;
     }
 
     public static void Run(string mapPath)

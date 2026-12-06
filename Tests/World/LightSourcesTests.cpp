@@ -1,6 +1,10 @@
 #include "World/LightSources.h"
 
+#include "World/BrushGeometry.h"
+
 #include <gtest/gtest.h>
+
+#include <algorithm>
 
 namespace Abomination::World
 {
@@ -99,6 +103,26 @@ namespace Abomination::World
         const std::optional<MapLightSource> candles = ReadMapLightSource(MakeEntity({{"classname", "candles"}}));
         ASSERT_TRUE(candles.has_value());
         EXPECT_FALSE(candles->collisionBrush.has_value());
+    }
+
+    TEST(LightSources, LamppostBumpsOnlyWithItsPost)
+    {
+        // Facing +x (angle 0) at the origin: the post stands 10.4 units behind the middle of the model, so its box spans
+        // x -12.8..-8.0 (half 2.4 round -10.4); the arm and the lantern in front of it (x > -8) are not in the way.
+        const std::optional<MapLightSource> lamppost =
+            ReadMapLightSource(MakeEntity({{"classname", "lamppost"}, {"origin", "0 0 0"}, {"angle", "0"}}));
+        ASSERT_TRUE(lamppost.has_value());
+        ASSERT_TRUE(lamppost->collisionBrush.has_value());
+
+        double lowX = 1e9, highX = -1e9;
+        for (const Core::ConvexPolygon& polygon : BuildBrushPolygons(*lamppost->collisionBrush))
+            for (const glm::dvec3& vertex : polygon)
+            {
+                lowX = std::min(lowX, vertex.x);
+                highX = std::max(highX, vertex.x);
+            }
+        EXPECT_NEAR(lowX, -12.8, Tolerance);
+        EXPECT_NEAR(highX, -8.0, Tolerance);
     }
 
     TEST(LightSources, ClassNamesAreUnique)

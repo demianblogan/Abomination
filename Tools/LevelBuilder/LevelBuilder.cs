@@ -126,6 +126,23 @@ public static class LevelBuilder
                      depth0, depth1, texture);
     }
 
+    // Turns a brush by quarter turns about z (one takes (x, y) to (-y, x): east to north) and then moves it by (dx, dy):
+    // the points and the normals of its faces. The texture axes follow from the normals when the map is written (see
+    // TextureAxes), so a brush built in its own frame (a grave facing east, a house facing east) can face any side.
+    public static Brush Turned(Brush brush, int quarterTurns, double dx, double dy)
+    {
+        foreach (Face face in brush.Faces)
+        {
+            for (int k = 0; k < ((quarterTurns % 4) + 4) % 4; k++)
+            {
+                face.Point = new Vec(-face.Point.Y, face.Point.X, face.Point.Z);
+                face.Normal = new Vec(-face.Normal.Y, face.Normal.X, face.Normal.Z);
+            }
+            face.Point = face.Point + new Vec(dx, dy, 0);
+        }
+        return brush;
+    }
+
     // --- Writing --------------------------------------------------------------------------------------------------------
 
     static string Number(double value)

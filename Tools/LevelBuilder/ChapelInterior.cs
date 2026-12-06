@@ -5,7 +5,7 @@ using System.Collections.Generic;
 // arena at the end of level 1-1. Four pairs of pillars carry the trusses of the roof and give cover; a wooden balcony runs
 // along the whole west wall and joins a choir loft over the main door, the second tier of the arena, reached by two
 // stairs: one along the east wall up to the loft, one across the nave up to the north end of the balcony. In the apse the
-// altar stands on a platform of three steps. The passage to the crypt and the dog are still drawn by hand.
+// altar stands on a platform of three steps. The dog is still drawn by hand.
 //
 // Measures as in ChapelShell.cs: the nave inside is x 0..768, y 0..1280, its floor at z 0, the apse x 192..576 up to
 // y 1536.
@@ -145,17 +145,39 @@ public static class ChapelInterior
     // Where the altar stands on the platform (its south side), and the top of it.
     const double AltarSouth = 1440, AltarTop = PlatformTop + 48;
 
-    // The entities inside. The light sources (torches, braziers, lanterns, candles) were taken out while the chapel is
-    // rebuilt: they are placed again for the finished geometry (see the boxes of their models in Abomination.fgd: an
-    // origin is the middle of the model; candles stand on the altar at AltarTop + 4.1).
+    // The light sources inside (see the boxes of their models in Abomination.fgd: an origin is the middle of the model,
+    // so a model standing on something has its origin half its height above it, and one hanging on a wall half its
+    // depth out from it). The lights of the balcony and the loft stand with their props (see Props.cs).
+    //   - Torches on the pillars, on the flat face of the shaft towards the middle of the nave (the shaft is an octagon
+    //     whose flat faces are 32 from the middle of the pillar; a torch is 9.6 deep, so its origin is 32 + 4.8 out),
+    //     2.5 m up. Those of the first and the third pair burn, those of the second and the fourth are out: the nave
+    //     is lit unevenly, and the dark between the pools of light is where a fight can hide.
+    //   - Three groups of candles on the altar, its south edge (12 in from it), the only light of the apse: seen from
+    //     the door down the whole length of the nave.
     public static List<Dictionary<string, string>> Entities()
     {
-        return new List<Dictionary<string, string>>();
+        List<Dictionary<string, string>> entities = new List<Dictionary<string, string>>();
+        for (int pair = 0; pair < PillarYs.Length; pair++)
+        {
+            string flags = pair % 2 == 0 ? "0" : "1";
+            entities.Add(LevelBuilder.Entity("torch", PillarXs[0] + 36.8, PillarYs[pair], 80, "angle", "0",
+                                             "spawnflags", flags));
+            entities.Add(LevelBuilder.Entity("torch", PillarXs[1] - 36.8, PillarYs[pair], 80, "angle", "180",
+                                             "spawnflags", flags));
+        }
+        foreach (double x in new double[] { 344, 384, 424 })
+            entities.Add(LevelBuilder.Entity("candles", x, AltarSouth + 12, AltarTop + 4.1));
+        // The stair of the crypt (see ChapelShell.AddCryptStair): a torch on the east wall over the landing (its inside
+        // at x 960), facing back west up the first flight, and one on the wall between the flights over the second
+        // flight (its south face at y 608), facing south, so the door at the bottom is seen.
+        entities.Add(LevelBuilder.Entity("torch", 960 - 4.8, 704, 0, "angle", "180"));
+        entities.Add(LevelBuilder.Entity("torch", 864, 608 - 4.8, -32, "angle", "270"));
+        return entities;
     }
 
     // Which brushes of the world drawn by hand the interior replaces: everything that lay inside the nave (the pillars,
-    // the altar and its steps, the balcony, the stairs and their clip). The passage to the crypt lies outside the east
-    // wall and stays.
+    // the altar and its steps, the balcony, the stairs and their clip). The stair of the crypt outside the east wall is
+    // built by ChapelShell.cs.
     public static bool IsReplaced(double minX, double maxX, double minY, double maxY, double minZ, double maxZ,
                                   HashSet<string> textures)
     {

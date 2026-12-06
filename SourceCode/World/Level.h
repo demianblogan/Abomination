@@ -4,6 +4,7 @@
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Fog.h"
 #include "Renderer/Light.h"
+#include "Core/Scene/Transform.h"
 #include "World/CollisionBrush.h"
 #include "World/LevelMesh.h"
 #include "World/MapData.h"
@@ -87,6 +88,21 @@ namespace Abomination::World
         // LightmapFace::fires) is the light of entity k.
         [[nodiscard]] const std::vector<entt::entity>& GetFireLights() const noexcept;
 
+        // A model standing in the level (misc_model): the file of the model and where it stands.
+        struct PlacedModel
+        {
+            std::string modelPath;
+            Core::Transform transform;
+        };
+
+        // The models standing in the level (the dead trees, the bushes): the baker lets them cast shadows (see
+        // Application::CollectBakeScene). Not the light sources: a lantern would stand in its own light.
+        [[nodiscard]] const std::vector<PlacedModel>& GetPlacedModels() const noexcept;
+
+        // The shadows of the grass for the baker (see BuildGrassShadowCasters): triangles in game meters, every three
+        // corners one triangle.
+        [[nodiscard]] const std::vector<glm::vec3>& GetGrassShadowCasters() const noexcept;
+
     private:
         // The entities of the level: those that draw the static geometry (one per texture) and the models standing in it.
         std::vector<entt::entity> m_entities;
@@ -114,5 +130,7 @@ namespace Abomination::World
         LightmapAtlas m_lightmap;
         std::vector<Core::ConvexPolygon> m_skyPolygons;
         std::vector<entt::entity> m_fireLights;
+        std::vector<PlacedModel> m_placedModels;
+        std::vector<glm::vec3> m_grassShadowCasters;
     };
 }

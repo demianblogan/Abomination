@@ -12,6 +12,7 @@ namespace Abomination
         const LaunchOptions options = ParseLaunchOptions({});
 
         EXPECT_FALSE(options.isBenchmark);
+        EXPECT_FALSE(options.isBake);
         EXPECT_TRUE(options.unknownArguments.empty());
     }
 
@@ -22,6 +23,17 @@ namespace Abomination
         const LaunchOptions options = ParseLaunchOptions(arguments);
 
         EXPECT_TRUE(options.isBenchmark);
+        EXPECT_TRUE(options.unknownArguments.empty());
+    }
+
+    TEST(LaunchOptions, BakeIsRecognized)
+    {
+        const std::array<std::string_view, 1> arguments{"--bake"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_TRUE(options.isBake);
+        EXPECT_FALSE(options.isBenchmark);
         EXPECT_TRUE(options.unknownArguments.empty());
     }
 

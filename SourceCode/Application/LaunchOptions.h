@@ -16,6 +16,11 @@ namespace Abomination
         // BenchmarkDuration.
         bool isBenchmark = false;
 
+        // --bake: bakes the lightmap of the start map at the final quality as soon as the level is loaded, saves it as a
+        // bake started from the Renderer window does (see Application::UpdateLightmapBake), and closes the game. For a
+        // long bake that nobody has to start or wait for by hand.
+        bool isBake = false;
+
         // Not from the command line: the Assets folder of the repository this executable was built from, when it is still
         // there (set by main(), empty on any other computer). A lightmap baked by a Release build is saved there too, so
         // the fast Release bake reaches the Debug build and the repository (see Application::UpdateLightmapBake).

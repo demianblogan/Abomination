@@ -26,6 +26,7 @@
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Platform/SystemServices.h"
 #include "Renderer/Camera/View.h"
+#include "Renderer/Assets/GLTFLoader.h"
 #include "Renderer/ColorSpace.h"
 #include "Renderer/Debug/LightDebugLines.h"
 #include "Renderer/FogVolume.h"
@@ -46,6 +47,7 @@
 #include <glm/vec4.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <system_error>
 #include <unordered_map>
@@ -229,6 +231,14 @@ namespace Abomination
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+
+        // --bake: a final bake of the level from the first frame (see UpdateLightmapBake).
+        if (options.isBake)
+        {
+            m_isBakeRun = true;
+            m_lightmapControls.isDraft = false;
+            m_lightmapControls.isBakeRequested = true;
+        }
 
         // The benchmark: the dogs attack a player who never dies, until the game closes itself (see FixedUpdate).
         if (options.isBenchmark)
@@ -547,6 +557,10 @@ namespace Abomination
             m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
             m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun());
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
+
+            // Started with --bake: the work is done.
+            if (m_isBakeRun)
+                m_window.RequestClose();
         }
 
         m_lightmapControls.isLoaded = m_lightmapTexture.has_value();
@@ -596,6 +610,43 @@ namespace Abomination
                 bakeLight.fire = static_cast<int>(fire - fireLights.begin());
             scene.lights.push_back(bakeLight);
         });
+
+        // What casts shadows without a lightmap (see Baking::BakeScene::shadowCasters): the grass, and the models standing
+        // in the level, every triangle of every part moved where the model stands. Their files are read again here: the
+        // model store keeps only what the video card draws. A model is read once however many times it stands.
+        const std::vector<glm::vec3>& grass = m_level.GetGrassShadowCasters();
+        for (std::size_t corner = 0; corner + 2 < grass.size(); corner += 3)
+            scene.shadowCasters.push_back(Baking::Triangle{.a = grass[corner], .b = grass[corner + 1], .c = grass[corner + 2]});
+        std::unordered_map<std::string, std::optional<Renderer::ModelData>> models;
+        for (const World::Level::PlacedModel& placed : m_level.GetPlacedModels())
+        {
+            auto [place, isNew] = models.try_emplace(placed.modelPath);
+            if (isNew)
+            {
+                std::expected<Renderer::ModelData, std::string> loaded =
+                    Renderer::LoadGLTFFile(m_assetsDirectory / placed.modelPath);
+                if (loaded.has_value())
+                    place->second = std::move(*loaded);
+                else
+                    Core::Log::Write(LogCategory::World, LogLevel::Warning, "{} casts no shadow in the bake: {}",
+                                     placed.modelPath, loaded.error());
+            }
+            if (!place->second.has_value())
+                continue;
+            const glm::mat4 entityMatrix = Core::CalculateModelMatrix(placed.transform);
+            for (const Renderer::ModelPartData& part : place->second->parts)
+            {
+                const glm::mat4 matrix = entityMatrix * part.transform;
+                const auto at = [&](std::uint32_t index)
+                { return glm::vec3(matrix * glm::vec4(part.mesh.vertices[index].position, 1.0f)); };
+                const std::vector<std::uint32_t>& indices = part.mesh.indices;
+                for (std::size_t corner = 0; corner + 2 < indices.size(); corner += 3)
+                    scene.shadowCasters.push_back(Baking::Triangle{
+                        .a = at(indices[corner]), .b = at(indices[corner + 1]), .c = at(indices[corner + 2])});
+            }
+        }
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Bake: {} triangles of grass and models cast shadows",
+                         scene.shadowCasters.size());
         return scene;
     }
 
@@ -641,6 +692,10 @@ namespace Abomination
             lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
             lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
             lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
+            // Wrapped every hour: a float keeps its fractions of a second only while it is small, and the waves of the wind
+            // jump once an hour, unnoticed.
+            m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
+            lighting.windTime = m_windTime;
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
             if (m_fogVolume.has_value() && lighting.probes != nullptr)
             {

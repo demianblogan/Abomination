@@ -2,6 +2,7 @@
 
 #include "World/MapCoordinates.h"
 
+#include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
 #include <cstddef>
@@ -127,6 +128,31 @@ namespace Abomination::World
                 EXPECT_NEAR(mesh.vertices[vertex].lightmapTexCoord.y, expected.y, 1e-3f);
                 EXPECT_EQ(mesh.vertices[vertex].normal, up);
             }
+        }
+    }
+
+    TEST(LevelGrass, ShadowOfATuftIsANarrowerLowerQuadOnItsRoot)
+    {
+        const Renderer::MeshData mesh = BuildGrassMesh(BuildSquareFace(DeadGrass), {});
+        const std::vector<glm::vec3> casters = BuildGrassShadowCasters(mesh);
+
+        // Two triangles of three corners for every quad of four vertices.
+        ASSERT_EQ(casters.size(), mesh.vertices.size() / 4 * 6);
+        for (std::size_t quad = 0; quad * 4 < mesh.vertices.size(); ++quad)
+        {
+            const glm::vec3& bottomLeft = mesh.vertices[quad * 4].position;
+            const glm::vec3& bottomRight = mesh.vertices[quad * 4 + 1].position;
+            const glm::vec3& topLeft = mesh.vertices[quad * 4 + 3].position;
+            const glm::vec3* corners = &casters[quad * 6];
+
+            // The bottom edge: GrassShadowWidth of the quad, around the middle of its bottom edge.
+            EXPECT_NEAR(glm::distance(corners[0], corners[1]), glm::distance(bottomLeft, bottomRight) * GrassShadowWidth,
+                        1e-5f);
+            const glm::vec3 middle = (corners[0] + corners[1]) / 2.0f;
+            EXPECT_NEAR(glm::distance(middle, (bottomLeft + bottomRight) / 2.0f), 0.0f, 1e-5f);
+
+            // The top: GrassShadowHeight of the quad above the bottom.
+            EXPECT_NEAR(corners[2].y - corners[1].y, (topLeft.y - bottomLeft.y) * GrassShadowHeight, 1e-5f);
         }
     }
 }

@@ -213,6 +213,7 @@ namespace Abomination::World
         // around the trunks of the trees.
         if (Renderer::MeshData grass = BuildGrassMesh(levelMesh.lightmap, level.m_shotBrushes); !grass.vertices.empty())
         {
+            level.m_grassShadowCasters = BuildGrassShadowCasters(grass);
             const entt::entity entity = registry.create();
             registry.emplace<Core::Name>(entity, "World geometry: grass");
             registry.emplace<Core::Transform>(entity);
@@ -221,6 +222,7 @@ namespace Abomination::World
                 .material = Renderer::LoadMaterialByFileNames(assets.textures, MakeTexturePath(GrassTextureName),
                                                               Core::AssetLifetime::Level),
                 .shaderProgram = shaderProgram,
+                .windSway = GrassWindSway,
             });
             level.m_entities.push_back(entity);
         }
@@ -273,8 +275,10 @@ namespace Abomination::World
                     Core::Log::Write(LogCategory::World, LogLevel::Warning, "A misc_model has no model property, skipped");
                     continue;
                 }
-                level.m_entities.push_back(CreateModelEntity(registry, assets, "Model: " + *modelPath, *modelPath,
-                                                             ReadMapModelTransform(mapEntity), shaderProgram));
+                const Core::Transform transform = ReadMapModelTransform(mapEntity);
+                level.m_entities.push_back(
+                    CreateModelEntity(registry, assets, "Model: " + *modelPath, *modelPath, transform, shaderProgram));
+                level.m_placedModels.push_back(PlacedModel{.modelPath = *modelPath, .transform = transform});
             }
             else if (className->starts_with("monster_"))
             {
@@ -405,5 +409,15 @@ namespace Abomination::World
     const std::vector<entt::entity>& Level::GetFireLights() const noexcept
     {
         return m_fireLights;
+    }
+
+    const std::vector<Level::PlacedModel>& Level::GetPlacedModels() const noexcept
+    {
+        return m_placedModels;
+    }
+
+    const std::vector<glm::vec3>& Level::GetGrassShadowCasters() const noexcept
+    {
+        return m_grassShadowCasters;
     }
 }

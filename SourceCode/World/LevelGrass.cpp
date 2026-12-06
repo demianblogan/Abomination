@@ -194,4 +194,24 @@ namespace Abomination::World
         }
         return mesh;
     }
+
+    std::vector<glm::vec3> BuildGrassShadowCasters(const Renderer::MeshData& grass)
+    {
+        std::vector<glm::vec3> triangles;
+        triangles.reserve(grass.vertices.size() / 4 * 6);
+        // The corners of every quad as AddTuft lays them: bottom left, bottom right, top right, top left.
+        for (std::size_t first = 0; first + 3 < grass.vertices.size(); first += 4)
+        {
+            const glm::vec3& bottomLeft = grass.vertices[first].position;
+            const glm::vec3& bottomRight = grass.vertices[first + 1].position;
+            const glm::vec3& topLeft = grass.vertices[first + 3].position;
+            const glm::vec3 middle = (bottomLeft + bottomRight) / 2.0f;
+            const glm::vec3 halfWidth = (bottomRight - bottomLeft) / 2.0f * GrassShadowWidth;
+            const glm::vec3 height = (topLeft - bottomLeft) * GrassShadowHeight;
+            const glm::vec3 a = middle - halfWidth;
+            const glm::vec3 b = middle + halfWidth;
+            triangles.insert(triangles.end(), {a, b, b + height, a, b + height, a + height});
+        }
+        return triangles;
+    }
 }

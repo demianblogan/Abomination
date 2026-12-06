@@ -15,5 +15,10 @@ namespace Abomination::Renderer
         MeshHandle mesh;
         Material material;
         ShaderHandle shaderProgram;
+
+        // How far the wind sways the top of the mesh (meters, 0: not at all), for the grass. The vertex shader moves every
+        // vertex sideways by this much times the square of its V texture coordinate (0 at the roots of the tufts, 1 at
+        // their tips), so the roots stay in the ground and the tips swing most (see Lit.vert).
+        float windSway = 0.0f;
     };
 }

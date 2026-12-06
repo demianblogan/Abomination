@@ -17,6 +17,10 @@ namespace Abomination::World
     // The texture of the tufts (as the map writes textures).
     inline constexpr const char* GrassTextureName = "Episode1/Grass_DeadTufts";
 
+    // How far the wind sways the tips of the tufts, in meters (see Renderer::MeshRenderer::windSway): hardly, a light
+    // breeze over dry grass.
+    inline constexpr float GrassWindSway = 0.025f;
+
     // A texture of the ground that grows grass, and how many tufts grow on a square meter of it, on average.
     struct GrassGround
     {
@@ -53,4 +57,14 @@ namespace Abomination::World
     // under them) grows no tuft.
     [[nodiscard]] Renderer::MeshData BuildGrassMesh(const LightmapAtlas& lightmap, std::span<const CollisionBrush> solidBrushes,
                                                     const GrassSettings& settings = {});
+
+    // How much of the quad of a tuft casts a shadow in a bake: its blades cover only a part of the picture, and a whole quad
+    // would throw a solid shadow. A narrower, lower quad in the middle of the bottom edge stands for them.
+    inline constexpr float GrassShadowWidth = 0.5f;
+    inline constexpr float GrassShadowHeight = 0.7f;
+
+    // The shadows of the tufts of a grass mesh (BuildGrassMesh) for the baker: one quad per quad of a tuft, GrassShadowWidth
+    // as wide and GrassShadowHeight as high, standing on the middle of its bottom edge. Triangles in game meters, every
+    // three corners one triangle (two per quad). The baker has no textures, so it sees the blades only so.
+    [[nodiscard]] std::vector<glm::vec3> BuildGrassShadowCasters(const Renderer::MeshData& grass);
 }

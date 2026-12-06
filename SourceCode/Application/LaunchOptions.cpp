@@ -9,6 +9,8 @@ namespace Abomination
         {
             if (argument == "--benchmark")
                 options.isBenchmark = true;
+            else if (argument == "--bake")
+                options.isBake = true;
             else
                 options.unknownArguments.emplace_back(argument);
         }

@@ -5,7 +5,7 @@
 {
 "mapversion" "220"
 "classname" "worldspawn"
-"sun_angles" "30 30 0"
+"sun_angles" "30 135 0"
 }
 // entity 1
 {
@@ -35956,6 +35956,150 @@
 ( -152 1552 -48 ) ( -152 1488 -48 ) ( -88 1488 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
 ( -152 1424 112 ) ( -152 1488 112 ) ( -88 1488 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
 }
+// brush 719
+{
+( 79.4 225.5 108.4 ) ( 79.4 289.5 108.4 ) ( 79.4 289.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 80.6 353.5 108.4 ) ( 80.6 289.5 108.4 ) ( 80.6 289.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 144.6 286.5 108.4 ) ( 80.6 286.5 108.4 ) ( 80.6 286.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 16.6 289.5 108.4 ) ( 80.6 289.5 108.4 ) ( 80.6 289.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 80.6 353.5 104 ) ( 80.6 289.5 104 ) ( 144.6 289.5 104 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 80.6 225.5 108.4 ) ( 80.6 289.5 108.4 ) ( 144.6 289.5 108.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 720
+{
+( 78.5 224.6 112 ) ( 78.5 288.6 112 ) ( 78.5 288.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 81.5 352.6 112 ) ( 81.5 288.6 112 ) ( 81.5 288.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 145.5 287.4 112 ) ( 81.5 287.4 112 ) ( 81.5 287.4 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 17.5 288.6 112 ) ( 81.5 288.6 112 ) ( 81.5 288.6 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 81.5 352.6 107.6 ) ( 81.5 288.6 107.6 ) ( 145.5 288.6 107.6 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 81.5 224.6 112 ) ( 81.5 288.6 112 ) ( 145.5 288.6 112 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 721
+{
+( 79.4 481.5 108.4 ) ( 79.4 545.5 108.4 ) ( 79.4 545.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 80.6 609.5 108.4 ) ( 80.6 545.5 108.4 ) ( 80.6 545.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 144.6 542.5 108.4 ) ( 80.6 542.5 108.4 ) ( 80.6 542.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 16.6 545.5 108.4 ) ( 80.6 545.5 108.4 ) ( 80.6 545.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 80.6 609.5 104 ) ( 80.6 545.5 104 ) ( 144.6 545.5 104 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 80.6 481.5 108.4 ) ( 80.6 545.5 108.4 ) ( 144.6 545.5 108.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 722
+{
+( 78.5 480.6 112 ) ( 78.5 544.6 112 ) ( 78.5 544.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 81.5 608.6 112 ) ( 81.5 544.6 112 ) ( 81.5 544.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 145.5 543.4 112 ) ( 81.5 543.4 112 ) ( 81.5 543.4 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 17.5 544.6 112 ) ( 81.5 544.6 112 ) ( 81.5 544.6 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 81.5 608.6 107.6 ) ( 81.5 544.6 107.6 ) ( 145.5 544.6 107.6 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 81.5 480.6 112 ) ( 81.5 544.6 112 ) ( 145.5 544.6 112 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 723
+{
+( 79.4 737.5 108.4 ) ( 79.4 801.5 108.4 ) ( 79.4 801.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 80.6 865.5 108.4 ) ( 80.6 801.5 108.4 ) ( 80.6 801.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 144.6 798.5 108.4 ) ( 80.6 798.5 108.4 ) ( 80.6 798.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 16.6 801.5 108.4 ) ( 80.6 801.5 108.4 ) ( 80.6 801.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 80.6 865.5 104 ) ( 80.6 801.5 104 ) ( 144.6 801.5 104 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 80.6 737.5 108.4 ) ( 80.6 801.5 108.4 ) ( 144.6 801.5 108.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 724
+{
+( 78.5 736.6 112 ) ( 78.5 800.6 112 ) ( 78.5 800.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 81.5 864.6 112 ) ( 81.5 800.6 112 ) ( 81.5 800.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 145.5 799.4 112 ) ( 81.5 799.4 112 ) ( 81.5 799.4 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 17.5 800.6 112 ) ( 81.5 800.6 112 ) ( 81.5 800.6 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 81.5 864.6 107.6 ) ( 81.5 800.6 107.6 ) ( 145.5 800.6 107.6 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 81.5 736.6 112 ) ( 81.5 800.6 112 ) ( 145.5 800.6 112 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 725
+{
+( 79.4 993.5 108.4 ) ( 79.4 1057.5 108.4 ) ( 79.4 1057.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 80.6 1121.5 108.4 ) ( 80.6 1057.5 108.4 ) ( 80.6 1057.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 144.6 1054.5 108.4 ) ( 80.6 1054.5 108.4 ) ( 80.6 1054.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 16.6 1057.5 108.4 ) ( 80.6 1057.5 108.4 ) ( 80.6 1057.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 80.6 1121.5 104 ) ( 80.6 1057.5 104 ) ( 144.6 1057.5 104 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 80.6 993.5 108.4 ) ( 80.6 1057.5 108.4 ) ( 144.6 1057.5 108.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 726
+{
+( 78.5 992.6 112 ) ( 78.5 1056.6 112 ) ( 78.5 1056.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 81.5 1120.6 112 ) ( 81.5 1056.6 112 ) ( 81.5 1056.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 145.5 1055.4 112 ) ( 81.5 1055.4 112 ) ( 81.5 1055.4 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 17.5 1056.6 112 ) ( 81.5 1056.6 112 ) ( 81.5 1056.6 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 81.5 1120.6 107.6 ) ( 81.5 1056.6 107.6 ) ( 145.5 1056.6 107.6 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 81.5 992.6 112 ) ( 81.5 1056.6 112 ) ( 145.5 1056.6 112 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 727
+{
+( 223.4 17.5 108.4 ) ( 223.4 81.5 108.4 ) ( 223.4 81.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 224.6 145.5 108.4 ) ( 224.6 81.5 108.4 ) ( 224.6 81.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 288.6 78.5 108.4 ) ( 224.6 78.5 108.4 ) ( 224.6 78.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 160.6 81.5 108.4 ) ( 224.6 81.5 108.4 ) ( 224.6 81.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 224.6 145.5 104 ) ( 224.6 81.5 104 ) ( 288.6 81.5 104 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 224.6 17.5 108.4 ) ( 224.6 81.5 108.4 ) ( 288.6 81.5 108.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 728
+{
+( 222.5 16.6 112 ) ( 222.5 80.6 112 ) ( 222.5 80.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 225.5 144.6 112 ) ( 225.5 80.6 112 ) ( 225.5 80.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 289.5 79.4 112 ) ( 225.5 79.4 112 ) ( 225.5 79.4 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 161.5 80.6 112 ) ( 225.5 80.6 112 ) ( 225.5 80.6 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 225.5 144.6 107.6 ) ( 225.5 80.6 107.6 ) ( 289.5 80.6 107.6 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 225.5 16.6 112 ) ( 225.5 80.6 112 ) ( 289.5 80.6 112 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 729
+{
+( 383.4 17.5 108.4 ) ( 383.4 81.5 108.4 ) ( 383.4 81.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 384.6 145.5 108.4 ) ( 384.6 81.5 108.4 ) ( 384.6 81.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 448.6 78.5 108.4 ) ( 384.6 78.5 108.4 ) ( 384.6 78.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 320.6 81.5 108.4 ) ( 384.6 81.5 108.4 ) ( 384.6 81.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 384.6 145.5 104 ) ( 384.6 81.5 104 ) ( 448.6 81.5 104 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 384.6 17.5 108.4 ) ( 384.6 81.5 108.4 ) ( 448.6 81.5 108.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 730
+{
+( 382.5 16.6 112 ) ( 382.5 80.6 112 ) ( 382.5 80.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 385.5 144.6 112 ) ( 385.5 80.6 112 ) ( 385.5 80.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 449.5 79.4 112 ) ( 385.5 79.4 112 ) ( 385.5 79.4 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 321.5 80.6 112 ) ( 385.5 80.6 112 ) ( 385.5 80.6 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 385.5 144.6 107.6 ) ( 385.5 80.6 107.6 ) ( 449.5 80.6 107.6 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 385.5 16.6 112 ) ( 385.5 80.6 112 ) ( 449.5 80.6 112 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 731
+{
+( 559.4 17.5 108.4 ) ( 559.4 81.5 108.4 ) ( 559.4 81.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 560.6 145.5 108.4 ) ( 560.6 81.5 108.4 ) ( 560.6 81.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 624.6 78.5 108.4 ) ( 560.6 78.5 108.4 ) ( 560.6 78.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 496.6 81.5 108.4 ) ( 560.6 81.5 108.4 ) ( 560.6 81.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 560.6 145.5 104 ) ( 560.6 81.5 104 ) ( 624.6 81.5 104 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 560.6 17.5 108.4 ) ( 560.6 81.5 108.4 ) ( 624.6 81.5 108.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 732
+{
+( 558.5 16.6 112 ) ( 558.5 80.6 112 ) ( 558.5 80.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 561.5 144.6 112 ) ( 561.5 80.6 112 ) ( 561.5 80.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 625.5 79.4 112 ) ( 561.5 79.4 112 ) ( 561.5 79.4 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 497.5 80.6 112 ) ( 561.5 80.6 112 ) ( 561.5 80.6 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 561.5 144.6 107.6 ) ( 561.5 80.6 107.6 ) ( 625.5 80.6 107.6 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 561.5 16.6 112 ) ( 561.5 80.6 112 ) ( 625.5 80.6 112 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 733
+{
+( 711.4 17.5 108.4 ) ( 711.4 81.5 108.4 ) ( 711.4 81.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 712.6 145.5 108.4 ) ( 712.6 81.5 108.4 ) ( 712.6 81.5 172.4 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 776.6 78.5 108.4 ) ( 712.6 78.5 108.4 ) ( 712.6 78.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 648.6 81.5 108.4 ) ( 712.6 81.5 108.4 ) ( 712.6 81.5 172.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 712.6 145.5 104 ) ( 712.6 81.5 104 ) ( 776.6 81.5 104 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 712.6 17.5 108.4 ) ( 712.6 81.5 108.4 ) ( 776.6 81.5 108.4 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 734
+{
+( 710.5 16.6 112 ) ( 710.5 80.6 112 ) ( 710.5 80.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 713.5 144.6 112 ) ( 713.5 80.6 112 ) ( 713.5 80.6 176 ) Episode1/Metal_RustyIron [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 777.5 79.4 112 ) ( 713.5 79.4 112 ) ( 713.5 79.4 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 649.5 80.6 112 ) ( 713.5 80.6 112 ) ( 713.5 80.6 176 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 713.5 144.6 107.6 ) ( 713.5 80.6 107.6 ) ( 777.5 80.6 107.6 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 713.5 16.6 112 ) ( 713.5 80.6 112 ) ( 777.5 80.6 112 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
 }
 // entity 8
 {
@@ -36255,13 +36399,91 @@
 }
 // entity 51
 {
+"classname" "lantern"
+"origin" "80 288 98.1"
+"_tb_layer" "6"
+}
+// entity 52
+{
+"classname" "lantern"
+"origin" "80 544 98.1"
+"_tb_layer" "6"
+}
+// entity 53
+{
+"classname" "lantern"
+"origin" "80 800 98.1"
+"_tb_layer" "6"
+}
+// entity 54
+{
+"classname" "lantern"
+"origin" "80 1056 98.1"
+"_tb_layer" "6"
+}
+// entity 55
+{
+"classname" "lantern"
+"origin" "224 80 98.1"
+"_tb_layer" "6"
+}
+// entity 56
+{
+"classname" "lantern"
+"origin" "384 80 98.1"
+"_tb_layer" "6"
+}
+// entity 57
+{
+"classname" "lantern"
+"origin" "560 80 98.1"
+"_tb_layer" "6"
+}
+// entity 58
+{
+"classname" "lantern"
+"origin" "712 80 98.1"
+"_tb_layer" "6"
+}
+// entity 59
+{
+"classname" "lantern"
+"origin" "156 292 161.9"
+"_tb_layer" "6"
+}
+// entity 60
+{
+"classname" "lantern"
+"origin" "156 804 161.9"
+"_tb_layer" "6"
+}
+// entity 61
+{
+"classname" "lantern"
+"origin" "156 1116 161.9"
+"_tb_layer" "6"
+}
+// entity 62
+{
+"classname" "lantern"
+"origin" "284 156 161.9"
+"_tb_layer" "6"
+}
+// entity 63
+{
+"classname" "lantern"
+"origin" "540 156 161.9"
+"_tb_layer" "6"
+}
+// entity 64
+{
 "classname" "misc_model"
 "origin" "-230 -290 55.4"
 "model" "Models/Props/DeadTree.glb"
 "angle" "30"
 "_tb_layer" "6"
 }
-// entity 52
+// entity 65
 {
 "classname" "misc_model"
 "origin" "150 -620 52.4"
@@ -36269,7 +36491,7 @@
 "angle" "200"
 "_tb_layer" "6"
 }
-// entity 53
+// entity 66
 {
 "classname" "misc_model"
 "origin" "90 -330 -2"
@@ -36277,7 +36499,7 @@
 "angle" "110"
 "_tb_layer" "6"
 }
-// entity 54
+// entity 67
 {
 "classname" "misc_model"
 "origin" "190 -420 52.4"
@@ -36285,7 +36507,7 @@
 "angle" "300"
 "_tb_layer" "6"
 }
-// entity 55
+// entity 68
 {
 "classname" "misc_model"
 "origin" "720 -520 55.4"
@@ -36293,7 +36515,7 @@
 "angle" "75"
 "_tb_layer" "6"
 }
-// entity 56
+// entity 69
 {
 "classname" "misc_model"
 "origin" "1320 -100 52.4"
@@ -36301,7 +36523,7 @@
 "angle" "140"
 "_tb_layer" "6"
 }
-// entity 57
+// entity 70
 {
 "classname" "misc_model"
 "origin" "1230 -95 -2"
@@ -36309,7 +36531,7 @@
 "angle" "10"
 "_tb_layer" "6"
 }
-// entity 58
+// entity 71
 {
 "classname" "misc_model"
 "origin" "160 1730 55.4"
@@ -36317,7 +36539,7 @@
 "angle" "330"
 "_tb_layer" "6"
 }
-// entity 59
+// entity 72
 {
 "classname" "misc_model"
 "origin" "560 1735 52.4"
@@ -36325,7 +36547,7 @@
 "angle" "60"
 "_tb_layer" "6"
 }
-// entity 60
+// entity 73
 {
 "classname" "misc_model"
 "origin" "900 1740 -2"
@@ -36333,7 +36555,7 @@
 "angle" "190"
 "_tb_layer" "6"
 }
-// entity 61
+// entity 74
 {
 "classname" "misc_model"
 "origin" "-200 1720 55.4"
@@ -36341,7 +36563,7 @@
 "angle" "120"
 "_tb_layer" "6"
 }
-// entity 62
+// entity 75
 {
 "classname" "misc_model"
 "origin" "-200 430 55.4"
@@ -36349,7 +36571,7 @@
 "angle" "215"
 "_tb_layer" "6"
 }
-// entity 63
+// entity 76
 {
 "classname" "misc_model"
 "origin" "-190 800 52.4"
@@ -36357,7 +36579,7 @@
 "angle" "20"
 "_tb_layer" "6"
 }
-// entity 64
+// entity 77
 {
 "classname" "misc_model"
 "origin" "-170 1250 -2"
@@ -36365,7 +36587,7 @@
 "angle" "280"
 "_tb_layer" "6"
 }
-// entity 65
+// entity 78
 {
 "classname" "misc_model"
 "origin" "-160 1480 52.4"
@@ -36373,7 +36595,7 @@
 "angle" "160"
 "_tb_layer" "6"
 }
-// entity 66
+// entity 79
 {
 "classname" "misc_model"
 "origin" "-150 -642 -37.2"
@@ -36381,7 +36603,7 @@
 "angle" "0"
 "_tb_layer" "6"
 }
-// entity 67
+// entity 80
 {
 "classname" "misc_model"
 "origin" "110 -640 -28.2"
@@ -36389,7 +36611,7 @@
 "angle" "70"
 "_tb_layer" "6"
 }
-// entity 68
+// entity 81
 {
 "classname" "misc_model"
 "origin" "540 -640 -28.2"
@@ -36397,7 +36619,7 @@
 "angle" "150"
 "_tb_layer" "6"
 }
-// entity 69
+// entity 82
 {
 "classname" "misc_model"
 "origin" "-150 -200 -28.2"
@@ -36405,7 +36627,7 @@
 "angle" "230"
 "_tb_layer" "6"
 }
-// entity 70
+// entity 83
 {
 "classname" "misc_model"
 "origin" "220 -110 -37.2"
@@ -36413,7 +36635,7 @@
 "angle" "40"
 "_tb_layer" "6"
 }
-// entity 71
+// entity 84
 {
 "classname" "misc_model"
 "origin" "560 -110 -28.2"
@@ -36421,7 +36643,7 @@
 "angle" "310"
 "_tb_layer" "6"
 }
-// entity 72
+// entity 85
 {
 "classname" "misc_model"
 "origin" "780 -120 -37.2"
@@ -36429,7 +36651,7 @@
 "angle" "100"
 "_tb_layer" "6"
 }
-// entity 73
+// entity 86
 {
 "classname" "misc_model"
 "origin" "850 200 -37.2"
@@ -36437,7 +36659,7 @@
 "angle" "200"
 "_tb_layer" "6"
 }
-// entity 74
+// entity 87
 {
 "classname" "misc_model"
 "origin" "850 1200 -28.2"
@@ -36445,7 +36667,7 @@
 "angle" "20"
 "_tb_layer" "6"
 }
-// entity 75
+// entity 88
 {
 "classname" "misc_model"
 "origin" "1100 1740 -37.2"
@@ -36453,7 +36675,7 @@
 "angle" "260"
 "_tb_layer" "6"
 }
-// entity 76
+// entity 89
 {
 "classname" "misc_model"
 "origin" "1150 1820 -28.2"
@@ -36461,7 +36683,7 @@
 "angle" "120"
 "_tb_layer" "6"
 }
-// entity 77
+// entity 90
 {
 "classname" "misc_model"
 "origin" "1160 1600 -37.2"
@@ -36469,7 +36691,7 @@
 "angle" "340"
 "_tb_layer" "6"
 }
-// entity 78
+// entity 91
 {
 "classname" "misc_model"
 "origin" "-150 1000 -28.2"
@@ -36477,7 +36699,7 @@
 "angle" "80"
 "_tb_layer" "6"
 }
-// entity 79
+// entity 92
 {
 "classname" "misc_model"
 "origin" "-250 1060 -37.2"
@@ -36485,7 +36707,7 @@
 "angle" "180"
 "_tb_layer" "6"
 }
-// entity 80
+// entity 93
 {
 "classname" "misc_model"
 "origin" "320 1800 -37.2"
@@ -36493,7 +36715,7 @@
 "angle" "290"
 "_tb_layer" "6"
 }
-// entity 81
+// entity 94
 {
 "classname" "misc_model"
 "origin" "704 1800 -28.2"
@@ -36501,7 +36723,7 @@
 "angle" "10"
 "_tb_layer" "6"
 }
-// entity 82
+// entity 95
 {
 "classname" "misc_model"
 "origin" "32 1800 -37.2"
@@ -36509,7 +36731,7 @@
 "angle" "140"
 "_tb_layer" "6"
 }
-// entity 83
+// entity 96
 {
 "classname" "misc_model"
 "origin" "-250 520 -28.2"
@@ -36517,7 +36739,7 @@
 "angle" "250"
 "_tb_layer" "6"
 }
-// entity 84
+// entity 97
 {
 "classname" "misc_model"
 "origin" "416 1800 -37.2"

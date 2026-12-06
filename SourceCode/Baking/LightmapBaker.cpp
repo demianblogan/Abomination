@@ -25,6 +25,9 @@ namespace Abomination::Baking
         // The id of a triangle of the sky; the triangles of faces have the index of their face in the atlas.
         constexpr std::uint32_t SkyId = std::numeric_limits<std::uint32_t>::max();
 
+        // The id of a triangle of a shadow caster (see BakeScene::shadowCasters): it stops rays and gives no light.
+        constexpr std::uint32_t ShadowCasterId = SkyId - 1;
+
         // A ray starts this far in front of its surface (meters), or it would hit the surface it starts on.
         constexpr float RayOffset = 0.02f;
 
@@ -51,6 +54,11 @@ namespace Abomination::Baking
                 addPolygon(scene.atlas.faces[face].polygon, static_cast<std::uint32_t>(face));
             for (const Core::ConvexPolygon& polygon : scene.skyPolygons)
                 addPolygon(polygon, SkyId);
+            for (Triangle caster : scene.shadowCasters)
+            {
+                caster.id = ShadowCasterId;
+                triangles.push_back(caster);
+            }
             return triangles;
         }
 
@@ -304,6 +312,8 @@ namespace Abomination::Baking
                     sum += skyLight;
                     continue;
                 }
+                if (tree.GetTriangles()[hit->triangle].id == ShadowCasterId)
+                    continue;
 
                 // A face seen from behind (from inside a wall) reflects nothing.
                 const std::uint32_t faceIndex = tree.GetTriangles()[hit->triangle].id;
@@ -440,7 +450,7 @@ namespace Abomination::Baking
                     light = direction.y > 0.0f ? skyLight : glm::vec3(0.0f);
                 else if (tree.GetTriangles()[hit->triangle].id == SkyId)
                     light = skyLight;
-                else
+                else if (tree.GetTriangles()[hit->triangle].id != ShadowCasterId)
                 {
                     const std::uint32_t faceIndex = tree.GetTriangles()[hit->triangle].id;
                     const World::LightmapFace& face = scene.atlas.faces[faceIndex];

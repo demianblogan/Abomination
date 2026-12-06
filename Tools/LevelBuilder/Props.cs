@@ -603,8 +603,33 @@ public static class Props
                 brushes.Add(LevelBuilder.Box(tree[1] - half, tree[2] - half, Ground, tree[1] + half, tree[2] + half,
                                              Ground + TrunkHeights[kind], LevelBuilder.All(Clip)));
         }
+
+        // The chains of the lanterns under the balcony and the loft (see HangingLanterns): two links of iron from the
+        // underside of the planks down to the ring of the lantern, the second turned crosswise to the first.
+        foreach (double[] lantern in HangingLanterns)
+        {
+            double x = lantern[0], y = lantern[1], ring = BalconyUnderside - ChainLength;
+            brushes.Add(LevelBuilder.Box(x - 0.6, y - 1.5, ring, x + 0.6, y + 1.5, ring + ChainLength / 2 + 0.4, iron));
+            brushes.Add(LevelBuilder.Box(x - 1.5, y - 0.6, ring + ChainLength / 2 - 0.4, x + 1.5, y + 0.6,
+                                         BalconyUnderside, iron));
+        }
         return brushes;
     }
+
+    // The lanterns that light the inside of the chapel (it is dark under the balcony and the loft without them):
+    //   - hanging on short chains under the planks of the balcony (along its middle, x 80, between its posts) and of
+    //     the loft (along its middle, y 80, one over the main door), their bottoms 2.9 m up, over the heads and the
+    //     crates (64 at most) stacked under them;
+    //   - standing on the posts of the railings (8 x 8, their tops at 156): three along the balcony, two along the loft
+    //     on both sides of the organ.
+    // { x, y } each. A lantern is 11.8 high (half 5.9, see Abomination.fgd), its ring at its top.
+    const double BalconyUnderside = 112, ChainLength = 8, RailingPostTop = 156, LanternHalfHeight = 5.9;
+    static readonly double[][] HangingLanterns = {
+        new double[] { 80, 288 }, new double[] { 80, 544 }, new double[] { 80, 800 }, new double[] { 80, 1056 },
+        new double[] { 224, 80 }, new double[] { 384, 80 }, new double[] { 560, 80 }, new double[] { 712, 80 } };
+    static readonly double[][] RailingLanterns = {
+        new double[] { 156, 292 }, new double[] { 156, 804 }, new double[] { 156, 1116 },
+        new double[] { 284, 156 }, new double[] { 540, 156 } };
 
     // The light sources that belong to the props (see the boxes of their models in Abomination.fgd: an origin is the
     // middle of the model, so a model standing on something has its origin half its height above it):
@@ -658,6 +683,11 @@ public static class Props
             LevelBuilder.Entity("point_light", 850, -590, Ground + 24, "intensity", "6", "range", "224",
                                 "_color", "255 80 30"),
         };
+        foreach (double[] lantern in HangingLanterns)
+            entities.Add(LevelBuilder.Entity("lantern", lantern[0], lantern[1],
+                                             BalconyUnderside - ChainLength - LanternHalfHeight));
+        foreach (double[] lantern in RailingLanterns)
+            entities.Add(LevelBuilder.Entity("lantern", lantern[0], lantern[1], RailingPostTop + LanternHalfHeight));
         foreach (double[] tree in Trees)
         {
             int kind = (int)tree[0];

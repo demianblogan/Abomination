@@ -147,7 +147,8 @@ namespace Abomination::Renderer
         // drawn isSkinned is bent by the pose its model uploaded into the skinning buffer (drawn unbent otherwise).
         // In wireframe mode every mesh is drawn with the wireframe shader instead of its own, which reads no material.
         void DrawMesh(const MeshPass& pass, ShaderHandle shader, const Material& material, MeshHandle meshHandle,
-                      const glm::mat4& modelMatrix, bool isSkinned = false, bool usesLightmap = false)
+                      const glm::mat4& modelMatrix, bool isSkinned = false, bool usesLightmap = false,
+                      float windSway = 0.0f)
         {
             // The handles are turned into objects at the moment of use (see AssetCache::Get).
             const bool isWireframe = pass.settings.isWireframeEnabled;
@@ -166,7 +167,12 @@ namespace Abomination::Renderer
 
             // The wireframe program has no uniforms of a material: setting one it does not have is an OpenGL error.
             if (!isWireframe)
+            {
                 SetMaterial(pass, shaderProgram, material, usesLightmap);
+                // Set for every mesh like IsSkinned: only the grass sways, the rest must not keep its sway.
+                shaderProgram.SetUniform(WindSwayUniform, windSway);
+                shaderProgram.SetUniform(WindTimeUniform, pass.lighting.windTime);
+            }
 
             mesh.Draw();
 
@@ -315,7 +321,7 @@ namespace Abomination::Renderer
             {
                 const glm::mat4 modelMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
                 DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix, false,
-                         lighting.lightmap != nullptr);
+                         lighting.lightmap != nullptr, meshRenderer.windSway);
             });
         }
 

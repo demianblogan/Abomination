@@ -9,6 +9,8 @@ using System.Collections.Generic;
 //     under the balcony; on the balcony and the choir loft sacks, bodies, crates, tools, coffins and the ruined organ.
 //   - The courtyard west of the path, south of the bell tower: the gallows on a platform with steps, a well with a roof
 //     and a windlass, a woodpile, bodies in sacks, a stack of straw, a broken wooden fence along the parapet; crates.
+//   - The courtyard east of the path: a plague pyre on a patch of ash, a shelter of canvas with cots for the sick, a
+//     broken cart, a heap of rubble, a wayside cross.
 //   - The graveyard: a fresh grave in front of the mausoleum, a heap of earth with a shovel in it, boards and a coffin.
 public static class Props
 {
@@ -21,6 +23,13 @@ public static class Props
     const string Mud = "Episode1/Floor_Mud";
     const string Shingles = "Episode1/Roof_Shingles";
     const string Clip = "Common/Clip";
+    const string Charred = "Episode1/Wood_Charred";
+    const string AshEmbers = "Episode1/Floor_AshEmbers";
+    const string DarkBeams = "Episode1/Wood_DarkBeams";
+    const string Canvas = "Episode1/Cloth_FadedCanvas";
+    const string Rubble = "Episode1/Floor_Rubble";
+    const string Sandstone = "Episode1/Wall_SandstoneAshlar";
+    const string DarkPlinth = "Episode1/Stone_DarkPlinth";
 
     // The floor of the chapel and the ground outside.
     const double Floor = 0, Ground = -48;
@@ -310,6 +319,76 @@ public static class Props
         AddCrate(brushes, 224, -640, Ground);
         AddCrate(brushes, 608, -288, Ground);
         AddCrate(brushes, 608, -256, Ground);
+
+        // --- The courtyard, east of the path ----------------------------------------------------------------------------
+
+        // The free part east of the cobblestones: x 608..928 (the parapet stands at 928..960), y -672 (the south parapet)
+        // to -176 (the steps). Everything stands along its edges, the middle (x 640..832, y -540..-176) stays open for a
+        // crowd of enemies; between any two props a way of at least 2.5 m (80 units), or none at all where a corner is
+        // closed off.
+        LevelBuilder.TextureChooser beams = LevelBuilder.All(DarkBeams);
+        LevelBuilder.TextureChooser canvas = LevelBuilder.All(Canvas), sandstone = LevelBuilder.All(Sandstone);
+        LevelBuilder.TextureChooser plinth = LevelBuilder.All(DarkPlinth);
+
+        // The plague pyre in the south-east corner (x 800..900, y -640..-540): a crib of charred logs in three layers,
+        // crossing (along x, along y, along x), two bodies on top, one burnt black; round it a patch of ash and embers,
+        // 1 unit thick, flat enough to walk over.
+        brushes.Add(LevelBuilder.Box(768, -672, Ground, 928, -512, Ground + 1, LevelBuilder.All(AshEmbers)));
+        for (int log = 0; log < 4; log++)
+        {
+            double across = -632 + log * 28;
+            brushes.Add(Lying(800, 900, across, Ground + 7, 7, Charred));
+            brushes.Add(LyingAlongY(-640, -540, 808 + log * 28, Ground + 19, 7, Charred));
+            brushes.Add(Lying(800, 900, across, Ground + 31, 7, Charred));
+        }
+        brushes.Add(Lying(814, 870, -604, Ground + 45, 7, Sackcloth));
+        brushes.Add(Lying(824, 880, -576, Ground + 45, 7, Charred));
+
+        // The shelter of the sick along the east parapet (x 828..936, y -484..-284): four posts of dark beams under a roof
+        // of canvas sloping down to the parapet (from 96 above the ground at x 828 to 76 at x 936: the slope drops 20 over
+        // 108 units, so at the east posts, x 914, its underside is 96 - 20 * 86 / 108 = 80 up). Under it four cots of
+        // beams with a mattress of sackcloth, from the parapet out (x 852..916, 2 m), two with a body on them.
+        foreach (double y in new double[] { -476, -298 })
+        {
+            brushes.Add(LevelBuilder.Box(834, y - 3, Ground, 840, y + 3, Ground + 94, beams));
+            brushes.Add(LevelBuilder.Box(912, y - 3, Ground, 918, y + 3, Ground + 80, beams));
+        }
+        brushes.Add(LevelBuilder.Prism('y', new double[] {
+            828, Ground + 96, 936, Ground + 76, 936, Ground + 79, 828, Ground + 99 }, -484, -284, canvas));
+        for (int cot = 0; cot < 4; cot++)
+        {
+            double y = -468 + cot * 48;
+            brushes.Add(LevelBuilder.Box(852, y, Ground, 916, y + 24, Ground + 10, beams));
+            brushes.Add(LevelBuilder.Box(854, y + 2, Ground + 10, 914, y + 22, Ground + 13, LevelBuilder.All(Sackcloth)));
+            if (cot == 0 || cot == 2) brushes.Add(Lying(858, 910, y + 12, Ground + 19, 6, Sackcloth));
+        }
+
+        // A broken cart by the south parapet, west of the pyre: its bed of dark beams (x 616..696, y -648..-608) lies
+        // tilted, the south side on the ground where its wheel broke off, the north side on the other wheel (radius 18).
+        // The bed and its north side board are prisms along x through their outlines in y and z: from the ground at
+        // y -648 up to 18..22 at y -608. The broken wheel lies flat by the gate, the shafts rest on the ground east of it.
+        brushes.Add(LevelBuilder.Prism('x', new double[] {
+            -648, Ground, -648, Ground + 4, -608, Ground + 22, -608, Ground + 18 }, 616, 696, beams));
+        brushes.Add(LevelBuilder.Box(616, -648, Ground, 696, -645, Ground + 14, beams));
+        brushes.Add(LevelBuilder.Box(616, -611, Ground + 18, 696, -608, Ground + 34, beams));
+        brushes.Add(LevelBuilder.Prism('y', RoundSection(656, Ground + 18, 18), -606, -602, beams));
+        brushes.Add(LevelBuilder.Prism('z', RoundSection(560, -560, 18), Ground, Ground + 4, beams));
+        foreach (double y in new double[] { -644, -616 })
+            brushes.Add(LevelBuilder.Beam('y', 696, Ground + 10, 760, Ground + 2, 4, y, y + 4, beams));
+
+        // A heap of rubble piled in the north-east corner, with blocks of the
+        // sandstone of the chapel and of the dark plinth lying round it.
+        brushes.Add(LevelBuilder.Pyramid(840, -280, 928, -184, Ground, Ground + 30, LevelBuilder.All(Rubble)));
+        brushes.Add(LevelBuilder.Box(816, -304, Ground, 840, -288, Ground + 12, sandstone));
+        brushes.Add(LevelBuilder.Box(820, -232, Ground, 836, -208, Ground + 16, plinth));
+        brushes.Add(LevelBuilder.Box(868, -312, Ground, 896, -296, Ground + 10, sandstone));
+
+        // A wayside cross at the south-east corner of the cobblestones, facing the path: two steps of dark plinth and a
+        // cross of limestone 2.75 m high, its arms across y.
+        brushes.Add(LevelBuilder.Box(624, -436, Ground, 664, -396, Ground + 8, plinth));
+        brushes.Add(LevelBuilder.Box(632, -428, Ground + 8, 656, -404, Ground + 16, plinth));
+        brushes.Add(LevelBuilder.Box(640, -420, Ground + 16, 648, -412, Ground + 88, limestone));
+        brushes.Add(LevelBuilder.Box(640, -436, Ground + 64, 648, -396, Ground + 70, limestone));
 
         // --- The graveyard ----------------------------------------------------------------------------------------------
 

@@ -619,8 +619,9 @@ public static class Props
     // kind: 0 DeadTree (the big gnarled one), 1 DeadTreeSlender, 2 DeadTreeBroken, 3 DeadBush, 4 DeadBushLow. The
     // places were checked against the brushes of the map (graves, props, the parapet, the paths): every trunk keeps
     // clear of them by its roots. The same models turned by different angles do not look the same. In the courtyard in
-    // its free corners and along the south parapet; south of the fence of the graveyard (none before its gate); behind the apse between the
-    // path and the row of graves along the north parapet, and among those graves; along the strip west of the chapel.
+    // its free corners and along the south parapet; south of the fence of the graveyard (none before its gate);
+    // behind the apse between the path and the row of graves along the north parapet, and among those graves; along
+    // the strip west of the chapel.
     static readonly double[][] Trees = {
         new double[] { 0, -230, -290, 30 }, new double[] { 1, 150, -620, 200 }, new double[] { 2, 90, -330, 110 },
         new double[] { 1, 190, -420, 300 }, new double[] { 0, 720, -520, 75 },

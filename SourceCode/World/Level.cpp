@@ -9,6 +9,7 @@
 #include "Renderer/MeshRenderer.h"
 #include "Renderer/ModelRenderer.h"
 #include "Renderer/Sky.h"
+#include "World/LevelGrass.h"
 #include "World/LightSources.h"
 #include "World/MapCoordinates.h"
 #include "World/MapLights.h"
@@ -201,6 +202,23 @@ namespace Abomination::World
             registry.emplace<Renderer::MeshRenderer>(entity, Renderer::MeshRenderer{
                 .mesh = assets.meshes.Add(mapPath + "#" + part.textureName, part.data, Core::AssetLifetime::Level),
                 .material = Renderer::LoadMaterialByFileNames(assets.textures, MakeTexturePath(part.textureName),
+                                                              Core::AssetLifetime::Level),
+                .shaderProgram = shaderProgram,
+            });
+            level.m_entities.push_back(entity);
+        }
+
+        // The grass: tufts scattered over the grassy ground (see BuildGrassMesh), one more mesh of the level lit by its
+        // lightmap. The brushes that stop shots stand on the ground (walls, graves); clip does not, so grass grows
+        // around the trunks of the trees.
+        if (Renderer::MeshData grass = BuildGrassMesh(levelMesh.lightmap, level.m_shotBrushes); !grass.vertices.empty())
+        {
+            const entt::entity entity = registry.create();
+            registry.emplace<Core::Name>(entity, "World geometry: grass");
+            registry.emplace<Core::Transform>(entity);
+            registry.emplace<Renderer::MeshRenderer>(entity, Renderer::MeshRenderer{
+                .mesh = assets.meshes.Add(mapPath + "#" + GrassTextureName, grass, Core::AssetLifetime::Level),
+                .material = Renderer::LoadMaterialByFileNames(assets.textures, MakeTexturePath(GrassTextureName),
                                                               Core::AssetLifetime::Level),
                 .shaderProgram = shaderProgram,
             });

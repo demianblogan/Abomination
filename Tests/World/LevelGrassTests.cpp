@@ -1,0 +1,132 @@
+#include "World/LevelGrass.h"
+
+#include "World/MapCoordinates.h"
+
+#include <gtest/gtest.h>
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+namespace Abomination::World
+{
+    namespace
+    {
+        // Every tuft has three quads of four vertices.
+        constexpr std::size_t VerticesPerTuft = 12;
+
+        // The ground that grows the most grass: 5 tufts a square meter.
+        constexpr const char* DeadGrass = "Episode1/Floor_DeadGrass";
+
+        // A square face of the given texture, 320 units (10 meters) on a side, at height 0, facing along normal.
+        LightmapAtlas BuildSquareFace(const std::string& textureName, const glm::dvec3& normal = {0.0, 0.0, 1.0})
+        {
+            const LightmapFaceSource source{
+                .polygon = {{0.0, 0.0, 0.0}, {320.0, 0.0, 0.0}, {320.0, 320.0, 0.0}, {0.0, 320.0, 0.0}},
+                .normal = normal,
+                .textureName = textureName,
+            };
+            return BuildLightmapAtlas(std::span(&source, 1));
+        }
+
+        // A box brush in game meters made of a box in map units.
+        CollisionBrush BuildMapBox(const glm::dvec3& minimum, const glm::dvec3& maximum)
+        {
+            const glm::dvec3 a = ConvertMapPositionPrecise(minimum);
+            const glm::dvec3 b = ConvertMapPositionPrecise(maximum);
+            const glm::dvec3 low = glm::min(a, b);
+            const glm::dvec3 high = glm::max(a, b);
+            return CreateBoxCollisionBrush((low + high) / 2.0, (high - low) / 2.0);
+        }
+    }
+
+    TEST(LevelGrass, GrowsAsManyTuftsAsTheDensityAsks)
+    {
+        // 100 square meters at 5 tufts a square meter: about 500 tufts.
+        const Renderer::MeshData mesh = BuildGrassMesh(BuildSquareFace(DeadGrass), {});
+
+        ASSERT_EQ(mesh.vertices.size() % VerticesPerTuft, 0u);
+        const std::size_t tuftCount = mesh.vertices.size() / VerticesPerTuft;
+        EXPECT_GT(tuftCount, 460u);
+        EXPECT_LT(tuftCount, 540u);
+        // Two triangles each way per quad.
+        EXPECT_EQ(mesh.indices.size(), tuftCount * 3 * 12);
+    }
+
+    TEST(LevelGrass, GraveEarthGrowsFewerTufts)
+    {
+        // 100 square meters at 3 tufts a square meter: about 300 tufts.
+        const std::size_t tuftCount =
+            BuildGrassMesh(BuildSquareFace("Episode1/Floor_GraveEarth"), {}).vertices.size() / VerticesPerTuft;
+        EXPECT_GT(tuftCount, 270u);
+        EXPECT_LT(tuftCount, 330u);
+    }
+
+    TEST(LevelGrass, GrowsOnlyOnGroundThatFacesUp)
+    {
+        EXPECT_TRUE(BuildGrassMesh(BuildSquareFace("Episode1/Floor_WetFlagstone"), {}).vertices.empty());
+        EXPECT_TRUE(BuildGrassMesh(BuildSquareFace(DeadGrass, {1.0, 0.0, 0.0}), {}).vertices.empty());
+        EXPECT_TRUE(BuildGrassMesh(BuildSquareFace(DeadGrass, {0.0, 0.0, -1.0}), {}).vertices.empty());
+    }
+
+    TEST(LevelGrass, SameSeedGivesTheSameGrass)
+    {
+        const LightmapAtlas atlas = BuildSquareFace(DeadGrass);
+        const Renderer::MeshData first = BuildGrassMesh(atlas, {});
+        const Renderer::MeshData second = BuildGrassMesh(atlas, {});
+        const Renderer::MeshData other = BuildGrassMesh(atlas, {}, GrassSettings{.seed = 2});
+
+        ASSERT_EQ(first.vertices.size(), second.vertices.size());
+        for (std::size_t vertex = 0; vertex < first.vertices.size(); ++vertex)
+            EXPECT_EQ(first.vertices[vertex].position, second.vertices[vertex].position);
+        ASSERT_FALSE(other.vertices.empty());
+        EXPECT_NE(first.vertices[0].position, other.vertices[0].position);
+    }
+
+    TEST(LevelGrass, NoTuftGrowsInsideABrush)
+    {
+        // A wall over the west half of the face (x 0..160), standing on it.
+        const std::vector<CollisionBrush> brushes{BuildMapBox({0.0, 0.0, -16.0}, {160.0, 320.0, 64.0})};
+        const Renderer::MeshData mesh = BuildGrassMesh(BuildSquareFace(DeadGrass), brushes);
+
+        const std::size_t tuftCount = mesh.vertices.size() / VerticesPerTuft;
+        EXPECT_GT(tuftCount, 210u);
+        EXPECT_LT(tuftCount, 290u);
+        // The root of a tuft is the middle of the bottom edge of its first quad (vertices 0 and 1).
+        const float wallEast = ConvertMapPosition({160.0, 0.0, 0.0}).x;
+        for (std::size_t first = 0; first < mesh.vertices.size(); first += VerticesPerTuft)
+        {
+            const glm::vec3 root = (mesh.vertices[first].position + mesh.vertices[first + 1].position) / 2.0f;
+            EXPECT_GT(root.x, wallEast);
+        }
+    }
+
+    TEST(LevelGrass, TuftsStandUpAndTakeTheLightOfTheirRoot)
+    {
+        const LightmapAtlas atlas = BuildSquareFace(DeadGrass);
+        const GrassSettings settings;
+        const Renderer::MeshData mesh = BuildGrassMesh(atlas, {}, settings);
+        ASSERT_FALSE(mesh.vertices.empty());
+
+        const glm::vec3 up = ConvertMapDirection({0.0, 0.0, 1.0});
+        for (std::size_t first = 0; first < mesh.vertices.size(); first += VerticesPerTuft)
+        {
+            // The tips (vertex 2 of a quad) stand above the roots (vertex 1) by the height of the tuft.
+            const float height = mesh.vertices[first + 2].position.y - mesh.vertices[first + 1].position.y;
+            const float rootDepth = 0.5f / 32.0f;
+            EXPECT_GE(height, settings.minimumHeight + rootDepth - 1e-4);
+            EXPECT_LE(height, settings.maximumHeight + rootDepth + 1e-4);
+
+            // The light of the root, on every vertex of the tuft, and the normal straight up.
+            const glm::vec3 root = (mesh.vertices[first].position + mesh.vertices[first + 1].position) / 2.0f;
+            const glm::dvec3 mapRoot(root.x * 32.0, -root.z * 32.0, 0.0);
+            const glm::vec2 expected = CalculateLightmapTexCoord(atlas.faces[0], atlas.luxelSize, mapRoot);
+            for (std::size_t vertex = first; vertex < first + VerticesPerTuft; ++vertex)
+            {
+                EXPECT_NEAR(mesh.vertices[vertex].lightmapTexCoord.x, expected.x, 1e-3f);
+                EXPECT_NEAR(mesh.vertices[vertex].lightmapTexCoord.y, expected.y, 1e-3f);
+                EXPECT_EQ(mesh.vertices[vertex].normal, up);
+            }
+        }
+    }
+}

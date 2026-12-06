@@ -147,6 +147,10 @@ namespace Abomination::UI
                     lightmap.isBakeRequested = true;
                 ImGui::SetItemTooltip("Bakes the light of the static lights and the sun into the lightmap, with\n"
                                       "shadows, and saves it next to the map. A changed map needs a new bake.");
+                ImGui::SameLine();
+                ImGui::Checkbox("Draft", &lightmap.isDraft);
+                ImGui::SetItemTooltip("Several times faster and rougher: stepped shadow edges, grainier light, one\n"
+                                      "bounce less. For moving lights and walls; bake without it to judge the light.");
             }
 
             // Loads the map file next to the executable again. After saving the map in TrenchBroom, building the CopyAssets

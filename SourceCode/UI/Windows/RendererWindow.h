@@ -26,6 +26,9 @@ namespace Abomination::UI
         float progress = 0.0f;
         float elapsedSeconds = 0.0f;
 
+        // How carefully the next bake goes (see Baking::BakeQuality): a draft is several times faster and rougher.
+        bool isDraft = false;
+
         bool isBakeRequested = false;
         bool isCancelRequested = false;
     };

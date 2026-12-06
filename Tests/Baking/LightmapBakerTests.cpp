@@ -375,6 +375,30 @@ namespace Abomination::Baking
     }
 
     // How long the chapel takes to bake on this computer, with all its lights (run by name, it is not a check).
+    TEST(LightmapBaker, FinalQualityIsTheUsualSettings)
+    {
+        const BakeSettings final = GetBakeSettings(BakeQuality::Final);
+        const BakeSettings usual;
+        EXPECT_EQ(final.sampleCount, usual.sampleCount);
+        EXPECT_EQ(final.indirectRayCount, usual.indirectRayCount);
+        EXPECT_EQ(final.bounceCount, usual.bounceCount);
+        EXPECT_EQ(final.probeRayCount, usual.probeRayCount);
+    }
+
+    TEST(LightmapBaker, DraftQualityDoesLessOfEveryWork)
+    {
+        const BakeSettings final = GetBakeSettings(BakeQuality::Final);
+        const BakeSettings draft = GetBakeSettings(BakeQuality::Draft);
+        EXPECT_LT(draft.sampleCount, final.sampleCount);
+        EXPECT_LT(draft.indirectRayCount, final.indirectRayCount);
+        EXPECT_GT(draft.indirectSpacing, final.indirectSpacing);
+        EXPECT_LT(draft.bounceCount, final.bounceCount);
+        EXPECT_GE(draft.bounceCount, 1);
+        EXPECT_LT(draft.probeRayCount, final.probeRayCount);
+        // The probes stay where they were: the models are lit from the same places, only more coarsely.
+        EXPECT_EQ(draft.probeSpacing, final.probeSpacing);
+    }
+
     TEST(LightmapBaker, DISABLED_BenchmarkChapel)
     {
         const auto map = World::LoadMapFile(std::filesystem::path(ABOMINATION_TEST_ASSETS_DIRECTORY) / "Maps" / "Chapel.map");
@@ -405,12 +429,17 @@ namespace Abomination::Baking
                 addLight(*source->light, fireCount++);
         }
 
-        std::atomic<int> facesDone = 0;
-        const auto start = std::chrono::steady_clock::now();
-        const BakeResult baked = BakeLevel(scene, BakeSettings{}, facesDone);
-        const std::chrono::duration<double> time = std::chrono::steady_clock::now() - start;
-        std::cout << scene.atlas.faces.size() << " faces, " << scene.lights.size() << " lights, " << baked.probes.probes.size()
-                  << " probes, baked in " << time.count() << " s\n";
+        // Both qualities, the final first: what a bake for the game costs, and how much faster a draft is.
+        for (const BakeQuality quality : {BakeQuality::Final, BakeQuality::Draft})
+        {
+            std::atomic<int> facesDone = 0;
+            const auto start = std::chrono::steady_clock::now();
+            const BakeResult baked = BakeLevel(scene, GetBakeSettings(quality), facesDone);
+            const std::chrono::duration<double> time = std::chrono::steady_clock::now() - start;
+            std::cout << (quality == BakeQuality::Final ? "Final: " : "Draft: ") << scene.atlas.faces.size() << " faces, "
+                      << scene.lights.size() << " lights, " << baked.probes.probes.size() << " probes, baked in "
+                      << time.count() << " s\n";
+        }
 
         // How many faces flicker, and how many with every number of fires.
         std::array<int, World::MaximumFiresPerFace + 1> facesByFireCount{};

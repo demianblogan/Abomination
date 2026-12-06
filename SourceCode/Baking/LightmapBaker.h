@@ -88,6 +88,19 @@ namespace Abomination::Baking
         int probeRayCount = 128;
     };
 
+    // How carefully a lightmap is baked:
+    //   Final - the settings above: soft calm shadows, light spread over the whole hall. For the game and for judging it.
+    //   Draft - several times faster, for moving a light or a wall and seeing at once where the light falls: fewer points
+    //           per luxel (shadow edges more stepped), fewer rays and one bounce less (the light grainier and a little
+    //           darker far from the windows).
+    enum class BakeQuality
+    {
+        Final,
+        Draft,
+    };
+
+    [[nodiscard]] BakeSettings GetBakeSettings(BakeQuality quality);
+
     // The baked light of every face, in the order of the atlas: the luxels of its rectangle (see LightmapFace::size,
     // borders included), row by row. A face is stored on its own, not in a whole atlas: most of the atlas is empty, and
     // the whole of it in floats would take 200 MB.

@@ -507,8 +507,11 @@ namespace Abomination
         if (std::exchange(m_lightmapControls.isBakeRequested, false) && !m_lightmapBake.IsRunning())
         {
             m_lightmapSignature = Baking::CalculateLightmapSignature(m_mapFileBytes, m_level.GetSun());
-            m_lightmapBake.Start(CollectBakeScene(), Baking::BakeSettings{});
-            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap bake of {} started", StartMapPath);
+            const bool isDraft = m_lightmapControls.isDraft;
+            m_lightmapBake.Start(CollectBakeScene(),
+                                 Baking::GetBakeSettings(isDraft ? Baking::BakeQuality::Draft : Baking::BakeQuality::Final));
+            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap bake of {} started ({})", StartMapPath,
+                             isDraft ? "draft" : "final");
         }
 
         // A finished bake: packed into the format of the texture, saved next to the map and shown at once. It belongs to the

@@ -580,6 +580,25 @@ namespace Abomination::Baking
         }
     }
 
+    BakeSettings GetBakeSettings(BakeQuality quality)
+    {
+        if (quality == BakeQuality::Final)
+            return BakeSettings{};
+
+        // The work of a bake grows with every count and shrinks with the square of every spacing: 4 points instead of 16
+        // make the direct light 4 times faster, spacing 4 instead of 2 the first bounce 4 times faster with 16 rays
+        // instead of 64 another 4 times, and the third bounce is left out. The probes take a quarter of the rays.
+        return BakeSettings{
+            .sampleCount = 4,
+            .indirectRayCount = 16,
+            .indirectSpacing = 4,
+            .bounceCount = 2,
+            .bounceRayCount = 16,
+            .bounceSpacing = 8,
+            .probeRayCount = 32,
+        };
+    }
+
     BakedLightmap BakeDirectLight(const BakeScene& scene, const BakeSettings& settings, std::atomic<int>& facesDone,
                                   std::stop_token stop, BakedFires* fires)
     {

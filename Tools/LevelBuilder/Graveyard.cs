@@ -12,15 +12,13 @@ using System.Collections.Generic;
 // every run of the builder makes the same graveyard.
 public static class Graveyard
 {
-    const string Slab = "Episode1/Pillar_WetFlagstone";
-    const string Blocks = "Episode1/Wall_MossyBlocks";
-    const string IronBand = "Episode1/Trim_IronBand";
     const string Earth = "Episode1/Floor_GraveEarth";
     const string Granite = "Episode1/Stone_LichenGranite";
     const string Limestone = "Episode1/Stone_Limestone";
     const string RustyIron = "Episode1/Metal_RustyIron";
     const string Boards = "Episode1/Wood_WeatheredBoards";
     const string Headstone = "Episode1/Grave_Headstone";
+    const string Marble = "Episode1/Wall_DirtyMarble";
 
     const double Ground = -48;
 
@@ -238,22 +236,20 @@ public static class Graveyard
     public static List<LevelBuilder.Brush> Build()
     {
         List<LevelBuilder.Brush> brushes = new List<LevelBuilder.Brush>();
-        LevelBuilder.TextureChooser blocks = LevelBuilder.All(Blocks);
-        LevelBuilder.TextureChooser iron = LevelBuilder.All(IronBand);
 
         // The fence on both sides of the gate, and the gate.
         AddFence(brushes, FenceWest, GateLeft - 24);
         AddFence(brushes, GateRight + 24, FenceEast);
         AddGate(brushes);
 
-        // The two blocks of graves along the alley.
+        // The two blocks of graves along the alley; the east one ends 5 m before the mausoleum, a square in front of it.
         int row = 0;
         for (double y0 = FirstRow; y0 <= LastRow; y0 += RowStep, row++)
         {
             for (int c = 0; c < WestColumns.Length; c++)
                 if (!InWestGap(y0)) AddGrave(brushes, WestColumns[c], y0, KindAt(c, row));
             for (int c = 0; c < EastColumns.Length; c++)
-                AddGrave(brushes, EastColumns[c], y0, KindAt(c + 2, row));
+                if (y0 <= MausoleumSouth - 160) AddGrave(brushes, EastColumns[c], y0, KindAt(c + 2, row));
         }
 
         // The row behind the apse.
@@ -261,37 +257,75 @@ public static class Graveyard
         for (double x = NorthRowWest; x <= NorthRowEast; x += 96, column++)
             AddGrave(brushes, x, NorthRowY, KindAt(column, 17));
 
-        // The mausoleum: a base one step above the ground, walls of stone with the door in the south one, a cornice and
-        // a low gabled roof of stone. In the door a closed grate of iron bars (too narrow to pass), a step before it, and
-        // inside a sarcophagus.
+        // The mausoleum: a base of granite one step above the ground, reaching south under a portico; walls of dirty marble
+        // with pilasters of limestone at the corners and the door in the south wall; in front of the door two octagonal
+        // columns of limestone; a cornice of limestone around it all and a gabled roof of granite, its south end the
+        // pediment with a cross of limestone. In the door a closed grate of rusty iron (too narrow to pass) with a cross in
+        // its middle; inside a sarcophagus of granite with a lid of limestone, and two candles burnt out beside it (they
+        // get their light, or not, with the lights of the level).
         double left = MausoleumLeft, right = MausoleumRight, south = MausoleumSouth, north = MausoleumNorth;
-        brushes.Add(LevelBuilder.Box(left, south, Ground, right, north, Floor, n => n.Z > 0.5 ? Slab : Blocks));
-        brushes.Add(LevelBuilder.Box(DoorLeft - 16, south - 16, Ground, DoorRight + 16, south, Floor, LevelBuilder.All(Slab)));
-        brushes.Add(LevelBuilder.Box(left, south, Floor, left + Wall, north, WallTop, blocks));
-        brushes.Add(LevelBuilder.Box(right - Wall, south, Floor, right, north, WallTop, blocks));
-        brushes.Add(LevelBuilder.Box(left + Wall, north - Wall, Floor, right - Wall, north, WallTop, blocks));
-        brushes.Add(LevelBuilder.Box(left + Wall, south, Floor, DoorLeft, south + Wall, WallTop, blocks));
-        brushes.Add(LevelBuilder.Box(DoorRight, south, Floor, right - Wall, south + Wall, WallTop, blocks));
-        brushes.Add(LevelBuilder.Box(DoorLeft, south, DoorTop, DoorRight, south + Wall, WallTop, blocks));
+        double porticoSouth = south - 40, middle = (left + right) / 2;
+        LevelBuilder.TextureChooser marble = LevelBuilder.All(Marble), limestone = LevelBuilder.All(Limestone);
+        LevelBuilder.TextureChooser granite = LevelBuilder.All(Granite), rusty = LevelBuilder.All(RustyIron);
+        brushes.Add(LevelBuilder.Box(left, porticoSouth, Ground, right, north, Floor, n => n.Z > 0.5 ? Limestone : Granite));
+        brushes.Add(LevelBuilder.Box(DoorLeft - 32, porticoSouth - 16, Ground, DoorRight + 32, porticoSouth, Ground + 8,
+                                     granite));
+        brushes.Add(LevelBuilder.Box(left, south, Floor, left + Wall, north, WallTop, marble));
+        brushes.Add(LevelBuilder.Box(right - Wall, south, Floor, right, north, WallTop, marble));
+        brushes.Add(LevelBuilder.Box(left + Wall, north - Wall, Floor, right - Wall, north, WallTop, marble));
+        brushes.Add(LevelBuilder.Box(left + Wall, south, Floor, DoorLeft, south + Wall, WallTop, marble));
+        brushes.Add(LevelBuilder.Box(DoorRight, south, Floor, right - Wall, south + Wall, WallTop, marble));
+        brushes.Add(LevelBuilder.Box(DoorLeft, south, DoorTop, DoorRight, south + Wall, WallTop, marble));
+        foreach (double x in new double[] { left - 8, right - 24 })
+            foreach (double y in new double[] { south - 8, north - 24 })
+                brushes.Add(LevelBuilder.Box(x, y, Floor, x + 32, y + 32, WallTop, limestone));
+        foreach (double x in new double[] { DoorLeft - 24, DoorRight + 24 })
+        {
+            double y = porticoSouth + 16;
+            brushes.Add(LevelBuilder.Box(x - 14, y - 14, Floor, x + 14, y + 14, Floor + 8, limestone));
+            brushes.Add(LevelBuilder.Prism('z', Octagon(x, y, 10, 14), Floor + 8, WallTop - 8, limestone));
+            brushes.Add(LevelBuilder.Box(x - 14, y - 14, WallTop - 8, x + 14, y + 14, WallTop, limestone));
+        }
+
+        // The grate: bars every 12, two crossbars, and a cross of thicker bars in the middle above the upper crossbar.
         double grateY = south + Wall / 2;
         for (double x = DoorLeft + 8; x < DoorRight - 4; x += 12)
-            brushes.Add(LevelBuilder.Box(x - 2, grateY - 2, Floor, x + 2, grateY + 2, DoorTop, iron));
-        foreach (double z in new double[] { Floor + 32, Floor + 64 })
-            brushes.Add(LevelBuilder.Box(DoorLeft, grateY - 2, z - 2, DoorRight, grateY + 2, z + 2, iron));
-        brushes.Add(LevelBuilder.Box(left - 8, south - 8, WallTop, right + 8, north + 8, WallTop + 16, blocks));
-        double middle = (left + right) / 2;
+            brushes.Add(LevelBuilder.Box(x - 2, grateY - 2, Floor, x + 2, grateY + 2, DoorTop, rusty));
+        foreach (double z in new double[] { Floor + 16, Floor + 64 })
+            brushes.Add(LevelBuilder.Box(DoorLeft, grateY - 2, z - 2, DoorRight, grateY + 2, z + 2, rusty));
+        brushes.Add(LevelBuilder.Box(middle - 3, grateY - 3, Floor + 64, middle + 3, grateY + 3, DoorTop, rusty));
+        brushes.Add(LevelBuilder.Box(middle - 14, grateY - 3, Floor + 78, middle + 14, grateY + 3, Floor + 84, rusty));
+
+        brushes.Add(LevelBuilder.Box(left - 8, porticoSouth - 8, WallTop, right + 8, north + 8, WallTop + 16, limestone));
+        double roofBottom = WallTop + 16, roofTop = roofBottom + 0.6 * (middle - left + 16);
         brushes.Add(LevelBuilder.Prism('y', new double[] {
-            left - 16, WallTop + 16, right + 16, WallTop + 16, middle, WallTop + 16 + 0.6 * (middle - left + 16) },
-            south - 16, north + 16, blocks));
-        brushes.Add(LevelBuilder.Box(middle - 32, 1712, Floor, middle + 32, 1776, Floor + 32, LevelBuilder.All(Slab)));
+            left - 16, roofBottom, right + 16, roofBottom, middle, roofTop }, porticoSouth - 16, north + 16, granite));
+        brushes.Add(LevelBuilder.Box(middle - 3, porticoSouth - 20, roofBottom + 8, middle + 3, porticoSouth - 16,
+                                     roofBottom + 48, limestone));
+        brushes.Add(LevelBuilder.Box(middle - 12, porticoSouth - 20, roofBottom + 30, middle + 12, porticoSouth - 16,
+                                     roofBottom + 36, limestone));
+
+        brushes.Add(LevelBuilder.Box(middle - 36, 1704, Floor, middle + 36, 1784, Floor + 8, granite));
+        brushes.Add(LevelBuilder.Box(middle - 32, 1708, Floor + 8, middle + 32, 1780, Floor + 36, granite));
+        brushes.Add(LevelBuilder.Box(middle - 34, 1706, Floor + 36, middle + 34, 1782, Floor + 42, limestone));
 
         return brushes;
+    }
+
+    // The candles beside the sarcophagus, burnt out (Out: no fire, no light; see Abomination.fgd), standing on the floor
+    // of the mausoleum (their origin is the middle of their model, 4.1 above its foot).
+    public static List<Dictionary<string, string>> Entities()
+    {
+        double middle = (MausoleumLeft + MausoleumRight) / 2;
+        return new List<Dictionary<string, string>> {
+            LevelBuilder.Entity("candles", middle - 48, 1744, Floor + 4.1, "spawnflags", "1"),
+            LevelBuilder.Entity("candles", middle + 48, 1744, Floor + 4.1, "spawnflags", "1") };
     }
 
     public static void Run(string mapPath)
     {
         List<LevelBuilder.Brush> brushes = Build();
-        LevelBuilder.WriteLayer(mapPath, "Graveyard", brushes, null, null, null);
-        Console.WriteLine("Graveyard: " + brushes.Count + " brushes written");
+        LevelBuilder.WriteLayer(mapPath, "Graveyard", brushes, null, Entities(), null);
+        Console.WriteLine("Graveyard: " + brushes.Count + " brushes and " + Entities().Count + " entities written");
     }
 }

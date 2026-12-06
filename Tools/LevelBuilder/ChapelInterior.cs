@@ -24,8 +24,36 @@ public static class ChapelInterior
     static readonly double[] PillarYs = { 288, 544, 800, 1056 };
 
     // The balcony along the west wall (x 0..BalconyEdge) and the choir loft along the south wall (y 0..LoftEdge): their
-    // floor of planks from BalconyBottom to BalconyTop, a railing RailingHeight high along their edges.
-    const double BalconyEdge = 160, LoftEdge = 160, BalconyBottom = 112, BalconyTop = 128, RailingHeight = 32;
+    // floor of planks from BalconyBottom to BalconyTop, a railing RailingHeight high along their edges. The railing is
+    // low enough to jump over and high enough not to walk over:
+    //   - a jump rises jumpSpeed^2 / (2 gravity) = 270^2 / (2 * 800) = 45.6 units (CharacterMovement.h), 21.6 above it;
+    //   - a step is at most 18 units (stepHeight; the navmesh climbs as much, NavMesh.h agentClimb), 6 below it, so
+    //     neither the player nor a dog walks over it, and a dog never paths down over it.
+    const double BalconyEdge = 160, LoftEdge = 160, BalconyBottom = 112, BalconyTop = 128, RailingHeight = 24;
+
+    // A railing of boards along x (along 'x') or y (along 'y') from from to to, its middle line at across, standing on
+    // floor: a plank along the floor, balusters (thin square bars, 3 units, every 12) under a handrail 6 wide on top,
+    // and posts of 8 at both ends and every 128 between them, rising 4 above the handrail. The gaps between the
+    // balusters (9 units, 0.28 m) let shots through but are far too narrow for a dog: the navmesh closes them.
+    static void AddRailing(List<LevelBuilder.Brush> brushes, char along, double from, double to, double across,
+                           double floor, LevelBuilder.TextureChooser texture)
+    {
+        // A box from a0 to a1 along the railing and c0 to c1 across it, from z0 to z1.
+        Action<double, double, double, double, double, double> box = (a0, a1, c0, c1, z0, z1) =>
+            brushes.Add(along == 'x' ? LevelBuilder.Box(a0, c0, z0, a1, c1, z1, texture)
+                                     : LevelBuilder.Box(c0, a0, z0, c1, a1, z1, texture));
+        double top = floor + RailingHeight;
+        box(from, to, across - 2, across + 2, floor, floor + 4);
+        box(from, to, across - 3, across + 3, top - 4, top);
+
+        List<double> posts = new List<double>();
+        for (double a = from; a < to - 64; a += 128) posts.Add(a);
+        posts.Add(to - 8);
+        foreach (double a in posts) box(a, a + 8, across - 4, across + 4, floor, top + 4);
+        for (int p = 0; p + 1 < posts.Count; p++)
+            for (double a = posts[p] + 8 + 9; a + 3 <= posts[p + 1] - 6; a += 12)
+                box(a, a + 3, across - 1.5, across + 1.5, floor + 4, top - 4);
+    }
 
     // The stairs: 8 steps of 16 up and 32 deep, each 96 wide (3 m). The south one along the east wall rises south to
     // the edge of the loft; the north one across the nave rises west to the edge of the balcony.
@@ -74,12 +102,11 @@ public static class ChapelInterior
         foreach (double y in new double[] { 400, 656, 912, 1216 })
             brushes.Add(LevelBuilder.Box(BalconyEdge - 16, y, 0, BalconyEdge, y + 16, BalconyBottom, planks));
 
-        // The railings, open where the stairs come up.
-        double railingTop = BalconyTop + RailingHeight;
-        brushes.Add(LevelBuilder.Box(BalconyEdge - 8, LoftEdge - 8, BalconyTop, 768 - StairWidth, LoftEdge, railingTop,
-                                     planks));
-        brushes.Add(LevelBuilder.Box(BalconyEdge - 8, LoftEdge, BalconyTop, BalconyEdge, NorthStairSouth, railingTop, planks));
-        brushes.Add(LevelBuilder.Box(BalconyEdge - 8, NorthStairNorth, BalconyTop, BalconyEdge, Length, railingTop, planks));
+        // The railings along the edges, their middle line 4 inside the edge, open where the stairs come up: the loft from
+        // its corner with the balcony to the south stair, the balcony up to the north stair and beyond it.
+        AddRailing(brushes, 'x', BalconyEdge - 8, 768 - StairWidth, LoftEdge - 4, BalconyTop, planks);
+        AddRailing(brushes, 'y', LoftEdge, NorthStairSouth, BalconyEdge - 4, BalconyTop, planks);
+        AddRailing(brushes, 'y', NorthStairNorth, Length, BalconyEdge - 4, BalconyTop, planks);
 
         // The south stair along the east wall: step k (1..8) is 16 k high, the highest one against the edge of the loft.
         // A ramp of clip over it (see World::IsClipBrush) through the front edges of the steps, from one step before the

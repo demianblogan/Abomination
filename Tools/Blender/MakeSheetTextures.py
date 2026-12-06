@@ -45,21 +45,31 @@ SHEETS = {
         "columns": [12, 373, 734, 1096], "rows": [12, 373, 734], "crop": 340,
     },
     # The outside of the chapel and the props of the courtyard (0.5), 1448 x 1086: the sandstone of the chapel, its
-    # cornice and plinth, a leaf of its doors and a stained glass window (pictures), burnt wood and ash for the pyre,
-    # canvas, bark, dark beams and rubble.
+    # cornice and plinth, a leaf of its doors (a picture) and its planks, burnt wood and ash for the pyre, canvas, bark,
+    # dark beams and rubble. Its stained glass came out orange and is replaced by the sheet "glass".
     "exterior": {
         "tiles": [
             ("Wall_SandstoneAshlar", 0, 0, "both"), ("Wall_WeatheredAshlar", 1, 0, "both"),
             ("Trim_GothicCornice", 2, 0, "across"), ("Stone_DarkPlinth", 3, 0, "both"), ("Door_Leaf", 0, 1, "none"),
-            ("Window_StainedGlass", 1, 1, "none"), ("Wood_Charred", 2, 1, "both"), ("Floor_AshEmbers", 3, 1, "both"),
-            ("Cloth_FadedCanvas", 0, 2, "both"), ("Bark_DeadTree", 1, 2, "both"), ("Wood_DarkBeams", 2, 2, "both"),
-            ("Floor_Rubble", 3, 2, "both"),
+            ("Wood_Charred", 2, 1, "both"), ("Floor_AshEmbers", 3, 1, "both"), ("Cloth_FadedCanvas", 0, 2, "both"),
+            ("Bark_DeadTree", 1, 2, "both"), ("Wood_DarkBeams", 2, 2, "both"), ("Floor_Rubble", 3, 2, "both"),
             # The planks of the leaf alone, for leaves of any shape with straps of brushes: the band between its middle
-            # and its lower strap, clear of the hinges and the ring, 185 x 58 pixels stretched to a square (so 3.2 times
-            # higher than it was: the level squeezes it back, see ChapelShell.AddOpenLeaf).
+            # and its lower strap, clear of the hinges and the ring, 185 x 58 pixels stretched to a square (3.2 times
+            # higher than it was; the grain runs up, so the stretch hardly shows).
             ("Door_Planks", 0, 1, "both", (75, 192, 260, 250)),
         ],
         "columns": [6, 367, 729, 1091], "rows": [5, 367, 728], "crop": 350,
+        # The sandstone came out warm orange, against the green-grey of the level: these tiles are recoloured into the
+        # palette of its stone (see recolor).
+        "recolor": ["Wall_SandstoneAshlar", "Wall_WeatheredAshlar", "Trim_GothicCornice", "Stone_DarkPlinth"],
+    },
+    # The stained glass of the front windows (0.5), one picture of 1254 x 1254: a corpse on a slab in green glass. Kept
+    # at 128 pixels (four times the pixels of the stone), or the body would melt into a few blots; the black around the
+    # pointed arch is painted the colour of its iron frame (see fill_background), as the window in the wall is not
+    # pointed but stepped, and its corners show more of the picture than the arch.
+    "glass": {
+        "tiles": [("Window_CorpseGlass", 0, 0, "none")],
+        "columns": [0], "rows": [0], "crop": 1254, "size": 128, "background": True,
     },
 }
 
@@ -73,6 +83,52 @@ def load_rgb(path):
     # Blender keeps rows from the bottom; flipped here so row 0 is the top, like the sheet.
     pixels = np.array(image.pixels[:], dtype=np.float32).reshape(height, width, 4)[::-1, :, :3]
     return pixels
+
+# The stone of the level whose colours recoloured tiles take (textures of Episode 1, found from this script): for a
+# sheet whose tiles drift away from the green-grey of the level, listed in its "recolor".
+PALETTE = ["Wall_MossyBlocks", "Floor_MossyFlagstone", "Wall_GothicNiches", "Stone_LichenGranite", "Stone_Limestone"]
+PALETTE_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Textures", "Episode1")
+# How far the lightness of a recoloured tile moves to the lightness of the palette (0 keeps its own, 1 takes it).
+PALETTE_LIGHTNESS = 0.5
+
+
+def srgb_to_lab(rgb):
+    """sRGB (0..1) to CIE Lab (D65): L the lightness 0..100, a green (-) to red (+), b blue (-) to yellow (+)."""
+    linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    xyz = linear @ SRGB_TO_XYZ.T / WHITE
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def lab_to_srgb(lab):
+    fy = (lab[..., 0] + 16) / 116
+    f = np.stack([fy + lab[..., 1] / 500, fy, fy - lab[..., 2] / 200], -1)
+    xyz = np.where(f ** 3 > 0.008856, f ** 3, (f - 16 / 116) / 7.787) * WHITE
+    linear = np.clip(xyz @ np.linalg.inv(SRGB_TO_XYZ).T, 0, 1)
+    return np.where(linear <= 0.0031308, linear * 12.92, 1.055 * linear ** (1 / 2.4) - 0.055)
+
+
+SRGB_TO_XYZ = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
+WHITE = np.array([0.9505, 1.0, 1.089])
+
+
+def recolor(tile, palette_lab):
+    """Gives a tile the colours of the palette, keeping its pattern: in Lab, its colour channels a and b are shifted
+    and scaled to the mean and spread of the palette's (a pixel as far from the tile's mean as one spread lands one
+    spread of the palette away from the palette's mean), and its lightness moves PALETTE_LIGHTNESS of the way to the
+    palette's mean lightness. Example: sandstone with b (yellow) 40 +- 10 against stone with b 15 +- 6: a pixel with
+    b 50 (one spread above) becomes 21."""
+    lab = srgb_to_lab(tile)
+    flat, palette = lab.reshape(-1, 3), palette_lab.reshape(-1, 3)
+    mean, spread = flat.mean(0), flat.std(0)
+    palette_mean, palette_spread = palette.mean(0), palette.std(0)
+    result = lab.copy()
+    result[..., 0] = lab[..., 0] + (palette_mean[0] - mean[0]) * PALETTE_LIGHTNESS
+    for channel in (1, 2):
+        result[..., channel] = ((lab[..., channel] - mean[channel]) / max(spread[channel], 1e-3) *
+                                palette_spread[channel] + palette_mean[channel])
+    return lab_to_srgb(result)
+
 
 
 def make_seamless_rows(tile, blend):
@@ -104,12 +160,53 @@ def make_seamless_rows_at_period(tile, blend):
     return make_seamless_rows(tile[: cut + blend], blend)
 
 
-def shrink(tile):
-    """Area average down to SIZE x SIZE (blocks of pixels averaged, with fractional edges by repeating first)."""
+def shrink(tile, size=SIZE):
+    """Area average down to size x size (blocks of pixels averaged, with fractional edges by repeating first)."""
     height, width = tile.shape[:2]
-    # Repeat every pixel SIZE times, then average blocks of height x width: exact area averaging for any size.
-    rows = np.repeat(tile, SIZE, axis=0).reshape(SIZE, height, width, 3).mean(axis=1)
-    return np.repeat(rows, SIZE, axis=1).reshape(SIZE, SIZE, width, 3).mean(axis=2)
+    if height * size > 64 * 1024:
+        # A big picture: repeating its pixels would take gigabytes. It is first resampled (nearest pixel) to the next
+        # whole multiple of size, 1254 -> 1280 for 128, which moves nothing by more than a pixel, then whole blocks
+        # (10 x 10 there) are averaged.
+        block = -(-height // size)
+        return stretch(tile, block * size).reshape(size, block, size, block, 3).mean(axis=(1, 3))
+    # Repeat every pixel size times, then average blocks of height x width: exact area averaging for any size.
+    rows = np.repeat(tile, size, axis=0).reshape(size, height, width, 3).mean(axis=1)
+    return np.repeat(rows, size, axis=1).reshape(size, size, width, 3).mean(axis=2)
+
+
+def dilate(mask):
+    """The mask grown by one pixel up, down, left and right."""
+    grown = mask.copy()
+    grown[1:] |= mask[:-1]
+    grown[:-1] |= mask[1:]
+    grown[:, 1:] |= mask[:, :-1]
+    grown[:, :-1] |= mask[:, 1:]
+    return grown
+
+
+def fill_background(picture):
+    """Paints the black background around a picture (a window on black) the colour of the picture's frame.
+
+    The background is the near-black pixels joined to the edge of the image: grown from the edge one pixel at a time
+    through near-black pixels only, so the black lead lines inside the frame, cut off from the edge by the lighter
+    iron of the frame, stay. The colour is the median of the ring of pixels just outside the background: the frame.
+    """
+    dark = picture.max(axis=2) < 0.08
+    background = np.zeros_like(dark)
+    background[0, :] = background[-1, :] = background[:, 0] = background[:, -1] = True
+    background &= dark
+    while True:
+        grown = dilate(background) & dark
+        if np.array_equal(grown, background):
+            break
+        background = grown
+    ring = background
+    for _ in range(6):
+        ring = dilate(ring)
+    ring &= ~background
+    result = picture.copy()
+    result[background] = np.median(picture[ring], axis=0)
+    return result
 
 
 def save_rgb(pixels, path):
@@ -136,6 +233,8 @@ def main():
     layout = SHEETS[sheet_name]
     columns, rows, crop = layout["columns"], layout["rows"], layout["crop"]
     sheet = load_rgb(sheet_path)
+    palette_lab = np.concatenate([srgb_to_lab(load_rgb(os.path.join(PALETTE_FOLDER, name + ".png"))).reshape(-1, 3)
+                                  for name in PALETTE])
     tiles = []
     for entry in layout["tiles"]:
         name, column, row, repeats = entry[:4]
@@ -147,7 +246,11 @@ def main():
             tile = make_seamless_rows_at_period(tile.transpose(1, 0, 2), BLEND).transpose(1, 0, 2)
         if repeats == "both":
             tile = make_seamless_rows_at_period(tile, BLEND)
-        small = shrink(tile)
+        if layout.get("background"):
+            tile = fill_background(tile)
+        small = shrink(tile, layout.get("size", SIZE))
+        if name in layout.get("recolor", []):
+            small = recolor(small, palette_lab)
         save_rgb(small, os.path.join(output, name + ".png"))
         tiles.append((small, repeats))
         print("TEXTURE", name, repeats)

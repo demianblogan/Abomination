@@ -11,6 +11,9 @@ using System.Collections.Generic;
 public static class BellTower
 {
     const string Blocks = "Episode1/Wall_MossyBlocks";
+    // The outside is of the same stone as the chapel (see ChapelShell.cs): sandstone ashlar on a plinth of dark stone.
+    const string Sandstone = "Episode1/Wall_SandstoneAshlar";
+    const string DarkPlinth = "Episode1/Stone_DarkPlinth";
     const string IronBand = "Episode1/Trim_IronBand";
     const string Planks = "Episode1/Wall_RottenPlanks";
     const string Floorboards = "Episode1/Floor_RottenPlanks";
@@ -36,24 +39,25 @@ public static class BellTower
     public static List<LevelBuilder.Brush> Build()
     {
         List<LevelBuilder.Brush> brushes = new List<LevelBuilder.Brush>();
-        LevelBuilder.TextureChooser blocks = LevelBuilder.All(Blocks), planks = LevelBuilder.All(Planks);
+        LevelBuilder.TextureChooser sandstone = LevelBuilder.All(Sandstone), planks = LevelBuilder.All(Planks);
         LevelBuilder.TextureChooser iron = LevelBuilder.All(IronBand);
 
         // The plinth, 16 out on the free sides and higher than the plinth of the chapel (z 32), so their tops never lie
         // in one plane where they meet; the shaft on it, its top the floor of the belfry (planks).
-        brushes.Add(LevelBuilder.Box(Left - 16, South - 16, Ground, Right + 16, North, PlinthTop, blocks));
+        brushes.Add(LevelBuilder.Box(Left - 16, South - 16, Ground, Right + 16, North, PlinthTop,
+                                     LevelBuilder.All(DarkPlinth)));
         brushes.Add(LevelBuilder.Box(Left, South, PlinthTop, Right, North, BelfryBottom,
-                                     n => n.Z > 0.5 ? Floorboards : Blocks));
+                                     n => n.Z > 0.5 ? Floorboards : Sandstone));
 
         // Clasping buttresses: square piers at the three free corners, 16 out of both faces, up to below the belfry.
         foreach (double[] corner in new double[][] {
                      new double[] { Left - 16, South - 16 }, new double[] { Right - 32, South - 16 },
                      new double[] { Left - 16, North - 48 } })
-            brushes.Add(LevelBuilder.Box(corner[0], corner[1], PlinthTop, corner[0] + 48, corner[1] + 48, 384, blocks));
+            brushes.Add(LevelBuilder.Box(corner[0], corner[1], PlinthTop, corner[0] + 48, corner[1] + 48, 384, sandstone));
 
         // String courses: a band of stone around the shaft halfway up, and a wider ledge under the belfry.
-        brushes.Add(LevelBuilder.Box(Left - 8, South - 8, 256, Right + 8, North, 272, blocks));
-        brushes.Add(LevelBuilder.Box(Left - 16, South - 16, BelfryBottom - 16, Right + 16, North, BelfryBottom, blocks));
+        brushes.Add(LevelBuilder.Box(Left - 8, South - 8, 256, Right + 8, North, 272, sandstone));
+        brushes.Add(LevelBuilder.Box(Left - 16, South - 16, BelfryBottom - 16, Right + 16, North, BelfryBottom, sandstone));
 
         // The belfry: four walls with a pointed opening in the middle of each (3 m wide), no grates; stone inside too.
         // The south and north walls run the whole width, the west and east ones fit between them.

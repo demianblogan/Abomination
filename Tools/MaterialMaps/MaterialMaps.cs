@@ -116,7 +116,8 @@ public static class MaterialMaps
         settings["Grave_Headstone"] = new Settings { Relief = 2.5, Roughness = 0.85 };
 
         // The outside of the chapel and the props of the courtyard (0.5). Parallax on the masonry of the chapel (the
-        // ashlar, the cornice, the plinth); the pictures, the cloth, the bark and the loose ground without it.
+        // ashlar, the cornice, the plinth); the pictures, the cloth, the bark and the loose ground without it. The
+        // stained glass is smooth and shiny, its dark lead lines included.
         settings["Wall_SandstoneAshlar"] =
             new Settings { Relief = 2.5, Roughness = 0.8, HasParallax = true, HasJoints = true };
         settings["Wall_WeatheredAshlar"] =
@@ -125,7 +126,7 @@ public static class MaterialMaps
         settings["Stone_DarkPlinth"] = new Settings { Relief = 3.0, Roughness = 0.85, HasParallax = true, HasJoints = true };
         settings["Door_Leaf"] = new Settings { Relief = 2.5, Roughness = 0.8 };
         settings["Door_Planks"] = new Settings { Relief = 2.0, Roughness = 0.85 };
-        settings["Window_StainedGlass"] = new Settings { Relief = 1.5, Roughness = 0.3, RoughnessFromDarkness = 0.0 };
+        settings["Window_CorpseGlass"] = new Settings { Relief = 1.5, Roughness = 0.3, RoughnessFromDarkness = 0.0 };
         settings["Wood_Charred"] = new Settings { Relief = 3.0, Roughness = 0.95 };
         settings["Floor_AshEmbers"] = new Settings { Relief = 2.0, Roughness = 1.0, RoughnessFromDarkness = 0.0 };
         settings["Cloth_FadedCanvas"] = new Settings { Relief = 1.5, Roughness = 1.0, RoughnessFromDarkness = 0.0 };

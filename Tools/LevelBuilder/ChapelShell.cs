@@ -14,6 +14,15 @@ public static class ChapelShell
 {
     const string Blocks = "Episode1/Wall_MossyBlocks";
     const string Plaster = "Episode1/Wall_CrackedPlaster";
+    // The outside: walls of sandstone ashlar, weathered (rain streaks and moss) up to OutsideWeatheredTop, on a
+    // plinth of dark stone; a cornice of gothic arches across the gables; stained glass (a corpse on a slab) in the
+    // two windows of the front.
+    const string Sandstone = "Episode1/Wall_SandstoneAshlar";
+    const string Weathered = "Episode1/Wall_WeatheredAshlar";
+    const string DarkPlinth = "Episode1/Stone_DarkPlinth";
+    const string Cornice = "Episode1/Trim_GothicCornice";
+    const string CorpseGlass = "Episode1/Window_CorpseGlass";
+    const double OutsideWeatheredTop = 96;
     const string IronBand = "Episode1/Trim_IronBand";
     const string Arches = "Episode1/Trim_Arches";
     const string Planks = "Episode1/Wall_RottenPlanks";
@@ -35,6 +44,12 @@ public static class ChapelShell
     const double MainDoorLeft = 320, MainDoorRight = 448, MainDoorSpringing = 88;
     const double SideDoorSouth = 880, SideDoorNorth = 976, SideDoorSpringing = 104, CryptSouth = 640, CryptNorth = 768;
     const double FlatArchStep = 8;
+
+    // The two windows of the front, above the choir loft on both sides of the main door: 96 wide (x FrontWindowLefts..
+    // +96), from FrontWindowBottom straight up 48 and three steps of 16 to the top (FrontWindowBottom + 96), as high as
+    // wide, so the square picture of the stained glass fits them without stretching.
+    static readonly double[] FrontWindowLefts = { 160, 512 };
+    const double FrontWindowBottom = 208;
 
     // The leaves of the doors: planks (Door_Planks, a seamless band of the planks of a leaf, its grain upright) with
     // straps, hinges and a ring of rusty iron made of brushes, so nothing is stretched whatever the shape of the leaf.
@@ -107,6 +122,57 @@ public static class ChapelShell
         }
     }
 
+    // The front of the chapel (the outside of the south wall), so it is more than a wall with a door:
+    //   - Stained glass in the two windows of the front: a pane in the middle of the wall, shaped as the opening (a
+    //     rectangle up to the springing and a narrower piece for every step, 12 more in on each side per step, as
+    //     Opening.Inset closes it). Its two faces (normal along y: U along x, V down, see LevelBuilder.TextureAxes)
+    //     show the picture (128 pixels) at 0.75 units per pixel (96 / 128): u = x / 0.75 + OffsetU is 0 at the left of
+    //     the window, and v = -z / 0.75 + OffsetV is 0 at its top.
+    //   - A portal round the main door: two jambs of sandstone standing 12 out of the wall beside the doorway, on the
+    //     plinth (from z 32: lower down their inner faces lay in the plane of the ends of the plinth at the doorway, and
+    //     flickered), and over them a gable of sandstone (a triangle 176 wide, rising from the top of the doorway, z 112,
+    //     to 176).
+    //   - A cornice across the gable over the windows: a band 32 high (z 312..344) standing 8 out, showing a row of
+    //     gothic arches (Trim_GothicCornice, 64 pixels at 0.5 units each, so one picture high; v = 0 at its top). It runs
+    //     from the bell tower (x 112, its plinth) to x 720, where the sloping edge of the gable is still above it:
+    //     the edge rises 0.75 per unit from 296 at the corner, 296 + 0.75 * 80 = 356 at x 720.
+    static void AddFront(List<LevelBuilder.Brush> brushes)
+    {
+        LevelBuilder.TextureChooser sandstone = LevelBuilder.All(Sandstone);
+        foreach (double left in FrontWindowLefts)
+            for (int part = 0; part <= 3; part++)
+            {
+                double inset = part == 0 ? 0 : 12 * part;
+                double z0 = part == 0 ? FrontWindowBottom : FrontWindowBottom + 48 + 16 * (part - 1);
+                double z1 = FrontWindowBottom + 48 + 16 * part;
+                LevelBuilder.Brush pane = LevelBuilder.Box(left + inset, -18, z0, left + 96 - inset, -14, z1,
+                                                           LevelBuilder.All(CorpseGlass));
+                foreach (LevelBuilder.Face face in pane.Faces)
+                {
+                    face.ScaleU = face.ScaleV = 0.75;
+                    face.OffsetU = -left / 0.75;
+                    face.OffsetV = (FrontWindowBottom + 96) / 0.75;
+                }
+                brushes.Add(pane);
+            }
+
+        brushes.Add(LevelBuilder.Box(MainDoorLeft - 16, -Wall - 12, 32, MainDoorLeft, -Wall, 112, sandstone));
+        brushes.Add(LevelBuilder.Box(MainDoorRight, -Wall - 12, 32, MainDoorRight + 16, -Wall, 112, sandstone));
+        brushes.Add(LevelBuilder.Prism('y', new double[] {
+            MainDoorLeft - 24, 112, MainDoorRight + 24, 112, (MainDoorLeft + MainDoorRight) / 2, 176 }, -Wall - 12, -Wall,
+            sandstone));
+
+        LevelBuilder.Brush cornice = LevelBuilder.Box(112, -Wall - 8, 312, 720, -Wall, 344,
+                                                      n => n.Y < -0.5 ? Cornice : Sandstone);
+        foreach (LevelBuilder.Face face in cornice.Faces)
+            if (face.Normal.Y < -0.5)
+            {
+                face.ScaleU = face.ScaleV = 0.5;
+                face.OffsetV = 344 / 0.5;
+            }
+        brushes.Add(cornice);
+    }
+
     // The closed door into the bell tower in the south wall (x TowerDoorLeft..+64), where the tower stands against it.
     const double TowerDoorLeft = 16;
 
@@ -153,7 +219,7 @@ public static class ChapelShell
                                double z0, double z1, int insideSign, List<Opening> openings,
                                Func<double, string> insideTexture = null)
     {
-        SortedSet<double> heights = new SortedSet<double> { z0, z1, 32, 176, 208 };
+        SortedSet<double> heights = new SortedSet<double> { z0, z1, 32, OutsideWeatheredTop, 176, 208 };
         foreach (Opening o in openings)
         {
             heights.Add(o.Bottom); heights.Add(o.Springing);
@@ -169,7 +235,11 @@ public static class ChapelShell
             LevelBuilder.TextureChooser texture = n =>
             {
                 double across = alongX ? n.Y : n.X;
-                return across * insideSign > 0.5 ? band : Blocks;
+                // Inside the band of the room; outside sandstone, weathered low down; the reveals of the openings (and the
+                // tops and bottoms of the pieces) the stone of the room, as they are seen from inside too.
+                if (across * insideSign > 0.5) return band;
+                if (across * insideSign < -0.5) return za < OutsideWeatheredTop ? Weathered : Sandstone;
+                return Blocks;
             };
 
             // The pieces of this layer: from a0 to a1 without the openings at this height.
@@ -229,18 +299,24 @@ public static class ChapelShell
     public static List<LevelBuilder.Brush> Build()
     {
         List<LevelBuilder.Brush> brushes = new List<LevelBuilder.Brush>();
-        LevelBuilder.TextureChooser blocks = LevelBuilder.All(Blocks), planks = LevelBuilder.All(Planks);
-        LevelBuilder.TextureChooser floor = n => n.Z > 0.5 ? Flagstone : Blocks;
+        LevelBuilder.TextureChooser sandstone = LevelBuilder.All(Sandstone), planks = LevelBuilder.All(Planks);
+        LevelBuilder.TextureChooser plinth = LevelBuilder.All(DarkPlinth);
+        LevelBuilder.TextureChooser floor = n => n.Z > 0.5 ? Flagstone : DarkPlinth;
 
         // The walls of the nave. The south and north walls run the whole width with the corners; the west and east ones
         // fit between them. Windows stand between the pillars (y 288, 544, 800, 1056): five in the west wall, high above
         // the balcony; three in the east wall, which also has the passage to the crypt and the side door. The north wall
         // opens into the apse with a wide pointed arch. The main door is no higher than the bottom of the choir loft over
         // it (z 112, see ChapelInterior.cs), and the first window of the east wall starts above the loft. West of the main
-        // door, in the corner under the loft, the door into the bell tower (see BellTower.cs).
+        // door, in the corner under the loft, the door into the bell tower (see BellTower.cs). Above the loft, on both sides
+        // of the main door, the two windows of the front with stained glass (see AddFront).
         AddWall(brushes, true, -Wall, 0, -Wall, Width + Wall, 0, Height, +1, new List<Opening> {
             new Opening { Along0 = MainDoorLeft, Along1 = MainDoorRight, Bottom = 0, Springing = MainDoorSpringing,
                           StepHeight = FlatArchStep, HasGrate = false },
+            new Opening { Along0 = FrontWindowLefts[0], Along1 = FrontWindowLefts[0] + 96, Bottom = FrontWindowBottom,
+                          Springing = FrontWindowBottom + 48, HasGrate = false },
+            new Opening { Along0 = FrontWindowLefts[1], Along1 = FrontWindowLefts[1] + 96, Bottom = FrontWindowBottom,
+                          Springing = FrontWindowBottom + 48, HasGrate = false },
             new Opening { Along0 = TowerDoorLeft, Along1 = TowerDoorLeft + 64, Bottom = 0, Springing = 64,
                           HasGrate = false } });
         AddWall(brushes, true, Length, Length + Wall, -Wall, Width + Wall, 0, Height, -1, new List<Opening> {
@@ -269,6 +345,7 @@ public static class ChapelShell
         AddOpenLeaf(brushes, true, MainDoorRight, MainDoorRight + 8, 0, +1, mainLeaf, MainDoorSpringing);
         AddOpenLeaf(brushes, false, SideDoorSouth - 8, SideDoorSouth, Width, -1, sideLeaf, SideDoorSpringing);
         AddOpenLeaf(brushes, false, SideDoorNorth, SideDoorNorth + 8, Width, -1, sideLeaf, SideDoorSpringing);
+        AddFront(brushes);
 
         // The door into the bell tower is closed: planks set into the opening a little behind the face of the wall, a
         // rectangle up to the springing and a narrower one for every step of the arch (as Opening.Inset closes it: 8 more
@@ -300,31 +377,31 @@ public static class ChapelShell
 
         // The plinth: a wider base around the walls, 16 out and up to z 32 (not in the doorways, nor where the passage
         // to the crypt leaves the east wall). Nave first: south, north (on both sides of the apse), west, east.
-        brushes.Add(LevelBuilder.Box(-48, -48, Ground, MainDoorLeft, -Wall, 32, blocks));
-        brushes.Add(LevelBuilder.Box(MainDoorRight, -48, Ground, Width + 48, -Wall, 32, blocks));
-        brushes.Add(LevelBuilder.Box(-48, Length + Wall, Ground, ApseLeft - Wall, Length + 48, 32, blocks));
-        brushes.Add(LevelBuilder.Box(ApseRight + Wall, Length + Wall, Ground, Width + 48, Length + 48, 32, blocks));
-        brushes.Add(LevelBuilder.Box(-48, -Wall, Ground, -Wall, Length + Wall, 32, blocks));
-        brushes.Add(LevelBuilder.Box(Width + Wall, -Wall, Ground, Width + 48, CryptSouth - 32, 32, blocks));
-        brushes.Add(LevelBuilder.Box(Width + Wall, CryptNorth + 32, Ground, Width + 48, stepsSouth, 32, blocks));
-        brushes.Add(LevelBuilder.Box(Width + Wall, stepsNorth, Ground, Width + 48, Length + Wall, 32, blocks));
+        brushes.Add(LevelBuilder.Box(-48, -48, Ground, MainDoorLeft, -Wall, 32, plinth));
+        brushes.Add(LevelBuilder.Box(MainDoorRight, -48, Ground, Width + 48, -Wall, 32, plinth));
+        brushes.Add(LevelBuilder.Box(-48, Length + Wall, Ground, ApseLeft - Wall, Length + 48, 32, plinth));
+        brushes.Add(LevelBuilder.Box(ApseRight + Wall, Length + Wall, Ground, Width + 48, Length + 48, 32, plinth));
+        brushes.Add(LevelBuilder.Box(-48, -Wall, Ground, -Wall, Length + Wall, 32, plinth));
+        brushes.Add(LevelBuilder.Box(Width + Wall, -Wall, Ground, Width + 48, CryptSouth - 32, 32, plinth));
+        brushes.Add(LevelBuilder.Box(Width + Wall, CryptNorth + 32, Ground, Width + 48, stepsSouth, 32, plinth));
+        brushes.Add(LevelBuilder.Box(Width + Wall, stepsNorth, Ground, Width + 48, Length + Wall, 32, plinth));
         // The apse: west, east, north.
-        brushes.Add(LevelBuilder.Box(ApseLeft - 48, Length + 48, Ground, ApseLeft - Wall, ApseNorth + Wall, 32, blocks));
-        brushes.Add(LevelBuilder.Box(ApseRight + Wall, Length + 48, Ground, ApseRight + 48, ApseNorth + Wall, 32, blocks));
-        brushes.Add(LevelBuilder.Box(ApseLeft - 48, ApseNorth + Wall, Ground, ApseRight + 48, ApseNorth + 48, 32, blocks));
+        brushes.Add(LevelBuilder.Box(ApseLeft - 48, Length + 48, Ground, ApseLeft - Wall, ApseNorth + Wall, 32, plinth));
+        brushes.Add(LevelBuilder.Box(ApseRight + Wall, Length + 48, Ground, ApseRight + 48, ApseNorth + Wall, 32, plinth));
+        brushes.Add(LevelBuilder.Box(ApseLeft - 48, ApseNorth + Wall, Ground, ApseRight + 48, ApseNorth + 48, 32, plinth));
 
         // Buttresses: stone piers against the long walls of the nave between the windows, in line with the pillars, their
         // tops sloping down away from the wall. The east wall has none where the passage to the crypt leaves it.
         foreach (double y in new double[] { 256, 512, 768, 1024 })
         {
-            brushes.Add(LevelBuilder.Box(-96, y, Ground, -Wall, y + 64, 256, blocks));
-            brushes.Add(LevelBuilder.Prism('y', new double[] { -96, 256, -Wall, 256, -Wall, 288 }, y, y + 64, blocks));
+            brushes.Add(LevelBuilder.Box(-96, y, Ground, -Wall, y + 64, 256, sandstone));
+            brushes.Add(LevelBuilder.Prism('y', new double[] { -96, 256, -Wall, 256, -Wall, 288 }, y, y + 64, sandstone));
         }
         foreach (double y in new double[] { 256, 512, 1024 })
         {
-            brushes.Add(LevelBuilder.Box(Width + Wall, y, Ground, Width + 96, y + 64, 256, blocks));
+            brushes.Add(LevelBuilder.Box(Width + Wall, y, Ground, Width + 96, y + 64, 256, sandstone));
             brushes.Add(LevelBuilder.Prism('y', new double[] { Width + 96, 256, Width + Wall, 256, Width + Wall, 288 },
-                                           y, y + 64, blocks));
+                                           y, y + 64, sandstone));
         }
 
         // Gables: the triangles of the south and north walls up to the ridge, under the roof. Their sloped edges follow
@@ -332,8 +409,8 @@ public static class ChapelShell
         // a lower gable of its own on its north wall.
         double eaveZ = Height - Pitch * Wall;
         double[] gable = { -Wall, eaveZ, Width + Wall, eaveZ, Width / 2, Ridge };
-        LevelBuilder.TextureChooser southGable = n => n.Y > 0.5 ? Plaster : Blocks;
-        LevelBuilder.TextureChooser northGable = n => n.Y < -0.5 ? Plaster : Blocks;
+        LevelBuilder.TextureChooser southGable = n => n.Y > 0.5 ? Plaster : Sandstone;
+        LevelBuilder.TextureChooser northGable = n => n.Y < -0.5 ? Plaster : Sandstone;
         brushes.Add(LevelBuilder.Prism('y', gable, -Wall, 0, southGable));
         brushes.Add(LevelBuilder.Prism('y', gable, Length, Length + Wall, northGable));
         double apseMiddle = (ApseLeft + ApseRight) / 2, apseRidge = Height + Pitch * (ApseRight - ApseLeft) / 2;

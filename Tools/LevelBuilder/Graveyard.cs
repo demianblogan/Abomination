@@ -12,7 +12,6 @@ using System.Collections.Generic;
 // every run of the builder makes the same graveyard.
 public static class Graveyard
 {
-    const string Stone = "Episode1/Pillar_MossyBlocks";
     const string Slab = "Episode1/Pillar_WetFlagstone";
     const string Blocks = "Episode1/Wall_MossyBlocks";
     const string IronBand = "Episode1/Trim_IronBand";
@@ -25,8 +24,8 @@ public static class Graveyard
 
     const double Ground = -48;
 
-    // The fence along y FenceY, from the east wall of the chapel (its plinth, x FenceWest) to the east parapet; the gate
-    // in it (x GateLeft..GateRight) is the south end of the alley.
+    // The fence along y FenceY, from the east wall of the chapel (its plinth, x FenceWest) to the east parapet, its bars
+    // FenceHeight high; the gate in it (x GateLeft..GateRight) is the south end of the alley.
     const double FenceY = -16, FenceWest = 816, FenceEast = 1404, FenceHeight = 48;
     const double GateLeft = 1056, GateRight = 1152;
 
@@ -167,37 +166,85 @@ public static class Graveyard
         return false;
     }
 
-    // A straight piece of the fence from x0 to x1: iron bars every 16 between two rails.
+    // A straight piece of the fence from x0 to x1: a curb of limestone, on it bars of rusty iron every 16 with a spear point
+    // on each, held by two rails, and posts of limestone every 4 m with a pyramid on top. FenceHeight is the top of the
+    // bars above the ground, the points rise 8 higher.
     static void AddFence(List<LevelBuilder.Brush> brushes, double x0, double x1)
     {
-        LevelBuilder.TextureChooser iron = LevelBuilder.All(IronBand);
-        brushes.Add(LevelBuilder.Box(x0, FenceY - 2, Ground + 8, x1, FenceY + 2, Ground + 12, iron));
-        brushes.Add(LevelBuilder.Box(x0, FenceY - 2, Ground + FenceHeight - 12, x1, FenceY + 2, Ground + FenceHeight - 8,
-                                     iron));
-        for (double x = x0 + 8; x < x1 - 4; x += 16)
-            brushes.Add(LevelBuilder.Box(x - 2, FenceY - 2, Ground, x + 2, FenceY + 2, Ground + FenceHeight, iron));
+        LevelBuilder.TextureChooser iron = LevelBuilder.All(RustyIron), limestone = LevelBuilder.All(Limestone);
+        double curbTop = Ground + 8, top = Ground + FenceHeight;
+        brushes.Add(LevelBuilder.Box(x0, FenceY - 8, Ground, x1, FenceY + 8, curbTop, limestone));
+        foreach (double z in new double[] { curbTop + 8, top - 12 })
+            brushes.Add(LevelBuilder.Box(x0, FenceY - 3, z, x1, FenceY + 3, z + 3, iron));
+
+        // The posts: at both ends and every 128 between them; the bars fill the gaps between the posts.
+        List<double> posts = new List<double>();
+        for (double x = x0; x < x1 - 64; x += 128) posts.Add(x);
+        posts.Add(x1 - 16);
+        foreach (double x in posts)
+        {
+            brushes.Add(LevelBuilder.Box(x, FenceY - 8, curbTop, x + 16, FenceY + 8, top + 8, limestone));
+            brushes.Add(LevelBuilder.Pyramid(x - 2, FenceY - 10, x + 18, FenceY + 10, top + 8, top + 20, limestone));
+        }
+        for (int p = 0; p + 1 < posts.Count; p++)
+            for (double x = posts[p] + 24; x < posts[p + 1] - 4; x += 16)
+            {
+                brushes.Add(LevelBuilder.Box(x - 2, FenceY - 2, curbTop, x + 2, FenceY + 2, top, iron));
+                brushes.Add(LevelBuilder.Pyramid(x - 3, FenceY - 3, x + 3, FenceY + 3, top, top + 8, iron));
+            }
+    }
+
+    // The gate: two tall posts of limestone with a cap and a knob, an iron arch between them in two slanted beams with a
+    // cross on its point, and two leaves of spear-pointed bars standing open, swung north into the graveyard.
+    static void AddGate(List<LevelBuilder.Brush> brushes)
+    {
+        LevelBuilder.TextureChooser iron = LevelBuilder.All(RustyIron), limestone = LevelBuilder.All(Limestone);
+        double postTop = Ground + 88, middle = (GateLeft + GateRight) / 2, archTop = postTop + 32;
+        foreach (double x in new double[] { GateLeft - 24, GateRight })
+        {
+            brushes.Add(LevelBuilder.Box(x, FenceY - 12, Ground, x + 24, FenceY + 12, postTop, limestone));
+            brushes.Add(LevelBuilder.Box(x - 2, FenceY - 14, postTop, x + 26, FenceY + 14, postTop + 6, limestone));
+            brushes.Add(LevelBuilder.Prism('z', Octagon(x + 12, FenceY, 8, 11), postTop + 6, postTop + 20, limestone));
+        }
+        brushes.Add(LevelBuilder.Beam('y', GateLeft - 4, postTop - 8, middle, archTop, 4, FenceY - 2, FenceY + 2, iron));
+        brushes.Add(LevelBuilder.Beam('y', GateRight + 4, postTop - 8, middle, archTop, 4, FenceY - 2, FenceY + 2, iron));
+        brushes.Add(LevelBuilder.Box(middle - 2, FenceY - 2, archTop - 4, middle + 2, FenceY + 2, archTop + 28, iron));
+        brushes.Add(LevelBuilder.Box(middle - 10, FenceY - 2, archTop + 14, middle + 10, FenceY + 2, archTop + 18, iron));
+
+        double top = Ground + FenceHeight;
+        foreach (double x in new double[] { GateLeft, GateRight - 4 })
+        {
+            double y0 = FenceY + 12, y1 = y0 + (GateRight - GateLeft) / 2 - 4;
+            foreach (double z in new double[] { Ground + 16, top - 12 })
+                brushes.Add(LevelBuilder.Box(x, y0, z, x + 4, y1, z + 3, iron));
+            for (double y = y0 + 6; y < y1 - 2; y += 12)
+            {
+                brushes.Add(LevelBuilder.Box(x, y - 2, Ground + 2, x + 4, y + 2, top, iron));
+                brushes.Add(LevelBuilder.Pyramid(x - 1, y - 3, x + 5, y + 3, top, top + 8, iron));
+            }
+        }
+    }
+
+    // An octagon around (x, y) for a prism along z (as the pillars of ChapelInterior.cs): half its width across the flat
+    // sides, and the corners cut where |dx| + |dy| reaches cut.
+    static double[] Octagon(double x, double y, double half, double cut)
+    {
+        double side = cut - half;
+        return new double[] {
+            x + half, y + side, x + side, y + half, x - side, y + half, x - half, y + side,
+            x - half, y - side, x - side, y - half, x + side, y - half, x + half, y - side };
     }
 
     public static List<LevelBuilder.Brush> Build()
     {
         List<LevelBuilder.Brush> brushes = new List<LevelBuilder.Brush>();
-        LevelBuilder.TextureChooser stone = LevelBuilder.All(Stone), blocks = LevelBuilder.All(Blocks);
+        LevelBuilder.TextureChooser blocks = LevelBuilder.All(Blocks);
         LevelBuilder.TextureChooser iron = LevelBuilder.All(IronBand);
 
-        // The fence and the gate: stone posts on both sides of the gate, the two leaves of bars standing open, swung
-        // north into the graveyard against nothing (as the gate of the courtyard).
-        AddFence(brushes, FenceWest, GateLeft - 16);
-        AddFence(brushes, GateRight + 16, FenceEast);
-        foreach (double x in new double[] { GateLeft - 16, GateRight })
-            brushes.Add(LevelBuilder.Box(x, FenceY - 12, Ground, x + 16, FenceY + 12, Ground + 72, stone));
-        foreach (double x in new double[] { GateLeft, GateRight - 4 })
-        {
-            double y0 = FenceY + 12, y1 = y0 + (GateRight - GateLeft) / 2;
-            brushes.Add(LevelBuilder.Box(x, y0, Ground + 8, x + 4, y1, Ground + 12, iron));
-            brushes.Add(LevelBuilder.Box(x, y0, Ground + FenceHeight - 12, x + 4, y1, Ground + FenceHeight - 8, iron));
-            for (double y = y0 + 8; y < y1 - 4; y += 12)
-                brushes.Add(LevelBuilder.Box(x, y - 2, Ground, x + 4, y + 2, Ground + FenceHeight, iron));
-        }
+        // The fence on both sides of the gate, and the gate.
+        AddFence(brushes, FenceWest, GateLeft - 24);
+        AddFence(brushes, GateRight + 24, FenceEast);
+        AddGate(brushes);
 
         // The two blocks of graves along the alley.
         int row = 0;

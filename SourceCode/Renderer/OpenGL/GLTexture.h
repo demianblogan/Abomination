@@ -62,6 +62,10 @@ namespace Abomination::Renderer
         // mipmap levels (the faces of the atlas would bleed into each other in the smaller ones).
         [[nodiscard]] static GLTexture CreateLightmap(std::span<const std::uint32_t> texels, int size);
 
+        // The light of the fires of the faces of a level, laid out like its lightmap: size x size texels of 4 bytes (see
+        // Baking::PackFireLight), the light of each of the four fires of a face in a channel, read the same way.
+        [[nodiscard]] static GLTexture CreateFireLightmap(std::span<const std::uint32_t> texels, int size);
+
         // A 3D texture (a box of texels, read by a sampler3D) of width x height x depth texels of channelCount floats
         // (1 or 4), x changing fastest, then y, then z: the light probes of a level (see Renderer/LightProbeVolume.h).
         // Kept as half floats, read smoothly between the 8 nearest texels, without mipmap levels. No values (an empty span):

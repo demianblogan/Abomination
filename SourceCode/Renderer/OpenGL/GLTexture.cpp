@@ -101,6 +101,28 @@ namespace Abomination::Renderer
         return GLTexture(textureID, size, size);
     }
 
+    GLTexture GLTexture::CreateFireLightmap(std::span<const std::uint32_t> texels, int size)
+    {
+        assert(size > 0 && texels.size() == static_cast<std::size_t>(size) * static_cast<std::size_t>(size));
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
+
+        // GL_RGBA8: four bytes, read as 0..1 (the square roots of the light, see Baking::PackFireLight). Linear, not sRGB:
+        // they are numbers, not colors. GL_UNSIGNED_BYTE reads them in the order of memory: red is the lowest byte of the
+        // number on a little-endian processor.
+        glTextureStorage2D(textureID, 1, GL_RGBA8, size, size);
+        glTextureSubImage2D(textureID, 0, 0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, texels.data());
+
+        // As the lightmap: blended between the 4 nearest luxels, no mipmap levels.
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, size, size);
+    }
+
     GLTexture GLTexture::CreateVolume(std::span<const float> values, int width, int height, int depth, int channelCount)
     {
         assert(width > 0 && height > 0 && depth > 0 && (channelCount == 1 || channelCount == 4));

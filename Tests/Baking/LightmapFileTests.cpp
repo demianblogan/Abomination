@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <vector>
 
@@ -22,11 +23,12 @@ namespace Abomination::Baking
             return World::BuildLightmapAtlas(faces);
         }
 
-        std::vector<std::uint32_t> MakeTexels(const World::LightmapAtlas& atlas)
+        // Every luxel of the faces a different number, counting from first.
+        std::vector<std::uint32_t> MakeTexels(const World::LightmapAtlas& atlas, std::uint32_t first = 1)
         {
             const std::size_t size = World::LightmapAtlasSize;
             std::vector<std::uint32_t> texels(size * size, 0);
-            std::uint32_t value = 1;
+            std::uint32_t value = first;
             for (const World::LightmapFace& face : atlas.faces)
                 for (int y = 0; y < face.size.y; ++y)
                     for (int x = 0; x < face.size.x; ++x)
@@ -75,6 +77,38 @@ namespace Abomination::Baking
         EXPECT_EQ(UnpackRGB9E5(texels[corner]), glm::vec3(2.0f));
     }
 
+    TEST(LightmapFile, FireLightKeepsDimLightFinerThanBright)
+    {
+        // A channel holds the square root of light / 16 in 255 steps: around light l a step is about
+        // 2 * sqrt(l * 16) / 255, so 0.04 (a fire 5 m away) keeps about 5% and 9 (30 cm) about 1.3%.
+        const glm::vec4 light(0.04f, 1.0f, 9.0f, 0.0f);
+        const glm::vec4 unpacked = UnpackFireLight(PackFireLight(light));
+        for (int channel = 0; channel < 3; ++channel)
+        {
+            const float step = 2.0f * std::sqrt(light[channel] * LargestFireLight) / 255.0f;
+            EXPECT_NEAR(unpacked[channel], light[channel], step * 0.5f + 1e-6f);
+        }
+        EXPECT_EQ(unpacked.w, 0.0f);
+
+        // Above the largest light and below 0 it is held at the ends.
+        EXPECT_EQ(UnpackFireLight(PackFireLight(glm::vec4(100.0f, -1.0f, 0.0f, 0.0f))),
+                  glm::vec4(LargestFireLight, 0.0f, 0.0f, 0.0f));
+    }
+
+    TEST(LightmapFile, FireLightOfAFaceIsPackedIntoItsRectangle)
+    {
+        const World::LightmapAtlas atlas = MakeAtlas();
+        BakedFires fires;
+        for (const World::LightmapFace& face : atlas.faces)
+            fires.emplace_back(static_cast<std::size_t>(face.size.x) * face.size.y,
+                               glm::vec4(static_cast<float>(fires.size() + 1), 0.0f, 0.0f, 16.0f));
+
+        const std::vector<std::uint32_t> texels = PackFireLightmap(atlas, fires);
+        const World::LightmapFace& second = atlas.faces[1];
+        const std::size_t corner = static_cast<std::size_t>(second.position.y) * World::LightmapAtlasSize + second.position.x;
+        EXPECT_EQ(texels[corner], PackFireLight(glm::vec4(2.0f, 0.0f, 0.0f, 16.0f)));
+    }
+
     TEST(LightmapFile, SavedLightmapIsLoadedBack)
     {
         const World::LightmapAtlas atlas = MakeAtlas();
@@ -85,12 +119,14 @@ namespace Abomination::Baking
         probes.probes = {LightProbe{.red = {1.0f, 2.0f, 3.0f, 4.0f}, .sunVisibility = 1.0f},
                          LightProbe{.blue = {0.5f, 0.0f, 0.0f, -0.5f}}};
 
-        ASSERT_TRUE(SaveLightmap(path, atlas, texels, probes, 42).has_value());
+        const std::vector<std::uint32_t> fireTexels = MakeTexels(atlas, 100000);
+        ASSERT_TRUE(SaveLightmap(path, atlas, texels, probes, fireTexels, 42).has_value());
         const std::optional<LoadedLightmap> loaded = LoadLightmap(path, atlas, 42);
         std::filesystem::remove(path);
 
         ASSERT_TRUE(loaded.has_value());
         EXPECT_EQ(loaded->texels, texels);
+        EXPECT_EQ(loaded->fireTexels, fireTexels);
         EXPECT_EQ(loaded->probes.origin, probes.origin);
         EXPECT_EQ(loaded->probes.spacing, probes.spacing);
         EXPECT_EQ(loaded->probes.size, probes.size);
@@ -105,7 +141,7 @@ namespace Abomination::Baking
         const World::LightmapAtlas atlas = MakeAtlas();
         const std::filesystem::path path = GetTemporaryPath();
 
-        ASSERT_TRUE(SaveLightmap(path, atlas, MakeTexels(atlas), LightProbeGrid{}, 42).has_value());
+        ASSERT_TRUE(SaveLightmap(path, atlas, MakeTexels(atlas), LightProbeGrid{}, MakeTexels(atlas), 42).has_value());
         const std::optional<LoadedLightmap> loaded = LoadLightmap(path, atlas, 43);
         std::filesystem::remove(path);
 

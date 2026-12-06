@@ -17,7 +17,7 @@ namespace Abomination::Baking
         constexpr std::uint32_t FileMagic = 0x504D4C41u;
 
         // Raised when the layout of the file or what the baker computes changes: old files are then baked again.
-        constexpr std::uint32_t FileVersion = 4;
+        constexpr std::uint32_t FileVersion = 5;
 
         // RGB9E5 (the numbers of the OpenGL extension EXT_texture_shared_exponent): 9 bits of every channel, an exponent
         // stored with a bias of 15 (so 0..31 means 2^-15..2^16), and the largest value it holds, 511/512 * 2^16.
@@ -38,7 +38,9 @@ namespace Abomination::Baking
         };
         static_assert(sizeof(FileHeader) == 24);
 
-        // After the faces, the grid of probes (see LightProbeGrid), then its probes one after another, 13 floats each.
+        // After the faces, the grid of probes (see LightProbeGrid), then its probes one after another, 13 floats each. Last,
+        // the light of the fires of every face (see PackFireLight), its luxels row by row, 4 bytes each, without sizes:
+        // they are the sizes of the faces above.
         struct ProbeGridHeader
         {
             float origin[3] = {0.0f, 0.0f, 0.0f};
@@ -60,6 +62,57 @@ namespace Abomination::Baking
             std::memcpy(&value, bytes.data() + offset, sizeof(Value));
             offset += sizeof(Value);
             return true;
+        }
+
+        // The index in a whole atlas of the luxel (x, y) of the rectangle of a face.
+        std::size_t IndexInAtlas(const World::LightmapFace& face, int x, int y)
+        {
+            return static_cast<std::size_t>(face.position.y + y) * World::LightmapAtlasSize +
+                   static_cast<std::size_t>(face.position.x + x);
+        }
+
+        // Writes the rectangle of a face out of a whole atlas of texels, row by row.
+        void WriteRectangle(std::ofstream& file, const World::LightmapFace& face, std::span<const std::uint32_t> texels)
+        {
+            for (int y = 0; y < face.size.y; ++y)
+                file.write(reinterpret_cast<const char*>(texels.data() + IndexInAtlas(face, 0, y)),
+                           static_cast<std::streamsize>(face.size.x * sizeof(std::uint32_t)));
+        }
+
+        // Reads the rectangle of a face back into a whole atlas of texels (moving offset past it); false if the file ends
+        // before it.
+        bool ReadRectangle(std::span<const std::byte> bytes, std::size_t& offset, const World::LightmapFace& face,
+                           std::vector<std::uint32_t>& texels)
+        {
+            const std::size_t rowBytes = static_cast<std::size_t>(face.size.x) * sizeof(std::uint32_t);
+            if (offset + rowBytes * static_cast<std::size_t>(face.size.y) > bytes.size())
+                return false;
+            for (int y = 0; y < face.size.y; ++y)
+            {
+                std::memcpy(texels.data() + IndexInAtlas(face, 0, y), bytes.data() + offset, rowBytes);
+                offset += rowBytes;
+            }
+            return true;
+        }
+
+        // Packs the luxels of every face with pack into its rectangle of a whole atlas.
+        template <typename Luxel, typename Pack>
+        std::vector<std::uint32_t> PackAtlas(const World::LightmapAtlas& atlas,
+                                             std::span<const std::vector<Luxel>> faceLuxels, const Pack& pack)
+        {
+            std::vector<std::uint32_t> texels(static_cast<std::size_t>(World::LightmapAtlasSize) * World::LightmapAtlasSize,
+                                              0);
+            for (std::size_t index = 0; index < atlas.faces.size() && index < faceLuxels.size(); ++index)
+            {
+                const World::LightmapFace& face = atlas.faces[index];
+                const std::vector<Luxel>& luxels = faceLuxels[index];
+                if (luxels.size() != static_cast<std::size_t>(face.size.x) * static_cast<std::size_t>(face.size.y))
+                    continue;
+                for (int y = 0; y < face.size.y; ++y)
+                    for (int x = 0; x < face.size.x; ++x)
+                        texels[IndexInAtlas(face, x, y)] = pack(luxels[static_cast<std::size_t>(y) * face.size.x + x]);
+            }
+            return texels;
         }
     }
 
@@ -98,19 +151,36 @@ namespace Abomination::Baking
     std::vector<std::uint32_t> PackLightmap(const World::LightmapAtlas& atlas,
                                             std::span<const std::vector<glm::vec3>> faceLuxels)
     {
-        std::vector<std::uint32_t> texels(static_cast<std::size_t>(World::LightmapAtlasSize) * World::LightmapAtlasSize, 0);
-        for (std::size_t index = 0; index < atlas.faces.size() && index < faceLuxels.size(); ++index)
+        return PackAtlas(atlas, faceLuxels, [](const glm::vec3& light) { return PackRGB9E5(light); });
+    }
+
+    std::uint32_t PackFireLight(const glm::vec4& light)
+    {
+        std::uint32_t packed = 0;
+        for (int channel = 0; channel < 4; ++channel)
         {
-            const World::LightmapFace& face = atlas.faces[index];
-            const std::vector<glm::vec3>& luxels = faceLuxels[index];
-            if (luxels.size() != static_cast<std::size_t>(face.size.x) * static_cast<std::size_t>(face.size.y))
-                continue;
-            for (int y = 0; y < face.size.y; ++y)
-                for (int x = 0; x < face.size.x; ++x)
-                    texels[static_cast<std::size_t>(face.position.y + y) * World::LightmapAtlasSize + face.position.x + x] =
-                        PackRGB9E5(luxels[static_cast<std::size_t>(y) * face.size.x + x]);
+            const float share = std::clamp(light[channel] / LargestFireLight, 0.0f, 1.0f);
+            const auto byte = static_cast<std::uint32_t>(std::lround(std::sqrt(share) * 255.0f));
+            packed |= byte << (8 * channel);
         }
-        return texels;
+        return packed;
+    }
+
+    glm::vec4 UnpackFireLight(std::uint32_t packed)
+    {
+        glm::vec4 light(0.0f);
+        for (int channel = 0; channel < 4; ++channel)
+        {
+            const float root = static_cast<float>(packed >> (8 * channel) & 0xFFu) / 255.0f;
+            light[channel] = root * root * LargestFireLight;
+        }
+        return light;
+    }
+
+    std::vector<std::uint32_t> PackFireLightmap(const World::LightmapAtlas& atlas,
+                                                std::span<const std::vector<glm::vec4>> faceFires)
+    {
+        return PackAtlas(atlas, faceFires, [](const glm::vec4& light) { return PackFireLight(light); });
     }
 
     std::uint64_t CalculateLightmapSignature(std::span<const std::byte> mapFileBytes, const Renderer::Sun& sun)
@@ -141,7 +211,7 @@ namespace Abomination::Baking
 
     std::expected<void, std::string> SaveLightmap(const std::filesystem::path& path, const World::LightmapAtlas& atlas,
                                                   std::span<const std::uint32_t> texels, const LightProbeGrid& probes,
-                                                  std::uint64_t signature)
+                                                  std::span<const std::uint32_t> fireTexels, std::uint64_t signature)
     {
         std::ofstream file(path, std::ios::binary | std::ios::trunc);
         if (!file)
@@ -154,13 +224,7 @@ namespace Abomination::Baking
         {
             const std::uint32_t size[2] = {static_cast<std::uint32_t>(face.size.x), static_cast<std::uint32_t>(face.size.y)};
             file.write(reinterpret_cast<const char*>(size), sizeof(size));
-            for (int y = 0; y < face.size.y; ++y)
-            {
-                const std::size_t start = static_cast<std::size_t>(face.position.y + y) * World::LightmapAtlasSize +
-                                          static_cast<std::size_t>(face.position.x);
-                file.write(reinterpret_cast<const char*>(texels.data() + start),
-                           static_cast<std::streamsize>(face.size.x * sizeof(std::uint32_t)));
-            }
+            WriteRectangle(file, face, texels);
         }
 
         const ProbeGridHeader grid{.origin = {probes.origin.x, probes.origin.y, probes.origin.z},
@@ -169,6 +233,9 @@ namespace Abomination::Baking
         file.write(reinterpret_cast<const char*>(&grid), sizeof(grid));
         file.write(reinterpret_cast<const char*>(probes.probes.data()),
                    static_cast<std::streamsize>(probes.probes.size() * sizeof(LightProbe)));
+
+        for (const World::LightmapFace& face : atlas.faces)
+            WriteRectangle(file, face, fireTexels);
 
         if (!file)
             return std::unexpected("Cannot write " + Core::ToUTF8String(path));
@@ -193,19 +260,9 @@ namespace Abomination::Baking
         {
             std::uint32_t width = 0, height = 0;
             if (!ReadValue(*bytes, offset, width) || !ReadValue(*bytes, offset, height) ||
-                width != static_cast<std::uint32_t>(face.size.x) || height != static_cast<std::uint32_t>(face.size.y))
+                width != static_cast<std::uint32_t>(face.size.x) || height != static_cast<std::uint32_t>(face.size.y) ||
+                !ReadRectangle(*bytes, offset, face, texels))
                 return std::nullopt;
-
-            const std::size_t rowBytes = width * sizeof(std::uint32_t);
-            if (offset + rowBytes * height > bytes->size())
-                return std::nullopt;
-            for (std::uint32_t y = 0; y < height; ++y)
-            {
-                const std::size_t start = static_cast<std::size_t>(face.position.y + y) * World::LightmapAtlasSize +
-                                          static_cast<std::size_t>(face.position.x);
-                std::memcpy(texels.data() + start, bytes->data() + offset, rowBytes);
-                offset += rowBytes;
-            }
         }
 
         // The probes: a grid of a sane size, and as many probes as it says.
@@ -226,6 +283,12 @@ namespace Abomination::Baking
         if (offset + probeBytes > bytes->size())
             return std::nullopt;
         std::memcpy(loaded.probes.probes.data(), bytes->data() + offset, probeBytes);
+        offset += probeBytes;
+
+        loaded.fireTexels.assign(static_cast<std::size_t>(World::LightmapAtlasSize) * World::LightmapAtlasSize, 0);
+        for (const World::LightmapFace& face : atlas.faces)
+            if (!ReadRectangle(*bytes, offset, face, loaded.fireTexels))
+                return std::nullopt;
         return loaded;
     }
 }

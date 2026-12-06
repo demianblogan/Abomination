@@ -475,6 +475,7 @@ namespace Abomination
     void Application::LoadLevelLightmap()
     {
         m_lightmapTexture.reset();
+        m_fireLightmapTexture.reset();
         m_lightProbes.reset();
         const std::filesystem::path mapPath = m_assetsDirectory / StartMapPath;
         // The bytes of the map are kept: a bake signs its lightmap with them and with the sun it was baked with.
@@ -491,6 +492,7 @@ namespace Abomination
             return;
         }
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
+        m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
         m_lightProbes = CreateLightProbeVolume(loaded->probes, m_level.GetSun());
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", StartMapPath);
     }
@@ -515,6 +517,8 @@ namespace Abomination
         if (std::optional<Baking::BakeResult> baked = m_lightmapBake.TakeResult(); baked.has_value())
         {
             const std::vector<std::uint32_t> texels = Baking::PackLightmap(m_level.GetLightmapAtlas(), baked->faces);
+            const std::vector<std::uint32_t> fireTexels =
+                Baking::PackFireLightmap(m_level.GetLightmapAtlas(), baked->fires);
             // Next to the map the game reads, and into the repository when a Release build (which reads its own copy of the
             // assets) bakes on the computer it was built on.
             std::vector<std::filesystem::path> folders = {m_assetsDirectory};
@@ -525,12 +529,13 @@ namespace Abomination
             for (const std::filesystem::path& folder : folders)
             {
                 const std::filesystem::path path = Baking::GetLightmapPath(folder / StartMapPath);
-                const std::expected<void, std::string> saved =
-                    Baking::SaveLightmap(path, m_level.GetLightmapAtlas(), texels, baked->probes, m_lightmapSignature);
+                const std::expected<void, std::string> saved = Baking::SaveLightmap(
+                    path, m_level.GetLightmapAtlas(), texels, baked->probes, fireTexels, m_lightmapSignature);
                 if (!saved.has_value())
                     Core::Log::Write(LogCategory::World, LogLevel::Error, "Lightmap not saved: {}", saved.error());
             }
             m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
+            m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
             m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun());
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
         }

@@ -178,10 +178,11 @@ namespace Abomination
         // middle of drawing the overlay.
         bool m_isLevelReloadRequested = false;
 
-        // The baked light of the level and its probes in video memory (nothing until they are loaded or baked), the bytes
-        // of its map and the signature of the running bake (see Baking::CalculateLightmapSignature), the bake running in
-        // the background and what the Renderer window shows.
+        // The baked light of the level, the light of its fires and its probes in video memory (nothing until they are
+        // loaded or baked), the bytes of its map and the signature of the running bake (see
+        // Baking::CalculateLightmapSignature), the bake running in the background and what the Renderer window shows.
         std::optional<Renderer::GLTexture> m_lightmapTexture;
+        std::optional<Renderer::GLTexture> m_fireLightmapTexture;
         std::optional<Renderer::LightProbeVolume> m_lightProbes;
 
         // The color of the fog in front of every pixel, lit by the probes (see Renderer::FogVolume); nothing if its shader

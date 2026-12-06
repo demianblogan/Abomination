@@ -47,6 +47,10 @@ namespace Abomination::Renderer
         // The light of the four fires of every face of the level (see Baking::BakedFires), each in its own color: red the
         // first, green the second, blue the third, yellow the fourth. Where they mix, several fires flicker together.
         FireLayers = 7,
+
+        // All the light (baked, lamps, probes) on surfaces made white and matte, without textures, emission and fog: how
+        // much light arrives where, which dark textures would hide. Shown with exposure and tone mapping like the game.
+        LightOnly = 8,
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.

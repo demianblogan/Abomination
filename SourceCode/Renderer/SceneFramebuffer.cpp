@@ -45,8 +45,10 @@ namespace Abomination::Renderer
         program.Use();
 
         // Stops become a multiplier: +1 stop = x2, -1 stop = x0.5 (2 to the power of the stops). A view of one property of
-        // the surfaces (a color, a roughness) is shown as it is: no exposure, no tone mapping curve, only sRGB.
-        const bool isPropertyShown = settings.shadingView != ShadingView::Final;
+        // the surfaces (a color, a roughness) is shown as it is: no exposure, no tone mapping curve, only sRGB. The light
+        // alone is light, as bright as in the game, so it is shown like the game.
+        const bool isPropertyShown =
+            settings.shadingView != ShadingView::Final && settings.shadingView != ShadingView::LightOnly;
         const float exposure = isPropertyShown ? 1.0f : std::exp2(settings.exposureStops);
         const ToneMapping toneMapping = isPropertyShown ? ToneMapping::None : settings.toneMapping;
         program.SetUniform(PresentExposureUniform, exposure);

@@ -48,7 +48,7 @@ namespace Abomination::UI
             ImGui::SeparatorText("Shading");
             constexpr const char* ShadingViewNames[] = {"Final",     "Base color", "Normals",        "Roughness",
                                                           "Metalness", "Height",     "Lightmap luxels",
-                                                          "Fire layers"};
+                                                          "Fire layers", "Light only"};
             int shadingView = static_cast<int>(settings.shadingView);
             if (ImGui::Combo("View", &shadingView, ShadingViewNames, IM_ARRAYSIZE(ShadingViewNames)))
                 settings.shadingView = static_cast<Renderer::ShadingView>(shadingView);
@@ -56,7 +56,9 @@ namespace Abomination::UI
                                   "normals as colors (red right, green up, blue towards the camera), roughness and\n"
                                   "metalness as gray (black 0, white 1), the height of parallax as gray (white high).\n"
                                   "Fire layers: the light of the fires that flicker on every face, the first fire red,\n"
-                                  "the second green, the third blue, the fourth yellow.");
+                                  "the second green, the third blue, the fourth yellow.\n"
+                                  "Light only: all the light on white matte surfaces, without textures: how much\n"
+                                  "arrives where.");
             DrawSlider("Sun preview", settings.sunPreview, 0.0f, 2.0f, "x %.2f",
                        "The sun of the map lighting the level directly, without shadows (also through roofs):\n"
                        "to look at its direction and color. Its real light comes with the lightmaps.");

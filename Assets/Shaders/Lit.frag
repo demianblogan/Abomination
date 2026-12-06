@@ -146,6 +146,7 @@ const int ShadingViewMetalness = 4;
 const int ShadingViewHeight = 5;
 const int ShadingViewLightmapLuxels = 6;
 const int ShadingViewFireLayers = 7;
+const int ShadingViewLightOnly = 8;
 
 // The brightest light the lightmap of the fires holds (see Baking::LargestFireLight).
 const float LargestFireLight = 16.0;
@@ -481,6 +482,15 @@ void main()
         return;
     }
 
+    // The light alone: every surface white and matte, so dark textures do not hide how much light arrives. The normal map
+    // stays, so the relief still catches the light.
+    if (uniShadingView == ShadingViewLightOnly)
+    {
+        baseColor.rgb = vec3(1.0);
+        metalness = 0.0;
+        roughness = 1.0;
+    }
+
     // A metal reflects its own color and scatters nothing; anything else reflects 4% and scatters the rest in its color.
     vec3 reflectance = mix(DielectricReflectance, baseColor.rgb, metalness);
     Surface surface = Surface(normal, towardsView, baseColor.rgb, reflectance, roughness, metalness);
@@ -571,6 +581,13 @@ void main()
     // other faces reflect), so it takes none of this weak one; nor does a model lit by the probes, which hold it too.
     if (!uniUsesLightmap && !uniHasProbes)
         color += uniAmbientColor * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+
+    // The view of the light alone shows only what arrives: nothing the surface gives off, no fog in front of it.
+    if (uniShadingView == ShadingViewLightOnly)
+    {
+        FragColor = vec4(color, baseColor.a);
+        return;
+    }
 
     // Light the surface gives off itself, added on top: no light makes it brighter or darker.
     color += Sample(uniEmissiveTexture, texCoord).rgb * uniEmissiveFactor;

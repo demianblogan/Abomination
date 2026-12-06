@@ -44,6 +44,19 @@ SHEETS = {
         ],
         "columns": [12, 373, 734, 1096], "rows": [12, 373, 734], "crop": 340,
     },
+    # The outside of the chapel and the props of the courtyard (0.5), 1448 x 1086: the sandstone of the chapel, its
+    # cornice and plinth, a leaf of its doors and a stained glass window (pictures), burnt wood and ash for the pyre,
+    # canvas, bark, dark beams and rubble.
+    "exterior": {
+        "tiles": [
+            ("Wall_SandstoneAshlar", 0, 0, "both"), ("Wall_WeatheredAshlar", 1, 0, "both"),
+            ("Trim_GothicCornice", 2, 0, "across"), ("Stone_DarkPlinth", 3, 0, "both"), ("Door_Leaf", 0, 1, "none"),
+            ("Window_StainedGlass", 1, 1, "none"), ("Wood_Charred", 2, 1, "both"), ("Floor_AshEmbers", 3, 1, "both"),
+            ("Cloth_FadedCanvas", 0, 2, "both"), ("Bark_DeadTree", 1, 2, "both"), ("Wood_DarkBeams", 2, 2, "both"),
+            ("Floor_Rubble", 3, 2, "both"),
+        ],
+        "columns": [6, 367, 729, 1091], "rows": [5, 367, 728], "crop": 350,
+    },
 }
 
 # How much of a tile is cross-faded at its seam (pixels of the sheet, about 3 of the final texture).
@@ -135,11 +148,16 @@ def main():
         tiles.append((small, repeats))
         print("TEXTURE", name, repeats)
 
-    # The preview: every texture repeated 3 x 3, pixels shown 2 x, five in a row (the last row filled up with black).
+    # The preview: every repeating texture repeated 3 x 3 (to show its seams), pixels shown 2 x; a picture (a door, a
+    # window) is used once in the game, so it is shown once, its pixels 6 x, the same size. Five in a row (the last
+    # row filled up with black).
     cells = []
-    for small, _ in tiles:
-        tiled = np.tile(small, (3, 3, 1))
-        cells.append(np.repeat(np.repeat(tiled, 2, axis=0), 2, axis=1))
+    for small, repeats in tiles:
+        if repeats == "none":
+            cells.append(np.repeat(np.repeat(small, 6, axis=0), 6, axis=1))
+        else:
+            tiled = np.tile(small, (3, 3, 1))
+            cells.append(np.repeat(np.repeat(tiled, 2, axis=0), 2, axis=1))
     while len(cells) % 5 != 0:
         cells.append(np.zeros_like(cells[0]))
     rows = [np.concatenate(cells[index:index + 5], axis=1) for index in range(0, len(cells), 5)]

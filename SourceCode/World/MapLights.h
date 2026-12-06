@@ -42,7 +42,13 @@ namespace Abomination::World
     //   sun_angles     where the sunlight shines, "pitch yaw roll" like the angles of a spot (pitch 90 straight down)
     //   sun_color      "R G B" from 0 to 255 (sRGB)
     //   sun_intensity  the light on a surface facing the sun
+    //   sky_color      "R G B" of the light of the sky, from 0 to 255 (sRGB)
+    //   sky_intensity  the light of the whole sky on an open floor
     [[nodiscard]] Renderer::Sun ReadMapSun(const MapEntity& world);
+
+    // Towards the sun whose light shines along sun_angles pitch and yaw (degrees, as in the map): what ReadMapSun puts
+    // into Renderer::Sun::towardsSun, and the Renderer window when the sun is moved there.
+    [[nodiscard]] glm::vec3 CalculateSunDirection(float pitchDegrees, float yawDegrees);
 
     // The fog of the map, from the properties of its world, each with a default (see Renderer::Fog):
     //   fog_color     "R G B" from 0 to 255 (sRGB)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
@@ -14,6 +15,11 @@ namespace Abomination
         // controls, an invulnerable player the dogs attack, a screenshot halfway, and the game closes itself after
         // BenchmarkDuration.
         bool isBenchmark = false;
+
+        // Not from the command line: the Assets folder of the repository this executable was built from, when it is still
+        // there (set by main(), empty on any other computer). A lightmap baked by a Release build is saved there too, so
+        // the fast Release bake reaches the Debug build and the repository (see Application::UpdateLightmapBake).
+        std::filesystem::path projectAssetsDirectory;
 
         // Arguments the game does not know, kept so that main() can write them to the log.
         std::vector<std::string> unknownArguments;

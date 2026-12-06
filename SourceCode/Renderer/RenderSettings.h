@@ -40,6 +40,17 @@ namespace Abomination::Renderer
 
         // The height of parallax occlusion mapping as gray: white high, black low (flat white without a height map).
         Height = 5,
+
+        // The luxels of the lightmap as a checkerboard on the faces of the level: how finely it is lit.
+        LightmapLuxels = 6,
+
+        // The light of the four fires of every face of the level (see Baking::BakedFires), each in its own color: red the
+        // first, green the second, blue the third, yellow the fourth. Where they mix, several fires flicker together.
+        FireLayers = 7,
+
+        // All the light (baked, lamps, probes) on surfaces made white and matte, without textures, emission and fog: how
+        // much light arrives where, which dark textures would hide. Shown with exposure and tone mapping like the game.
+        LightOnly = 8,
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.
@@ -79,8 +90,10 @@ namespace Abomination::Renderer
         bool isParallaxEnabled = true;
         float parallaxDepthScale = 1.0f;
 
-        // How many steps parallax takes into the relief: more is smoother at a grazing angle and costs more.
-        int parallaxStepCount = 16;
+        // How many steps parallax takes into the relief: more is smoother at a grazing angle and costs more. The height
+        // maps of masonry are flat stones with joints between them (see Tools/MaterialMaps), and 4 steps find the joints
+        // as well as 16 did, with fewer bumps along their straight edges.
+        int parallaxStepCount = 4;
 
         // Highlights widened where the normal changes fast between pixels, so they do not flicker when the camera moves
         // (see Lit.frag).

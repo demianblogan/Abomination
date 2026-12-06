@@ -142,7 +142,7 @@ namespace Abomination::World
         };
         level.m_sun = ReadMapSun(*world);
         level.m_fog = ReadMapFog(*world);
-        LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize);
+        LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize, ReadMapFires(map));
         level.m_statistics = levelMesh.statistics;
 
         // What characters bump into: the brushes of the world and the boxes of the light sources (torches, braziers),
@@ -233,6 +233,10 @@ namespace Abomination::World
                     const entt::entity light = CreateLightEntity(registry, source->name + " light", *source->light);
                     registry.emplace<Renderer::Flicker>(light, source->flicker);
                     level.m_entities.push_back(light);
+
+                    // In the order of the entities of the map, as ReadMapFires lists them: its number in this list is
+                    // its number among the fires of the faces.
+                    level.m_fireLights.push_back(light);
                     ++lightCount;
                 }
                 for (const MapLightSource::PlacedFlame& placed : source->flames)
@@ -271,6 +275,16 @@ namespace Abomination::World
                          mapPath, level.m_statistics.brushCount, level.m_statistics.faceCount,
                          level.m_statistics.triangleCount, levelMesh.parts.size(), level.m_collisionBrushes.size(),
                          lightCount);
+
+        // A level too large for the lightmap at the usual luxel size is lit more coarsely: worth knowing.
+        if (level.m_statistics.lightmapLuxelSize > LightmapLuxelSize)
+            Core::Log::Write(LogCategory::World, LogLevel::Warning,
+                             "The faces of {} do not fit in the lightmap at {} units per luxel: laid out at {}", mapPath,
+                             LightmapLuxelSize, level.m_statistics.lightmapLuxelSize);
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {}: {} faces, {:.0f}% of the atlas", mapPath,
+                         levelMesh.lightmap.faces.size(), level.m_statistics.lightmapFill * 100.0);
+        level.m_lightmap = std::move(levelMesh.lightmap);
+        level.m_skyPolygons = std::move(levelMesh.skyPolygons);
 
         return level;
     }
@@ -324,8 +338,28 @@ namespace Abomination::World
         return m_sun;
     }
 
+    Renderer::Sun& Level::GetSun() noexcept
+    {
+        return m_sun;
+    }
+
     const Renderer::Fog& Level::GetFog() const noexcept
     {
         return m_fog;
+    }
+
+    const LightmapAtlas& Level::GetLightmapAtlas() const noexcept
+    {
+        return m_lightmap;
+    }
+
+    const std::vector<Core::ConvexPolygon>& Level::GetSkyPolygons() const noexcept
+    {
+        return m_skyPolygons;
+    }
+
+    const std::vector<entt::entity>& Level::GetFireLights() const noexcept
+    {
+        return m_fireLights;
     }
 }

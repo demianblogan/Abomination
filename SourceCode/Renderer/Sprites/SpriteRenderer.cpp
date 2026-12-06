@@ -1,6 +1,7 @@
 #include "Renderer/Sprites/SpriteRenderer.h"
 
 #include "Core/Profiling/ProfileZone.h"
+#include "Renderer/FogVolume.h"
 #include "Renderer/OpenGL/GPUProfileZone.h"
 #include "Renderer/OpenGL/ShaderInterface.h"
 
@@ -47,7 +48,8 @@ namespace Abomination::Renderer
 
     int SpriteRenderer::Draw(const SpriteBatch& batch, const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix,
                              const TextureStore& textures, const GLShaderProgram& program, const Fog& fog,
-                             float cameraHeight)
+                             float cameraHeight, const GLTexture* fogVolume,
+                             const glm::vec2& inverseScreenSize)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Sprites");
@@ -123,6 +125,13 @@ namespace Abomination::Renderer
         program.SetUniform(SpriteFogHeightFalloffUniform, fog.heightFalloff);
         program.SetUniform(SpriteFogBaseHeightUniform, fog.baseHeight);
         program.SetUniform(SpriteCameraHeightUniform, cameraHeight);
+
+        // The fog volume lights the fog in front of the sprites.
+        program.SetUniform(SpriteHasFogVolumeUniform, fogVolume != nullptr);
+        if (fogVolume != nullptr)
+            fogVolume->Bind(FogVolumeTextureUnit);
+        program.SetUniform(SpriteInverseScreenSizeUniform, inverseScreenSize);
+        program.SetUniform(SpriteFogVolumeDepthsUniform, glm::vec2(FogVolume::NearDepth, FogVolume::FarDepth));
         m_vertexArray.Bind();
 
         // See-through: tested against the depth of the world, but not written into it. Both sides visible. A small

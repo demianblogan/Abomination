@@ -79,6 +79,78 @@ namespace Abomination::Renderer
         return CreateFromImage(*image, filtering, encoding);
     }
 
+    GLTexture GLTexture::CreateLightmap(std::span<const std::uint32_t> texels, int size)
+    {
+        assert(size > 0 && texels.size() == static_cast<std::size_t>(size) * static_cast<std::size_t>(size));
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
+
+        // GL_RGB9_E5: three numbers of 9 bits that share one exponent of 5 bits, 4 bytes a texel. Light needs values above
+        // 1 (a torch close by), which 8 bits per channel cannot hold; half floats would take twice as much memory.
+        // GL_UNSIGNED_INT_5_9_9_9_REV says the data is packed the same way, red in the lowest bits.
+        glTextureStorage2D(textureID, 1, GL_RGB9_E5, size, size);
+        glTextureSubImage2D(textureID, 0, 0, 0, size, size, GL_RGB, GL_UNSIGNED_INT_5_9_9_9_REV, texels.data());
+
+        // Blended between the 4 nearest luxels: a luxel is 12.5 cm, and light stepping from square to square would show them.
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, size, size);
+    }
+
+    GLTexture GLTexture::CreateFireLightmap(std::span<const std::uint32_t> texels, int size)
+    {
+        assert(size > 0 && texels.size() == static_cast<std::size_t>(size) * static_cast<std::size_t>(size));
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
+
+        // GL_RGBA8: four bytes, read as 0..1 (the square roots of the light, see Baking::PackFireLight). Linear, not sRGB:
+        // they are numbers, not colors. GL_UNSIGNED_BYTE reads them in the order of memory: red is the lowest byte of the
+        // number on a little-endian processor.
+        glTextureStorage2D(textureID, 1, GL_RGBA8, size, size);
+        glTextureSubImage2D(textureID, 0, 0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, texels.data());
+
+        // As the lightmap: blended between the 4 nearest luxels, no mipmap levels.
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, size, size);
+    }
+
+    GLTexture GLTexture::CreateVolume(std::span<const float> values, int width, int height, int depth, int channelCount)
+    {
+        assert(width > 0 && height > 0 && depth > 0 && (channelCount == 1 || channelCount == 4));
+        assert(values.empty() || values.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height) *
+                                    static_cast<std::size_t>(depth) * static_cast<std::size_t>(channelCount));
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_3D, 1, &textureID);
+
+        // Half floats (2 bytes a number): the light of a probe may be above 1 and its direction part negative, which
+        // 8 bits cannot hold. The floats given are turned into half floats by OpenGL.
+        const bool isOneChannel = channelCount == 1;
+        glTextureStorage3D(textureID, 1, isOneChannel ? GL_R16F : GL_RGBA16F, width, height, depth);
+        if (!values.empty())
+            glTextureSubImage3D(textureID, 0, 0, 0, 0, width, height, depth, isOneChannel ? GL_RED : GL_RGBA, GL_FLOAT,
+                                values.data());
+
+        // Blended between the 8 probes around a point (trilinear filtering in the box), so the light changes smoothly
+        // as a model walks from probe to probe. Beyond the box the probes of its edge are used.
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, width, height);
+    }
+
     GLTexture::GLTexture(std::uint32_t textureID, int width, int height) noexcept
         : m_textureID(textureID)
         , m_width(width)
@@ -114,6 +186,12 @@ namespace Abomination::Renderer
     {
         // Direct State Access: one call instead of glActiveTexture(GL_TEXTURE0 + unit) + glBindTexture(GL_TEXTURE_2D, id).
         glBindTextureUnit(unit, m_textureID);
+    }
+
+    void GLTexture::BindAsImage(std::uint32_t unit) const
+    {
+        // Level 0, layered (GL_TRUE: every layer of the volume, not one of them), write only, as four half floats.
+        glBindImageTexture(unit, m_textureID, 0, GL_TRUE, 0, GL_WRITE_ONLY, GL_RGBA16F);
     }
 
     int GLTexture::GetWidth() const noexcept

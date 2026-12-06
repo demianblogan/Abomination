@@ -39,7 +39,26 @@ namespace Abomination::Renderer
         // 20 and 30 degrees.
         float innerConeAngle = 0.34906585f;
         float outerConeAngle = 0.52359878f;
+
+        // A light of the level that never moves: its light on the faces of the level is baked into the lightmap (see
+        // Baking::BakeDirectLight), so the Lit shader does not light those faces with it again. The muzzle flash is not.
+        bool isStatic = false;
+
+        // How large the source is (meters): a flame, the panes of a lantern. Shadows of a larger source have softer edges
+        // (the baker aims its rays at points spread this far around the light).
+        float radius = 0.05f;
     };
+
+    // How much of the light of a light reaches a point distanceSquared (meters^2) away, without a spot's cone: weaker
+    // with the square of the distance, closer than 10 cm no stronger (the light would grow without bound), and faded to
+    // 0 at its range by the window of Unreal Engine 4, (1 - (d / range)^4)^2, which hardly changes it nearer. The same as
+    // ReachLight of Lit.frag; the baker and the choice of the fires of a face use it.
+    [[nodiscard]] inline float CalculateLightFalloff(float range, float distanceSquared) noexcept
+    {
+        const float ratioSquared = distanceSquared / (range * range);
+        const float window = ratioSquared >= 1.0f ? 0.0f : 1.0f - ratioSquared * ratioSquared;
+        return window * window / (distanceSquared > 0.01f ? distanceSquared : 0.01f);
+    }
 
     // The sun of a level: a light infinitely far away, so it comes from the same direction everywhere and does not weaken
     // with the distance. The level reads it from its map (see World::ReadMapSun); the sky shows it, and its light is
@@ -50,8 +69,18 @@ namespace Abomination::Renderer
         // Towards the sun, in the axes of the world (length 1).
         glm::vec3 towardsSun{0.0f, 1.0f, 0.0f};
 
+        // The angles of the map it was made from (sun_angles: pitch down from the horizon, yaw as the angle of an
+        // entity, degrees), kept for the Renderer window, which moves the sun by them.
+        float pitchDegrees = 90.0f;
+        float yawDegrees = 0.0f;
+
         // Linear values, and the light on a surface facing it (3 lights a white surface fully).
         glm::vec3 color{1.0f};
         float intensity = 3.0f;
+
+        // The light of the sky around the sun (sky_color, sky_intensity): what an open floor gets from the whole sky, in
+        // the same units. It is baked too: a surface gets as much of it as it sees of the sky (see Baking::BakeLightmap).
+        glm::vec3 skyColor{1.0f};
+        float skyIntensity = 1.0f;
     };
 }

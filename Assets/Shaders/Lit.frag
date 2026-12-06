@@ -5,16 +5,20 @@
 // glTF. Everything is in the coordinates of the camera (see Lit.vert) and in linear values; the result goes into the HDR
 // framebuffer, and Present fits it onto the screen.
 //
-// The light: the lights of the level (see Renderer::LightBuffer), the sun of the level (only as a preview until the
-// lightmaps, see RenderSettings::sunPreview) and a weak light from everywhere (see Renderer::SceneLighting). Every light
-// is added by the same function (LightSurface), so a torch lights a surface in the same way as the sun, only weaker with
-// the distance.
+// The light: the lights of the level (see Renderer::LightBuffer), the sun of the level and a weak light from everywhere
+// (see Renderer::SceneLighting). Every light is added by the same function (LightSurface), so a torch lights a surface in
+// the same way as the sun, only weaker with the distance. The faces of the level, once their lightmap is baked, take the
+// light of the static lights, the sun and the sky from it instead, with shadows (see uniUsesLightmap); the models and the
+// weapon take the sun and the sky from the light probes baked with it (see uniHasProbes). Before that, the sun lights
+// only as a preview (see RenderSettings::sunPreview).
 
 layout(location = 0) in vec2 TexCoord;
 layout(location = 1) in vec3 ViewPosition;
 layout(location = 2) in vec3 ViewNormal;
 layout(location = 3) in vec4 ViewTangent;
 layout(location = 4) in float WorldHeight;
+layout(location = 5) in vec2 LightmapTexCoord;
+layout(location = 6) flat in uvec4 Fires;
 
 // The maps of the material. A map the material does not have is a built-in texture of one texel (flat, white, black).
 layout(binding = 0) uniform sampler2D uniAlbedoTexture;
@@ -22,6 +26,23 @@ layout(binding = 1) uniform sampler2D uniNormalTexture;
 layout(binding = 2) uniform sampler2D uniMetalRoughnessTexture;
 layout(binding = 3) uniform sampler2D uniEmissiveTexture;
 layout(binding = 4) uniform sampler2D uniHeightTexture;
+
+// The baked light of the level (see Renderer/Lightmap.h), read at LightmapTexCoord when uniUsesLightmap is set.
+layout(binding = 5) uniform sampler2D uniLightmap;
+
+// The light of the four fires of the face (see Fires) as white fires of intensity 1, a fire in a channel, at the same place
+// (see Renderer::GLTexture::CreateFireLightmap): a channel holds sqrt(light / LargestFireLight).
+layout(binding = 12) uniform sampler2D uniFireLightmap;
+
+// The light probes of the level (see Renderer::LightProbeVolume), read in the world when uniHasProbes is set: (a, b) of
+// red, green and blue, and how much of the sun is seen.
+layout(binding = 6) uniform sampler3D uniProbesRed;
+layout(binding = 7) uniform sampler3D uniProbesGreen;
+layout(binding = 8) uniform sampler3D uniProbesBlue;
+layout(binding = 9) uniform sampler3D uniProbesSun;
+
+// The fog volume of the frame (see CalculateFogColor): the light of the fog in front of every pixel.
+layout(binding = 11) uniform sampler3D uniFogVolume;
 
 // The factors the maps are multiplied by.
 layout(location = 4) uniform vec4 uniBaseColorFactor;
@@ -54,11 +75,23 @@ struct Light
     vec4 innerCosine;             // x the cosine of its inner cone angle
 };
 
+// The lights that are not static come first in the buffer: uniDynamicLightCount of the uniLightCount (see
+// Renderer::LightBuffer).
 layout(std430, binding = 1) readonly buffer Lights
 {
     Light uniLights[];
 };
 layout(location = 15) uniform int uniLightCount;
+layout(location = 31) uniform int uniDynamicLightCount;
+
+// How the light of every fire of the level differs this frame from the steady light it was baked at: rgb its color times
+// (intensity now - steady intensity), see Renderer::FireBuffer. uniFireCount of them; 0 on a mesh without the light of
+// the fires.
+layout(std430, binding = 2) readonly buffer FireFlickers
+{
+    vec4 uniFireFlickers[];
+};
+layout(location = 32) uniform int uniFireCount;
 
 // The fog (see Renderer::Fog): its color, its density at its base height, how fast it thins out upwards, and the height
 // of the eyes in the world. Density 0: no fog.
@@ -67,6 +100,29 @@ layout(location = 17) uniform float uniFogDensity;
 layout(location = 18) uniform float uniFogHeightFalloff;
 layout(location = 19) uniform float uniFogBaseHeight;
 layout(location = 20) uniform float uniCameraHeight;
+
+// The size of the lightmap in luxels, for the debug view of its grid.
+layout(location = 21) uniform vec2 uniLightmapSize;
+
+// Whether this mesh is lit by the lightmap: the faces of the level once it is baked. The lightmap holds the light of the
+// static lights and the sun on them, shadows included, so those are not added again.
+layout(location = 22) uniform bool uniUsesLightmap;
+
+// Whether the level has light probes (once it is baked). A mesh without a lightmap (the models, the weapon) then takes
+// the light of the sky and of the faces around from them, and the sun as much as they see it, instead of the sun
+// preview and the ambient light. The probes are found in the world: uniViewToWorld takes the coordinates of the camera
+// back into the world, and a point of the world is in the box of the probes at (point - corner) * scale.
+layout(location = 23) uniform bool uniHasProbes;
+layout(location = 24) uniform mat4 uniViewToWorld;
+layout(location = 25) uniform vec3 uniProbeCorner;
+layout(location = 26) uniform vec3 uniProbeScale;
+layout(location = 27) uniform vec3 uniProbeSunColor;
+
+// Whether there is a fog volume this frame (the level has probes), the depths where its first and last slices end, and
+// 1 / the size of the scene in pixels (see CalculateFogColor).
+layout(location = 28) uniform vec2 uniFogVolumeDepths;
+layout(location = 29) uniform vec2 uniInverseScreenSize;
+layout(location = 30) uniform bool uniHasFogVolume;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -88,6 +144,12 @@ const int ShadingViewNormals = 2;
 const int ShadingViewRoughness = 3;
 const int ShadingViewMetalness = 4;
 const int ShadingViewHeight = 5;
+const int ShadingViewLightmapLuxels = 6;
+const int ShadingViewFireLayers = 7;
+const int ShadingViewLightOnly = 8;
+
+// The brightest light the lightmap of the fires holds (see Baking::LargestFireLight).
+const float LargestFireLight = 16.0;
 
 const float LightTypeSpot = 1.0;
 
@@ -97,6 +159,10 @@ const float MinimumLightDistanceSquared = 0.01;
 
 // The most steps parallax occlusion mapping may take, whatever the Renderer window asks (a loop must have a bound).
 const int MaximumParallaxSteps = 64;
+
+// Parallax fades out between these numbers of texels of the height map a pixel covers (see CalculateParallaxFade).
+const float ParallaxFadeStart = 1.0;
+const float ParallaxFadeEnd = 2.0;
 
 // Specular anti-aliasing (see WidenRoughness): how strongly the change of the normal widens the highlight, and the most
 // it may add, the numbers of Filament (the renderer of Google).
@@ -128,13 +194,25 @@ mat3 CalculateTextureAxes()
     return mat3(tangent, bitangent, normal);
 }
 
+// How much of the depth of parallax is left at this pixel: 1 while a texel of the height map covers at least a pixel
+// of the screen, fading to 0 by the time a pixel covers two texels. Farther away the relief is too fine to be seen, and
+// the steps into it are saved. The steps of the texture coordinates from pixel to pixel, times the size of the map,
+// are the texels a pixel covers along x and along y of the screen; their geometric mean is the texels along a side of
+// a square of the same area (at a grazing angle one of them is long, the other short).
+float CalculateParallaxFade()
+{
+    vec2 size = vec2(textureSize(uniHeightTexture, 0));
+    float texelsPerPixel = sqrt(length(TexCoordStepX * size) * length(TexCoordStepY * size));
+    return 1.0 - smoothstep(ParallaxFadeStart, ParallaxFadeEnd, texelsPerPixel);
+}
+
 // Parallax occlusion mapping: where the eye really meets the relief. The surface is drawn flat, but its height map says
 // it has bumps; seen from the side, a stone in front hides the joint behind it. Starting at the flat surface (depth 0,
 // the white of the height map), the ray of the eye goes into the relief in equal steps of depth, moving across the
 // texture as it goes (the steeper the angle, the farther), until it is below the relief: there it has hit it. The
 // texture coordinates of that point are returned, and every map is read there. viewInTexture is the direction towards
 // the eye in the axes of the texture (z out of the surface, above 0).
-vec2 FollowRelief(vec2 texCoord, vec3 viewInTexture)
+vec2 FollowRelief(vec2 texCoord, vec3 viewInTexture, float depth)
 {
     // The same number of steps at every angle: a number that changed with the angle would move the edges of the stones
     // from step to step while the camera turns, and they would ripple.
@@ -144,7 +222,7 @@ vec2 FollowRelief(vec2 texCoord, vec3 viewInTexture)
     // Across the whole depth the eye moves this far over the texture: x and y over z (similar triangles), times the depth
     // of the relief. Away from the eye, so it is subtracted. z is kept above 0.05: at a grazing angle the shift grows
     // without bound.
-    vec2 shiftPerStep = viewInTexture.xy / max(viewInTexture.z, 0.05) * uniParallaxDepth / float(stepCount);
+    vec2 shiftPerStep = viewInTexture.xy / max(viewInTexture.z, 0.05) * depth / float(stepCount);
 
     vec2 current = texCoord;
     float rayDepth = 0.0;
@@ -297,6 +375,23 @@ float CalculateFogTransmittance(float distance, float pointHeight)
     return exp(-atEyes * distance * average);
 }
 
+// The color of the fog between the eyes and a pixel depth meters in front of them, from the fog volume of the frame (see
+// Renderer::FogVolume). Its column is where the pixel is on the screen; its slice where the depth is among the slices,
+// which end at depths growing by the same factor, so the number of the slice is the logarithm of the depth, scaled
+// (slice k ends at the depth of its texel center, (k + 0.5) / count). The volume holds the average light of the fog in
+// front of the pixel, 1 in the open air: the fog color of the map times that is the color of the fog.
+vec3 CalculateFogColor(float depth)
+{
+    if (!uniHasFogVolume)
+        return uniFogColor;
+
+    float sliceCount = float(textureSize(uniFogVolume, 0).z);
+    float slice = log(max(depth, 1e-3) / uniFogVolumeDepths.x) / log(uniFogVolumeDepths.y / uniFogVolumeDepths.x) *
+                  (sliceCount - 1.0);
+    vec3 at = vec3(gl_FragCoord.xy * uniInverseScreenSize, (slice + 0.5) / sliceCount);
+    return uniFogColor * texture(uniFogVolume, at).rgb;
+}
+
 // A value 0..1 shown as gray on the screen as it is: Present turns linear values into sRGB, so data is turned the other
 // way first (the formula of Renderer::ConvertSRGBToLinear).
 vec3 ShowData(vec3 value)
@@ -320,11 +415,12 @@ void main()
     // Where the eye meets the relief, for a material with a height map. The direction to the eye goes into the axes of
     // the texture: the transpose of the axes turns the other way (they are at right angles, so it is their inverse).
     vec2 texCoord = TexCoord;
-    if (uniParallaxDepth > 0.0)
+    float parallaxDepth = uniParallaxDepth * CalculateParallaxFade();
+    if (parallaxDepth > 0.0)
     {
         vec3 viewInTexture = transpose(textureAxes) * towardsView;
         if (viewInTexture.z > 0.0)
-            texCoord = FollowRelief(TexCoord, viewInTexture);
+            texCoord = FollowRelief(TexCoord, viewInTexture, parallaxDepth);
     }
 
     vec4 baseColor = Sample(uniAlbedoTexture, texCoord) * uniBaseColorFactor;
@@ -366,21 +462,109 @@ void main()
         FragColor = vec4(ShowData(vec3(Sample(uniHeightTexture, texCoord).r)), 1.0);
         return;
     }
+    if (uniShadingView == ShadingViewLightmapLuxels)
+    {
+        // A checkerboard of the luxels: every square is one luxel of the lightmap, so their size on the walls shows how
+        // finely the level is lit. A face without a lightmap (a model) is one flat gray.
+        vec2 luxel = floor(LightmapTexCoord * uniLightmapSize);
+        float checker = mod(luxel.x + luxel.y, 2.0);
+        FragColor = vec4(ShowData(vec3(0.35 + 0.4 * checker)), 1.0);
+        return;
+    }
+    if (uniShadingView == ShadingViewFireLayers)
+    {
+        // Each fire of the face in its color: red, green, blue, yellow. The square roots as they are stored, so the dim
+        // edge of the light of a fire still shows; a face without the light of the fires (a model) is black.
+        vec4 layers = uniFireCount > 0 ? texture(uniFireLightmap, LightmapTexCoord) : vec4(0.0);
+        vec3 shown = layers.r * vec3(1.0, 0.0, 0.0) + layers.g * vec3(0.0, 1.0, 0.0) + layers.b * vec3(0.0, 0.0, 1.0) +
+                     layers.a * vec3(1.0, 1.0, 0.0);
+        FragColor = vec4(ShowData(min(shown, 1.0)), 1.0);
+        return;
+    }
+
+    // The light alone: every surface white and matte, so dark textures do not hide how much light arrives. The normal map
+    // stays, so the relief still catches the light.
+    if (uniShadingView == ShadingViewLightOnly)
+    {
+        baseColor.rgb = vec3(1.0);
+        metalness = 0.0;
+        roughness = 1.0;
+    }
 
     // A metal reflects its own color and scatters nothing; anything else reflects 4% and scatters the rest in its color.
     vec3 reflectance = mix(DielectricReflectance, baseColor.rgb, metalness);
     Surface surface = Surface(normal, towardsView, baseColor.rgb, reflectance, roughness, metalness);
 
-    // The sun: the same light everywhere, from one direction.
-    vec3 color = LightSurface(surface, uniSunDirection, uniSunColor);
+    vec3 color = vec3(0.0);
+    if (uniUsesLightmap)
+    {
+        // The baked light: what arrives at this bit of the face from the static lights and the sun, already weakened by
+        // the distance, the angle and whatever stands in the way. The surface scatters it in its color, like the light of
+        // a lamp (the diffuse part of LightSurface: color / pi); the baked light has no direction, so it gives no
+        // highlights.
+        vec3 baked = texture(uniLightmap, LightmapTexCoord).rgb;
+
+        // The fires flicker: the lightmap holds each at its steady light, and its layer is the light it gives here as a
+        // white fire of intensity 1, its shadows included. So layer * (color * (intensity now - steady intensity)) is
+        // what this bit of the face gains (or loses, when the fire is dimmer) this frame. The layer is stored as its
+        // square root (finer for dim light), so it is squared back. A fire 20% brighter than its steady light adds a
+        // fifth of what it gave here; its bounces stay steady (see Baking::BakedFires).
+        if (uniFireCount > 0)
+        {
+            vec4 layers = texture(uniFireLightmap, LightmapTexCoord);
+            layers = layers * layers * LargestFireLight;
+            for (int place = 0; place < 4; ++place)
+            {
+                uint fire = Fires[place];
+                if (fire < uint(uniFireCount))
+                    baked += layers[place] * uniFireFlickers[fire].rgb;
+            }
+            baked = max(baked, 0.0);
+        }
+
+        color += baked * (1.0 - metalness) * baseColor.rgb / Pi;
+    }
+    else if (uniHasProbes)
+    {
+        // The light probes around the pixel: where the pixel is in the world, and which way its surface faces there
+        // (mat3 turns a direction without moving it). The weapon is placed relative to the eyes, in the same coordinates
+        // of the camera, so this finds the probes where it really is, in front of the player.
+        vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
+        vec3 worldNormal = normalize(mat3(uniViewToWorld) * normal);
+        vec3 probeCoordinates = (worldPosition - uniProbeCorner) * uniProbeScale;
+
+        // The sun, sharp from its direction like a lamp, as much as the probes see it: none in the hall, all of it in
+        // the courtyard (no shadows of its own: a dog half in a shadow is lit as the probes around it say).
+        float sunSeen = texture(uniProbesSun, probeCoordinates).r;
+        color += LightSurface(surface, uniSunDirection, uniProbeSunColor * sunSeen);
+
+        // The light from everywhere else (the sky and the faces around): a + dot(b, normal) of every color (see
+        // Baking::LightProbe), in the units of the lightmap, so the surface scatters it the same way as the faces do.
+        // A metal reflects its surroundings, which are about that bright.
+        vec4 red = texture(uniProbesRed, probeCoordinates);
+        vec4 green = texture(uniProbesGreen, probeCoordinates);
+        vec4 blue = texture(uniProbesBlue, probeCoordinates);
+        vec3 around = max(vec3(red.x + dot(red.yzw, worldNormal), green.x + dot(green.yzw, worldNormal),
+                               blue.x + dot(blue.yzw, worldNormal)), 0.0);
+        color += around / Pi * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+    }
+    else
+    {
+        // The sun: the same light everywhere, from one direction.
+        color += LightSurface(surface, uniSunDirection, uniSunColor);
+    }
 
     // The lamps of the level, every one for every pixel (forward rendering). A lamp whose light does not reach the pixel
     // (out of its range) or that is behind the surface adds nothing, so its lighting is skipped: in a room most lamps
     // are one or the other for most pixels. Neighbouring pixels mostly skip the same lamps, so the GPU, which runs
     // neighbouring pixels together, really saves the work.
-    for (int index = 0; index < uniLightCount; ++index)
+    // The static lights are already in the lightmap of a face of the level; they come after the dynamic ones in the
+    // buffer, so such a face stops at the dynamic ones and does not even read the others.
+    int lampCount = uniUsesLightmap ? uniDynamicLightCount : uniLightCount;
+    for (int index = 0; index < lampCount; ++index)
     {
         Light lamp = uniLights[index];
+
         vec3 toLamp = lamp.positionAndRange.xyz - ViewPosition;
         float range = lamp.positionAndRange.w;
         if (dot(toLamp, toLamp) >= range * range || dot(toLamp, normal) <= 0.0)
@@ -393,13 +577,24 @@ void main()
 
     // The light from everywhere, so the side away from the sun is not black: the scattered color, and for a metal the
     // color of its reflection (it would reflect its surroundings, which are about that bright).
-    color += uniAmbientColor * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+    // A face of the level with a lightmap has the real light from everywhere baked into it (the sky it sees, the light
+    // other faces reflect), so it takes none of this weak one; nor does a model lit by the probes, which hold it too.
+    if (!uniUsesLightmap && !uniHasProbes)
+        color += uniAmbientColor * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+
+    // The view of the light alone shows only what arrives: nothing the surface gives off, no fog in front of it.
+    if (uniShadingView == ShadingViewLightOnly)
+    {
+        FragColor = vec4(color, baseColor.a);
+        return;
+    }
 
     // Light the surface gives off itself, added on top: no light makes it brighter or darker.
     color += Sample(uniEmissiveTexture, texCoord).rgb * uniEmissiveFactor;
 
     // Last, the fog between the surface and the eyes: what is not seen of the surface is the color of the fog.
-    color = mix(uniFogColor, color, CalculateFogTransmittance(length(ViewPosition), WorldHeight));
+    float seen = CalculateFogTransmittance(length(ViewPosition), WorldHeight);
+    color = mix(CalculateFogColor(-ViewPosition.z), color, seen);
 
     FragColor = vec4(color, baseColor.a);
 }

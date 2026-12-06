@@ -44,6 +44,22 @@ public static class MaterialMaps
         // in the upper part of its range only (0.5: from white down to middle gray), so the deepest point lies higher. A floor
         // seen at a grazing angle looks bumpy with the full depth.
         public double ParallaxStrength = 1.0;
+
+        // Masonry: the height of parallax from the joints instead of the brightness (see MakeJointHeight). The brightness
+        // made every patch of moss and dirt a pit in the middle of a stone; a real stone is flat and only its edges round
+        // off into the joint. JointShare is the darkest part of the texels taken for the joints (0.15: 15%), JointBevel how
+        // many texels away from a joint the stone reaches its full height, SurfaceDetail how much of the brightness is
+        // still left on the faces of the stones (0.1: a tenth of the depth), so they are not perfectly flat.
+        public bool HasJoints = false;
+        public double JointShare = 0.12;
+        public int JointBevel = 4;
+        public double SurfaceDetail = 0.1;
+
+        // How the joints are found. True: as lines darker than the texels around them, which ignores large patches of
+        // moss as dark as the joints (mossy masonry). False: as the darkest texels of the sharp color, not blurred: clean
+        // stones whose joints are the darkest thing in the picture, with a light rim along their edges that the comparison
+        // with the texels around would mistake for the stone being higher than its middle.
+        public bool FindsJointsByContrast = true;
     }
 
     // The settings of every texture of Episode 1, by the name of its file.
@@ -53,19 +69,22 @@ public static class MaterialMaps
         settings["Crate_Rotten"] = new Settings { Relief = 2.0, Roughness = 0.9 };
         settings["Door_Chapel"] = new Settings { Relief = 2.0, Roughness = 0.85 };
         settings["Floor_MossyFlagstone"] =
-            new Settings { Relief = 2.5, Roughness = 0.85, HasParallax = true, ParallaxStrength = 0.5 };
+            new Settings { Relief = 2.5, Roughness = 0.85, HasParallax = true, ParallaxStrength = 0.5,
+                           HasJoints = true };
         settings["Floor_Mud"] = new Settings { Relief = 1.5, Roughness = 0.55, RoughnessFromDarkness = -0.2 };
         settings["Floor_RottenPlanks"] = new Settings { Relief = 2.0, Roughness = 0.9 };
         settings["Floor_WetFlagstone"] =
             new Settings { Relief = 2.5, Roughness = 0.35, RoughnessFromDarkness = -0.2, HasParallax = true,
-                           ParallaxStrength = 0.5 };
+                           ParallaxStrength = 0.5, HasJoints = true, FindsJointsByContrast = false,
+                           JointShare = 0.15, JointBevel = 2 };
         settings["Trim_Arches"] = new Settings { Relief = 3.0, Roughness = 0.85, HasParallax = true };
         settings["Trim_IronBand"] =
             new Settings { Relief = 2.5, Roughness = 0.55, RoughnessFromDarkness = 0.0, IsIronMetal = true };
         settings["Wall_CrackedPlaster"] = new Settings { Relief = 1.5, Roughness = 0.95, RoughnessFromDarkness = 0.0 };
         settings["Wall_GothicNiches"] = new Settings { Relief = 3.5, Roughness = 0.85, HasParallax = true };
-        settings["Wall_MossyBlocks"] = new Settings { Relief = 3.0, Roughness = 0.85, HasParallax = true };
-        settings["Wall_MossyBrick"] = new Settings { Relief = 3.0, Roughness = 0.85, HasParallax = true };
+        settings["Wall_MossyBlocks"] = new Settings { Relief = 3.0, Roughness = 0.85, HasParallax = true, HasJoints = true };
+        settings["Wall_MossyBrick"] = new Settings { Relief = 3.0, Roughness = 0.85, HasParallax = true,
+                                                       HasJoints = true, JointShare = 0.22, JointBevel = 2 };
         settings["Wall_RottenPlanks"] = new Settings { Relief = 2.0, Roughness = 0.9 };
         settings["Window_Chapel"] = new Settings { Relief = 1.0, Roughness = 0.4, RoughnessFromDarkness = 0.3 };
 
@@ -109,6 +128,128 @@ public static class MaterialMaps
 
     static int Pack(int alpha, int red, int green, int blue) { return (alpha << 24) | (red << 16) | (green << 8) | blue; }
     static int ToByte(double value) { return (int)Math.Round(Clamp01(value) * 255.0); }
+
+    // Grows (grow = true) or shrinks a mask by one texel: a texel is in the grown mask if any of the 3 x 3 around it is,
+    // in the shrunk one if all of them are. Wrapping around the edges, since the textures tile.
+    static bool[] GrowOrShrink(bool[] mask, int width, int height, bool grow)
+    {
+        var result = new bool[mask.Length];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                bool value = !grow;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        bool other = mask[Wrap(y + dy, height) * width + Wrap(x + dx, width)];
+                        value = grow ? value || other : value && other;
+                    }
+                result[y * width + x] = value;
+            }
+        return result;
+    }
+
+    // Removes the pieces of a mask smaller than minimumSize texels: a piece is every texel reachable from another through
+    // the 8 around it (wrapping).
+    static void RemoveSmallPieces(bool[] mask, int width, int height, int minimumSize)
+    {
+        var isVisited = new bool[mask.Length];
+        var piece = new List<int>();
+        var queue = new Queue<int>();
+        for (int start = 0; start < mask.Length; start++)
+        {
+            if (!mask[start] || isVisited[start])
+                continue;
+
+            // Every texel of the piece of start, found by spreading out from it (breadth-first search).
+            piece.Clear();
+            queue.Enqueue(start);
+            isVisited[start] = true;
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue();
+                piece.Add(i);
+                int x = i % width, y = i / width;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int next = Wrap(y + dy, height) * width + Wrap(x + dx, width);
+                        if (mask[next] && !isVisited[next])
+                        {
+                            isVisited[next] = true;
+                            queue.Enqueue(next);
+                        }
+                    }
+            }
+            if (piece.Count < minimumSize)
+                foreach (int i in piece)
+                    mask[i] = false;
+        }
+    }
+
+    // The height of masonry from its joints (0..1, white high). A joint is a narrow line darker than what is around it,
+    // so every texel is compared with the average of the square of JointContrastRadius around it: a large patch of moss is
+    // as dark as its surroundings and is not taken, a joint is darker than the stones on both sides. The texels most
+    // darker than their surroundings (settings.JointShare of them) are the joints, joined where moss in a joint breaks the
+    // dark line (grown by a texel, then shrunk back) and without the small dark spots on the faces of the stones (a joint
+    // runs along a whole stone, a spot of dirt is a few texels). Then the height of every texel is how far it is from the
+    // nearest joint: 0 in the joint, rising smoothly to 1 at settings.JointBevel texels, flat beyond. A little of the
+    // brightness is left on top (settings.SurfaceDetail). Without settings.FindsJointsByContrast the joints are simply
+    // the darkest texels of sharpBrightness, the brightness before the blur.
+    const int JointContrastRadius = 5;
+
+    static double[] MakeJointHeight(double[] brightness, double[] sharpBrightness, int width, int height,
+                                    Settings settings)
+    {
+        var contrast = (double[])sharpBrightness.Clone();
+        if (settings.FindsJointsByContrast)
+        {
+            int squareSize = (2 * JointContrastRadius + 1) * (2 * JointContrastRadius + 1);
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    double sum = 0;
+                    for (int dy = -JointContrastRadius; dy <= JointContrastRadius; dy++)
+                        for (int dx = -JointContrastRadius; dx <= JointContrastRadius; dx++)
+                            sum += brightness[Wrap(y + dy, height) * width + Wrap(x + dx, width)];
+                    contrast[y * width + x] = brightness[y * width + x] - sum / squareSize;
+                }
+        }
+
+        var sorted = (double[])contrast.Clone();
+        Array.Sort(sorted);
+        double threshold = sorted[(int)(sorted.Length * settings.JointShare)];
+        var joints = new bool[brightness.Length];
+        for (int i = 0; i < joints.Length; i++)
+            joints[i] = contrast[i] <= threshold;
+
+        // Only moss breaks a joint; in clean stones the joining would fill the corners where a crack meets a joint.
+        if (settings.FindsJointsByContrast)
+            joints = GrowOrShrink(GrowOrShrink(joints, width, height, true), width, height, false);
+
+        // Smaller than a stone's edge of 20 texels on a texture of 128 x 128.
+        RemoveSmallPieces(joints, width, height, width * height / 800);
+
+        int bevel = Math.Max(settings.JointBevel, 1);
+        var result = new double[brightness.Length];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                // The distance to the nearest joint within the bevel (farther is flat anyway).
+                double nearest = bevel;
+                for (int dy = -bevel; dy <= bevel; dy++)
+                    for (int dx = -bevel; dx <= bevel; dx++)
+                        if (joints[Wrap(y + dy, height) * width + Wrap(x + dx, width)])
+                            nearest = Math.Min(nearest, Math.Sqrt(dx * dx + dy * dy));
+
+                // Smoothstep: the edge of the stone leaves the joint and reaches the face without a kink at either end.
+                double t = nearest / bevel;
+                double edge = t * t * (3.0 - 2.0 * t);
+                int i = y * width + x;
+                result[i] = edge * (1.0 - settings.SurfaceDetail * (1.0 - brightness[i]));
+            }
+        return result;
+    }
 
     // Makes the three maps of one color texture into outputDirectory.
     public static void Generate(string colorPath, string outputDirectory, Settings settings)
@@ -162,6 +303,11 @@ public static class MaterialMaps
         // 3. The normals: the slope of the height along x and along y (central differences, wrapping), times the relief.
         //    A surface rising to the right faces left: the normal leans against the slope. y of the texture grows UP
         //    (OpenGL), while the rows of the image grow down, so the slope up is the row above minus the row below.
+        // The height parallax follows: the brightness itself, or for masonry the joints (see MakeJointHeight). The normals
+        // keep the brightness: the small bumps of moss and grain catch the light without the eye walking into them.
+        double[] parallaxHeight = settings.HasJoints ? MakeJointHeight(heightMap, brightness, width, height, settings)
+                                                     : heightMap;
+
         var normals = new int[width * height];
         var heights = new int[width * height];
         var metalRough = new int[width * height];
@@ -181,7 +327,7 @@ public static class MaterialMaps
                 normals[i] = Pack(255, ToByte(nx * 0.5 + 0.5), ToByte(ny * 0.5 + 0.5), ToByte(nz * 0.5 + 0.5));
 
                 // White stays the surface; black rises to 1 - strength.
-                int level = ToByte(1.0 - settings.ParallaxStrength * (1.0 - heightMap[i]));
+                int level = ToByte(1.0 - settings.ParallaxStrength * (1.0 - parallaxHeight[i]));
                 heights[i] = Pack(255, level, level, level);
 
                 // 4. Roughness from the settings, rougher or smoother where it is dark; metalness only for iron.

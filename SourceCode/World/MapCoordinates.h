@@ -28,6 +28,9 @@ namespace Abomination::World
 
     // A plane: its normal turns like a direction, its distance from the origin only changes units (turning around the
     // origin does not change distances from it). In doubles, like Core::Plane.
+    // A direction (a normal): only turned, its length kept.
+    [[nodiscard]] glm::vec3 ConvertMapDirection(const glm::dvec3& mapDirection);
+
     [[nodiscard]] Core::Plane ConvertMapPlane(const Core::Plane& mapPlane);
 
     // The "angle" of a map entity (degrees counter-clockwise from map +X, seen from above) as the yaw of the game

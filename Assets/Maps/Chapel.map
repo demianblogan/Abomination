@@ -5,6 +5,7 @@
 {
 "mapversion" "220"
 "classname" "worldspawn"
+"sun_angles" "30 30 0"
 // brush 0
 {
 ( -32 -32 -16 ) ( -32 -31 -16 ) ( -32 -32 -15 ) Episode1/Floor_MossyFlagstone [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1

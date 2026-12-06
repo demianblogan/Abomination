@@ -5,10 +5,14 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/Fog.h"
 #include "Renderer/Light.h"
+#include "Renderer/LightProbeVolume.h"
 #include "Renderer/ModelPose.h"
+#include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/SkinningBuffer.h"
 
+#include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <entt/entt.hpp>
 
@@ -40,13 +44,36 @@ namespace Abomination::Renderer
         glm::vec3 sunColor{0.0f};
         glm::vec3 ambientColor{0.0f};
 
-        // How many lights the light buffer holds this frame (see LightBuffer::Upload).
+        // How many lights the light buffer holds this frame, and how many of them, at its start, are not static (see
+        // LightBuffer::Upload).
         int lightCount = 0;
+        int dynamicLightCount = 0;
 
         // The fog of the frame (density 0 when it is off) and the height of the eyes in the world, where every way through
         // the fog starts (see CalculateFogTransmittance).
         Fog fog;
         float cameraHeight = 0.0f;
+
+        // The baked lightmap of the level, which lights its faces instead of the static lights and the sun; nullptr while
+        // the level has none (not baked yet, or its map changed since): then they light it as before.
+        const GLTexture* lightmap = nullptr;
+
+        // The light of the fires of its faces, baked with it (see GLTexture::CreateFireLightmap), and how many fires the
+        // fire buffer holds this frame (see FireBuffer): the faces flicker with their fires. nullptr and 0 without them.
+        const GLTexture* fireLightmap = nullptr;
+        int fireCount = 0;
+
+        // The baked light probes of the level, which light the models and the weapon instead of the sun preview and the
+        // ambient light; nullptr while the level has none. They need the light of the sun itself (its color times its
+        // intensity, not the preview) and the way from the coordinates of the camera back into the world.
+        const LightProbeVolume* probes = nullptr;
+        glm::vec3 probeSunColor{0.0f};
+        glm::mat4 viewToWorld{1.0f};
+
+        // The fog volume of the frame (see FogVolume), filled while the level has probes, and 1 / the size of the scene in
+        // pixels, to find the column of a pixel in it.
+        const GLTexture* fogVolume = nullptr;
+        glm::vec2 inverseScreenSize{0.0f};
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting

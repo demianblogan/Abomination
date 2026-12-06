@@ -44,6 +44,9 @@ namespace Abomination::World
         constexpr glm::dvec3 DefaultSunAngles(50.0, 30.0, 0.0);
         constexpr glm::vec3 DefaultSunColor(255.0f, 228.0f, 190.0f);
 
+        // The sky without a sun_color of its own: a cold gray blue, against the warm sun.
+        constexpr glm::vec3 DefaultSkyColor(150.0f, 165.0f, 190.0f);
+
         // The fog of a map that does not set it: the sickly green haze of Episode 1, half gone at 40 m on the ground,
         // half as dense every 8 m higher.
         constexpr glm::vec3 DefaultFogColor(107.0f, 115.0f, 92.0f);
@@ -63,6 +66,12 @@ namespace Abomination::World
                 light.color = Renderer::ConvertSRGBToLinear(glm::clamp(glm::vec3(*color / 255.0), 0.0f, 1.0f));
     }
 
+    glm::vec3 CalculateSunDirection(float pitchDegrees, float yawDegrees)
+    {
+        // The angles say where the light goes; the sun is the other way.
+        return -(CalculateAnglesRotation(glm::dvec3(pitchDegrees, yawDegrees, 0.0)) * Core::LocalForward);
+    }
+
     Renderer::Sun ReadMapSun(const MapEntity& world)
     {
         // The defaults: an afternoon sun from the side and above, a little warm.
@@ -71,8 +80,9 @@ namespace Abomination::World
         if (const std::string* text = FindProperty(world, "sun_angles"); text != nullptr)
             angles = ParseVectorProperty(*text).value_or(angles);
 
-        // The angles say where the light goes; the sun is the other way.
-        sun.towardsSun = -(CalculateAnglesRotation(angles) * Core::LocalForward);
+        sun.pitchDegrees = static_cast<float>(angles.x);
+        sun.yawDegrees = static_cast<float>(angles.y);
+        sun.towardsSun = CalculateSunDirection(sun.pitchDegrees, sun.yawDegrees);
 
         sun.color = Renderer::ConvertSRGBToLinear(DefaultSunColor / 255.0f);
         if (const std::string* text = FindProperty(world, "sun_color"); text != nullptr)
@@ -80,6 +90,12 @@ namespace Abomination::World
                 sun.color = Renderer::ConvertSRGBToLinear(glm::clamp(glm::vec3(*color / 255.0), 0.0f, 1.0f));
 
         sun.intensity = static_cast<float>(ReadNumberProperty(world, "sun_intensity", sun.intensity));
+
+        sun.skyColor = Renderer::ConvertSRGBToLinear(DefaultSkyColor / 255.0f);
+        if (const std::string* text = FindProperty(world, "sky_color"); text != nullptr)
+            if (const std::optional<glm::dvec3> color = ParseVectorProperty(*text); color.has_value())
+                sun.skyColor = Renderer::ConvertSRGBToLinear(glm::clamp(glm::vec3(*color / 255.0), 0.0f, 1.0f));
+        sun.skyIntensity = static_cast<float>(ReadNumberProperty(world, "sky_intensity", sun.skyIntensity));
 
         return sun;
     }
@@ -111,6 +127,7 @@ namespace Abomination::World
 
         MapLight result;
         Renderer::Light& light = result.light;
+        light.isStatic = true;
 
         if (const std::string* origin = FindProperty(entity, "origin"); origin != nullptr)
             if (const std::optional<glm::dvec3> position = ParseVectorProperty(*origin); position.has_value())

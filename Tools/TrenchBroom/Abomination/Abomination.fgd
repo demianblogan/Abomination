@@ -8,6 +8,8 @@
     sun_angles(string) : "Where the sunlight shines: pitch yaw roll in degrees, like a spot (pitch 90 straight down)" : "50 30 0"
     sun_color(color255) : "Color of the sun" : "255 228 190"
     sun_intensity(float) : "The light of the sun on a surface facing it: 3 lights a white surface fully" : "3"
+    sky_color(color255) : "Color of the light of the sky (baked into the lightmap)" : "150 165 190"
+    sky_intensity(float) : "The light of the whole sky on an open floor, in the units of the sun" : "1"
     fog_color(color255) : "Color of the fog" : "107 115 92"
     fog_distance(float) : "How far (units) half of a surface is still seen through the fog at the ground; 0: no fog" : "1280"
     fog_height(float) : "How much higher (units) the fog is half as dense" : "256"

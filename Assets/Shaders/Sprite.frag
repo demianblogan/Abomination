@@ -7,6 +7,7 @@ layout(location = 0) in vec2 TexCoord;
 layout(location = 1) in vec4 Color;
 layout(location = 2) in float ViewDistance;
 layout(location = 3) in float WorldHeight;
+layout(location = 4) in float ViewDepth;
 
 layout(binding = 0) uniform sampler2D uniAlbedoTexture;
 
@@ -19,6 +20,13 @@ layout(location = 7) uniform float uniCameraHeight;
 
 // Whether the sprites drawn now add their light (fire, sparks) instead of covering what is behind (smoke, blood).
 layout(location = 8) uniform bool uniIsAdditive;
+
+// The fog volume of the frame, so the fog in front of a sprite is as bright as the fog in front of the world (see
+// CalculateFogColor): whether there is one, 1 / the size of the scene in pixels, the depths of its first and last slices.
+layout(binding = 11) uniform sampler3D uniFogVolume;
+layout(location = 9) uniform bool uniHasFogVolume;
+layout(location = 10) uniform vec2 uniInverseScreenSize;
+layout(location = 11) uniform vec2 uniFogVolumeDepths;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -44,6 +52,24 @@ float CalculateFogTransmittance(float distance, float pointHeight)
     return exp(-atEyes * distance * average);
 }
 
+// The same as in Lit.frag:
+// The color of the fog between the eyes and a pixel depth meters in front of them, from the fog volume of the frame (see
+// Renderer::FogVolume). Its column is where the pixel is on the screen; its slice where the depth is among the slices,
+// which end at depths growing by the same factor, so the number of the slice is the logarithm of the depth, scaled
+// (slice k ends at the depth of its texel center, (k + 0.5) / count). The volume holds the average light of the fog in
+// front of the pixel, 1 in the open air: the fog color of the map times that is the color of the fog.
+vec3 CalculateFogColor(float depth)
+{
+    if (!uniHasFogVolume)
+        return uniFogColor;
+
+    float sliceCount = float(textureSize(uniFogVolume, 0).z);
+    float slice = log(max(depth, 1e-3) / uniFogVolumeDepths.x) / log(uniFogVolumeDepths.y / uniFogVolumeDepths.x) *
+                  (sliceCount - 1.0);
+    vec3 at = vec3(gl_FragCoord.xy * uniInverseScreenSize, (slice + 0.5) / sliceCount);
+    return uniFogColor * texture(uniFogVolume, at).rgb;
+}
+
 void main()
 {
     // The texture is sRGB and read as linear values (see Renderer::TextureEncoding); the tint is converted here.
@@ -56,7 +82,8 @@ void main()
     // A sprite that covers takes the color of the fog where it is not seen; a sprite of light only grows dimmer: the fog
     // in front of a flame hides its light, it does not paint the flame green.
     float seen = CalculateFogTransmittance(ViewDistance, WorldHeight);
-    color.rgb = uniIsAdditive ? color.rgb * seen : mix(uniFogColor, color.rgb, seen);
+    color.rgb = uniIsAdditive ? color.rgb * seen
+                              : mix(CalculateFogColor(ViewDepth), color.rgb, seen);
 
     FragColor = color;
 }

@@ -61,8 +61,22 @@ namespace Abomination::World
         // The sun of the map (see ReadMapSun): shown by the sky, baked into the lightmaps.
         [[nodiscard]] const Renderer::Sun& GetSun() const noexcept;
 
+        // The same sun to change: the Renderer window moves it to try other light before it is baked (the map keeps its
+        // own until it is edited).
+        [[nodiscard]] Renderer::Sun& GetSun() noexcept;
+
         // The fog of the map (see ReadMapFog).
         [[nodiscard]] const Renderer::Fog& GetFog() const noexcept;
+
+        // Where every face of the level (but the sky) lies in the lightmap (see BuildLightmapAtlas).
+        [[nodiscard]] const LightmapAtlas& GetLightmapAtlas() const noexcept;
+
+        // The faces of the sky brushes in map units: the baker lets the sun in where a ray reaches one.
+        [[nodiscard]] const std::vector<Core::ConvexPolygon>& GetSkyPolygons() const noexcept;
+
+        // The light entities of the fires of the level, in the order of ReadMapFires: fire number k of a face (see
+        // LightmapFace::fires) is the light of entity k.
+        [[nodiscard]] const std::vector<entt::entity>& GetFireLights() const noexcept;
 
     private:
         // The entities of the level: those that draw the static geometry (one per texture) and the models standing in it.
@@ -77,5 +91,10 @@ namespace Abomination::World
         LevelMeshStatistics m_statistics;
         Renderer::Sun m_sun;
         Renderer::Fog m_fog;
+
+        // Where every face lies in the lightmap, for the baker.
+        LightmapAtlas m_lightmap;
+        std::vector<Core::ConvexPolygon> m_skyPolygons;
+        std::vector<entt::entity> m_fireLights;
     };
 }

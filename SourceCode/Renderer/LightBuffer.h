@@ -35,8 +35,20 @@ namespace Abomination::Renderer
     // Collects every light of the registry (Core::Transform + Renderer::Light) as the shader reads it, seen through
     // viewMatrix, into lights (cleared first; its memory is reused, so a frame allocates nothing). A light with a
     // Core::PreviousTransform is placed between its last two ticks like every moving entity (interpolationFactor).
-    void GatherShaderLights(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor,
-                            std::vector<ShaderLight>& lights);
+    //
+    // The lights that are not static come first, and their number is returned: a face of the level with a lightmap has
+    // the static lights baked in, so Lit.frag goes only through those first ones for it. Skipping every static light
+    // inside the loop still cost reading it for every pixel: 4 ms a frame with the 18 lights around the chapel.
+    int GatherShaderLights(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor,
+                           std::vector<ShaderLight>& lights);
+
+    // How many lights the light buffer holds this frame, and how many of them, at its start, are not static (see
+    // GatherShaderLights).
+    struct LightCounts
+    {
+        int all = 0;
+        int dynamic = 0;
+    };
 
     // The lights of the frame in video memory: a shader storage buffer Lit.frag reads (see LightsStorageBinding). Filled
     // once per frame, before the world is drawn; the weapon in the hands reads the same lights, since it is lit in the
@@ -51,8 +63,8 @@ namespace Abomination::Renderer
         LightBuffer();
 
         // Gathers the lights (see GatherShaderLights), copies them into the buffer and connects it to the binding the
-        // shader reads. Lights beyond MaximumLightCount are left out. Returns how many lights the buffer holds.
-        int Upload(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor);
+        // shader reads. Lights beyond MaximumLightCount are left out: static ones first, since they come last.
+        LightCounts Upload(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor);
 
     private:
         GLBuffer m_buffer;

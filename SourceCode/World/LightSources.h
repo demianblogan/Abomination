@@ -2,6 +2,7 @@
 
 #include "Core/Scene/Transform.h"
 #include "Renderer/Fire.h"
+#include "World/LightmapAtlas.h"
 #include "World/MapData.h"
 #include "World/MapLights.h"
 
@@ -47,6 +48,9 @@ namespace Abomination::World
         // How its light wavers (see Renderer::Flicker).
         float flickerStrength = 0.2f;
         float flickerSpeed = 8.0f;
+
+        // How large its fire is (meters): the shadows it casts are the softer, the larger (see Renderer::Light::radius).
+        float fireRadius = 0.05f;
 
         // Its flames: where each stands (the bottom of the flame, in the coordinates of the model like fireOffset), how
         // tall they are, and the sparks and smoke of each. A lantern has none: its flame is behind its panes.
@@ -97,4 +101,8 @@ namespace Abomination::World
 
     // The light source of a torch, brazier, candles or lantern entity, or nothing for any other entity.
     [[nodiscard]] std::optional<MapLightSource> ReadMapLightSource(const MapEntity& entity);
+
+    // The fires of a map: the light of every light source whose fire burns, in the order of the entities of the map. The
+    // number of a fire in this list is how the faces it lights (see LightmapFace::fires), the baker and the game find it.
+    [[nodiscard]] std::vector<FireSource> ReadMapFires(const MapData& map);
 }

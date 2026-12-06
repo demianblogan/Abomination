@@ -7,7 +7,9 @@
 #include <glm/trigonometric.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace Abomination::Renderer
 {
@@ -55,5 +57,32 @@ namespace Abomination::Renderer
         EXPECT_NEAR(lights[0].directionAndOuterCosine.x, -1.0f, Tolerance);
         EXPECT_NEAR(lights[0].directionAndOuterCosine.w, std::cos(glm::radians(30.0f)), Tolerance);
         EXPECT_NEAR(lights[0].innerCosine.x, std::cos(glm::radians(20.0f)), Tolerance);
+    }
+
+    TEST(LightBuffer, DynamicLightsComeBeforeTheStaticOnes)
+    {
+        // Static, dynamic, static, dynamic, told apart by their range.
+        entt::registry registry;
+        for (int index = 0; index < 4; ++index)
+        {
+            const entt::entity entity = registry.create();
+            registry.emplace<Core::Transform>(entity);
+            registry.emplace<Light>(entity,
+                                    Light{.range = static_cast<float>(index + 1), .isStatic = index % 2 == 0});
+        }
+
+        std::vector<ShaderLight> lights;
+        const int dynamicCount = GatherShaderLights(registry, glm::mat4(1.0f), 1.0f, lights);
+
+        // The two dynamic lights first, in the order they were found, then the two static ones.
+        ASSERT_EQ(lights.size(), 4u);
+        EXPECT_EQ(dynamicCount, 2);
+        std::vector<float> ranges;
+        for (const ShaderLight& light : lights)
+            ranges.push_back(light.positionAndRange.w);
+        const std::vector<float> dynamicRanges = {ranges[0], ranges[1]};
+        const std::vector<float> staticRanges = {ranges[2], ranges[3]};
+        EXPECT_TRUE(std::ranges::is_permutation(dynamicRanges, std::vector<float>{2.0f, 4.0f}));
+        EXPECT_TRUE(std::ranges::is_permutation(staticRanges, std::vector<float>{1.0f, 3.0f}));
     }
 }

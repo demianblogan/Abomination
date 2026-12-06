@@ -32,17 +32,21 @@ namespace
 
     // Creates and runs the application. It is a separate function so that the application (the window, SDL)
     // is destroyed when the function returns, while logging still works and can record the shutdown.
-    int RunApplication(LogHistory& logHistory, const LaunchOptions& options)
+    int RunApplication(LogHistory& logHistory, LaunchOptions options)
     {
         // CMake copies the Assets folder of the repository next to the executable on every build: the game finds its
         // files there, the same way it will after installation. A Debug build reads the Assets folder of the
         // repository itself instead, so a map saved in TrenchBroom (or any edited asset) is seen after a level reload,
         // without a build. If that folder is gone (the executable was moved to another computer), the copy is used.
+        // A Release build reads its copy, like a player's game, but knows the folder of the repository too (see
+        // LaunchOptions::projectAssetsDirectory).
         std::filesystem::path assetsDirectory = Platform::GetExecutableDirectory() / "Assets";
-#ifdef ABOMINATION_SOURCE_ASSETS_DIRECTORY
         if (std::filesystem::is_directory(ABOMINATION_SOURCE_ASSETS_DIRECTORY))
-            assetsDirectory = ABOMINATION_SOURCE_ASSETS_DIRECTORY;
-#endif
+        {
+            options.projectAssetsDirectory = ABOMINATION_SOURCE_ASSETS_DIRECTORY;
+            if constexpr (IsDebugBuild)
+                assetsDirectory = ABOMINATION_SOURCE_ASSETS_DIRECTORY;
+        }
 
         std::expected<Application, std::string> application = Application::Create(assetsDirectory, logHistory, options);
         if (!application.has_value())

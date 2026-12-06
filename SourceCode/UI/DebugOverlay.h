@@ -6,6 +6,7 @@
 #include "UI/Windows/AudioWindow.h"
 #include "UI/Windows/ConsoleWindow.h"
 #include "UI/Windows/EntitiesWindow.h"
+#include "UI/Windows/RendererWindow.h"
 
 #include <entt/entt.hpp>
 
@@ -37,6 +38,7 @@ namespace Abomination::Renderer
     struct RenderAssets;
     struct RenderSettings;
     struct RenderStatistics;
+    struct Sun;
 }
 
 namespace Abomination::World
@@ -63,6 +65,8 @@ namespace Abomination::UI
         const Renderer::RenderStatistics& renderStatistics;
         const World::LevelMeshStatistics& levelStatistics;
         bool& isLevelReloadRequested;
+        LightmapControls& lightmap;
+        Renderer::Sun& sun;
         World::CollisionDebugSettings& collisionSettings;
         const World::CameraCast& cameraCast;
         std::size_t collisionBrushCount;

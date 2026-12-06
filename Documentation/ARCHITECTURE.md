@@ -405,7 +405,8 @@ Inside the renderer:
     program for debuggers (`glObjectLabel`), sets `mat4`, `vec4`, `vec3`, `vec2`, `float`, `bool` and `int` uniforms;
   - `GLBuffer` — immutable storage (`glNamedBufferStorage`): static (uploaded
     once) or dynamic (fixed size, contents replaced with `Update`);
-  - `GLVertexArray` — vertex buffer bindings, float attributes, index buffer
+  - `GLVertexArray` — vertex buffer bindings, float, normalized byte and
+    integer attributes, index buffer
     (separate attribute format: attributes are connected to buffers through
     binding slots);
   - `GLTexture` — immutable storage with all mipmap levels, repeat wrapping,
@@ -574,12 +575,14 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   color). One function lights a surface with one light (`LightSurface`):
   the sun of the level (only as a preview, `RenderSettings::sunPreview`, 0
   by default: without shadows it would light through roofs; its real light
-  comes with the lightmaps), then every lamp of the level, then an even
+  is baked into the lightmaps), then every lamp of the level, then an even
   ambient light (`SceneLighting` from `CalculateSceneLighting`), and last
-  the fog.
+  the fog. Once the level is baked, its faces take the sun, the sky and the
+  static lights from the lightmap, and the models from the light probes
+  (see Lightmaps below).
 - **Parallax occlusion mapping**: on a face seen from the side, the texture
   coordinates are moved along the view by a fixed number of steps into the
-  height (16 by default, `ParallaxStepCount`) until the ray is below the
+  height (4 by default, `parallaxStepCount`) until the ray is below the
   relief, and the last two steps are interpolated, so stones hide the joints
   behind them. A fixed count, not one by angle: a count that changed from
   pixel to pixel made stripes. Every map is read with `textureGrad` and the
@@ -588,7 +591,12 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   masonry (walls, floors) has a height map: on the narrow faces of the
   octagonal pillars the relief looked like a picture behind glass, so they
   use copies of the textures without one (`Pillar_MossyBlocks`,
-  `Pillar_WetFlagstone`; variants of one material in 0.6).
+  `Pillar_WetFlagstone`; variants of one material in 0.6). The height maps
+  of masonry are flat stones with joints between them (`MaterialMaps.cs`
+  finds the joints, joins them and bevels the stones towards them), which 4
+  steps follow as well as 16 did; the relief fades out where a texel gets
+  smaller than a pixel, between 1 and 2 texels per pixel, so distant walls
+  do not shimmer.
 - **Specular anti-aliasing** (Kaplanyan; the variant of Filament): where the
   normal turns fast from pixel to pixel, a highlight is smaller than a pixel
   and flickers when the camera moves; there the squared roughness grows by
@@ -596,6 +604,7 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
 - **Debug views** (`ShadingView`, the Renderer window): base color, normals,
   roughness, metalness, height, without light; Present then shows them with
   exposure 1 and without tone mapping, so the numbers are seen as they are.
+  The views of the lightmaps are described under Lightmaps below.
 - **Cost:** with parallax at 16 steps the level takes about 3.3 ms of the
   Intel GPU; the Release benchmark went from about 280 to 176 FPS, and the
   frame now waits for the GPU.
@@ -623,10 +632,10 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   test (`discard`), and the Intel driver then turns off the early depth test
   for the whole program. A variant of the shader without the alpha test
   would be needed; not worth it while surfaces hardly cover each other.
-- Many lights are for later: static ones will be baked into lightmaps
-  (`feat/lightmaps`), and Forward+ (lights sorted into tiles of the screen)
-  only if the moving ones grow numerous. No light has shadows yet: it shines
-  through walls (`feat/shadows`).
+- The static lights are baked into the lightmaps (see below), so the faces
+  of the level loop only over the moving ones; Forward+ (lights sorted into
+  tiles of the screen) only if those grow numerous. A moving light has no
+  shadows yet: it shines through walls (`feat/shadows`).
 
 **Sky and fog** (`Renderer/Sky`, `Renderer/Fog`):
 
@@ -645,7 +654,7 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   computed, and the sun on the sky always matches the sun of the map.
 - **The sun** (`Renderer::Sun`): the world sets its direction, color and
   intensity (`World::ReadMapSun`). The sky shows it as a glow with a bright
-  core, dimmed by thick clouds. Its light on surfaces waits for the
+  core, dimmed by thick clouds. Its light on surfaces is baked into the
   lightmaps, where roofs stop it.
 - **Fog** (`Renderer::Fog`, `World::ReadMapFog`): densest at its base height,
   halving every few meters upwards. The light from a surface is weakened by
@@ -654,6 +663,91 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   (`CalculateFogTransmittance`, the same formula in `Lit.frag`,
   `Sprite.frag` and C++, tested). Surfaces and covering sprites fade into
   its color; sprites of light (fire, sparks) only grow dimmer.
+
+**Lightmaps** (`World/LightmapAtlas`, `Baking/`, `Renderer/Lightmap.h`):
+
+The light that never moves (the static lights, the fires, the sun and the
+sky) is computed once, with shadows and light reflected by the walls, and
+kept in a texture; the game only reads it. Our own baker, a CPU ray tracer,
+runs from the Renderer window in the background while the game goes on.
+
+- **The atlas** (`BuildLightmapAtlas`): every drawn face of the level is
+  covered by a grid of *luxels* (light texels), one every 4 map units
+  (12.5 cm, the width of a bar of a grate), with a border of 1 luxel copied
+  from its edge, so filtering between luxels never takes light from the face
+  next to it. All the grids are packed into one atlas of 4096 × 4096 (the
+  chapel fills 16%); a level too large for it is laid out more coarsely.
+  Every vertex of the level carries its place in the atlas.
+- **Rays** (`Baking/RayTracer`): the triangles of the level in a tree of
+  boxes (a BVH), so a ray tests a few dozen triangles instead of all;
+  Möller-Trumbore for a ray and a triangle. Read only after it is built, so
+  every core traces through it at once.
+- **Direct light** (`BakeDirectLight`): every luxel is the average of 16
+  points spread over its square; from each one ray to every light (aimed at
+  a point of a disc as large as the light) and one to the sun (spread over
+  its small disc). The part that arrives is the light: soft edges of
+  shadows, and a bar thinner than a luxel gives a calm half shade, not a
+  ripple. The sun enters only through openings: a ray that reaches a
+  `Common/Sky` face (or leaves the level) brings it.
+- **The light from everywhere** (`BakeLightmap`): 64 rays over the half of
+  the directions in front of a luxel; those that reach the sky bring its
+  light, those that hit a face the light that face reflects (its light times
+  the average color of its texture). Then two more bounces of what the one
+  before brought, so the light of a window spreads over the hall. This light
+  changes slowly, so it is measured only at every 2nd luxel (the bounces at
+  every 4th) and blended. No separate ambient occlusion: corners are darker
+  because fewer rays leave them.
+- **Light probes** (`Baking/LightProbes`): a grid of points every meter
+  over the level; each remembers the light from everywhere as `a + dot(b,
+  n)` per color (the first two bands of spherical harmonics: smooth, like a
+  lamp shade brighter on one side) and how much of the sun it sees. The
+  models, the dogs and the weapon read the 8 probes around them from 3D
+  textures (`LightProbeVolume`): a dog in the hall is dark, in the courtyard
+  lit by the sky, and the sun lights it as a lamp, times what the probes
+  see of it.
+- **Fog lit by the probes** (`FogVolume`, `Shaders/FogVolume.comp`): every
+  frame a compute shader fills a box of 160 × 90 × 64 cells that follows the
+  camera (froxels; the slices thinner near the eyes) with the light of the
+  fog in front of them; a pixel reads it once. Fog in the hall is dark, in
+  the courtyard as bright as the map says (the color of the map belongs to
+  the open air: the median of the probes that see the sun).
+- **Flicker of the fires** (Quake's light styles, done per fire): the
+  lightmap holds every fire at its steady light. When a level loads,
+  `ChooseFaceFires` gives every face the 4 fires that light it most (no
+  rays: the same choice every time), and its vertices carry their numbers.
+  The baker keeps the direct light of those fires apart, as white fires of
+  intensity 1, with their shadows: a second atlas, one fire in each channel
+  of `GL_RGBA8`, stored as `sqrt(light / 16)` so dim light keeps more steps.
+  Every frame `FireBuffer` uploads `color × (intensity now − steady
+  intensity)` of every fire, and `Lit.frag` adds `layer × difference`: a
+  fire 20% brighter adds a fifth of its baked light, shadows included. Only
+  the direct light flickers; the bounces stay steady. The numbers of the
+  fires reach the shader as normalized bytes (byte / 255, rounded back):
+  read as integer bytes, the Intel driver gave it wrong ones.
+- **In the shader:** a face with a lightmap takes the static lights, the sun
+  and the sky from it and loops only over the lights that are not static:
+  `LightBuffer` uploads those first (`uniDynamicLightCount`). Reading every
+  static light just to skip it cost 4 ms a frame with the 18 lights around
+  the chapel.
+- **The file** (`Baking/LightmapFile`, `Maps/Chapel.lightmap`, not in git:
+  baked again after every change of a map): the rectangle of every face in
+  RGB9E5 (three 9-bit numbers sharing a 5-bit exponent, light above 1 in 4
+  bytes; `GL_RGB9_E5`), the probes, the rectangles of the fires. Its
+  signature (FNV-1a of the map file, the sun and the version of the format)
+  must match, or the level is lit as before, without baked light.
+- **Bake quality:** *Final* (the numbers above; the chapel in 42 s on 8
+  cores) and *Draft* (4 points, 16 rays at every 4th luxel, one bounce less,
+  a quarter of the probe rays: 6 s), for moving lights and walls.
+- **Debug views:** *Lightmap luxels* (a checkerboard of the luxels), *Fire
+  layers* (the 4 fires of every face in red, green, blue and yellow) and
+  *Light only* (all the light on white matte surfaces, shown with exposure
+  and tone mapping like the game: how much light arrives where, which dark
+  textures would hide).
+- **Cost:** in front of the chapel the Release benchmark gives 88 FPS on the
+  Intel GPU; the flicker of the fires costs nothing measurable.
+- **Later:** the light of the moving lights still passes through walls
+  (shadow maps, `feat/shadows`); the chapel interior looks too dark at a
+  fixed exposure, which eye adaptation will fix (`feat/post-processing`).
 
 The executable exports `NvOptimusEnablement` and
 `AmdPowerXpressRequestHighPerformance`, so laptops with hybrid graphics run
@@ -1260,8 +1354,10 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
 **Planned:** a tree of brushes (BVH) when large maps make
 checking every brush measurably slow — with the 124 brushes of the chapel the
 bounding box test still takes microseconds; more entities from the map
-(pickups, doors, 0.5–0.6); a level compiler with lightmaps and visibility
-(0.5), which needs closed maps (a hole to the outside is a *leak*).
+(pickups, doors, 0.5–0.6); visibility (which parts of a level can see each
+other, so the hidden ones are not drawn), which needs closed maps (a hole to
+the outside is a *leak*). The lightmaps are baked in the game itself (see
+section 6), not by a separate level compiler.
 
 ## 12. Physics
 
@@ -1433,15 +1529,22 @@ breaks things far from its cause. OpenGL also works from one thread only (its
 context belongs to one thread), so drawing stays on the main thread; drawing
 from several threads would mean Vulkan or Direct3D 12.
 
-The only synchronized code today is `Core::LogHistory`: spdlog may write to it
-from any thread, so it is guarded by a `std::mutex`.
+Two places use other threads today. `Core::LogHistory`: spdlog may write to it
+from any thread, so it is guarded by a `std::mutex`. And the lightmap bake
+(`Baking::BackgroundBake`): it runs on a `std::jthread` of its own while the
+game goes on, and that thread starts one worker per core; every worker takes
+the next face not taken yet (an atomic counter) and writes only the luxels of
+that face, and the tree of rays is only read, so the workers share nothing
+they change. The game reads only an atomic counter of the faces done (the
+progress bar) and takes the result once the bake is finished; a stop token
+cancels it.
 
 **Where threads come in:**
 
 | Milestone | Where | Why | Difficulty |
 |-----------|-------|-----|------------|
 | 0.3 | Audio (miniaudio) | Sound must not stutter when a frame is slow. miniaudio runs its own thread; the game only sends it commands ("play the shot") | Low: the library owns the thread |
-| 0.5 | Lightmap baking (a tool, not the game) | Every surface of a level is calculated on its own, minutes of work; 8 cores make it 6–8 times faster | Low: the tasks share no data (the first thread code to write) |
+| 0.5 ✅ | Lightmap baking (in the background of the game) | Every face of a level is calculated on its own; on 8 cores the chapel takes 42 s | Low: the tasks share no data (the first thread code written) |
 | 0.6 | Loading a level in the background | Level transitions without a frozen picture: images and models are decoded on a worker thread while the main thread shows a loading screen | Medium: decoding may run anywhere, but uploading to OpenGL only on the main thread |
 | Later | Navmesh and AI | The navmesh is built on the main thread when a level loads (84 ms for the chapel in Debug); a worker thread only if large levels make loading stutter, path queries only if there are very many enemies | Only if the profiler shows the need |
 

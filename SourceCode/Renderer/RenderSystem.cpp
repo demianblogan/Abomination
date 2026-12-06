@@ -4,6 +4,8 @@
 #include "Core/Scene/Transform.h"
 #include "Core/Scene/TransformInterpolation.h"
 #include "Renderer/DrawOffset.h"
+#include "Renderer/FogVolume.h"
+#include "Renderer/Lightmap.h"
 #include "Renderer/MeshRenderer.h"
 #include "Renderer/ModelPose.h"
 #include "Renderer/ModelRenderer.h"
@@ -16,6 +18,7 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <glm/matrix.hpp>
 #include <glm/vec4.hpp>
 
 #include <algorithm>
@@ -73,7 +76,7 @@ namespace Abomination::Renderer
 
         // Gives the program the maps and numbers of the material and the light of the scene (see Lit.frag). A map the
         // material does not have is read as a built-in texture of one texel: flat, white (the factor alone) or black.
-        void SetMaterial(const MeshPass& pass, const GLShaderProgram& program, const Material& material)
+        void SetMaterial(const MeshPass& pass, const GLShaderProgram& program, const Material& material, bool usesLightmap)
         {
             const TextureStore& textures = pass.assets.textures;
             textures.Get(material.baseColor).Bind(AlbedoTextureUnit);
@@ -91,11 +94,46 @@ namespace Abomination::Renderer
             program.SetUniform(SunColorUniform, pass.lighting.sunColor);
             program.SetUniform(AmbientColorUniform, pass.lighting.ambientColor);
             program.SetUniform(LightCountUniform, pass.lighting.lightCount);
+            program.SetUniform(DynamicLightCountUniform, pass.lighting.dynamicLightCount);
             program.SetUniform(FogColorUniform, pass.lighting.fog.color);
             program.SetUniform(FogDensityUniform, pass.lighting.fog.density);
             program.SetUniform(FogHeightFalloffUniform, pass.lighting.fog.heightFalloff);
             program.SetUniform(FogBaseHeightUniform, pass.lighting.fog.baseHeight);
             program.SetUniform(CameraHeightUniform, pass.lighting.cameraHeight);
+            program.SetUniform(LightmapSizeUniform, glm::vec2(static_cast<float>(LightmapAtlasSize)));
+
+            // Only the faces of the level are lit by the lightmap (see UsesLightmapUniform); the others never read it.
+            program.SetUniform(UsesLightmapUniform, usesLightmap);
+            if (usesLightmap)
+                pass.lighting.lightmap->Bind(LightmapTextureUnit);
+
+            // The flicker of the fires on the faces with a lightmap; without the light of the fires, no fires to add.
+            const bool hasFireLightmap = usesLightmap && pass.lighting.fireLightmap != nullptr;
+            program.SetUniform(FireCountUniform, hasFireLightmap ? pass.lighting.fireCount : 0);
+            if (hasFireLightmap)
+                pass.lighting.fireLightmap->Bind(FireLightmapTextureUnit);
+
+            // The probes, once the level has them: they light everything without a lightmap (models, the weapon).
+            const LightProbeVolume* probes = pass.lighting.probes;
+            program.SetUniform(HasProbesUniform, probes != nullptr);
+            program.SetUniform(ViewToWorldUniform, pass.lighting.viewToWorld);
+            program.SetUniform(ProbeSunColorUniform, pass.lighting.probeSunColor);
+            if (probes != nullptr)
+            {
+                probes->red.Bind(ProbeRedTextureUnit);
+                probes->green.Bind(ProbeGreenTextureUnit);
+                probes->blue.Bind(ProbeBlueTextureUnit);
+                probes->sun.Bind(ProbeSunTextureUnit);
+                program.SetUniform(ProbeCornerUniform, probes->corner);
+                program.SetUniform(ProbeScaleUniform, probes->scale);
+            }
+
+            // The light of the fog in front of the pixel, from the fog volume of the frame.
+            if (pass.lighting.fogVolume != nullptr)
+                pass.lighting.fogVolume->Bind(FogVolumeTextureUnit);
+            program.SetUniform(FogVolumeDepthsUniform, glm::vec2(FogVolume::NearDepth, FogVolume::FarDepth));
+            program.SetUniform(InverseScreenSizeUniform, pass.lighting.inverseScreenSize);
+            program.SetUniform(HasFogVolumeUniform, pass.lighting.fogVolume != nullptr);
             program.SetUniform(ShadingViewUniform, static_cast<int>(pass.settings.shadingView));
 
             // Without a height map the depth is 0, and the shader skips parallax.
@@ -109,7 +147,7 @@ namespace Abomination::Renderer
         // drawn isSkinned is bent by the pose its model uploaded into the skinning buffer (drawn unbent otherwise).
         // In wireframe mode every mesh is drawn with the wireframe shader instead of its own, which reads no material.
         void DrawMesh(const MeshPass& pass, ShaderHandle shader, const Material& material, MeshHandle meshHandle,
-                      const glm::mat4& modelMatrix, bool isSkinned = false)
+                      const glm::mat4& modelMatrix, bool isSkinned = false, bool usesLightmap = false)
         {
             // The handles are turned into objects at the moment of use (see AssetCache::Get).
             const bool isWireframe = pass.settings.isWireframeEnabled;
@@ -128,7 +166,7 @@ namespace Abomination::Renderer
 
             // The wireframe program has no uniforms of a material: setting one it does not have is an OpenGL error.
             if (!isWireframe)
-                SetMaterial(pass, shaderProgram, material);
+                SetMaterial(pass, shaderProgram, material, usesLightmap);
 
             mesh.Draw();
 
@@ -213,6 +251,9 @@ namespace Abomination::Renderer
                 .baseHeight = fog.baseHeight,
             },
             .cameraHeight = view.position.y,
+            .probeSunColor = sun.color * sun.intensity,
+            // The view matrix takes the world into the coordinates of the camera; its inverse takes them back.
+            .viewToWorld = glm::inverse(view.viewMatrix),
         };
     }
 
@@ -273,7 +314,8 @@ namespace Abomination::Renderer
             meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
             {
                 const glm::mat4 modelMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
-                DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix);
+                DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix, false,
+                         lighting.lightmap != nullptr);
             });
         }
 

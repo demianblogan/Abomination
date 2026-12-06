@@ -1,0 +1,65 @@
+#pragma once
+
+#include "World/LightmapAtlas.h"
+
+#include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
+
+#include <cstddef>
+#include <vector>
+
+// Light probes: the baked light for everything that has no lightmap (the models, the monsters, the weapon in the hands).
+// A probe is a point in the air of the level that remembers how much light comes to it from every direction; a grid of
+// them fills the whole level, and a model takes the light of the probes around it (see Lit.frag). So a dog in the dark
+// hall is dark, and in the courtyard it is lit by the sky and the sun.
+namespace Abomination::Baking
+{
+    // The light that one probe remembers.
+    //
+    // The light from everywhere on a surface facing a direction n (length 1), in the units of the lightmap (what a
+    // surface gets, as the luxels hold it), is max(0, a + dot(b, n)) for every color: a is the light from all around,
+    // b the direction it comes from more (with its strength). Like a lamp shade that is brighter on one side. It is the
+    // first two bands of spherical harmonics, which is what such a light looks like from far away: smooth, no details.
+    // red, green and blue hold (a, b.x, b.y, b.z) of their color.
+    //
+    // The sun is apart (sunVisibility, 0..1: how much of it the probe sees): it is one sharp direction, which the smooth
+    // form above would smear over half the sphere. The shader lights a model by the sun as by a lamp, times this.
+    struct LightProbe
+    {
+        glm::vec4 red{0.0f};
+        glm::vec4 green{0.0f};
+        glm::vec4 blue{0.0f};
+        float sunVisibility = 0.0f;
+    };
+
+    // Probes standing in a regular grid over the whole level: probe (x, y, z) is at origin + (x, y, z) * spacing, in game
+    // coordinates (meters). The probes are stored with x changing fastest, then y, then z, as a 3D texture takes them.
+    struct LightProbeGrid
+    {
+        glm::vec3 origin{0.0f};
+        float spacing = 1.0f;
+        glm::ivec3 size{0};
+        std::vector<LightProbe> probes;
+    };
+
+    // A grid of probes (all of them still dark) every spacing meters over the box around all the faces of atlas.
+    [[nodiscard]] LightProbeGrid PlaceLightProbes(const World::LightmapAtlas& atlas, float spacing);
+
+    // Where probe index of grid stands (meters).
+    [[nodiscard]] glm::vec3 CalculateProbePosition(const LightProbeGrid& grid, std::size_t index);
+
+    // The light from everywhere that probe gives a surface facing normal (length 1): see LightProbe. The sun not included.
+    [[nodiscard]] glm::vec3 CalculateProbeLight(const LightProbe& probe, const glm::vec3& normal);
+
+    // How brightly fog is lit at probe: haze scatters the light from every direction alike, so it is the average of the
+    // light all around (a of every color) and a quarter of the light of the sun as much as the probe sees it (the sun
+    // shines on one side of the sphere of directions; spread over all of them it gives a quarter, the same units as a).
+    // sunLight is the color of the sun times its intensity. Lit.frag reads it from a texture (see LightProbeVolume::fog).
+    [[nodiscard]] glm::vec3 CalculateProbeFogLight(const LightProbe& probe, const glm::vec3& sunLight);
+
+    // How brightly fog is lit in the open air of the level: the middle value (the median, of every color apart) of the
+    // fog light of the probes that see the sun (of all of them if none does). The fog color of the map is the color
+    // there; the shader makes fog darker where its light is less than this (in the hall) and brighter where it is more.
+    // The median, not the average: a few probes beside a bright wall or deep in the ground do not move it.
+    [[nodiscard]] glm::vec3 CalculateOpenAirFogLight(const LightProbeGrid& grid, const glm::vec3& sunLight);
+}

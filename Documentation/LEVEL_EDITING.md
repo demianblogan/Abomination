@@ -167,9 +167,27 @@ lights in the world of the game: fire and the sky (see `DESIGN.md`).
   | `fog_height` | `256` | How much higher (units) the fog is half as dense |
   | `fog_base` | `0` | The height (units) of the ground where it is densest |
 
-- The sun is seen on the sky now; it lights the level only with the
-  lightmaps (*Sun preview* in the Renderer window shows its light without
-  shadows, through roofs too).
+- The sun lights the level through its lightmap (*Sun preview* in the
+  Renderer window shows its light without shadows, through roofs too).
+
+## Baking the light
+
+A map is lit by its lightmap: the light of the sun, the sky, the lights and
+the fires, with shadows and light reflected by the walls, computed once and
+saved next to the map (`Maps/Chapel.lightmap`, not in git).
+
+- **Bake lightmap** in the Renderer window bakes it in the background; the
+  game goes on and the level turns baked when it is done (the chapel: about
+  40 s). Tick **Draft** for a rough bake in a few seconds while moving lights
+  and walls, and bake without it before judging the light.
+- A changed map (or sun) needs a new bake: an old lightmap is not used, and
+  until the bake the level is lit without baked shadows.
+- Lights and light sources are baked as static: their light is in the
+  lightmap. The fires still flicker on the walls: their light is baked apart
+  and moved with their flicker in the game.
+- *View* in the Renderer window: **Lightmap luxels** shows how finely the
+  faces are lit, **Fire layers** which fires flicker on every face, **Light
+  only** the light alone on white surfaces.
 
 ## Layers built by code
 

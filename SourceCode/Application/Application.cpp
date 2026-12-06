@@ -1,5 +1,6 @@
 #include "Application/Application.h"
 
+#include "Baking/LightmapFile.h"
 #include "Core/BuildConfiguration.h"
 #include "Core/Files/FileSystem.h"
 #include "Core/Files/Image.h"
@@ -27,6 +28,9 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/ColorSpace.h"
 #include "Renderer/Debug/LightDebugLines.h"
+#include "Renderer/FogVolume.h"
+#include "Renderer/Fire.h"
+#include "Renderer/Light.h"
 #include "Renderer/OpenGL/DebugOutput.h"
 #include "Renderer/OpenGL/GLDebugGroup.h"
 #include "Renderer/OpenGL/GPUProfiling.h"
@@ -42,6 +46,9 @@
 #include <glm/vec4.hpp>
 
 #include <chrono>
+#include <filesystem>
+#include <system_error>
+#include <unordered_map>
 #include <span>
 #include <utility>
 #include <vector>
@@ -65,6 +72,67 @@ namespace Abomination
 
         // How often a Debug build looks for changed shader files (seconds); a saved shader is used 0.5-1 s later.
         constexpr float ShaderCheckInterval = 0.5f;
+
+        // The probes of a level in video memory (see Renderer::LightProbeVolume): their numbers split into the five
+        // textures, and how brightly fog is lit at every probe compared with the open air under sun (see
+        // Baking::CalculateOpenAirFogLight); nothing for an empty grid.
+        std::optional<Renderer::LightProbeVolume> CreateLightProbeVolume(const Baking::LightProbeGrid& grid,
+                                                                         const Renderer::Sun& sun)
+        {
+            if (grid.probes.empty())
+                return std::nullopt;
+            const glm::vec3 sunLight = sun.color * sun.intensity;
+            const glm::vec3 openAir = glm::max(Baking::CalculateOpenAirFogLight(grid, sunLight), glm::vec3(1e-4f));
+            std::vector<float> red, green, blue, sunSeen, fog;
+            for (const Baking::LightProbe& probe : grid.probes)
+            {
+                red.insert(red.end(), {probe.red.x, probe.red.y, probe.red.z, probe.red.w});
+                green.insert(green.end(), {probe.green.x, probe.green.y, probe.green.z, probe.green.w});
+                blue.insert(blue.end(), {probe.blue.x, probe.blue.y, probe.blue.z, probe.blue.w});
+                sunSeen.push_back(probe.sunVisibility);
+                const glm::vec3 fogLight = Baking::CalculateProbeFogLight(probe, sunLight) / openAir;
+                fog.insert(fog.end(), {fogLight.r, fogLight.g, fogLight.b, 1.0f});
+            }
+            const glm::ivec3 size = grid.size;
+            const auto create = [&size](const std::vector<float>& values, int channelCount)
+            {
+                return Renderer::GLTexture::CreateVolume(values, size.x, size.y, size.z, channelCount);
+            };
+            return Renderer::LightProbeVolume{
+                .red = create(red, 4),
+                .green = create(green, 4),
+                .blue = create(blue, 4),
+                .sun = create(sunSeen, 1),
+                .fog = create(fog, 4),
+                .corner = grid.origin - glm::vec3(grid.spacing * 0.5f),
+                .scale = 1.0f / (glm::vec3(size) * grid.spacing),
+            };
+        }
+
+        // How much of the light a texture reflects (for the bounce of the baked light): the average of its pixels in linear
+        // values, so a dark joint between bright stones counts as little light, as it does. Fully transparent pixels (the
+        // holes of a grille) reflect nothing and are left out. Kept below 0.9: nothing real reflects all the light, and a
+        // bright surface reflecting almost all would make the bounce too strong. Half gray if the image cannot be read.
+        glm::vec3 CalculateTextureAlbedo(const std::filesystem::path& path)
+        {
+            const std::expected<Core::Image, std::string> image = Core::LoadImageFile(path);
+            if (!image.has_value())
+                return glm::vec3(0.5f);
+
+            glm::dvec3 sum(0.0);
+            std::size_t count = 0;
+            for (std::size_t index = 0; index + 3 < image->pixels.size(); index += Core::ImageChannelCount)
+            {
+                if (image->pixels[index + 3] < 128)
+                    continue;
+                const glm::vec3 color(image->pixels[index], image->pixels[index + 1], image->pixels[index + 2]);
+                sum += glm::dvec3(Renderer::ConvertSRGBToLinear(color / 255.0f));
+                ++count;
+            }
+            if (count == 0)
+                return glm::vec3(0.5f);
+            return glm::min(glm::vec3(sum / static_cast<double>(count)), glm::vec3(0.9f));
+        }
     }
 
     std::expected<Application, std::string> Application::Create(const std::filesystem::path& assetsDirectory,
@@ -131,11 +199,21 @@ namespace Abomination
         , m_audio(std::move(audio))
         , m_renderAssets(std::move(renderAssets))
         , m_assetsDirectory(std::move(assetsDirectory))
+        , m_projectAssetsDirectory(options.projectAssetsDirectory)
         , m_logHistory(&logHistory)
         , m_debugOverlay(std::move(debugOverlay))
         , m_gameUI(std::move(gameUI))
     {
         m_systemShaders = Renderer::LoadSystemShaders(m_renderAssets.shaders);
+
+        // The fog volume, lit by the light probes once the level has them. Without it (its shader failed) the fog keeps the
+        // color of the map everywhere.
+        if (std::expected<Renderer::FogVolume, std::string> fogVolume =
+                Renderer::FogVolume::Create(m_assetsDirectory / "Shaders" / "FogVolume.comp");
+            fogVolume.has_value())
+            m_fogVolume = std::move(*fogVolume);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Fog volume not created: {}", fogVolume.error());
 
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
@@ -145,6 +223,7 @@ namespace Abomination
         // lying on the floor), so the store learns how they are split first.
         Gameplay::PrepareGameplayModels(m_renderAssets);
         m_level = World::Level::Create(m_registry, m_renderAssets, map, StartMapPath);
+        LoadLevelLightmap();
 
         // The player appears where the map puts them. The free-fly camera waits at their eyes; F2 switches to it.
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
@@ -238,6 +317,8 @@ namespace Abomination
             m_isLevelReloadRequested = false;
             ReloadLevel();
         }
+
+        UpdateLightmapBake();
 
         // Dead, with GAME OVER on the screen: any key or mouse button starts the level again (see PlayerDeath). Not
         // through the debug overlay or the console, which take the keys for themselves.
@@ -384,9 +465,132 @@ namespace Abomination
         Gameplay::ClearEffects(m_gameplay.effects);
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
+        m_lightmapBake.Cancel();
         m_level = World::Level::Create(m_registry, m_renderAssets, *map, StartMapPath);
+        LoadLevelLightmap();
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+    }
+
+    void Application::LoadLevelLightmap()
+    {
+        m_lightmapTexture.reset();
+        m_fireLightmapTexture.reset();
+        m_lightProbes.reset();
+        const std::filesystem::path mapPath = m_assetsDirectory / StartMapPath;
+        // The bytes of the map are kept: a bake signs its lightmap with them and with the sun it was baked with.
+        std::expected<std::vector<std::byte>, std::string> mapBytes = Core::ReadBinaryFile(mapPath);
+        m_mapFileBytes = mapBytes.has_value() ? std::move(*mapBytes) : std::vector<std::byte>{};
+
+        const std::uint64_t signature = Baking::CalculateLightmapSignature(m_mapFileBytes, m_level.GetSun());
+        const std::optional<Baking::LoadedLightmap> loaded =
+            Baking::LoadLightmap(Baking::GetLightmapPath(mapPath), m_level.GetLightmapAtlas(), signature);
+        if (!loaded.has_value())
+        {
+            Core::Log::Write(LogCategory::World, LogLevel::Info,
+                             "No lightmap baked for {} as it is now: lit without baked shadows", StartMapPath);
+            return;
+        }
+        m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
+        m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
+        m_lightProbes = CreateLightProbeVolume(loaded->probes, m_level.GetSun());
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", StartMapPath);
+    }
+
+    void Application::UpdateLightmapBake()
+    {
+        if (std::exchange(m_lightmapControls.isCancelRequested, false))
+        {
+            m_lightmapBake.Cancel();
+            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap bake cancelled");
+        }
+        if (std::exchange(m_lightmapControls.isBakeRequested, false) && !m_lightmapBake.IsRunning())
+        {
+            m_lightmapSignature = Baking::CalculateLightmapSignature(m_mapFileBytes, m_level.GetSun());
+            const bool isDraft = m_lightmapControls.isDraft;
+            m_lightmapBake.Start(CollectBakeScene(),
+                                 Baking::GetBakeSettings(isDraft ? Baking::BakeQuality::Draft : Baking::BakeQuality::Final));
+            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap bake of {} started ({})", StartMapPath,
+                             isDraft ? "draft" : "final");
+        }
+
+        // A finished bake: packed into the format of the texture, saved next to the map and shown at once. It belongs to the
+        // atlas of the level as it is: a reload cancels the bake (see ReloadLevel).
+        const float seconds = m_lightmapBake.GetElapsedSeconds();
+        if (std::optional<Baking::BakeResult> baked = m_lightmapBake.TakeResult(); baked.has_value())
+        {
+            const std::vector<std::uint32_t> texels = Baking::PackLightmap(m_level.GetLightmapAtlas(), baked->faces);
+            const std::vector<std::uint32_t> fireTexels =
+                Baking::PackFireLightmap(m_level.GetLightmapAtlas(), baked->fires);
+            // Next to the map the game reads, and into the repository when a Release build (which reads its own copy of the
+            // assets) bakes on the computer it was built on.
+            std::vector<std::filesystem::path> folders = {m_assetsDirectory};
+            std::error_code error;
+            if (!m_projectAssetsDirectory.empty() &&
+                !std::filesystem::equivalent(m_projectAssetsDirectory, m_assetsDirectory, error))
+                folders.push_back(m_projectAssetsDirectory);
+            for (const std::filesystem::path& folder : folders)
+            {
+                const std::filesystem::path path = Baking::GetLightmapPath(folder / StartMapPath);
+                const std::expected<void, std::string> saved = Baking::SaveLightmap(
+                    path, m_level.GetLightmapAtlas(), texels, baked->probes, fireTexels, m_lightmapSignature);
+                if (!saved.has_value())
+                    Core::Log::Write(LogCategory::World, LogLevel::Error, "Lightmap not saved: {}", saved.error());
+            }
+            m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
+            m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
+            m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun());
+            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
+        }
+
+        m_lightmapControls.isLoaded = m_lightmapTexture.has_value();
+        m_lightmapControls.isBaking = m_lightmapBake.IsRunning();
+        m_lightmapControls.progress = m_lightmapBake.GetProgress();
+        m_lightmapControls.elapsedSeconds = m_lightmapBake.GetElapsedSeconds();
+    }
+
+    Baking::BakeScene Application::CollectBakeScene() const
+    {
+        Baking::BakeScene scene{
+            .atlas = m_level.GetLightmapAtlas(),
+            .skyPolygons = m_level.GetSkyPolygons(),
+            .sun = m_level.GetSun(),
+        };
+
+        // How much every face reflects: the average color of its texture, for the bounce. Every texture is read once.
+        std::unordered_map<std::string, glm::vec3> albedos;
+        for (const World::LightmapFace& face : scene.atlas.faces)
+        {
+            auto [place, isNew] = albedos.try_emplace(face.textureName, glm::vec3(0.5f));
+            if (isNew)
+                place->second = CalculateTextureAlbedo(m_assetsDirectory / ("Textures/" + face.textureName + ".png"));
+            scene.faceAlbedos.push_back(place->second);
+        }
+
+        // Every static light where it stands. A fire is baked at its steady light: its flicker moves it and changes its
+        // intensity every frame, around these values (see Renderer::Flicker). It carries its number among the fires of
+        // the level, the number the faces it lights know it by (see World::LightmapFace::fires).
+        const std::vector<entt::entity>& fireLights = m_level.GetFireLights();
+        const auto lights = m_registry.view<const Core::Transform, const Renderer::Light>();
+        lights.each([&](entt::entity entity, const Core::Transform& transform, const Renderer::Light& light)
+        {
+            if (!light.isStatic)
+                return;
+            Baking::BakeLight bakeLight{
+                .position = transform.position,
+                .direction = transform.rotation * Core::LocalForward,
+                .light = light,
+            };
+            if (const Renderer::Flicker* flicker = m_registry.try_get<Renderer::Flicker>(entity); flicker != nullptr)
+            {
+                bakeLight.position = flicker->basePosition;
+                bakeLight.light.intensity = flicker->baseIntensity;
+            }
+            if (const auto fire = std::ranges::find(fireLights, entity); fire != fireLights.end())
+                bakeLight.fire = static_cast<int>(fire - fireLights.begin());
+            scene.lights.push_back(bakeLight);
+        });
+        return scene;
     }
 
     void Application::Render(const Core::FrameStatistics& frameStatistics, float deltaTime)
@@ -425,7 +629,20 @@ namespace Abomination
             // whatever space the weapon is drawn in.
             Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
                                                                                 m_level.GetFog());
-            lighting.lightCount = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
+            const Renderer::LightCounts lightCounts = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
+            lighting.lightCount = lightCounts.all;
+            lighting.dynamicLightCount = lightCounts.dynamic;
+            lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
+            lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
+            lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
+            lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
+            if (m_fogVolume.has_value() && lighting.probes != nullptr)
+            {
+                m_fogVolume->Update(view, *lighting.probes, lighting.fog);
+                lighting.fogVolume = &m_fogVolume->GetTexture();
+            }
+            lighting.inverseScreenSize =
+                1.0f / glm::vec2(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
             {
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics = Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
@@ -489,6 +706,8 @@ namespace Abomination
                 .renderStatistics = m_renderStatistics,
                 .levelStatistics = m_level.GetStatistics(),
                 .isLevelReloadRequested = m_isLevelReloadRequested,
+                .lightmap = m_lightmapControls,
+                .sun = m_level.GetSun(),
                 .collisionSettings = m_collisionSettings,
                 .cameraCast = m_cameraCast,
                 .collisionBrushCount = m_level.GetCollisionBrushes().size(),
@@ -541,7 +760,8 @@ namespace Abomination
         m_renderStatistics.drawCallCount += m_spriteRenderer.Draw(m_sprites, view.viewMatrix, view.projectionMatrix,
                                                                   m_renderAssets.textures,
                                                                   m_renderAssets.shaders.Get(m_systemShaders.sprites),
-                                                                  lighting.fog, lighting.cameraHeight);
+                                                                  lighting.fog, lighting.cameraHeight, lighting.fogVolume,
+                                                                  lighting.inverseScreenSize);
     }
 
     void Application::AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor)

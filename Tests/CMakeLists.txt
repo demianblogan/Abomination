@@ -8,6 +8,9 @@ set(TEST_SOURCES
     Audio/AudioEngineTests.cpp
     Audio/SoundStoreTests.cpp
     Audio/VoiceSelectionTests.cpp
+    Baking/LightmapBakerTests.cpp
+    Baking/LightmapFileTests.cpp
+    Baking/RayTracerTests.cpp
     Core/VersionTests.cpp
     Core/Assets/AssetCacheTests.cpp
     Core/Files/FileSystemTests.cpp
@@ -73,6 +76,7 @@ set(TEST_SOURCES
     Renderer/Assets/ModelPartSplitTests.cpp
     Renderer/Camera/ViewTests.cpp
     Renderer/ColorSpaceTests.cpp
+    Renderer/FireBufferTests.cpp
     Renderer/FogTests.cpp
     Renderer/LightBufferTests.cpp
     Renderer/Debug/DebugLinesTests.cpp
@@ -89,6 +93,7 @@ set(TEST_SOURCES
     World/CollisionDebugTests.cpp
     World/CollisionTraceTests.cpp
     World/LevelMeshTests.cpp
+    World/LightmapAtlasTests.cpp
     World/LightSourcesTests.cpp
     World/MapFilesTests.cpp
     World/MapLightsTests.cpp

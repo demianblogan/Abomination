@@ -36,6 +36,15 @@ set(LIBRARY_SOURCES
     Audio/VoiceSelection.h
     Audio/VoiceSelection.cpp
 
+    Baking/LightProbes.h
+    Baking/LightProbes.cpp
+    Baking/RayTracer.h
+    Baking/RayTracer.cpp
+    Baking/LightmapBaker.h
+    Baking/LightmapBaker.cpp
+    Baking/LightmapFile.h
+    Baking/LightmapFile.cpp
+
     Core/BuildConfiguration.h
     Core/Version.h
     Core/Version.cpp.in
@@ -191,9 +200,15 @@ set(LIBRARY_SOURCES
     Renderer/DrawOffset.h
     Renderer/Fog.h
     Renderer/Fog.cpp
+    Renderer/FireBuffer.h
+    Renderer/FogVolume.h
+    Renderer/FireBuffer.cpp
+    Renderer/FogVolume.cpp
     Renderer/Fire.h
     Renderer/Light.h
+    Renderer/Lightmap.h
     Renderer/LightBuffer.h
+    Renderer/LightProbeVolume.h
     Renderer/LightBuffer.cpp
     Renderer/Material.h
     Renderer/MeshRenderer.h
@@ -328,6 +343,8 @@ set(LIBRARY_SOURCES
     World/Level.cpp
     World/LevelMesh.h
     World/LevelMesh.cpp
+    World/LightmapAtlas.h
+    World/LightmapAtlas.cpp
     World/LightSources.h
     World/LightSources.cpp
     World/MapCoordinates.h
@@ -403,7 +420,8 @@ add_custom_target(CopyAssets ALL
 )
 add_dependencies(Abomination CopyAssets)
 
-# A Debug build reads the Assets folder of the repository directly (see Main.cpp), so edited assets need no build.
+# Where the Assets folder of the repository is (see Main.cpp): a Debug build reads it directly, so edited assets need no
+# build; a Release build saves the lightmaps it bakes there too.
 target_compile_definitions(Abomination PRIVATE
-    "$<$<CONFIG:Debug>:ABOMINATION_SOURCE_ASSETS_DIRECTORY=\"${PROJECT_SOURCE_DIR}/Assets\">"
+    "ABOMINATION_SOURCE_ASSETS_DIRECTORY=\"${PROJECT_SOURCE_DIR}/Assets\""
 )

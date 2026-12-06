@@ -97,6 +97,23 @@ public static class MaterialMaps
 
         // The shingles of the roof of the chapel: seen from far below, so no parallax.
         settings["Roof_Shingles"] = new Settings { Relief = 2.5, Roughness = 0.9 };
+
+        // The graveyard and the grounds around the chapel (0.5). Parallax only on the cobblestones and the marble blocks:
+        // loose ground (earth, grass, gravel, straw) has no joints to hide, and headstones, crosses and bars are narrow.
+        settings["Floor_GraveEarth"] = new Settings { Relief = 2.0, Roughness = 0.95, RoughnessFromDarkness = 0.05 };
+        settings["Floor_DeadGrass"] = new Settings { Relief = 1.5, Roughness = 0.95, RoughnessFromDarkness = 0.0 };
+        settings["Floor_Gravel"] = new Settings { Relief = 2.5, Roughness = 0.9 };
+        settings["Floor_Cobblestones"] =
+            new Settings { Relief = 3.0, Roughness = 0.8, HasParallax = true, ParallaxStrength = 0.5, HasJoints = true };
+        settings["Floor_Straw"] = new Settings { Relief = 2.0, Roughness = 0.95, RoughnessFromDarkness = 0.0 };
+        settings["Stone_LichenGranite"] = new Settings { Relief = 2.5, Roughness = 0.8 };
+        settings["Stone_Limestone"] = new Settings { Relief = 2.5, Roughness = 0.85 };
+        settings["Wall_DirtyMarble"] = new Settings { Relief = 2.5, Roughness = 0.5, HasParallax = true, HasJoints = true };
+        settings["Metal_RustyIron"] =
+            new Settings { Relief = 2.0, Roughness = 0.55, RoughnessFromDarkness = 0.0, IsIronMetal = true };
+        settings["Wood_WeatheredBoards"] = new Settings { Relief = 2.0, Roughness = 0.9 };
+        settings["Cloth_Sackcloth"] = new Settings { Relief = 1.5, Roughness = 1.0, RoughnessFromDarkness = 0.0 };
+        settings["Grave_Headstone"] = new Settings { Relief = 2.5, Roughness = 0.85 };
         return settings;
     }
 

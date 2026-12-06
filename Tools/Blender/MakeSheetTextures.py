@@ -1,14 +1,14 @@
-# Cuts the textures of the chapel out of the concept sheet generated with ChatGPT and makes them seamless.
+# Cuts textures out of a concept sheet generated with ChatGPT (a grid of tiles) and makes them seamless.
 #
-# The tiles of the sheet look seamless but are not: their opposite edges do not match, so a wall made of them shows a
+# The tiles of a sheet look seamless but are not: their opposite edges do not match, so a wall made of them shows a
 # line at every repeat. Each tile is made seamless at full size before it is shrunk: a band of `blend` pixels at its
 # far edge is cut off, and cross-faded into the band at its near edge, so the last row before the cut flows into the
 # first row of the next repeat. (Row k of the near band becomes a mix of the cut-off row and row k, going from all
-# cut-off at k = 0 to all its own at k = blend.) Trims repeat only across, so only across; the door and the window do
-# not repeat at all.
+# cut-off at k = 0 to all its own at k = blend.) Trims repeat only across, so only across; pictures (a door, a window,
+# the face of a headstone) do not repeat at all.
 #
-# Run from the repository root:
-#   blender -b --python Tools/Blender/MakeChapelTextures.py -- <sheet.png> <output folder> <preview.png>
+# Run from the repository root, with the name of the sheet (see SHEETS):
+#   blender -b --python Tools/Blender/MakeSheetTextures.py -- <sheet name> <sheet.png> <output folder> <preview.png>
 
 import os
 import sys
@@ -18,19 +18,33 @@ import numpy as np
 
 SIZE = 64
 
-# The tiles: name, column and row on the sheet, and which ways the texture repeats.
-TILES = [
-    ("Wall_MossyBlocks", 0, 0, "both"), ("Wall_GothicNiches", 1, 0, "both"), ("Wall_CrackedPlaster", 2, 0, "both"),
-    ("Wall_RottenPlanks", 3, 0, "both"), ("Floor_Mud", 1, 1, "both"), ("Floor_MossyFlagstone", 2, 1, "both"),
-    ("Trim_Arches", 0, 2, "across"), ("Trim_IronBand", 1, 2, "across"), ("Door_Chapel", 2, 2, "none"),
-    ("Window_Chapel", 3, 2, "none"),
-]
-
-# Where the tiles are on the sheet (1448 x 1086): the left and top of each column and row inside the dark lines
-# between them, and the size cut out of each.
-COLUMNS = [12, 372, 733, 1098]
-ROWS = [6, 371, 729]
-CROP = 340
+# The sheets. For each: its tiles (name, column and row on the sheet, which ways the texture repeats, and optionally
+# the part of the tile to use, x0 y0 x1 y1 in pixels of the cut-out square, stretched to the whole texture), where the
+# columns and rows are (the left and top of each inside the dark lines between them) and the size cut out of each.
+SHEETS = {
+    # The chapel (0.4), 1448 x 1086.
+    "chapel": {
+        "tiles": [
+            ("Wall_MossyBlocks", 0, 0, "both"), ("Wall_GothicNiches", 1, 0, "both"),
+            ("Wall_CrackedPlaster", 2, 0, "both"), ("Wall_RottenPlanks", 3, 0, "both"), ("Floor_Mud", 1, 1, "both"),
+            ("Floor_MossyFlagstone", 2, 1, "both"), ("Trim_Arches", 0, 2, "across"), ("Trim_IronBand", 1, 2, "across"),
+            ("Door_Chapel", 2, 2, "none"), ("Window_Chapel", 3, 2, "none"),
+        ],
+        "columns": [12, 372, 733, 1098], "rows": [6, 371, 729], "crop": 340,
+    },
+    # The graveyard and the grounds around the chapel (0.5), 1448 x 1086. Its "wrought iron" came out as a picture of a
+    # fence on black: only the rust of one bar (between the rails) is used, as the material of bars made of brushes.
+    "graveyard": {
+        "tiles": [
+            ("Floor_GraveEarth", 0, 0, "both"), ("Floor_DeadGrass", 1, 0, "both"), ("Floor_Gravel", 2, 0, "both"),
+            ("Floor_Cobblestones", 3, 0, "both"), ("Stone_LichenGranite", 0, 1, "both"),
+            ("Wall_DirtyMarble", 1, 1, "both"), ("Metal_RustyIron", 2, 1, "both", (229, 140, 240, 250)),
+            ("Wood_WeatheredBoards", 3, 1, "both"), ("Cloth_Sackcloth", 0, 2, "both"), ("Floor_Straw", 1, 2, "both"),
+            ("Stone_Limestone", 2, 2, "both"), ("Grave_Headstone", 3, 2, "none"),
+        ],
+        "columns": [12, 373, 734, 1096], "rows": [12, 373, 734], "crop": 340,
+    },
+}
 
 # How much of a tile is cross-faded at its seam (pixels of the sheet, about 3 of the final texture).
 BLEND = 16
@@ -91,13 +105,27 @@ def save_rgb(pixels, path):
     image.save()
 
 
+def stretch(part, size):
+    """Nearest-pixel resample of a part of a tile to size x size, so it is made seamless like a whole tile."""
+    height, width = part.shape[:2]
+    rows = (np.arange(size) * height // size).clip(0, height - 1)
+    columns = (np.arange(size) * width // size).clip(0, width - 1)
+    return part[rows][:, columns]
+
+
 def main():
     arguments = sys.argv[sys.argv.index("--") + 1:]
-    sheet_path, output, preview_path = arguments
+    sheet_name, sheet_path, output, preview_path = arguments
+    layout = SHEETS[sheet_name]
+    columns, rows, crop = layout["columns"], layout["rows"], layout["crop"]
     sheet = load_rgb(sheet_path)
     tiles = []
-    for name, column, row, repeats in TILES:
-        tile = sheet[ROWS[row]:ROWS[row] + CROP, COLUMNS[column]:COLUMNS[column] + CROP]
+    for entry in layout["tiles"]:
+        name, column, row, repeats = entry[:4]
+        tile = sheet[rows[row]:rows[row] + crop, columns[column]:columns[column] + crop]
+        if len(entry) > 4:
+            x0, y0, x1, y1 = entry[4]
+            tile = stretch(tile[y0:y1, x0:x1], crop)
         if repeats in ("both", "across"):
             tile = make_seamless_rows_at_period(tile.transpose(1, 0, 2), BLEND).transpose(1, 0, 2)
         if repeats == "both":
@@ -107,11 +135,13 @@ def main():
         tiles.append((small, repeats))
         print("TEXTURE", name, repeats)
 
-    # The preview: every texture repeated 3 x 3, pixels shown 2 x, five in a row.
+    # The preview: every texture repeated 3 x 3, pixels shown 2 x, five in a row (the last row filled up with black).
     cells = []
     for small, _ in tiles:
         tiled = np.tile(small, (3, 3, 1))
         cells.append(np.repeat(np.repeat(tiled, 2, axis=0), 2, axis=1))
+    while len(cells) % 5 != 0:
+        cells.append(np.zeros_like(cells[0]))
     rows = [np.concatenate(cells[index:index + 5], axis=1) for index in range(0, len(cells), 5)]
     save_rgb(np.concatenate(rows, axis=0), preview_path)
 

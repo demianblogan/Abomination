@@ -5,7 +5,9 @@
 
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 Add-Type -Path (Join-Path $PSScriptRoot "LevelBuilder.cs"), (Join-Path $PSScriptRoot "ChapelShell.cs"),
+               (Join-Path $PSScriptRoot "ChapelInterior.cs"),
                (Join-Path $PSScriptRoot "Courtyard.cs")
 $chapel = Join-Path $repositoryRoot "Assets\Maps\Chapel.map"
 [ChapelShell]::Run($chapel)
+[ChapelInterior]::Run($chapel)
 [Courtyard]::Run($chapel)

@@ -231,8 +231,8 @@ public static class LevelBuilder
 
     // Writes the map again: its header, every entity, and the layer layerName holding layerBrushes and pointEntities (all
     // replaced if the map has the layer, added otherwise; a point entity belongs to a layer by its _tb_layer property).
-    // removeFromWorld picks brushes of the world drawn by hand that the layer replaces, and removeEntity entities of other
-    // layers it replaces (both once: later runs find none). Returns how many brushes and entities were removed.
+    // removeFromWorld picks brushes of the world drawn by hand that the layer replaces, and removeEntity point entities placed
+    // by hand (in no layer) it replaces (both once: later runs find none). Returns how many brushes and entities were removed.
     public static int WriteLayer(string mapPath, string layerName, List<Brush> layerBrushes,
                                  Func<double, double, double, double, double, double, HashSet<string>, bool> removeFromWorld,
                                  List<Dictionary<string, string>> pointEntities, Func<string, bool> removeEntity)
@@ -265,7 +265,8 @@ public static class LevelBuilder
 
             // The point entities of the layer are written anew below; those it replaces are left out.
             if (entity.Property("_tb_layer") == layerId) continue;
-            if (!isWorld && !isLayer && className != null && removeEntity != null && removeEntity(className)) { removed++; continue; }
+            bool byHand = !isWorld && !isLayer && className != null && entity.Property("_tb_layer") == null;
+            if (byHand && removeEntity != null && removeEntity(className)) { removed++; continue; }
 
             text.Append("// entity " + index++ + "\n");
             if (!isWorld && !isLayer) { foreach (string line in entity.Lines) text.Append(line + "\n"); continue; }

@@ -4,8 +4,8 @@ using System.Collections.Generic;
 // The shell of the chapel of Chapel.map (see Build/Plans/Chapel.png and ChapelExpansion.html): the nave and the apse,
 // walls with pointed openings for the doors, the windows, the arch into the apse and the passage to the crypt, the floor
 // on its foundation, a plinth, buttresses, gables, gabled roofs of shingles with their wooden trusses, iron grates in the
-// windows, the doors standing open. Inside, the chapel keeps what is drawn by hand: the pillars, the altar, the balcony,
-// the stairs and the crypt.
+// windows, the doors standing open. What stands inside is built by ChapelInterior.cs; the passage to the crypt is drawn
+// by hand.
 //
 // The nave inside is x 0..768, y 0..1280 (24 x 40 m), the walls 32 thick around it and 320 high; the main door is in the
 // south wall (y < 0), a side door in the east wall leads to the graveyard. North of the nave, through a wide arch, the
@@ -152,16 +152,17 @@ public static class ChapelShell
         // The walls of the nave. The south and north walls run the whole width with the corners; the west and east ones
         // fit between them. Windows stand between the pillars (y 288, 544, 800, 1056): five in the west wall, high above
         // the balcony; three in the east wall, which also has the passage to the crypt and the side door. The north wall
-        // opens into the apse with a wide pointed arch.
+        // opens into the apse with a wide pointed arch. The main door is no higher than the bottom of the choir loft over
+        // it (z 112, see ChapelInterior.cs), and the first window of the east wall starts above the loft.
         AddWall(brushes, true, -Wall, 0, -Wall, Width + Wall, 0, Height, +1, new List<Opening> {
-            new Opening { Along0 = 352, Along1 = 416, Bottom = 0, Springing = 128, HasGrate = false } });
+            new Opening { Along0 = 352, Along1 = 416, Bottom = 0, Springing = 64, HasGrate = false } });
         AddWall(brushes, true, Length, Length + Wall, -Wall, Width + Wall, 0, Height, -1, new List<Opening> {
             new Opening { Along0 = ApseLeft, Along1 = ApseRight, Bottom = 0, Springing = 224, StepHeight = 24,
                           HasGrate = false } });
         AddWall(brushes, false, -Wall, 0, 0, Length, 0, Height, +1, new List<Opening> {
             Window(112, 176), Window(368, 176), Window(624, 176), Window(880, 176), Window(1136, 176) });
         AddWall(brushes, false, Width, Width + Wall, 0, Length, 0, Height, -1, new List<Opening> {
-            Window(112, 112), Window(368, 112), Window(1136, 112),
+            Window(112, 176), Window(368, 112), Window(1136, 112),
             new Opening { Along0 = CryptSouth, Along1 = CryptNorth, Bottom = 0, Springing = 160, Steps = 0, HasGrate = false },
             new Opening { Along0 = SideDoorSouth, Along1 = SideDoorNorth, Bottom = 0, Springing = 128, HasGrate = false } });
 
@@ -174,8 +175,8 @@ public static class ChapelShell
                 new List<Opening> { Window(336, 112) });
 
         // The doors stand open: two leaves of planks each, turned inside against the walls of the doorway.
-        brushes.Add(LevelBuilder.Box(344, 0, 0, 352, 64, 128, planks));
-        brushes.Add(LevelBuilder.Box(416, 0, 0, 424, 64, 128, planks));
+        brushes.Add(LevelBuilder.Box(344, 0, 0, 352, 64, 112, planks));
+        brushes.Add(LevelBuilder.Box(416, 0, 0, 424, 64, 112, planks));
         brushes.Add(LevelBuilder.Box(Width - 64, SideDoorSouth - 8, 0, Width, SideDoorSouth, 128, planks));
         brushes.Add(LevelBuilder.Box(Width - 64, SideDoorNorth, 0, Width, SideDoorNorth + 8, 128, planks));
 

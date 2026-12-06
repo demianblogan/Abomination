@@ -33,12 +33,13 @@ public static class LevelBuilder
     }
 
     // One face of a brush: a plane through Point, facing out along Normal, with its texture, shifted by OffsetU and OffsetV
-    // pixels along its axes (see TextureAxes; a picture such as a door is put in place this way).
+    // pixels along its axes and scaled by ScaleU and ScaleV (units per pixel; see TextureAxes). A picture such as a door
+    // or the face of a headstone is put in place and fitted to its face this way.
     public class Face
     {
         public Vec Point, Normal;
         public string Texture;
-        public double OffsetU, OffsetV;
+        public double OffsetU, OffsetV, ScaleU = 1, ScaleV = 1;
     }
 
     public class Brush
@@ -166,7 +167,7 @@ public static class LevelBuilder
         TextureAxes(n, out u, out v);
         return Point(p0) + " " + Point(p1) + " " + Point(p2) + " " + face.Texture + " [ " + Number(u.X) + " " + Number(u.Y) + " " +
                Number(u.Z) + " " + Number(face.OffsetU) + " ] [ " + Number(v.X) + " " + Number(v.Y) + " " + Number(v.Z) + " " +
-               Number(face.OffsetV) + " ] 0 1 1";
+               Number(face.OffsetV) + " ] 0 " + Number(face.ScaleU) + " " + Number(face.ScaleV);
     }
 
     static string BrushText(Brush brush, int index)

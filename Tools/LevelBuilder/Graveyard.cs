@@ -7,15 +7,21 @@ using System.Collections.Generic;
 // strip stays free along one more row of graves, so the player can go round the chapel: courtyard, west path, behind the
 // apse, graveyard, gate. In the north-east corner a mausoleum, its grate closed (a way into the crypt later).
 //
-// A grave is a slab of stone on the ground with a headstone at its west end (the dead lie facing east). Which graves
-// have a cross instead, a leaning or a broken headstone, is picked by a fixed rule from their place, so every run of the
-// builder makes the same graveyard.
+// A grave is a mound of earth or a ledger of granite, with a headstone or a cross at its west end (the dead lie facing
+// east). Which of them a grave has, and which headstone leans or is broken, is picked by a fixed rule from its place, so
+// every run of the builder makes the same graveyard.
 public static class Graveyard
 {
     const string Stone = "Episode1/Pillar_MossyBlocks";
     const string Slab = "Episode1/Pillar_WetFlagstone";
     const string Blocks = "Episode1/Wall_MossyBlocks";
     const string IronBand = "Episode1/Trim_IronBand";
+    const string Earth = "Episode1/Floor_GraveEarth";
+    const string Granite = "Episode1/Stone_LichenGranite";
+    const string Limestone = "Episode1/Stone_Limestone";
+    const string RustyIron = "Episode1/Metal_RustyIron";
+    const string Boards = "Episode1/Wood_WeatheredBoards";
+    const string Headstone = "Episode1/Grave_Headstone";
 
     const double Ground = -48;
 
@@ -42,31 +48,109 @@ public static class Graveyard
     const double MausoleumLeft = 1184, MausoleumRight = 1376, MausoleumSouth = 1632, MausoleumNorth = 1824;
     const double Floor = Ground + 16, WallTop = 160, Wall = 32, DoorLeft = 1248, DoorRight = 1312, DoorTop = 64;
 
-    // One grave with its headstone at x headX, from y y0. kind (0..9) picks how it looks: 0-1 a cross, 2-3 a headstone
-    // leaning east, 4 a broken headstone (half of it), the rest a whole headstone.
-    static void AddGrave(List<LevelBuilder.Brush> brushes, double headX, double y0, int kind)
+    // The outline of a headstone with a rounded top, seen from its face (y across, z up), for a prism along x: width wide,
+    // height high from the ground (the half circle of its top included), its middle at y middle, sheared north by lean
+    // units per unit up (0 stands upright). With top lower than the full height it is broken off: the outline ends in a
+    // slanted edge from top at its south side to top + 8 at its north side.
+    static double[] HeadstoneOutline(double middle, double width, double height, double lean, double top)
     {
-        LevelBuilder.TextureChooser stone = LevelBuilder.All(Stone);
-        double middle = y0 + GraveWidth / 2;
-        brushes.Add(LevelBuilder.Box(headX + 8, y0, Ground, headX + GraveLength, y0 + GraveWidth, Ground + 8,
-                                     LevelBuilder.All(Slab)));
-        if (kind <= 1)
+        double half = width / 2, shoulder = height - half;
+        List<double> points = new List<double>();
+        Action<double, double> add = (y, z) => { points.Add(y + (z - Ground) * lean); points.Add(z); };
+        add(middle - half, Ground);
+        add(middle + half, Ground);
+        if (top < Ground + height)
         {
-            // A cross of stone: a post and an arm across, 2 m high.
-            brushes.Add(LevelBuilder.Box(headX, middle - 4, Ground, headX + 8, middle + 4, Ground + 64, stone));
-            brushes.Add(LevelBuilder.Box(headX, middle - 16, Ground + 36, headX + 8, middle + 16, Ground + 44, stone));
-        }
-        else if (kind <= 3)
-        {
-            // Leaning east: its top 8 further east than its foot, a parallelogram seen from the side.
-            brushes.Add(LevelBuilder.Prism('y', new double[] {
-                headX, Ground, headX + 8, Ground, headX + 16, Ground + 40, headX + 8, Ground + 40 },
-                middle - 12, middle + 12, stone));
+            add(middle + half, Math.Min(top + 8, Ground + shoulder));
+            add(middle - half, Math.Min(top, Ground + shoulder));
         }
         else
         {
-            double height = kind == 4 ? 20 : 40;
-            brushes.Add(LevelBuilder.Box(headX, middle - 12, Ground, headX + 8, middle + 12, Ground + height, stone));
+            // The half circle of the top, from the north shoulder over to the south one, in steps of 30 degrees.
+            for (int step = 0; step <= 6; step++)
+            {
+                double angle = Math.PI * step / 6;
+                add(middle + half * Math.Cos(angle), Ground + shoulder + half * Math.Sin(angle));
+            }
+        }
+        return points.ToArray();
+    }
+
+    // Puts the picture of the face of a headstone (64 x 64 pixels) on the east face of a headstone: scaled so its width
+    // covers y y0..y0+width and its height z from the top down to the ground, shifted so its corner is at (y0, top). The
+    // east face has U along y and V down (see LevelBuilder.TextureAxes): u = y / ScaleU + OffsetU, v = -z / ScaleV +
+    // OffsetV.
+    static LevelBuilder.Brush WithPicture(LevelBuilder.Brush headstone, double y0, double width, double top)
+    {
+        foreach (LevelBuilder.Face face in headstone.Faces)
+            if (face.Normal.X > 0.9)
+            {
+                face.Texture = Headstone;
+                face.ScaleU = width / 64;
+                face.ScaleV = (top - Ground) / 64;
+                face.OffsetU = -y0 / face.ScaleU;
+                face.OffsetV = top / face.ScaleV;
+            }
+        return headstone;
+    }
+
+    // One grave with its head at x headX, from y y0. kind (0..9) picks how it looks:
+    //   - what lies on it: a mound of earth with sloping sides, or (kinds 5, 8, 9) a ledger, a slab of granite;
+    //   - what stands at its head: a headstone of granite with a rounded top and the picture of its face (kinds 5-7, 9),
+    //     leaning north (2) or broken off (4); a cross of limestone on a little base (0, 8); a cross of rusty iron with
+    //     its arms ending in knobs (1); a cross of weathered boards under a little gabled roof (3).
+    static void AddGrave(List<LevelBuilder.Brush> brushes, double headX, double y0, int kind)
+    {
+        double middle = y0 + GraveWidth / 2, footX = headX + GraveLength;
+        LevelBuilder.TextureChooser granite = LevelBuilder.All(Granite), limestone = LevelBuilder.All(Limestone);
+        LevelBuilder.TextureChooser iron = LevelBuilder.All(RustyIron), boards = LevelBuilder.All(Boards);
+
+        if (kind == 5 || kind == 8 || kind == 9)
+            brushes.Add(LevelBuilder.Box(headX + 8, y0 + 2, Ground, footX, y0 + GraveWidth - 2, Ground + 6, granite));
+        else
+            brushes.Add(LevelBuilder.Prism('x', new double[] {
+                y0, Ground, y0 + GraveWidth, Ground, y0 + GraveWidth - 8, Ground + 12, y0 + 8, Ground + 12 },
+                headX + 8, footX - 4, LevelBuilder.All(Earth)));
+
+        switch (kind)
+        {
+            case 0:
+            case 8:
+                brushes.Add(LevelBuilder.Box(headX, middle - 8, Ground, headX + 12, middle + 8, Ground + 8, limestone));
+                brushes.Add(LevelBuilder.Box(headX + 3, middle - 3, Ground + 8, headX + 9, middle + 3, Ground + 64, limestone));
+                brushes.Add(LevelBuilder.Box(headX + 3, middle - 16, Ground + 40, headX + 9, middle + 16, Ground + 46,
+                                             limestone));
+                break;
+            case 1:
+                brushes.Add(LevelBuilder.Box(headX + 4, middle - 2, Ground, headX + 8, middle + 2, Ground + 60, iron));
+                brushes.Add(LevelBuilder.Box(headX + 4, middle - 14, Ground + 42, headX + 8, middle + 14, Ground + 46, iron));
+                foreach (double[] knob in new double[][] {
+                             new double[] { middle - 16, Ground + 44 }, new double[] { middle + 16, Ground + 44 },
+                             new double[] { middle, Ground + 62 } })
+                    brushes.Add(LevelBuilder.Box(headX + 3, knob[0] - 3, knob[1] - 3, headX + 9, knob[0] + 3, knob[1] + 3,
+                                                 iron));
+                break;
+            case 3:
+                brushes.Add(LevelBuilder.Box(headX + 2, middle - 3, Ground, headX + 10, middle + 3, Ground + 68, boards));
+                brushes.Add(LevelBuilder.Box(headX + 2, middle - 18, Ground + 40, headX + 10, middle + 18, Ground + 46,
+                                             boards));
+                brushes.Add(LevelBuilder.Prism('x', new double[] {
+                    middle - 14, Ground + 66, middle + 14, Ground + 66, middle, Ground + 78 }, headX - 2, headX + 14, boards));
+                break;
+            case 2:
+                brushes.Add(WithPicture(LevelBuilder.Prism('x', HeadstoneOutline(middle, 24, 40, 0.2, Ground + 40),
+                                                           headX, headX + 8, granite), middle - 12, 24, Ground + 40));
+                break;
+            case 4:
+                brushes.Add(WithPicture(LevelBuilder.Prism('x', HeadstoneOutline(middle, 24, 40, 0, Ground + 18),
+                                                           headX, headX + 8, granite), middle - 12, 24, Ground + 40));
+                break;
+            default:
+                double height = kind == 9 ? 48 : 40, width = kind == 9 ? 28 : 24;
+                brushes.Add(WithPicture(LevelBuilder.Prism('x', HeadstoneOutline(middle, width, height, 0, Ground + height),
+                                                           headX, headX + 8, granite), middle - width / 2, width,
+                                        Ground + height));
+                break;
         }
     }
 

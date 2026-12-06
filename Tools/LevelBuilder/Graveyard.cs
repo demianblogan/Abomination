@@ -257,6 +257,19 @@ public static class Graveyard
         for (double x = NorthRowWest; x <= NorthRowEast; x += 96, column++)
             AddGrave(brushes, x, NorthRowY, KindAt(column, 17));
 
+        // The old graves behind the fence (see Props.cs: the player sees them through the bars and the locked gate but
+        // never reaches them), in two blocks on both sides of the apse, between the north wall of the nave (its plinth
+        // ends at y 1328) and the gravel loop round the apse (from y 1600): rows at y 1376, 1472 and 1552. West of the
+        // apse (its plinth starts at x 144) four columns from the west parapet; east of it (the plinth ends at x 624) two,
+        // the last ending at x 800, short of the fence at 816. Their kinds are picked from other columns and rows than
+        // the graves in front, so the two parts of the graveyard do not repeat each other.
+        double[] oldRows = { 1376, 1472, 1552 };
+        double[][] oldColumns = { new double[] { -224, -128, -32, 48 }, new double[] { 640, 736 } };
+        for (int r = 0; r < oldRows.Length; r++)
+            for (int block = 0; block < oldColumns.Length; block++)
+                for (int c = 0; c < oldColumns[block].Length; c++)
+                    AddGrave(brushes, oldColumns[block][c], oldRows[r], KindAt(c + 5 + block * 4, r + 20));
+
         // The mausoleum: a base of granite one step above the ground, reaching south under a portico; walls of dirty marble
         // with pilasters of limestone at the corners and the door in the south wall; in front of the door two octagonal
         // columns of limestone; a cornice of limestone around it all and a gabled roof of granite, its south end the

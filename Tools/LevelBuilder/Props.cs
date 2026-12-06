@@ -30,6 +30,7 @@ public static class Props
     const string Rubble = "Episode1/Floor_Rubble";
     const string Sandstone = "Episode1/Wall_SandstoneAshlar";
     const string DarkPlinth = "Episode1/Stone_DarkPlinth";
+    const string Granite = "Episode1/Stone_LichenGranite";
 
     // The floor of the chapel and the ground outside.
     const double Floor = 0, Ground = -48;
@@ -141,6 +142,93 @@ public static class Props
                 brushes.Add(LevelBuilder.Beam('y', foot, floor, neck, floor + 12, 1, y + dy - 0.5, y + dy + 0.5, iron));
         else
             brushes.Add(LevelBuilder.Beam('y', foot, floor, neck, floor + 12, 1, y - 5, y + 5, iron));
+    }
+
+    // A fence of the graveyard's kind (see Graveyard.AddFence) on any line: along y (alongY) or along x, from from to to,
+    // its middle line at at. A curb of limestone 16 wide and 8 high; on it bars of rusty iron every 16 with a spear
+    // point each, held by two rails; posts of limestone every 4 m (and at both ends) with a pyramid on top. Its bars
+    // reach 48 above the ground and their points 56: higher than a jump (45.6), so nobody climbs over it.
+    // With a gate (gateFrom < gateTo): between those two the fence is a gate of two leaves, closed, chained and locked,
+    // between two tall posts (2.75 m) with a cap and a knob, so it shows from far that the way goes on behind it.
+    static void AddIronFence(List<LevelBuilder.Brush> brushes, bool alongY, double from, double to, double at,
+                             double gateFrom, double gateTo)
+    {
+        LevelBuilder.TextureChooser iron = LevelBuilder.All(RustyIron), limestone = LevelBuilder.All(Limestone);
+        // A box from a0 to a1 along the fence and c0 to c1 across it (c measured from its middle line), z0 to z1.
+        Action<double, double, double, double, double, double, LevelBuilder.TextureChooser> box =
+            (a0, a1, c0, c1, z0, z1, texture) => brushes.Add(alongY
+                ? LevelBuilder.Box(at + c0, a0, z0, at + c1, a1, z1, texture)
+                : LevelBuilder.Box(a0, at + c0, z0, a1, at + c1, z1, texture));
+        // A pyramid over a0..a1 along and c0..c1 across, from z0 up to its point at z1.
+        Action<double, double, double, double, double, double, LevelBuilder.TextureChooser> pyramid =
+            (a0, a1, c0, c1, z0, z1, texture) => brushes.Add(alongY
+                ? LevelBuilder.Pyramid(at + c0, a0, at + c1, a1, z0, z1, texture)
+                : LevelBuilder.Pyramid(a0, at + c0, a1, at + c1, z0, z1, texture));
+        bool hasGate = gateFrom < gateTo;
+        double curbTop = Ground + 8, top = Ground + 48;
+        box(from, to, -8, 8, Ground, curbTop, limestone);
+
+        // The posts: at both ends and every 128 between them (none in the way of the gate), and the two posts of the
+        // gate. Then the stretches of bars between them (none across the gate).
+        List<double> posts = new List<double>();
+        for (double a = from; a < to - 64; a += 128)
+            if (!hasGate || a + 16 <= gateFrom - 16 || a >= gateTo + 16) posts.Add(a);
+        posts.Add(to - 16);
+        if (hasGate)
+        {
+            posts.RemoveAll(a => a == gateFrom - 16 || a == gateTo);
+            posts.Add(gateFrom - 16);
+            posts.Add(gateTo);
+        }
+        posts.Sort();
+        foreach (double a in posts)
+        {
+            if (hasGate && (a == gateFrom - 16 || a == gateTo))
+            {
+                // A post of the gate: 88 high, a cap 2 wider all round, a knob on the cap.
+                box(a - 2, a + 18, -12, 12, Ground, Ground + 88, limestone);
+                box(a - 4, a + 20, -14, 14, Ground + 88, Ground + 94, limestone);
+                pyramid(a, a + 16, -8, 8, Ground + 94, Ground + 108, limestone);
+                continue;
+            }
+            box(a, a + 16, -8, 8, curbTop, top + 8, limestone);
+            pyramid(a - 2, a + 18, -10, 10, top + 8, top + 20, limestone);
+        }
+        for (int p = 0; p + 1 < posts.Count; p++)
+        {
+            double a0 = posts[p] + 16, a1 = posts[p + 1];
+            if (hasGate && a0 >= gateFrom && a1 <= gateTo) continue;
+            foreach (double z in new double[] { curbTop + 8, top - 12 })
+                box(a0, a1, -3, 3, z, z + 3, iron);
+            for (double a = a0 + 8; a < a1 - 4; a += 16)
+            {
+                box(a - 2, a + 2, -2, 2, curbTop, top, iron);
+                pyramid(a - 3, a + 3, -3, 3, top, top + 8, iron);
+            }
+        }
+
+        // The gate, closed: two leaves meeting in the middle, each a frame of two rails and two stiles with bars every
+        // 12 rising higher than the fence (64, points to 72); a chain wound round the two middle stiles at the height of
+        // a hand, and a padlock hanging from it on the +c side (the side of the player where the fence is used).
+        if (hasGate)
+        {
+            double middle = (gateFrom + gateTo) / 2, gateTop = Ground + 64;
+            foreach (double[] leaf in new double[][] { new double[] { gateFrom, middle }, new double[] { middle, gateTo } })
+            {
+                foreach (double z in new double[] { curbTop + 4, gateTop - 14 })
+                    box(leaf[0], leaf[1], -3, 3, z, z + 4, iron);
+                box(leaf[0], leaf[0] + 4, -3, 3, curbTop, gateTop, iron);
+                box(leaf[1] - 4, leaf[1], -3, 3, curbTop, gateTop, iron);
+                for (double a = leaf[0] + 10; a < leaf[1] - 6; a += 12)
+                {
+                    box(a - 2, a + 2, -2, 2, curbTop, gateTop, iron);
+                    pyramid(a - 3, a + 3, -3, 3, gateTop, gateTop + 8, iron);
+                }
+            }
+            box(middle - 7, middle + 7, -5, 5, Ground + 38, Ground + 41, iron);
+            box(middle - 7, middle + 7, -5, 5, Ground + 44, Ground + 47, iron);
+            box(middle - 3, middle + 3, 5, 9, Ground + 28, Ground + 38, iron);
+        }
     }
 
     public static List<LevelBuilder.Brush> Build()
@@ -402,6 +490,67 @@ public static class Props
         brushes.Add(LevelBuilder.Box(1226, 1557, Ground + 4, 1238, 1565, Ground + 18, iron));
         AddCoffin(brushes, 1320, 1488, Ground);
 
+        // --- Behind the fence west of the chapel ----------------------------------------------------------------------
+
+        // The strip between the west parapet (its inner face at x -288) and the buttresses of the nave (x -96..-32 at
+        // y 256, 512, 768, 1024), seen through the fence from the courtyard: what a gravedigger keeps out of sight.
+        LevelBuilder.TextureChooser granite = LevelBuilder.All(Granite), shingles = LevelBuilder.All(Shingles);
+
+        // A lean-to shed against the parapet (x -288..-204, y 128..256): a back wall of boards above the parapet, two
+        // posts in front, side walls, and a roof of shingles sloping down to the front (72 above the ground at the
+        // back, 56 at the front); logs stacked inside along y.
+        brushes.Add(LevelBuilder.Box(-288, 128, Ground, -284, 256, Ground + 72, boards));
+        foreach (double y in new double[] { 128, 252 })
+            brushes.Add(LevelBuilder.Box(-284, y, Ground, -212, y + 4, Ground + 56, boards));
+        foreach (double y in new double[] { 132, 246 })
+            brushes.Add(LevelBuilder.Box(-216, y, Ground, -210, y + 6, Ground + 58, beams));
+        brushes.Add(LevelBuilder.Prism('y', new double[] {
+            -292, Ground + 72, -200, Ground + 56, -200, Ground + 60, -292, Ground + 76 }, 120, 264, shingles));
+        for (int layer = 0; layer < 3; layer++)
+            for (int log = 0; log < 4 - layer; log++)
+                brushes.Add(LyingAlongY(140, 240, -276 + log * 16 + layer * 8, Ground + 8 + layer * 14, 8, Boards));
+
+        // Old headstones taken off their graves, leaning against the plinth of the nave (x -48) between two
+        // buttresses: slabs of granite slanting from the ground at x -84 up to the plinth.
+        for (int slab = 0; slab < 4; slab++)
+        {
+            double y = 368 + slab * 30, height = 36 + (slab % 2) * 8;
+            brushes.Add(LevelBuilder.Beam('y', -84 + slab * 2, Ground, -54, Ground + height, 6, y, y + 22, granite));
+        }
+
+        // A broken statue: its plinth of dark stone, the figure of sandstone fallen off it, its head beside it.
+        brushes.Add(LevelBuilder.Box(-224, 608, Ground, -176, 656, Ground + 24, plinth));
+        brushes.Add(Lying(-280, -228, 690, Ground + 10, 10, Sandstone));
+        brushes.Add(LevelBuilder.Prism('z', RoundSection(-268, 728, 6), Ground, Ground + 12, sandstone));
+
+        // A heap of rubble and blocks of sandstone where the masons left them.
+        brushes.Add(LevelBuilder.Pyramid(-288, 896, -192, 992, Ground, Ground + 28, LevelBuilder.All(Rubble)));
+        brushes.Add(LevelBuilder.Box(-184, 912, Ground, -152, 936, Ground + 16, sandstone));
+        brushes.Add(LevelBuilder.Box(-188, 952, Ground, -164, 968, Ground + 12, sandstone));
+        brushes.Add(LevelBuilder.Box(-184, 940, Ground + 16, -160, 956, Ground + 28, sandstone));
+
+        // Crates and sacks by the parapet further north.
+        AddCrate(brushes, -284, 1120, Ground);
+        AddCrate(brushes, -284, 1152, Ground);
+        AddCrate(brushes, -284, 1136, Ground + 32);
+        brushes.Add(LyingAlongY(1196, 1250, -270, Ground + 9, 9, Sackcloth));
+
+        // --- Fences closing off the back of the chapel ----------------------------------------------------------------
+
+        // The player reaches the chapel and the graveyard with the mausoleum, not the narrow strip west of the chapel
+        // and the ground behind the apse (trees and bushes go there later, as models). Two fences close them off:
+        //   - across the west path, north of the woodpile: from the west parapet (its inner face at x -288) to the plinth
+        //     of the bell tower (x -112), at y -150;
+        //   - between the graveyard and the ground behind the apse: from the north-east corner of the nave (x 824, the
+        //     plinth ends at 816) north to y 1600 (north of the last row of graves), east to x 1008, and north to the
+        //     north parapet (its inner face at y 1856). x 1008 runs between two graves of the row along the north parapet
+        //     (x 928..992 and 1024..1088). Where the gravel loop round the apse (y 1600..1696) meets the alley, the
+        //     fence has a closed and locked gate (y 1608..1696), so the loop and the old graves behind it are seen but not
+        //     reached.
+        AddIronFence(brushes, false, -288, -112, -150, 0, 0);
+        AddIronFence(brushes, true, 1312, 1608, 824, 0, 0);
+        AddIronFence(brushes, false, 816, 1016, 1600, 0, 0);
+        AddIronFence(brushes, true, 1592, 1856, 1008, 1608, 1696);
         return brushes;
     }
 

@@ -124,6 +124,7 @@ public static class MaterialMaps
         settings["Trim_GothicCornice"] = new Settings { Relief = 3.0, Roughness = 0.8, HasParallax = true };
         settings["Stone_DarkPlinth"] = new Settings { Relief = 3.0, Roughness = 0.85, HasParallax = true, HasJoints = true };
         settings["Door_Leaf"] = new Settings { Relief = 2.5, Roughness = 0.8 };
+        settings["Door_Planks"] = new Settings { Relief = 2.0, Roughness = 0.85 };
         settings["Window_StainedGlass"] = new Settings { Relief = 1.5, Roughness = 0.3, RoughnessFromDarkness = 0.0 };
         settings["Wood_Charred"] = new Settings { Relief = 3.0, Roughness = 0.95 };
         settings["Floor_AshEmbers"] = new Settings { Relief = 2.0, Roughness = 1.0, RoughnessFromDarkness = 0.0 };

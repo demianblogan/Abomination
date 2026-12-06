@@ -54,6 +54,10 @@ SHEETS = {
             ("Window_StainedGlass", 1, 1, "none"), ("Wood_Charred", 2, 1, "both"), ("Floor_AshEmbers", 3, 1, "both"),
             ("Cloth_FadedCanvas", 0, 2, "both"), ("Bark_DeadTree", 1, 2, "both"), ("Wood_DarkBeams", 2, 2, "both"),
             ("Floor_Rubble", 3, 2, "both"),
+            # The planks of the leaf alone, for leaves of any shape with straps of brushes: the band between its middle
+            # and its lower strap, clear of the hinges and the ring, 185 x 58 pixels stretched to a square (so 3.2 times
+            # higher than it was: the level squeezes it back, see ChapelShell.AddOpenLeaf).
+            ("Door_Planks", 0, 1, "both", (75, 192, 260, 250)),
         ],
         "columns": [6, 367, 729, 1091], "rows": [5, 367, 728], "crop": 350,
     },

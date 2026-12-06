@@ -36,48 +36,74 @@ public static class ChapelShell
     const double SideDoorSouth = 880, SideDoorNorth = 976, SideDoorSpringing = 104, CryptSouth = 640, CryptNorth = 768;
     const double FlatArchStep = 8;
 
-    // The leaves of the doors show the picture of one leaf (64 x 64 pixels: planks, iron straps with the hinges on its
-    // left, a ring on its right), stretched over the whole leaf.
-    const string LeafPicture = "Episode1/Door_Leaf";
+    // The leaves of the doors: planks (Door_Planks, a seamless band of the planks of a leaf, its grain upright) with
+    // straps, hinges and a ring of rusty iron made of brushes, so nothing is stretched whatever the shape of the leaf.
+    const string LeafPlanks = "Episode1/Door_Planks";
+    const string RustyIron = "Episode1/Metal_RustyIron";
 
     // One leaf of an open door, width wide, shaped as its half of the doorway: straight up to the springing, then the
     // three steps of the arch, each starting a quarter of width further from the hinge (Opening.Inset closes the doorway
     // the same way from its sides, so the two leaves closed would fill the arch without a gap). The door is swung
     // inside through 90 degrees: the leaf stands across the wall, its hinge edge at hinge (on the wall) and its free
-    // edge at hinge + sign * width.
+    // edge at hinge + sign * width; a point of it is given by d, how far it is from the hinge (0..width), and z.
     //   - alongY: the leaf runs along y (the main door in the south wall) and is thin along x (thin0..thin1); otherwise it
     //     runs along x (the side door in the east wall) and is thin along y.
     //   - Example: the main door, width 64, springing 88: the leaf is 88 high for its whole width, 96 high from 16 to
     //     64 from the hinge, 104 high from 32, 112 high from 48 (the middle of the doorway, its top).
-    // Its two wide faces show the picture: u = c / ScaleU + OffsetU along the leaf (c is y or x, see
-    // LevelBuilder.TextureAxes), v = -z / ScaleV + OffsetV down. ScaleU = sign * width / 64 makes u run 0..64 from the
-    // hinge to the free edge (the hinges of the picture at the wall), OffsetU = -hinge / ScaleU puts u = 0 at the hinge;
-    // ScaleV = top / 64 and OffsetV = 64 put the bottom row of the picture at the floor (v = 64 at z 0) and its top row
-    // at the top of the arch.
+    // The planks show at 1 unit per pixel, v = -z + 0: the texture repeats every 64 up, its seam (a faint dark row) at
+    // z 64 and 128, where the middle strap covers it.
+    // On each wide face, standing out of it: three straps (6 high, 1 out) across the leaf at z 12, 61 and 14 below the
+    // springing, a wider plate at the hinge end of each (12 long, 12 high), three rivets on each strap (2 x 2, 1 more
+    // out), and a ring handle near the free edge at half the springing: eight bars round an octagon of radius 6 under
+    // a little plate it hangs from.
     static void AddOpenLeaf(List<LevelBuilder.Brush> brushes, bool alongY, double thin0, double thin1, double hinge,
                             double sign, double width, double springing)
     {
-        double top = springing + 3 * FlatArchStep;
-        double scaleU = sign * width / 64, scaleV = top / 64;
+        LevelBuilder.TextureChooser iron = LevelBuilder.All(RustyIron);
         for (int part = 0; part <= 3; part++)
         {
             // Part 0 is the straight leaf up to the springing; part s (1..3) is the step s of the arch above it.
             double d0 = part == 0 ? 0 : width / 4 * part, d1 = width;
             double z0 = part == 0 ? 0 : springing + (part - 1) * FlatArchStep, z1 = springing + part * FlatArchStep;
             double c0 = hinge + sign * d0, c1 = hinge + sign * d1;
-            LevelBuilder.Brush leaf = alongY
-                ? LevelBuilder.Box(thin0, c0, z0, thin1, c1, z1, LevelBuilder.All(Planks))
-                : LevelBuilder.Box(c0, thin0, z0, c1, thin1, z1, LevelBuilder.All(Planks));
-            foreach (LevelBuilder.Face face in leaf.Faces)
-                if (alongY ? Math.Abs(face.Normal.X) > 0.5 : Math.Abs(face.Normal.Y) > 0.5)
-                {
-                    face.Texture = LeafPicture;
-                    face.ScaleU = scaleU;
-                    face.ScaleV = scaleV;
-                    face.OffsetU = -hinge / scaleU;
-                    face.OffsetV = 64;
-                }
-            brushes.Add(leaf);
+            brushes.Add(alongY
+                ? LevelBuilder.Box(thin0, c0, z0, thin1, c1, z1, n => Math.Abs(n.X) > 0.5 ? LeafPlanks : Planks)
+                : LevelBuilder.Box(c0, thin0, z0, c1, thin1, z1, n => Math.Abs(n.Y) > 0.5 ? LeafPlanks : Planks));
+        }
+
+        // The iron on both wide faces. side -1 is the face at thin0, +1 the face at thin1; out0..out1 is how far a part
+        // stands out of that face (t is the coordinate across the leaf: x for alongY, y otherwise).
+        foreach (int side in new int[] { -1, +1 })
+        {
+            double face = side < 0 ? thin0 : thin1;
+            Func<double, double, double> t0 = (out0, out1) => side < 0 ? face - out1 : face + out0;
+            Func<double, double, double> t1 = (out0, out1) => side < 0 ? face - out0 : face + out1;
+            Action<double, double, double, double, double, double> part = (pd0, pd1, z0, z1, out0, out1) =>
+            {
+                double c0 = hinge + sign * pd0, c1 = hinge + sign * pd1;
+                brushes.Add(alongY ? LevelBuilder.Box(t0(out0, out1), c0, z0, t1(out0, out1), c1, z1, iron)
+                                   : LevelBuilder.Box(c0, t0(out0, out1), z0, c1, t1(out0, out1), z1, iron));
+            };
+            foreach (double strap in new double[] { 12, 61, springing - 14 })
+            {
+                part(1, width - 1, strap, strap + 6, 0, 1);
+                part(0, 12, strap - 3, strap + 9, 0, 1.5);
+                foreach (double d in new double[] { 20, (width + 12) / 2, width - 8 })
+                    part(d - 1, d + 1, strap + 2, strap + 4, 1, 2);
+            }
+
+            // The ring: its middle d ringD, z ringZ; the bars are beams in the plane of the leaf (along it and up), so
+            // they are prisms pushed across it (along x for alongY, along y otherwise), from 1 to 2.5 out of the face.
+            double ringD = width - 14, ringZ = springing / 2, radius = 6;
+            for (int k = 0; k < 8; k++)
+            {
+                double a0 = Math.PI / 8 + k * Math.PI / 4, a1 = a0 + Math.PI / 4;
+                brushes.Add(LevelBuilder.Beam(alongY ? 'x' : 'y',
+                    hinge + sign * (ringD + radius * Math.Cos(a0)), ringZ + radius * Math.Sin(a0),
+                    hinge + sign * (ringD + radius * Math.Cos(a1)), ringZ + radius * Math.Sin(a1), 1.5,
+                    t0(1, 2.5), t1(1, 2.5), iron));
+            }
+            part(ringD - 2, ringD + 2, ringZ + radius - 1, ringZ + radius + 4, 0, 2);
         }
     }
 

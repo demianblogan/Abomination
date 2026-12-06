@@ -593,6 +593,16 @@ public static class Props
         AddIronFence(brushes, true, 1312, 1608, 824, 0, 0);
         AddIronFence(brushes, false, 816, 1016, 1600, 0, 0);
         AddIronFence(brushes, true, 1592, 1856, 1008, 1608, 1696);
+
+        // The clip round the trunks of the trees (see Trees).
+        foreach (double[] tree in Trees)
+        {
+            int kind = (int)tree[0];
+            double half = TrunkHalfWidths[kind];
+            if (half > 0)
+                brushes.Add(LevelBuilder.Box(tree[1] - half, tree[2] - half, Ground, tree[1] + half, tree[2] + half,
+                                             Ground + TrunkHeights[kind], LevelBuilder.All(Clip)));
+        }
         return brushes;
     }
 
@@ -605,10 +615,39 @@ public static class Props
     //     ground under the canvas of the shelter, between the second and the third cot (y -396..-372); and the glow of
     //     the embers of the plague pyre: a light with no model, low over the middle of the crib (x 800..900,
     //     y -640..-540), dull red, short.
+    // The dead trees and dry bushes (models of Tools/Blender/MakeTrees.py, placed as misc_model): { kind, x, y, angle }.
+    // kind: 0 DeadTree (the big gnarled one), 1 DeadTreeSlender, 2 DeadTreeBroken, 3 DeadBush, 4 DeadBushLow. The
+    // places were checked against the brushes of the map (graves, props, the parapet, the paths): every trunk keeps
+    // clear of them by its roots. The same models turned by different angles do not look the same. In the courtyard in
+    // its free corners and along the south parapet; south of the fence of the graveyard (none before its gate); behind the apse between the
+    // path and the row of graves along the north parapet, and among those graves; along the strip west of the chapel.
+    static readonly double[][] Trees = {
+        new double[] { 0, -230, -290, 30 }, new double[] { 1, 150, -620, 200 }, new double[] { 2, 90, -330, 110 },
+        new double[] { 1, 190, -420, 300 }, new double[] { 0, 720, -520, 75 },
+        new double[] { 1, 1320, -100, 140 }, new double[] { 2, 1230, -95, 10 }, new double[] { 0, 160, 1730, 330 },
+        new double[] { 1, 560, 1735, 60 }, new double[] { 2, 900, 1740, 190 }, new double[] { 0, -200, 1720, 120 },
+        new double[] { 0, -200, 430, 215 }, new double[] { 1, -190, 800, 20 }, new double[] { 2, -170, 1250, 280 },
+        new double[] { 1, -160, 1480, 160 },
+        new double[] { 4, -150, -642, 0 }, new double[] { 3, 110, -640, 70 }, new double[] { 3, 540, -640, 150 },
+        new double[] { 3, -150, -200, 230 }, new double[] { 4, 220, -110, 40 }, new double[] { 3, 560, -110, 310 },
+        new double[] { 4, 780, -120, 100 }, new double[] { 4, 850, 200, 200 }, new double[] { 3, 850, 1200, 20 },
+        new double[] { 4, 1100, 1740, 260 }, new double[] { 3, 1150, 1820, 120 }, new double[] { 4, 1160, 1600, 340 },
+        new double[] { 3, -150, 1000, 80 }, new double[] { 4, -250, 1060, 180 }, new double[] { 4, 320, 1800, 290 },
+        new double[] { 3, 704, 1800, 10 }, new double[] { 4, 32, 1800, 140 }, new double[] { 3, -250, 520, 250 },
+        new double[] { 4, 416, 1800, 60 } };
+
+    // Per kind: the model, half its height (its origin is the middle of its box, see MakeTrees.py: it stands 2 units
+    // sunk into the ground), and the half width and height of the clip box round its trunk (models do not collide, so
+    // an invisible box of clip stops the player and the dogs at the trunk; bushes are walked through).
+    static readonly string[] TreeModels = { "DeadTree", "DeadTreeSlender", "DeadTreeBroken", "DeadBush", "DeadBushLow" };
+    static readonly double[] TreeHalfHeights = { 105.4, 102.4, 48.0, 21.8, 12.8 };
+    static readonly double[] TrunkHalfWidths = { 11, 8, 12, 0, 0 };
+    static readonly double[] TrunkHeights = { 160, 160, 96, 0, 0 };
+
     public static List<Dictionary<string, string>> Entities()
     {
         const double balcony = 128;
-        return new List<Dictionary<string, string>> {
+        List<Dictionary<string, string>> entities = new List<Dictionary<string, string>> {
             LevelBuilder.Entity("lantern", 18, 616, balcony + 32 + 5.9),
             LevelBuilder.Entity("candles", 40, 770, balcony + 4.1),
             LevelBuilder.Entity("candles", 360, 29, balcony + 32 + 4.1),
@@ -618,6 +657,14 @@ public static class Props
             LevelBuilder.Entity("point_light", 850, -590, Ground + 24, "intensity", "6", "range", "224",
                                 "_color", "255 80 30"),
         };
+        foreach (double[] tree in Trees)
+        {
+            int kind = (int)tree[0];
+            entities.Add(LevelBuilder.Entity("misc_model", tree[1], tree[2], Ground + TreeHalfHeights[kind] - 2,
+                                             "model", "Models/Props/" + TreeModels[kind] + ".glb", "angle",
+                                             tree[3].ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+        return entities;
     }
 
     public static void Run(string mapPath)

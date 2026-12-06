@@ -59,9 +59,9 @@ SHEETS = {
             ("Door_Planks", 0, 1, "both", (75, 192, 260, 250)),
         ],
         "columns": [6, 367, 729, 1091], "rows": [5, 367, 728], "crop": 350,
-        # The sandstone came out warm orange, against the green-grey of the level: these tiles are recoloured into the
-        # palette of its stone (see recolor).
-        "recolor": ["Wall_SandstoneAshlar", "Wall_WeatheredAshlar", "Stone_DarkPlinth"],
+        # The sandstone and the bark came out warm orange and brown, against the green-grey of the level: these tiles
+        # are recoloured into the palette of its stone (see recolor).
+        "recolor": ["Wall_SandstoneAshlar", "Wall_WeatheredAshlar", "Stone_DarkPlinth", "Bark_DeadTree"],
     },
     # The stained glass of the front windows (0.5), one picture of 1254 x 1254: a corpse on a slab in green glass. Kept
     # at 128 pixels (four times the pixels of the stone), or the body would melt into a few blots; the black around the

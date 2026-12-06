@@ -35821,6 +35821,141 @@
 ( 1017 1719 -20 ) ( 1017 1655 -20 ) ( 1081 1655 -20 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
 ( 1017 1591 -10 ) ( 1017 1655 -10 ) ( 1081 1655 -10 ) Episode1/Metal_RustyIron [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
 }
+// brush 704
+{
+( -241 -343 112 ) ( -241 -279 112 ) ( -241 -279 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -219 -215 112 ) ( -219 -279 112 ) ( -219 -279 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -155 -301 112 ) ( -219 -301 112 ) ( -219 -301 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -283 -279 112 ) ( -219 -279 112 ) ( -219 -279 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -219 -215 -48 ) ( -219 -279 -48 ) ( -155 -279 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -219 -343 112 ) ( -219 -279 112 ) ( -155 -279 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 705
+{
+( 142 -676 112 ) ( 142 -612 112 ) ( 142 -612 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 158 -548 112 ) ( 158 -612 112 ) ( 158 -612 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 222 -628 112 ) ( 158 -628 112 ) ( 158 -628 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 94 -612 112 ) ( 158 -612 112 ) ( 158 -612 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 158 -548 -48 ) ( 158 -612 -48 ) ( 222 -612 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 158 -676 112 ) ( 158 -612 112 ) ( 222 -612 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 706
+{
+( 78 -382 48 ) ( 78 -318 48 ) ( 78 -318 112 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 102 -254 48 ) ( 102 -318 48 ) ( 102 -318 112 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 166 -342 48 ) ( 102 -342 48 ) ( 102 -342 112 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 38 -318 48 ) ( 102 -318 48 ) ( 102 -318 112 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 102 -254 -48 ) ( 102 -318 -48 ) ( 166 -318 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 102 -382 48 ) ( 102 -318 48 ) ( 166 -318 48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 707
+{
+( 182 -476 112 ) ( 182 -412 112 ) ( 182 -412 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 198 -348 112 ) ( 198 -412 112 ) ( 198 -412 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 262 -428 112 ) ( 198 -428 112 ) ( 198 -428 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 134 -412 112 ) ( 198 -412 112 ) ( 198 -412 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 198 -348 -48 ) ( 198 -412 -48 ) ( 262 -412 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 198 -476 112 ) ( 198 -412 112 ) ( 262 -412 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 708
+{
+( 709 -573 112 ) ( 709 -509 112 ) ( 709 -509 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 731 -445 112 ) ( 731 -509 112 ) ( 731 -509 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 795 -531 112 ) ( 731 -531 112 ) ( 731 -531 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 667 -509 112 ) ( 731 -509 112 ) ( 731 -509 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 731 -445 -48 ) ( 731 -509 -48 ) ( 795 -509 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 731 -573 112 ) ( 731 -509 112 ) ( 795 -509 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 709
+{
+( 1312 -156 112 ) ( 1312 -92 112 ) ( 1312 -92 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1328 -28 112 ) ( 1328 -92 112 ) ( 1328 -92 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1392 -108 112 ) ( 1328 -108 112 ) ( 1328 -108 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1264 -92 112 ) ( 1328 -92 112 ) ( 1328 -92 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1328 -28 -48 ) ( 1328 -92 -48 ) ( 1392 -92 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1328 -156 112 ) ( 1328 -92 112 ) ( 1392 -92 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 710
+{
+( 1218 -147 48 ) ( 1218 -83 48 ) ( 1218 -83 112 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1242 -19 48 ) ( 1242 -83 48 ) ( 1242 -83 112 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1306 -107 48 ) ( 1242 -107 48 ) ( 1242 -107 112 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1178 -83 48 ) ( 1242 -83 48 ) ( 1242 -83 112 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 1242 -19 -48 ) ( 1242 -83 -48 ) ( 1306 -83 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 1242 -147 48 ) ( 1242 -83 48 ) ( 1306 -83 48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 711
+{
+( 149 1677 112 ) ( 149 1741 112 ) ( 149 1741 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 171 1805 112 ) ( 171 1741 112 ) ( 171 1741 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 235 1719 112 ) ( 171 1719 112 ) ( 171 1719 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 107 1741 112 ) ( 171 1741 112 ) ( 171 1741 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 171 1805 -48 ) ( 171 1741 -48 ) ( 235 1741 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 171 1677 112 ) ( 171 1741 112 ) ( 235 1741 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 712
+{
+( 552 1679 112 ) ( 552 1743 112 ) ( 552 1743 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 568 1807 112 ) ( 568 1743 112 ) ( 568 1743 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 632 1727 112 ) ( 568 1727 112 ) ( 568 1727 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 504 1743 112 ) ( 568 1743 112 ) ( 568 1743 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 568 1807 -48 ) ( 568 1743 -48 ) ( 632 1743 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 568 1679 112 ) ( 568 1743 112 ) ( 632 1743 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 713
+{
+( 888 1688 48 ) ( 888 1752 48 ) ( 888 1752 112 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 912 1816 48 ) ( 912 1752 48 ) ( 912 1752 112 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 976 1728 48 ) ( 912 1728 48 ) ( 912 1728 112 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 848 1752 48 ) ( 912 1752 48 ) ( 912 1752 112 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( 912 1816 -48 ) ( 912 1752 -48 ) ( 976 1752 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( 912 1688 48 ) ( 912 1752 48 ) ( 976 1752 48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 714
+{
+( -211 1667 112 ) ( -211 1731 112 ) ( -211 1731 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -189 1795 112 ) ( -189 1731 112 ) ( -189 1731 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -125 1709 112 ) ( -189 1709 112 ) ( -189 1709 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -253 1731 112 ) ( -189 1731 112 ) ( -189 1731 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -189 1795 -48 ) ( -189 1731 -48 ) ( -125 1731 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -189 1667 112 ) ( -189 1731 112 ) ( -125 1731 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 715
+{
+( -211 377 112 ) ( -211 441 112 ) ( -211 441 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -189 505 112 ) ( -189 441 112 ) ( -189 441 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -125 419 112 ) ( -189 419 112 ) ( -189 419 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -253 441 112 ) ( -189 441 112 ) ( -189 441 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -189 505 -48 ) ( -189 441 -48 ) ( -125 441 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -189 377 112 ) ( -189 441 112 ) ( -125 441 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 716
+{
+( -198 744 112 ) ( -198 808 112 ) ( -198 808 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -182 872 112 ) ( -182 808 112 ) ( -182 808 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -118 792 112 ) ( -182 792 112 ) ( -182 792 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -246 808 112 ) ( -182 808 112 ) ( -182 808 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -182 872 -48 ) ( -182 808 -48 ) ( -118 808 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -182 744 112 ) ( -182 808 112 ) ( -118 808 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 717
+{
+( -182 1198 48 ) ( -182 1262 48 ) ( -182 1262 112 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -158 1326 48 ) ( -158 1262 48 ) ( -158 1262 112 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -94 1238 48 ) ( -158 1238 48 ) ( -158 1238 112 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -222 1262 48 ) ( -158 1262 48 ) ( -158 1262 112 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -158 1326 -48 ) ( -158 1262 -48 ) ( -94 1262 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -158 1198 48 ) ( -158 1262 48 ) ( -94 1262 48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
+// brush 718
+{
+( -168 1424 112 ) ( -168 1488 112 ) ( -168 1488 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -152 1552 112 ) ( -152 1488 112 ) ( -152 1488 176 ) Common/Clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -88 1472 112 ) ( -152 1472 112 ) ( -152 1472 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -216 1488 112 ) ( -152 1488 112 ) ( -152 1488 176 ) Common/Clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -152 1552 -48 ) ( -152 1488 -48 ) ( -88 1488 -48 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -152 1424 112 ) ( -152 1488 112 ) ( -88 1488 112 ) Common/Clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+}
 }
 // entity 8
 {
@@ -36116,5 +36251,277 @@
 "intensity" "6"
 "range" "224"
 "_color" "255 80 30"
+"_tb_layer" "6"
+}
+// entity 51
+{
+"classname" "misc_model"
+"origin" "-230 -290 55.4"
+"model" "Models/Props/DeadTree.glb"
+"angle" "30"
+"_tb_layer" "6"
+}
+// entity 52
+{
+"classname" "misc_model"
+"origin" "150 -620 52.4"
+"model" "Models/Props/DeadTreeSlender.glb"
+"angle" "200"
+"_tb_layer" "6"
+}
+// entity 53
+{
+"classname" "misc_model"
+"origin" "90 -330 -2"
+"model" "Models/Props/DeadTreeBroken.glb"
+"angle" "110"
+"_tb_layer" "6"
+}
+// entity 54
+{
+"classname" "misc_model"
+"origin" "190 -420 52.4"
+"model" "Models/Props/DeadTreeSlender.glb"
+"angle" "300"
+"_tb_layer" "6"
+}
+// entity 55
+{
+"classname" "misc_model"
+"origin" "720 -520 55.4"
+"model" "Models/Props/DeadTree.glb"
+"angle" "75"
+"_tb_layer" "6"
+}
+// entity 56
+{
+"classname" "misc_model"
+"origin" "1320 -100 52.4"
+"model" "Models/Props/DeadTreeSlender.glb"
+"angle" "140"
+"_tb_layer" "6"
+}
+// entity 57
+{
+"classname" "misc_model"
+"origin" "1230 -95 -2"
+"model" "Models/Props/DeadTreeBroken.glb"
+"angle" "10"
+"_tb_layer" "6"
+}
+// entity 58
+{
+"classname" "misc_model"
+"origin" "160 1730 55.4"
+"model" "Models/Props/DeadTree.glb"
+"angle" "330"
+"_tb_layer" "6"
+}
+// entity 59
+{
+"classname" "misc_model"
+"origin" "560 1735 52.4"
+"model" "Models/Props/DeadTreeSlender.glb"
+"angle" "60"
+"_tb_layer" "6"
+}
+// entity 60
+{
+"classname" "misc_model"
+"origin" "900 1740 -2"
+"model" "Models/Props/DeadTreeBroken.glb"
+"angle" "190"
+"_tb_layer" "6"
+}
+// entity 61
+{
+"classname" "misc_model"
+"origin" "-200 1720 55.4"
+"model" "Models/Props/DeadTree.glb"
+"angle" "120"
+"_tb_layer" "6"
+}
+// entity 62
+{
+"classname" "misc_model"
+"origin" "-200 430 55.4"
+"model" "Models/Props/DeadTree.glb"
+"angle" "215"
+"_tb_layer" "6"
+}
+// entity 63
+{
+"classname" "misc_model"
+"origin" "-190 800 52.4"
+"model" "Models/Props/DeadTreeSlender.glb"
+"angle" "20"
+"_tb_layer" "6"
+}
+// entity 64
+{
+"classname" "misc_model"
+"origin" "-170 1250 -2"
+"model" "Models/Props/DeadTreeBroken.glb"
+"angle" "280"
+"_tb_layer" "6"
+}
+// entity 65
+{
+"classname" "misc_model"
+"origin" "-160 1480 52.4"
+"model" "Models/Props/DeadTreeSlender.glb"
+"angle" "160"
+"_tb_layer" "6"
+}
+// entity 66
+{
+"classname" "misc_model"
+"origin" "-150 -642 -37.2"
+"model" "Models/Props/DeadBushLow.glb"
+"angle" "0"
+"_tb_layer" "6"
+}
+// entity 67
+{
+"classname" "misc_model"
+"origin" "110 -640 -28.2"
+"model" "Models/Props/DeadBush.glb"
+"angle" "70"
+"_tb_layer" "6"
+}
+// entity 68
+{
+"classname" "misc_model"
+"origin" "540 -640 -28.2"
+"model" "Models/Props/DeadBush.glb"
+"angle" "150"
+"_tb_layer" "6"
+}
+// entity 69
+{
+"classname" "misc_model"
+"origin" "-150 -200 -28.2"
+"model" "Models/Props/DeadBush.glb"
+"angle" "230"
+"_tb_layer" "6"
+}
+// entity 70
+{
+"classname" "misc_model"
+"origin" "220 -110 -37.2"
+"model" "Models/Props/DeadBushLow.glb"
+"angle" "40"
+"_tb_layer" "6"
+}
+// entity 71
+{
+"classname" "misc_model"
+"origin" "560 -110 -28.2"
+"model" "Models/Props/DeadBush.glb"
+"angle" "310"
+"_tb_layer" "6"
+}
+// entity 72
+{
+"classname" "misc_model"
+"origin" "780 -120 -37.2"
+"model" "Models/Props/DeadBushLow.glb"
+"angle" "100"
+"_tb_layer" "6"
+}
+// entity 73
+{
+"classname" "misc_model"
+"origin" "850 200 -37.2"
+"model" "Models/Props/DeadBushLow.glb"
+"angle" "200"
+"_tb_layer" "6"
+}
+// entity 74
+{
+"classname" "misc_model"
+"origin" "850 1200 -28.2"
+"model" "Models/Props/DeadBush.glb"
+"angle" "20"
+"_tb_layer" "6"
+}
+// entity 75
+{
+"classname" "misc_model"
+"origin" "1100 1740 -37.2"
+"model" "Models/Props/DeadBushLow.glb"
+"angle" "260"
+"_tb_layer" "6"
+}
+// entity 76
+{
+"classname" "misc_model"
+"origin" "1150 1820 -28.2"
+"model" "Models/Props/DeadBush.glb"
+"angle" "120"
+"_tb_layer" "6"
+}
+// entity 77
+{
+"classname" "misc_model"
+"origin" "1160 1600 -37.2"
+"model" "Models/Props/DeadBushLow.glb"
+"angle" "340"
+"_tb_layer" "6"
+}
+// entity 78
+{
+"classname" "misc_model"
+"origin" "-150 1000 -28.2"
+"model" "Models/Props/DeadBush.glb"
+"angle" "80"
+"_tb_layer" "6"
+}
+// entity 79
+{
+"classname" "misc_model"
+"origin" "-250 1060 -37.2"
+"model" "Models/Props/DeadBushLow.glb"
+"angle" "180"
+"_tb_layer" "6"
+}
+// entity 80
+{
+"classname" "misc_model"
+"origin" "320 1800 -37.2"
+"model" "Models/Props/DeadBushLow.glb"
+"angle" "290"
+"_tb_layer" "6"
+}
+// entity 81
+{
+"classname" "misc_model"
+"origin" "704 1800 -28.2"
+"model" "Models/Props/DeadBush.glb"
+"angle" "10"
+"_tb_layer" "6"
+}
+// entity 82
+{
+"classname" "misc_model"
+"origin" "32 1800 -37.2"
+"model" "Models/Props/DeadBushLow.glb"
+"angle" "140"
+"_tb_layer" "6"
+}
+// entity 83
+{
+"classname" "misc_model"
+"origin" "-250 520 -28.2"
+"model" "Models/Props/DeadBush.glb"
+"angle" "250"
+"_tb_layer" "6"
+}
+// entity 84
+{
+"classname" "misc_model"
+"origin" "416 1800 -37.2"
+"model" "Models/Props/DeadBushLow.glb"
+"angle" "60"
 "_tb_layer" "6"
 }

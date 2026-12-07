@@ -181,6 +181,8 @@ set(LIBRARY_SOURCES
     Physics/CharacterMovement.cpp
     Platform/ImGuiPlatformBackend.h
     Platform/ImGuiPlatformBackend.cpp
+    Platform/RmlUiFileInterface.h
+    Platform/RmlUiFileInterface.cpp
     Platform/RmlUiPlatformBackend.h
     Platform/RmlUiPlatformBackend.cpp
     Platform/ScreenMode.h

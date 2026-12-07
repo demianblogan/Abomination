@@ -65,6 +65,7 @@ set(TEST_SOURCES
     Physics/CharacterMovementMapTests.cpp
     Physics/CharacterMovementTests.cpp
 
+    Platform/RmlUiFileInterfaceTests.cpp
     Platform/WindowSizingTests.cpp
 
     Renderer/Animation/AnimationSamplingTests.cpp

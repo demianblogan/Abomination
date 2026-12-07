@@ -3,6 +3,7 @@
 #include "Core/Files/FileSystem.h"
 #include "Core/Logging/Log.h"
 #include "Core/Profiling/ProfileZone.h"
+#include "Platform/RmlUiFileInterface.h"
 #include "Platform/RmlUiPlatformBackend.h"
 #include "Platform/Window.h"
 #include "Renderer/RmlUiRendererBackend.h"
@@ -41,8 +42,11 @@ namespace Abomination::UI
         GameUI gameUI;
         gameUI.m_platformBackend = std::make_unique<Platform::RmlUiPlatformBackend>(window.GetSDLWindow());
         gameUI.m_rendererBackend = std::make_unique<Renderer::RmlUiRendererBackend>();
+        gameUI.m_fileInterface = std::make_unique<Platform::RmlUiFileInterface>();
 
-        // The backends are given before RmlUi starts, as it asks.
+        // The backends are given before RmlUi starts, as it asks. The files are opened by their wide names (see
+        // RmlUiFileInterface): the game may stand in any folder.
+        Rml::SetFileInterface(gameUI.m_fileInterface.get());
         Rml::SetSystemInterface(gameUI.m_platformBackend.get());
         Rml::SetRenderInterface(gameUI.m_rendererBackend.get());
         if (!Rml::Initialise())
@@ -80,6 +84,7 @@ namespace Abomination::UI
     GameUI::GameUI(GameUI&& other) noexcept
         : m_platformBackend(std::move(other.m_platformBackend))
         , m_rendererBackend(std::move(other.m_rendererBackend))
+        , m_fileInterface(std::move(other.m_fileInterface))
         , m_context(std::exchange(other.m_context, nullptr))
         , m_hud(std::move(other.m_hud))
         , m_deathScreen(std::exchange(other.m_deathScreen, DeathScreen{}))
@@ -92,6 +97,7 @@ namespace Abomination::UI
             Destroy();
             m_platformBackend = std::move(other.m_platformBackend);
             m_rendererBackend = std::move(other.m_rendererBackend);
+            m_fileInterface = std::move(other.m_fileInterface);
             m_context = std::exchange(other.m_context, nullptr);
             m_hud = std::move(other.m_hud);
             m_deathScreen = std::exchange(other.m_deathScreen, DeathScreen{});

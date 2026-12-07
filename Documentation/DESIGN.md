@@ -135,7 +135,7 @@ x east, y north; the door of the chapel at y 0.
 | Pillars | four pairs at x 176…240 and 528…592, y 288, 544, 800, 1056: cover, and aisles behind them |
 | Balcony and choir loft | a balcony along the whole west wall (x 0…160) and a choir loft over the door (y 0…160), the second tier of the arena; one stair, along the east wall up to the loft (a second one across the nave, before the altar, looked out of place and was removed) |
 | Doors | the main door in the south wall (as now) and a side door in the east wall at y 880…960, to the graveyard |
-| Crypt passage | from the east wall, as now, behind a closed grate (the crypt comes with `feat/shadows`) |
+| Crypt passage | from the east wall, as now, behind a closed grate (the crypt comes later) |
 | Bell tower | against the south-west corner, 6 × 6 m, about 25 m high; seen from outside only for now |
 | Graveyard | east of the chapel (x 832…1440) and behind the apse (y 1600…1888): rows of graves, crosses, dead trees; a low iron fence with a gate from the courtyard |
 | Mausoleum | in the north-east corner of the graveyard, its grate closed (a way into the crypt later) |
@@ -147,7 +147,8 @@ back through the graveyard. The props stand on these ways as cover:
 
 - **Of brushes** wherever they can be: pews in rows (some overturned), the
   altar, graves and headstones, coffins, crates, broken fences. Brushes cast
-  baked shadows; models are lit by the probes and cast none.
+  baked shadows; models are lit by the probes, and the dogs and the bodies
+  throw shadows of the sun as they move.
 - **Models** only where brushes cannot do it (dead trees, a plague cart,
   barrels, the cage of the gallows), each shown and approved first.
 - **Enemies:** one dog inside the chapel for now; the enemies of the level
@@ -174,7 +175,9 @@ Fire is drawn as an animated sprite (frames of a flame in one texture) with
 sparks and smoke as particles, and lights the world with a light that
 flickers in time with it. The **flashlight** is a game convention, like the
 shotgun: a light held a little away from the eyes that follows the view with
-a delay, so its shadows are seen and move.
+a delay, so its shadows are seen and move. It is found on the second level,
+in the catacombs; on the first one the player holds it from the start for
+now.
 
 ## Open questions
 

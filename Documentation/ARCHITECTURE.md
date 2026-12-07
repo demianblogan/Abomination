@@ -661,12 +661,19 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
 - A **depth pre-pass** was tried (the depth of the level first, then the lit
   pass with `GL_LEQUAL`) and made the frame slower: `Lit.frag` has an alpha
   test (`discard`), and the Intel driver then turns off the early depth test
-  for the whole program. A variant of the shader without the alpha test
-  would be needed; not worth it while surfaces hardly cover each other.
+  for the whole program. That variant came with `feat/shadows`: `Lit#OPAQUE`
+  (the same files with `#define OPAQUE`, see `ShaderStore`) declares
+  `early_fragment_tests` and never discards, and every material whose
+  texture has no texel below alpha 128 is drawn with it, so hidden pixels
+  are dropped before they are lit. The pre-pass itself is still not needed.
 - The static lights are baked into the lightmaps (see below), so the faces
   of the level loop only over the moving ones; Forward+ (lights sorted into
-  tiles of the screen) only if those grow numerous. A moving light has no
-  shadows yet: it shines through walls (`feat/shadows`).
+  tiles of the screen) only if those grow numerous. A model loops only over
+  the lights that reach it: `DrawModel` gathers at most 16 whose range
+  touches the sphere around the model (`GatherLampsReaching`) and passes
+  their places in the buffer (`uniLampList`); the weapon in the hands went
+  through all 55 lamps of the level for every pixel. Of the moving lights
+  only the flashlight has shadows (below).
 
 **Sky and fog** (`Renderer/Sky`, `Renderer/Fog`):
 
@@ -793,9 +800,62 @@ runs from the Renderer window in the background while the game goes on.
   textures would hide).
 - **Cost:** in front of the chapel the Release benchmark gives 88 FPS on the
   Intel GPU; the flicker of the fires costs nothing measurable.
-- **Later:** the light of the moving lights still passes through walls
-  (shadow maps, `feat/shadows`); the probes that light the models blend
-  across walls as the fog did before it was sealed.
+- **Later:** the probes that light the models blend across walls as the fog
+  did before it was sealed.
+
+**Shadows** (`Renderer/ShadowMap`, `LevelSunShadow`, `AmbientOcclusion`,
+`WeaponShadow`, `Gameplay/Player/Flashlight`). The lightmap holds the
+shadows of everything that does not move; these are the rest:
+
+- **Shadow maps:** a square depth texture (`GL_DEPTH_COMPONENT32F`) drawn
+  from a light and read as a `sampler2DShadow`, which compares and blends
+  the 4 nearest texels; the shader averages a few such reads around the
+  pixel (PCF) for a soft edge. Surfaces that cut nothing out are drawn with
+  `ShadowDepth#OPAQUE`, which reads no texture.
+- **The flashlight** (`F`): a spot held beside the eyes whose beam follows
+  the view with a delay, with a shadow map of 1024 texels (2048 cost 1.3 ms
+  more on the Intel GPU). A pixel reads 4 taps on the rim of its disc first:
+  all lit or all shadowed, that is the answer; only on the edge of a shadow
+  does it read all 13. Outside the cone nothing is read.
+- **Sun shadows of what moves** (the dogs, the bodies): one orthographic map
+  of 2048 texels over 40 m in front of the eyes (2 cm a texel), moved only by
+  whole texels so the edges do not shimmer; no cascades, the level is
+  small. A face with a lightmap reads it only where the probe sees the sun.
+- **Stained glass:** the baker lets the sun through the glass in the color
+  of its picture, scaled so the dark picture still throws a bright light;
+  the glass glows dimmer than the light it lets through, so its picture
+  stays visible against the dark hall.
+- **Light shafts** (`LevelSunShadow`, `FogVolume`): a depth map of the whole
+  level from the sun and a depth and color map of its glass, 2048 texels
+  over 160 m, drawn once per level. The fog volume reads them at 4 points of
+  every slice up to 60 m, so the sun through a window stands in the fog as a
+  beam, colored behind the glass; brighter towards the sun (Henyey-Greenstein,
+  g 0.35). The points move a little every frame and every cell keeps 90% of
+  its light of the frames before, found where the same point of the world
+  was on the last screen: the beams no longer flicker at middle distances.
+- **Ambient occlusion** (GTAO, Jimenez et al. 2016): from the depth of the
+  scene at half the pixels each way, 2 directions × 4 steps per pixel turned
+  by a 4 × 4 pattern, then a 4 × 4 blur of the same surface. It darkens only
+  the light from everywhere (the lightmap without its sun, the probes), not
+  the sun or the lamps. `Lit.frag` reads it with one filtered read where the
+  blended depth matches, two gathers only on edges.
+- **The weapon in the hands** is drawn over the world with its own
+  projection, so no map of the world holds it. It has its own occlusion
+  (the depth of the weapon and the hands alone, radius 10 cm) and its own
+  shadow map: 1024 texels over the sphere around it, from the light that
+  lights it most (`ChooseWeaponShadowLight`: the sun if the way from the
+  eyes to the sky is open, else the brightest static lamp; another one takes
+  over only when 1.5 times brighter). The other lights reach it unshadowed.
+  Screen-space contact shadows were tried first: without TAA they left a
+  grain or stripes on the hand.
+- **Measuring** (`--sweep[=keys]`, `Tools/Profiling/Sweep.ps1`): a fixed
+  view without monsters, every feature switched off in turn between
+  measurements with everything on, 2 s each, GPU time from timestamp
+  queries; the report lists what each feature costs. In the nave with the
+  flashlight on the Intel GPU: 19.7 ms; GTAO 3.9, the lamps 1.8, the fog
+  1.2, the flashlight shadows 0.9, the weapon occlusion 0.6, parallax 0.6,
+  the weapon shadow 0.1. It was 34 ms before the opaque variants, the
+  smaller flashlight map, the rim taps and the lamp lists.
 
 The executable exports `NvOptimusEnablement` and
 `AmdPowerXpressRequestHighPerformance`, so laptops with hybrid graphics run

@@ -82,12 +82,26 @@ namespace Abomination::Renderer
             float glassClarity = 0.0f;
         };
 
+        // Whether the material cuts nothing out of its surface: its texture has no transparent texel (see
+        // GLTexture::HasCutOuts) and its color factor is not transparent either. Such a surface is drawn with the variants
+        // of the shaders that never discard a pixel.
+        bool IsOpaque(const TextureStore& textures, const Material& material)
+        {
+            constexpr float CutOutAlpha = GLTexture::CutOutAlpha / 255.0f;
+            return !textures.Get(material.baseColor).HasCutOuts() && material.baseColorFactor.a >= CutOutAlpha;
+        }
+
         // Draws one mesh into a shadow map: placed as DrawMesh places it, with the color texture only for the shapes it
-        // cuts out (see ShadowDepth.frag).
+        // cuts out (see ShadowDepth.frag). A surface that cuts nothing out (its texture has no transparent texel, its color
+        // factor is opaque) and lets no colored light through is drawn with the shader that reads nothing, so the GPU drops
+        // its hidden pixels early (see OPAQUE in ShadowDepth.frag).
         void DrawShadowMesh(const MeshPass& pass, const Material& material, const Mesh& mesh, const glm::mat4& modelMatrix,
                             bool isSkinned, float windSway)
         {
-            const GLShaderProgram& program = pass.assets.shaders.Get(pass.systemShaders.shadowDepth);
+            const GLTexture& baseColor = pass.assets.textures.Get(material.baseColor);
+            const bool isOpaque = IsOpaque(pass.assets.textures, material) && pass.glassClarity == 0.0f;
+            const GLShaderProgram& program =
+                pass.assets.shaders.Get(isOpaque ? pass.systemShaders.shadowDepthOpaque : pass.systemShaders.shadowDepth);
             program.Use();
             program.SetUniform(ModelUniform, modelMatrix);
             program.SetUniform(ViewUniform, pass.viewMatrix);
@@ -95,9 +109,13 @@ namespace Abomination::Renderer
             program.SetUniform(IsSkinnedUniform, isSkinned && mesh.IsSkinned());
             program.SetUniform(WindSwayUniform, windSway);
             program.SetUniform(WindTimeUniform, pass.lighting.windTime);
-            program.SetUniform(BaseColorFactorUniform, material.baseColorFactor);
-            program.SetUniform(TransmissionUniform, pass.glassClarity);
-            pass.assets.textures.Get(material.baseColor).Bind(AlbedoTextureUnit);
+            // The opaque shader has no such uniforms: setting one a program does not have is an OpenGL error.
+            if (!isOpaque)
+            {
+                program.SetUniform(BaseColorFactorUniform, material.baseColorFactor);
+                program.SetUniform(TransmissionUniform, pass.glassClarity);
+                baseColor.Bind(AlbedoTextureUnit);
+            }
             mesh.Draw();
 
             ++pass.statistics.drawCallCount;
@@ -138,6 +156,7 @@ namespace Abomination::Renderer
                 ambientOcclusion->BindTexture(AmbientOcclusionTextureUnit);
             program.SetUniform(HasAmbientOcclusionUniform, ambientOcclusion != nullptr);
             program.SetUniform(AmbientOcclusionStrengthUniform, pass.lighting.ambientOcclusionStrength);
+            program.SetUniform(SkippedPartsUniform, pass.settings.skippedLitParts);
 
             program.SetUniform(SunDirectionUniform, pass.lighting.sunDirection);
             program.SetUniform(SunColorUniform, pass.lighting.sunColor);
@@ -204,6 +223,11 @@ namespace Abomination::Renderer
                 DrawShadowMesh(pass, material, pass.assets.meshes.Get(meshHandle), modelMatrix, isSkinned, windSway);
                 return;
             }
+
+            // The Lit shader of a surface that cuts nothing out of itself is its variant that tests the depth first (see
+            // SystemShaders::litOpaque).
+            if (shader == pass.systemShaders.lit && IsOpaque(pass.assets.textures, material))
+                shader = pass.systemShaders.litOpaque;
 
             // The handles are turned into objects at the moment of use (see AssetCache::Get).
             const bool isWireframe = pass.settings.isWireframeEnabled;
@@ -313,6 +337,9 @@ namespace Abomination::Renderer
             .present = shaders.Load("Shaders/Present"),
             .sky = shaders.Load("Shaders/Sky"),
             .shadowDepth = shaders.Load("Shaders/ShadowDepth"),
+            .shadowDepthOpaque = shaders.Load("Shaders/ShadowDepth#OPAQUE"),
+            .lit = shaders.Load("Shaders/Lit"),
+            .litOpaque = shaders.Load("Shaders/Lit#OPAQUE"),
         };
     }
 

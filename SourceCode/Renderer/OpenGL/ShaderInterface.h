@@ -169,6 +169,9 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t HasAmbientOcclusionUniform = 40;
     inline constexpr std::uint32_t AmbientOcclusionStrengthUniform = 41;
 
+    // Parts of Lit.frag skipped (int, the bits of Renderer::LitShaderPart), for the render sweep; 0 in the game.
+    inline constexpr std::uint32_t SkippedPartsUniform = 42;
+
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 
     // Uniforms: layout(location = N) uniform mat4 ... . DebugLines has no model matrix: its lines are in world coordinates

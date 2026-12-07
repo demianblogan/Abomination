@@ -97,6 +97,26 @@ layout(binding = 18) uniform sampler2D uniAmbientOcclusion;
 layout(location = 40) uniform bool uniHasAmbientOcclusion;
 layout(location = 41) uniform float uniAmbientOcclusionStrength;
 
+// Defined OPAQUE (the variant "Shaders/Lit#OPAQUE", which the render system draws a surface without cut-outs with, see
+// GLTexture::HasCutOuts) the shader never discards a pixel, so the GPU may test the depth before it runs the shader, and
+// the pixels hidden behind a surface drawn before are never lit at all. A shader that may discard must run first, as the
+// GPU cannot know before whether the pixel is written: every surface behind another was lit for nothing. Asked for
+// explicitly, as the driver would not always do it on its own.
+#ifdef OPAQUE
+layout(early_fragment_tests) in;
+#endif
+
+// Parts of this shader skipped, to measure what each costs (the render sweep, see Renderer::LitShaderPart); 0 in the game.
+layout(location = 42) uniform int uniSkippedParts;
+const int SkipLamps = 1;
+const int SkipFireFlicker = 2;
+const int SkipSunShadow = 4;
+const int SkipAmbientOcclusion = 8;
+const int SkipFog = 16;
+const int SkipLightmap = 32;
+const int SkipSurfaceMaps = 64;
+bool IsSkipped(int part) { return (uniSkippedParts & part) != 0; }
+
 // The lights that are not static come first in the buffer: uniDynamicLightCount of the uniLightCount (see
 // Renderer::LightBuffer).
 layout(std430, binding = 1) readonly buffer Lights
@@ -517,7 +537,7 @@ vec3 CalculateFogColor(float depth)
 // behind the edge of a crate belongs to other surroundings, and blending it in would put a dark or light rim on the crate.
 float ReadAmbientOcclusion(float depth)
 {
-    if (!uniHasAmbientOcclusion)
+    if (!uniHasAmbientOcclusion || IsSkipped(SkipAmbientOcclusion))
         return 1.0;
 
     // Where the pixel lies among the texels: base the texel below and to the left of it, fraction how far past its center.
@@ -572,11 +592,11 @@ void main()
     vec4 baseColor = Sample(uniAlbedoTexture, texCoord) * uniBaseColorFactor;
 
     // Green: roughness, blue: metalness (the layout of glTF).
-    vec4 metalRoughness = Sample(uniMetalRoughnessTexture, texCoord);
+    vec4 metalRoughness = IsSkipped(SkipSurfaceMaps) ? vec4(1.0) : Sample(uniMetalRoughnessTexture, texCoord);
     float roughness = clamp(metalRoughness.g * uniRoughnessFactor, MinimumRoughness, 1.0);
     float metalness = clamp(metalRoughness.b * uniMetalnessFactor, 0.0, 1.0);
 
-    vec3 normal = CalculateSurfaceNormal(textureAxes, texCoord);
+    vec3 normal = IsSkipped(SkipSurfaceMaps) ? textureAxes[2] : CalculateSurfaceNormal(textureAxes, texCoord);
 
     // Still before discard: WidenRoughness takes the derivatives of the normal, which need the neighbouring pixels.
     if (uniIsSpecularAntiAliasingEnabled)
@@ -584,8 +604,10 @@ void main()
 
     // Alpha testing: texels that are (almost) fully transparent are not drawn at all, as if there were no surface there.
     // Models cut shapes out of flat faces this way (glTF alphaMode "MASK"), the level its windows and grilles.
+#ifndef OPAQUE
     if (baseColor.a < AlphaCutoff)
         discard;
+#endif
 
     if (uniShadingView == ShadingViewBaseColor)
     {
@@ -655,14 +677,14 @@ void main()
         // the distance, the angle and whatever stands in the way. The surface scatters it in its color, like the light of
         // a lamp (the diffuse part of LightSurface: color / pi); the baked light has no direction, so it gives no
         // highlights.
-        vec3 baked = texture(uniLightmap, LightmapTexCoord).rgb;
+        vec3 baked = IsSkipped(SkipLightmap) ? vec3(0.3) : texture(uniLightmap, LightmapTexCoord).rgb;
 
         // The fires flicker: the lightmap holds each at its steady light, and its layer is the light it gives here as a
         // white fire of intensity 1, its shadows included. So layer * (color * (intensity now - steady intensity)) is
         // what this bit of the face gains (or loses, when the fire is dimmer) this frame. The layer is stored as its
         // square root (finer for dim light), so it is squared back. A fire 20% brighter than its steady light adds a
         // fifth of what it gave here; its bounces stay steady (see Baking::BakedFires).
-        if (uniFireCount > 0)
+        if (uniFireCount > 0 && !IsSkipped(SkipFireFlicker))
         {
             vec4 layers = texture(uniFireLightmap, LightmapTexCoord);
             layers = layers * layers * LargestFireLight;
@@ -675,39 +697,34 @@ void main()
             baked = max(baked, 0.0);
         }
 
-        // The shadow of a dog in the sun: the lightmap holds the sun on this bit of the face, baked without the dog, so where
-        // a dog stands between it and the sun that part of the baked light is taken away again. How much of the baked
-        // light is sun is not stored; the probes say how much of the sun reaches this place (all of it in the courtyard,
-        // none in the hall, its edge blurred over a meter), and the sun a surface facing it so gets is the light of the
-        // sun times the cosine, as the baker counts it.
-        if (uniHasSunShadow && uniHasProbes)
+        // How much of the baked light is sun (needed twice below) is not stored: the probes say how much of the sun reaches
+        // this place (all of it in the courtyard, none in the hall, its edge blurred over a meter), and a surface facing
+        // it so gets the light of the sun times the cosine, as the baker counts it. Read once, only for a face turned to
+        // the sun.
+        vec3 faceNormal = normalize(ViewNormal);
+        float facing = dot(faceNormal, uniSunDirection);
+        vec3 bakedSun = vec3(0.0);
+        if (uniHasProbes && facing > 0.0)
         {
-            vec3 faceNormal = normalize(ViewNormal);
-            float facing = dot(faceNormal, uniSunDirection);
-            float blocked = facing > 0.0 ? 1.0 - CalculateSunShadow(ViewPosition, faceNormal) : 0.0;
-            if (blocked > 0.0)
-            {
-                vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
-                float sunSeen = texture(uniProbesSun, (worldPosition - uniProbeCorner) * uniProbeScale).r;
-                baked = max(baked - uniProbeSunColor * (facing * sunSeen * blocked), 0.0);
-            }
+            vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
+            float sunSeen = texture(uniProbesSun, (worldPosition - uniProbeCorner) * uniProbeScale).r;
+            bakedSun = min(uniProbeSunColor * (facing * sunSeen), baked);
+        }
+
+        // The shadow of a dog in the sun: the lightmap holds the sun on this bit of the face, baked without the dog, so
+        // where a dog stands between it and the sun that part of the baked light is taken away again. Only where the sun
+        // reaches at all: in the hall the shadow map is not read (reading it everywhere cost 2 ms of a laptop there).
+        if (uniHasSunShadow && any(greaterThan(bakedSun, vec3(1e-3))) && !IsSkipped(SkipSunShadow))
+        {
+            vec3 taken = bakedSun * (1.0 - CalculateSunShadow(ViewPosition, faceNormal));
+            baked -= taken;
+            bakedSun -= taken;
         }
 
         // The ambient occlusion darkens the light from everywhere, not the sun: it comes from one direction, and the
-        // lightmap holds its shadows already. Its part is estimated as above (the light of the sun, times how much the
-        // face turns to it, times how much of it the probes see here), and only the rest is darkened.
+        // lightmap holds its shadows already. Only the rest of the baked light is darkened.
         if (occlusion < 1.0)
-        {
-            vec3 sunPart = vec3(0.0);
-            float facing = dot(normalize(ViewNormal), uniSunDirection);
-            if (uniHasProbes && facing > 0.0)
-            {
-                vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
-                float sunSeen = texture(uniProbesSun, (worldPosition - uniProbeCorner) * uniProbeScale).r;
-                sunPart = min(uniProbeSunColor * (facing * sunSeen), baked);
-            }
-            baked = sunPart + (baked - sunPart) * occlusion;
-        }
+            baked = bakedSun + (baked - bakedSun) * occlusion;
 
         // A metal scatters nothing, it reflects its surroundings, which are about as bright as the baked light, in its
         // own color (as with the probes below). Without it the iron of a gate was black next to a torch, and only the
@@ -752,7 +769,7 @@ void main()
     // neighbouring pixels together, really saves the work.
     // The static lights are already in the lightmap of a face of the level; they come after the dynamic ones in the
     // buffer, so such a face stops at the dynamic ones and does not even read the others.
-    int lampCount = uniUsesLightmap ? uniDynamicLightCount : uniLightCount;
+    int lampCount = IsSkipped(SkipLamps) ? 0 : uniUsesLightmap ? uniDynamicLightCount : uniLightCount;
     for (int index = 0; index < lampCount; ++index)
     {
         Light lamp = uniLights[index];
@@ -827,8 +844,11 @@ void main()
     }
 
     // Last, the fog between the surface and the eyes: what is not seen of the surface is the color of the fog.
-    float seen = CalculateFogTransmittance(length(ViewPosition), WorldHeight);
-    color = mix(CalculateFogColor(-ViewPosition.z), color, seen);
+    if (!IsSkipped(SkipFog))
+    {
+        float seen = CalculateFogTransmittance(length(ViewPosition), WorldHeight);
+        color = mix(CalculateFogColor(-ViewPosition.z), color, seen);
+    }
 
     FragColor = vec4(color, baseColor.a);
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Application/LaunchOptions.h"
+#include "Application/RenderSweep.h"
 #include "Audio/AudioEngine.h"
 #include "Baking/LightmapBaker.h"
 #include "Core/Scene/Transform.h"
@@ -24,6 +25,7 @@
 #include "Renderer/LevelSunShadow.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/OpenGL/GLTexture.h"
+#include "Renderer/OpenGL/GPUFrameTimer.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneFramebuffer.h"
@@ -138,6 +140,10 @@ namespace Abomination
 
         // Saves the frame drawn so far (before the buffers are swapped) as BenchmarkScreenshotFileName next to the executable.
         void SaveBenchmarkScreenshot();
+
+        // After every frame of a sweep (--sweep): counts the frame, and once all steps are measured writes the report
+        // (RenderSweepFileName next to the executable) and closes the game.
+        void UpdateRenderSweep(float deltaTime);
 
         // Members are destroyed in reverse order of declaration: the overlay and the assets first (they use OpenGL),
         // then the window, then SDL, which the window needs.
@@ -282,5 +288,9 @@ namespace Abomination
 
         // Set halfway through the benchmark: the next frame is saved (see SaveBenchmarkScreenshot).
         bool m_isBenchmarkScreenshotDue = false;
+
+        // Started with --sweep: the steps of the render sweep, and the timer of the GPU it measures frames with.
+        std::optional<RenderSweep> m_renderSweep;
+        std::optional<Renderer::GPUFrameTimer> m_GPUFrameTimer;
     };
 }

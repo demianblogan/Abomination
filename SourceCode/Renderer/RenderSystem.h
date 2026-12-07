@@ -128,8 +128,17 @@ namespace Abomination::Renderer
 
         // Draws the faces of sky brushes as the sky (see DrawSky).
         ShaderHandle sky;
-        // Draws the depth of every mesh into a shadow map (see DrawShadowCasters).
+        // Draws the depth of every mesh into a shadow map (see DrawShadowCasters): shadowDepth for a surface that cuts
+        // shapes out of itself (it reads the texture), shadowDepthOpaque for every other (it reads nothing, see OPAQUE in
+        // ShadowDepth.frag).
         ShaderHandle shadowDepth;
+        ShaderHandle shadowDepthOpaque;
+
+        // The Lit shader most meshes and models choose, and its variant for surfaces that cut nothing out of themselves,
+        // which the render system draws them with instead (see OPAQUE in Lit.frag): the GPU then tests the depth of a
+        // pixel before it lights it, and skips the lighting of what is hidden behind nearer surfaces.
+        ShaderHandle lit;
+        ShaderHandle litOpaque;
     };
 
     // Loads the system shaders. Called once at startup, after the stores are created.

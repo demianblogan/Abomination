@@ -23,6 +23,8 @@ set(LIBRARY_SOURCES
     Application/Application.cpp
     Application/LaunchOptions.h
     Application/LaunchOptions.cpp
+    Application/RenderSweep.h
+    Application/RenderSweep.cpp
 
     Audio/AudioEngine.h
     Audio/AudioEngine.cpp
@@ -294,6 +296,8 @@ set(LIBRARY_SOURCES
     Renderer/OpenGL/GLTexture.cpp
     Renderer/OpenGL/GLVertexArray.h
     Renderer/OpenGL/GLVertexArray.cpp
+    Renderer/OpenGL/GPUFrameTimer.h
+    Renderer/OpenGL/GPUFrameTimer.cpp
     Renderer/OpenGL/GPUProfileZone.h
     Renderer/OpenGL/GPUProfiling.h
     Renderer/OpenGL/GPUProfiling.cpp

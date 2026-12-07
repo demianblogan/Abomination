@@ -16,7 +16,9 @@ namespace Abomination::Renderer
     using ShaderHandle = Core::AssetHandle<GLShaderProgram>;
 
     // Loads shader programs and keeps every program exactly once. A program is named by the path of its two files
-    // without the extension: "Shaders/Lit" is Shaders/Lit.vert + Shaders/Lit.frag.
+    // without the extension: "Shaders/Lit" is Shaders/Lit.vert + Shaders/Lit.frag. A variant of the same files defines names
+    // after a #: "Shaders/Lit#OPAQUE" is the same two files compiled with "#define OPAQUE" (see
+    // GLShaderProgram::InsertDefines), a program of its own that the shaders tell apart with #ifdef OPAQUE.
     //
     // A missing file or a compilation error does not stop the game: the program is replaced by a fallback program that
     // draws everything in plain magenta, and the error (with the compiler log) is logged. The fallback is stored under

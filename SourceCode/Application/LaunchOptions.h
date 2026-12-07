@@ -23,6 +23,14 @@ namespace Abomination
         // long bake that nobody has to start or wait for by hand.
         bool isBake = false;
 
+        // --flashlight: the flashlight of the player shines from the first frame. With --benchmark it measures what the
+        // light costs (Tools/Profiling/Capture.ps1 -Flashlight).
+        bool isFlashlightOn = false;
+
+        // --sweep: the render sweep (see Application/RenderSweep.h): the view stands still at the start of the map (or at
+        // --start), the renderer turns its features off one at a time, and the game writes what each costs and closes.
+        bool isSweep = false;
+
         // --start=x,y,z,angle: the player starts here instead of at the info_player_start of the map, in map units and
         // degrees like an entity in TrenchBroom (z of its origin, angle of its facing). For measuring one place again and
         // again with --benchmark (the stairs of the chapel, its nave). An argument that is not four numbers is unknown.

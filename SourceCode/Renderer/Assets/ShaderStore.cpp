@@ -3,8 +3,10 @@
 #include "Core/Logging/Log.h"
 
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace Abomination::Renderer
 {
@@ -86,6 +88,7 @@ namespace Abomination::Renderer
             layout(location = 39) uniform mat4 uniViewToSunShadow;
             layout(location = 40) uniform bool uniHasAmbientOcclusion;
             layout(location = 41) uniform float uniAmbientOcclusionStrength;
+            layout(location = 42) uniform int uniSkippedParts;
 
             layout(location = 0) out vec4 FragColor;
 
@@ -100,7 +103,7 @@ namespace Abomination::Renderer
                             uniFogVolumeDepths.x + uniInverseScreenSize.x + float(uniHasFogVolume) +
                             float(uniDynamicLightCount) + float(uniFireCount) + uniTransmission + uniViewToShadow[0].x +
                             uniShadowSoftness + float(uniHasSunShadow) + uniViewToSunShadow[0].x +
-                            float(uniHasAmbientOcclusion) + uniAmbientOcclusionStrength;
+                            float(uniHasAmbientOcclusion) + uniAmbientOcclusionStrength + float(uniSkippedParts);
                 FragColor = vec4(1.0, 0.0, 1.0, 1.0) + vec4(step(1e30, abs(sum)));
             }
         )";
@@ -110,25 +113,37 @@ namespace Abomination::Renderer
             return GLShaderProgram::Create(FallbackVertexShaderSource, FallbackFragmentShaderSource, "Fallback");
         }
 
-        // The two files of a program.
+        // The two files of a program, and the names its variant defines.
         struct ShaderFilePaths
         {
             std::filesystem::path vertexShader;
             std::filesystem::path fragmentShader;
+            std::vector<std::string> defines;
         };
 
-        // "Shaders/Lit" -> ".../Assets/Shaders/Lit.vert" and ".../Assets/Shaders/Lit.frag".
+        // "Shaders/Lit" -> ".../Assets/Shaders/Lit.vert" and ".../Assets/Shaders/Lit.frag";
+        // "Shaders/Lit#OPAQUE" -> the same files, and the define OPAQUE (more names: "Shaders/Lit#A#B").
         // += appends text to the last part of a path (unlike /, which adds a new part). make_preferred() turns the forward
         // slashes of the name into the backslashes of Windows, so paths in log messages do not mix both.
         ShaderFilePaths GetShaderFilePaths(const std::filesystem::path& assetsDirectory, const std::string& name)
         {
-            std::filesystem::path vertexShaderPath = assetsDirectory / name;
+            const std::size_t hash = name.find('#');
+            std::filesystem::path vertexShaderPath = assetsDirectory / name.substr(0, hash);
             vertexShaderPath.make_preferred();
             std::filesystem::path fragmentShaderPath = vertexShaderPath;
             vertexShaderPath += ".vert";
             fragmentShaderPath += ".frag";
 
-            return ShaderFilePaths{.vertexShader = vertexShaderPath, .fragmentShader = fragmentShaderPath};
+            std::vector<std::string> defines;
+            for (std::size_t start = hash; start != std::string::npos;)
+            {
+                const std::size_t next = name.find('#', start + 1);
+                defines.push_back(name.substr(start + 1, next == std::string::npos ? std::string::npos : next - start - 1));
+                start = next;
+            }
+
+            return ShaderFilePaths{.vertexShader = vertexShaderPath, .fragmentShader = fragmentShaderPath,
+                                   .defines = std::move(defines)};
         }
     }
 
@@ -157,7 +172,7 @@ namespace Abomination::Renderer
         m_fileWatcher.Watch(name, {paths.vertexShader, paths.fragmentShader});
 
         std::expected<GLShaderProgram, std::string> program =
-            GLShaderProgram::CreateFromFiles(paths.vertexShader, paths.fragmentShader);
+            GLShaderProgram::CreateFromFiles(paths.vertexShader, paths.fragmentShader, paths.defines);
 
         if (program.has_value())
         {
@@ -187,7 +202,7 @@ namespace Abomination::Renderer
         {
             const ShaderFilePaths paths = GetShaderFilePaths(m_assetsDirectory, name);
             std::expected<GLShaderProgram, std::string> program =
-                GLShaderProgram::CreateFromFiles(paths.vertexShader, paths.fragmentShader);
+                GLShaderProgram::CreateFromFiles(paths.vertexShader, paths.fragmentShader, paths.defines);
             if (!program.has_value())
             {
                 // A typo in the middle of editing must not turn the world magenta: the old program keeps drawing.

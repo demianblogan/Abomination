@@ -30,6 +30,9 @@ param(
     # measure than the start of the map.
     [string]$Start = "",
 
+    # Measure with the flashlight of the player on (see --flashlight in Application/LaunchOptions.h).
+    [switch]$Flashlight,
+
     # Measure the game as it is built now.
     [switch]$NoBuild
 )
@@ -84,6 +87,7 @@ $capture = Start-Process -FilePath $captureTool -ArgumentList @("-a", "127.0.0.1
 Write-Host "Running the benchmark ($Configuration, 20 s). Do not close the game window."
 $gameArguments = @("--benchmark")
 if ($Start -ne "") { $gameArguments += "--start=$Start" }
+if ($Flashlight) { $gameArguments += "--flashlight" }
 $benchmark = Start-Process -FilePath $game -ArgumentList $gameArguments -WorkingDirectory (Split-Path $game) -PassThru -Wait
 if ($benchmark.ExitCode -ne 0) { throw "The game exited with code $($benchmark.ExitCode); see Abomination.log next to it." }
 

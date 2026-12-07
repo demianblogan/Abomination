@@ -57,6 +57,20 @@ namespace Abomination::Renderer
         AmbientOcclusion = 9,
     };
 
+    // Parts of the Lit shader that can be skipped to measure what each costs (the render sweep, see
+    // Application/RenderSweep.h): bits of RenderSettings::skippedLitParts, the same numbers as the Skip constants of
+    // Lit.frag. The picture is wrong without them; the game skips none.
+    enum class LitShaderPart
+    {
+        Lamps = 1,
+        FireFlicker = 2,
+        SunShadow = 4,
+        AmbientOcclusion = 8,
+        Fog = 16,
+        Lightmap = 32,
+        SurfaceMaps = 64,
+    };
+
     // The darkening of corners and creases for the light that comes from everywhere (see Renderer::AmbientOcclusion).
     struct AmbientOcclusionSettings
     {
@@ -81,8 +95,9 @@ namespace Abomination::Renderer
         // Off: the flashlight lights through everything, as the other dynamic lights.
         bool isEnabled = true;
 
-        // Pixels on a side of the shadow map: more makes sharper edges far away and costs more memory and drawing.
-        int mapSize = 2048;
+        // Pixels on a side of the shadow map: more makes sharper edges far away and costs more memory and drawing. 1024 is
+        // enough for the 9 m of the flashlight; 2048 cost 1.3 ms more of the GPU of a laptop in the nave (the render sweep).
+        int mapSize = 1024;
 
         // How far apart the reads of the soft edge are spread (texels of the shadow map): 0 is the 2 x 2 blend of the GPU
         // alone, a hard edge; more is softer, as the shadow of a light larger than a point.
@@ -162,6 +177,9 @@ namespace Abomination::Renderer
         ToneMapping toneMapping = ToneMapping::ACES;
 
         ShadingView shadingView = ShadingView::Final;
+
+        // The parts of the Lit shader skipped (bits of LitShaderPart): only the render sweep sets any.
+        int skippedLitParts = 0;
 
         // A preview of the sun of the level (see Renderer::Sun) lighting it directly, times this: without shadows, it lights
         // through roofs as well, so it is off; its real light is baked into the lightmaps. And ambientIntensity of light

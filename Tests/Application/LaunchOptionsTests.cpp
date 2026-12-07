@@ -13,6 +13,8 @@ namespace Abomination
 
         EXPECT_FALSE(options.isBenchmark);
         EXPECT_FALSE(options.isBake);
+        EXPECT_FALSE(options.isFlashlightOn);
+        EXPECT_FALSE(options.isSweep);
         EXPECT_TRUE(options.unknownArguments.empty());
     }
 
@@ -34,6 +36,28 @@ namespace Abomination
 
         EXPECT_TRUE(options.isBake);
         EXPECT_FALSE(options.isBenchmark);
+        EXPECT_TRUE(options.unknownArguments.empty());
+    }
+
+    TEST(LaunchOptions, SweepIsRecognized)
+    {
+        const std::array<std::string_view, 1> arguments{"--sweep"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_TRUE(options.isSweep);
+        EXPECT_FALSE(options.isBenchmark);
+        EXPECT_TRUE(options.unknownArguments.empty());
+    }
+
+    TEST(LaunchOptions, FlashlightIsRecognized)
+    {
+        const std::array<std::string_view, 2> arguments{"--benchmark", "--flashlight"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_TRUE(options.isFlashlightOn);
+        EXPECT_TRUE(options.isBenchmark);
         EXPECT_TRUE(options.unknownArguments.empty());
     }
 

@@ -57,6 +57,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <system_error>
 #include <unordered_map>
 #include <span>
@@ -339,9 +340,15 @@ namespace Abomination
         }
 
         // The player appears where the map puts them. The free-fly camera waits at their eyes; F2 switches to it.
+        // The sweep measures a view that stays the same: no dogs running into it.
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
-        m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
+        if (!options.isSweep)
+            m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+
+        // --flashlight: the light is on from the start (UpdateFlashlight places it at the eyes in the first frame).
+        if (options.isFlashlightOn)
+            Gameplay::ToggleFlashlight(m_gameplay);
 
         // --bake: a final bake of the level from the first frame (see UpdateLightmapBake).
         if (options.isBake)
@@ -349,6 +356,16 @@ namespace Abomination
             m_isBakeRun = true;
             m_lightmapControls.isDraft = false;
             m_lightmapControls.isBakeRequested = true;
+        }
+
+        // The sweep: the player stands where they start, the renderer goes through the steps (see UpdateRenderSweep).
+        if (options.isSweep)
+        {
+            m_gameplay.isPlayerInvulnerable = true;
+            m_renderSweep.emplace(m_renderSettings);
+            m_GPUFrameTimer.emplace();
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep: {} steps of {:.1f} s, input is ignored",
+                             GetRenderSweepSteps().size(), RenderSweep::SettleSeconds + RenderSweep::MeasureSeconds);
         }
 
         // The benchmark: the dogs attack a player who never dies, until the game closes itself (see FixedUpdate).
@@ -383,7 +400,7 @@ namespace Abomination
 
             // The benchmark plays with nobody at the controls: a touched key or mouse would make two runs differ. The
             // window still closes from its close button, which is not input of the game.
-            if (m_benchmarkTicksLeft.has_value())
+            if (m_benchmarkTicksLeft.has_value() || m_renderSweep.has_value())
                 m_inputDevices = {};
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
@@ -409,8 +426,12 @@ namespace Abomination
 
             frameStatistics.AddFrame(frameTimer.GetDeltaTime(), tickCount);
 
-            // 4. Drawing and showing the frame.
+            // 4. Drawing and showing the frame, in a sweep with the settings of its step.
+            if (m_renderSweep.has_value())
+                m_renderSettings = m_renderSweep->GetSettings();
             Render(frameStatistics, frameTimer.GetDeltaTime());
+            if (m_renderSweep.has_value())
+                UpdateRenderSweep(frameTimer.GetDeltaTime());
 
             // 5. With an FPS limit, the frame waits here until it has lasted 1 / limit seconds. The next frame then
             //    starts right on time, and its measured delta time includes this wait.
@@ -430,6 +451,23 @@ namespace Abomination
         Core::Log::Write(LogCategory::Core, LogLevel::Info, "Main loop finished after {:.1f} seconds", sessionSeconds);
 
         return 0;
+    }
+
+    void Application::UpdateRenderSweep(float deltaTime)
+    {
+        m_renderSweep->AddFrame(deltaTime, m_GPUFrameTimer->Collect());
+        if (!m_renderSweep->IsDone() || m_window.IsCloseRequested())
+            return;
+
+        // Done: the report goes to the log and next to the executable, and the game closes.
+        const std::string report = m_renderSweep->FormatReport();
+        Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep finished:\n{}", report);
+        const std::filesystem::path path = Platform::GetExecutableDirectory() / RenderSweepFileName;
+        std::ofstream file(path, std::ios::binary);
+        file << report;
+        if (!file)
+            Core::Log::Write(LogCategory::Core, LogLevel::Error, "Render sweep report not saved: {}", Core::ToUTF8String(path));
+        m_window.RequestClose();
     }
 
     void Application::Update()
@@ -782,6 +820,10 @@ namespace Abomination
         // Nothing drawn, nothing counted: a minimized window shows zeros in the Renderer window.
         m_renderStatistics = {};
 
+        // The sweep measures the GPU over the whole frame, up to the swap.
+        if (m_GPUFrameTimer.has_value())
+            m_GPUFrameTimer->Begin();
+
         // A minimized window has a height of 0: there is nothing to draw, and the aspect ratio would divide by zero.
         if (widthInPixels > 0 && heightInPixels > 0)
         {
@@ -946,6 +988,8 @@ namespace Abomination
 
         // With V-Sync the driver may wait here for the monitor: the wait gets its own zone, so it is not taken for a slow
         // Render.
+        if (m_GPUFrameTimer.has_value())
+            m_GPUFrameTimer->End();
         {
             PROFILE_ZONE_NAMED("Swap buffers");
             m_window.SwapBuffers();

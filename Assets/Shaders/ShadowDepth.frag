@@ -8,6 +8,12 @@
 // lets through, as the bake counts it (see Baking::BakeScene::faceTransmittances): every texel its own color, the whole
 // picture made as bright as uniTransmission in the brightest color of its average. Into a shadow map without a color
 // attachment the color goes nowhere.
+//
+// Defined OPAQUE (the variant "Shaders/ShadowDepth#OPAQUE", for a surface that cuts nothing out of itself, see
+// GLTexture::HasCutOuts) it reads no texture and never discards: a shader that may discard a pixel must run before the GPU
+// knows whether the pixel is written, so the GPU cannot test the depth first and skip the pixels hidden behind nearer
+// ones ("early depth test"). Most of the level is opaque stone and wood; drawn so, only the nearest surface of every
+// texel of the map costs anything. Its color is what an opaque surface lets through: nothing.
 
 layout(location = 0) in vec2 TexCoord;
 
@@ -23,6 +29,9 @@ const float AlphaCutoff = 0.5;
 
 void main()
 {
+#ifdef OPAQUE
+    Transmission = vec4(0.0, 0.0, 0.0, 1.0);
+#else
     vec4 color = texture(uniAlbedoTexture, TexCoord) * uniBaseColorFactor;
     if (color.a < AlphaCutoff)
         discard;
@@ -31,4 +40,5 @@ void main()
     vec3 average = textureLod(uniAlbedoTexture, vec2(0.5), 16.0).rgb;
     float brightest = max(max(average.r, average.g), max(average.b, 0.001));
     Transmission = vec4(min(color.rgb * (uniTransmission / brightest), vec3(1.0)), 1.0);
+#endif
 }

@@ -39,6 +39,10 @@ namespace Abomination
                 options.isBenchmark = true;
             else if (argument == "--bake")
                 options.isBake = true;
+            else if (argument == "--flashlight")
+                options.isFlashlightOn = true;
+            else if (argument == "--sweep")
+                options.isSweep = true;
             else if (constexpr std::string_view Start = "--start="; argument.starts_with(Start) &&
                                                                      ParseFourNumbers(argument.substr(Start.size())))
                 options.startPlace = ParseFourNumbers(argument.substr(Start.size()));

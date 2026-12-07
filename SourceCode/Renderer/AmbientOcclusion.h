@@ -8,9 +8,11 @@
 #include "Renderer/SkinningBuffer.h"
 
 #include <entt/entt.hpp>
+#include <glm/mat4x4.hpp>
 
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <filesystem>
 #include <string>
 
@@ -56,6 +58,13 @@ namespace Abomination::Renderer
         bool Update(const entt::registry& registry, const View& view, float interpolationFactor, const RenderAssets& assets,
                     const SystemShaders& systemShaders, const RenderSettings& settings, const SceneLighting& lighting,
                     SkinningBuffer& skinning, int sceneWidth, int sceneHeight, RenderStatistics& statistics);
+
+        // The same for whatever drawDepth draws into the framebuffer it is given (bound, cleared), seen through
+        // projection from the eyes, with the surfaces that hide a point looked for within radius (meters): the weapon in
+        // the hands and the hands, which the scene's depth does not hold (they are drawn over it with their own
+        // projection). Computed as settings.ambientOcclusion asks, except its radius (false when it is off).
+        bool Update(const std::function<void()>& drawDepth, const glm::mat4& projection, float radius,
+                    const RenderSettings& settings, int sceneWidth, int sceneHeight);
 
         // Connects the result (see AmbientOcclusionTextureUnit) to a texture unit.
         void BindTexture(std::uint32_t unit) const;

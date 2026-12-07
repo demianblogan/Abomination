@@ -114,6 +114,9 @@ namespace Abomination::UI
             ImGui::SetItemTooltip("Pixels on a side of the shadow map: sharper shadows far away, more to draw.");
             DrawSlider("Shadow softness", settings.shadows.softness, 0.0f, 4.0f, "%.1f texels",
                        "How far apart the reads of the soft edge are: 0 hard, more softer.");
+            ImGui::Checkbox("Weapon shadow", &settings.shadows.isWeaponEnabled);
+            ImGui::SetItemTooltip("The weapon and the hands throw shadows on each other, from the light that lights\n"
+                                  "them most (the sun or the brightest lamp near).");
             ImGui::Checkbox("Sun shadows of what moves", &settings.shadows.isSunEnabled);
             ImGui::SetItemTooltip("The dogs and the bodies throw shadows of the sun on the ground and on each other\n"
                                   "(the shadows of the level and the trees are baked).");
@@ -140,6 +143,9 @@ namespace Abomination::UI
                                   "light from everywhere (not of the sun and the lamps).");
             DrawSlider("Occlusion radius", settings.ambientOcclusion.radius, 0.1f, 5.0f, "%.2f m",
                        "How far around a point the surfaces that hide it are looked for: more darkens wider corners.");
+            ImGui::Checkbox("Weapon occlusion", &settings.ambientOcclusion.isWeaponEnabled);
+            DrawSlider("Weapon occlusion radius", settings.ambientOcclusion.weaponRadius, 0.01f, 0.5f, "%.2f m",
+                       "The same for the weapon and the hands: how far the hands darken the weapon and it the hands.");
             DrawSlider("Occlusion strength", settings.ambientOcclusion.strength, 0.0f, 4.0f, "%.2f",
                        "How deep the darkening is: 0 none, 1 as measured, more deepens the half-hidden places.");
 

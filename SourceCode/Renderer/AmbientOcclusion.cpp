@@ -136,30 +136,39 @@ namespace Abomination::Renderer
                                   const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
                                   int sceneWidth, int sceneHeight, RenderStatistics& statistics)
     {
-        const AmbientOcclusionSettings& occlusion = settings.ambientOcclusion;
-        if (!occlusion.isEnabled || sceneWidth <= 0 || sceneHeight <= 0)
+        PROFILE_ZONE();
+        PROFILE_GPU_ZONE("Ambient occlusion");
+
+        const auto drawSceneDepth = [&] {
+            statistics += DrawSceneDepth(registry, view, interpolationFactor, assets, systemShaders, settings, lighting,
+                                         skinning);
+        };
+        return Update(drawSceneDepth, view.projectionMatrix, settings.ambientOcclusion.radius, settings, sceneWidth,
+                      sceneHeight);
+    }
+
+    bool AmbientOcclusion::Update(const std::function<void()>& drawDepth, const glm::mat4& projection, float radius,
+                                  const RenderSettings& settings, int sceneWidth, int sceneHeight)
+    {
+        if (!settings.ambientOcclusion.isEnabled || sceneWidth <= 0 || sceneHeight <= 0)
             return false;
         const int width = CalculateAmbientOcclusionSize(sceneWidth);
         const int height = CalculateAmbientOcclusionSize(sceneHeight);
 
-        PROFILE_ZONE();
-        PROFILE_GPU_ZONE("Ambient occlusion");
-
         if (width != m_width || height != m_height)
             CreateTextures(width, height);
 
-        // 1. The depth of the scene. The depth mask must allow the clearing.
+        // 1. The depth of the scene (or of the weapon). The depth mask must allow the clearing.
         glBindFramebuffer(GL_FRAMEBUFFER, m_framebufferID);
         glViewport(0, 0, width, height);
         glDepthMask(GL_TRUE);
         glClear(GL_DEPTH_BUFFER_BIT);
-        statistics += DrawSceneDepth(registry, view, interpolationFactor, assets, systemShaders, settings, lighting,
-                                     skinning);
+        drawDepth();
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
         // 2. The occlusion of every pixel. A meter 1 m in front of the eyes spans (height / 2) * projection[1][1] pixels:
         // projection[1][1] is 1 / tan(half the vertical field of view), and the screen is 2 such tangents high there.
-        const float pixelsPerMeter = static_cast<float>(height) * 0.5f * view.projectionMatrix[1][1];
+        const float pixelsPerMeter = static_cast<float>(height) * 0.5f * projection[1][1];
         const GLuint groupsX = static_cast<GLuint>((width + WorkGroupSize - 1) / WorkGroupSize);
         const GLuint groupsY = static_cast<GLuint>((height + WorkGroupSize - 1) / WorkGroupSize);
 
@@ -167,11 +176,10 @@ namespace Abomination::Renderer
         glBindTextureUnit(AmbientOcclusionDepthTextureUnit, m_depthTextureID);
         glBindImageTexture(AmbientOcclusionImageUnit, m_noisyTextureID, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RG16F);
         // glm keeps a matrix column by column: [column][row], so p32 (row 2 of column 3) is [3][2].
-        const glm::mat4& projection = view.projectionMatrix;
         m_occlusionProgram.SetUniform(OcclusionProjectionUniform,
                                       glm::vec4(projection[0][0], projection[1][1], projection[2][2], projection[3][2]));
         m_occlusionProgram.SetUniform(OcclusionPixelsPerMeterUniform, pixelsPerMeter);
-        m_occlusionProgram.SetUniform(OcclusionRadiusUniform, std::max(occlusion.radius, 0.05f));
+        m_occlusionProgram.SetUniform(OcclusionRadiusUniform, std::max(radius, 0.005f));
         m_occlusionProgram.SetUniform(OcclusionDirectionCountUniform, DirectionCount);
         m_occlusionProgram.SetUniform(OcclusionStepCountUniform, StepCount);
         glDispatchCompute(groupsX, groupsY, 1);

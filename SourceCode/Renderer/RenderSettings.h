@@ -82,6 +82,13 @@ namespace Abomination::Renderer
         // corners, less only the creases.
         float radius = 1.0f;
 
+        // The same for the weapon in the hands, which has an occlusion of its own (see Application::Render): the gap
+        // between the fingers and the stock is a centimeter or two, and a radius of a meter would darken all of it.
+        float weaponRadius = 0.1f;
+
+        // Whether the weapon has that occlusion of its own (it darkens only the light from everywhere in its creases).
+        bool isWeaponEnabled = true;
+
         // How deep the darkening is: how open a pixel is, to this power. 0 none, 1 as GTAO measures it, more deepens the
         // half-hidden places much more than the open ones (0.8 open becomes 0.64 at 2, 0.5 becomes 0.25): the gaps
         // between the blades of grass in the shade turn into dark outlines.
@@ -109,6 +116,10 @@ namespace Abomination::Renderer
         bool isSunEnabled = true;
         float sunHalfSize = 20.0f;
         int sunMapSize = 2048;
+
+        // The shadow the weapon in the hands and the hands throw on each other, from the light that lights them most
+        // (see Renderer/WeaponShadow.h): on or off.
+        bool isWeaponEnabled = true;
 
         // The beams of the sun in the fog (see Renderer::LevelSunShadow and FogVolume): on (off, the sun lights the fog
         // evenly, as much as the probes see of it) and how much more of the sun the fog sends forwards than back (the g of

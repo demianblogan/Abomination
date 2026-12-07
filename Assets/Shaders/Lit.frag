@@ -94,6 +94,14 @@ layout(location = 39) uniform mat4 uniViewToSunShadow;
 // eyes (meters); whether there is one (not for the weapon in the hands, which is not in it) and how deep it darkens (the
 // power of the openness, see Renderer::AmbientOcclusionSettings::strength).
 layout(binding = 18) uniform sampler2D uniAmbientOcclusion;
+
+// The shadow the weapon in the hands throws on the hands and itself (see Renderer/WeaponShadow.h and
+// CalculateWeaponShadow): its own map, which light it is the shadow of (-1 the sun, else the place of the lamp in the
+// light buffer; -2 for everything but the weapon) and the matrix from the coordinates of the camera into the map (-1..1).
+layout(binding = 19) uniform sampler2DShadow uniWeaponShadowMap;
+layout(location = 60) uniform int uniWeaponShadowLight;
+layout(location = 61) uniform mat4 uniViewToWeaponShadow;
+const int WeaponShadowFromSun = -1;
 layout(location = 40) uniform bool uniHasAmbientOcclusion;
 layout(location = 41) uniform float uniAmbientOcclusionStrength;
 
@@ -222,9 +230,10 @@ const float ParallaxFadeEnd = 2.0;
 
 // And between these distances from the eye, in meters. Our textures are small (64 x 64), so a texel covers a pixel until
 // far away, and the fade by texels alone left parallax on every wall in sight (its steps were the most expensive part of
-// a frame on the steps of the chapel); beyond 10 m the relief of a joint is a few pixels and is not missed.
-const float ParallaxFadeStartDistance = 6.0;
-const float ParallaxFadeEndDistance = 10.0;
+// a frame on the steps of the chapel, before the opaque surfaces tested the depth first). Over 15 m, so the end of the
+// relief is not seen as a line on the floor; beyond 30 m the relief of a joint is a few pixels and is not missed.
+const float ParallaxFadeStartDistance = 15.0;
+const float ParallaxFadeEndDistance = 30.0;
 
 // Specular anti-aliasing (see WidenRoughness): how strongly the change of the normal widens the highlight, and the most
 // it may add, the numbers of Filament (the renderer of Google).
@@ -471,6 +480,23 @@ float CalculateShadow(vec3 position, vec3 faceNormal, vec3 towardsLight, float d
 
 // How much of the sun is not blocked by a model that moves (see uniSunShadowMap) at position (coordinates of the camera),
 // on a surface with the normal faceNormal (of the face): 1 nothing in the way, 0 a dog stands between it and the sun.
+// How much of the light of the weapon's shadow (see uniWeaponShadowLight) reaches this pixel of the weapon or the hands,
+// coming from towardsLight: 1 lit, 0 in the shadow of the stock, between on the soft edge. The map is seen along the
+// light (an orthographic projection), so a point needs no division by w; its texels are about a millimeter. The point
+// is moved off its surface by 2 mm (more where the light grazes it) against shadow acne, and read at 12 points of a
+// disc of 3 texels (see ShadowDisc), the same for every pixel: an edge soft over a few millimeters, without grain.
+float CalculateWeaponShadow(vec3 towardsLight)
+{
+    vec3 faceNormal = normalize(ViewNormal);
+    float offset = 0.002 * (2.0 - max(dot(faceNormal, towardsLight), 0.0));
+    vec3 onMap = (uniViewToWeaponShadow * vec4(ViewPosition + faceNormal * offset, 1.0)).xyz * 0.5 + 0.5;
+    float texel = 1.0 / float(textureSize(uniWeaponShadowMap, 0).x);
+    float lit = 0.0;
+    for (int index = 0; index < 12; ++index)
+        lit += texture(uniWeaponShadowMap, vec3(onMap.xy + ShadowDisc[index] * 3.0 * texel, onMap.z - 0.0005));
+    return lit / 12.0;
+}
+
 // Outside the area of the map nothing is in the way, and the last tenth of it fades to that, so the end of the area is
 // not a line across the ground.
 float CalculateSunShadow(vec3 position, vec3 faceNormal)
@@ -765,6 +791,8 @@ void main()
         // the courtyard (no shadows of its own: a dog half in a shadow is lit as the probes around it say).
         // A dog in the way of the sun shades the model (another dog, the body of one, its own legs).
         float sunSeen = texture(uniProbesSun, probeCoordinates).r * CalculateSunShadow(ViewPosition, normalize(ViewNormal));
+        if (uniWeaponShadowLight == WeaponShadowFromSun && sunSeen > 0.0)
+            sunSeen *= CalculateWeaponShadow(uniSunDirection);
         color += LightSurface(surface, uniSunDirection, uniProbeSunColor * sunSeen);
 
         // The light from everywhere else (the sky and the faces around): a + dot(b, normal) of every color (see
@@ -797,7 +825,8 @@ void main()
         lampCount = 0;
     for (int index = 0; index < lampCount; ++index)
     {
-        Light lamp = uniLights[hasLampList ? uniLampList[index] : index];
+        int lampIndex = hasLampList ? uniLampList[index] : index;
+        Light lamp = uniLights[lampIndex];
 
         vec3 toLamp = lamp.positionAndRange.xyz - ViewPosition;
         float range = lamp.positionAndRange.w;
@@ -815,6 +844,10 @@ void main()
         // The flashlight: what stands between it and the surface throws a shadow (see CalculateShadow).
         if (lamp.innerCosine.y > 0.5)
             light *= CalculateShadow(ViewPosition, normalize(ViewNormal), towardsLight, length(toLamp));
+
+        // The lamp that lights the weapon in the hands most: the weapon and the hands shade each other from it.
+        if (lampIndex == uniWeaponShadowLight)
+            light *= CalculateWeaponShadow(towardsLight);
 
         color += LightSurface(surface, towardsLight, light);
     }

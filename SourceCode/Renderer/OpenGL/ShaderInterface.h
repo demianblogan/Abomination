@@ -169,6 +169,13 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t HasAmbientOcclusionUniform = 40;
     inline constexpr std::uint32_t AmbientOcclusionStrengthUniform = 41;
 
+    // The shadow the weapon in the hands throws on the hands and itself (see Renderer/WeaponShadow.h): its map
+    // (sampler2DShadow), which light it is the shadow of (int: -1 the sun, the place in the light buffer of a lamp, -2 none:
+    // everything but the weapon) and the matrix from the coordinates of the camera into the map (mat4, -1..1).
+    inline constexpr std::uint32_t WeaponShadowMapTextureUnit = 19;
+    inline constexpr std::uint32_t WeaponShadowLightUniform = 60;
+    inline constexpr std::uint32_t ViewToWeaponShadowUniform = 61;
+
     // Parts of Lit.frag skipped (int, the bits of Renderer::LitShaderPart), for the render sweep; 0 in the game.
     inline constexpr std::uint32_t SkippedPartsUniform = 42;
 
@@ -308,6 +315,17 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FogVolumeSunLightUniform = 12;
     inline constexpr std::uint32_t FogVolumeForwardScatteringUniform = 13;
     inline constexpr std::uint32_t FogVolumeShaftStrengthUniform = 14;
+
+    // The light of the slices of the frames before (see FogVolume::HistoryWeight): the light of every slice of this frame
+    // goes to an image (FogVolumeHistoryImageUnit, rgba16f image3D), the last frame's is read from a texture
+    // (FogVolumeHistoryTextureUnit, sampler3D). Uniforms: the matrix from the world to the screen of the last frame (mat4),
+    // how far the points of this frame are moved (vec3: x and y across the cell in cells, z along the slice, 0..1) and how
+    // much of the last frames is kept (float, 0 when there are none yet).
+    inline constexpr std::uint32_t FogVolumeHistoryImageUnit = 1;
+    inline constexpr std::uint32_t FogVolumeHistoryTextureUnit = 0;
+    inline constexpr std::uint32_t FogVolumePreviousWorldToScreenUniform = 15;
+    inline constexpr std::uint32_t FogVolumeJitterUniform = 16;
+    inline constexpr std::uint32_t FogVolumeHistoryWeightUniform = 17;
 
     // --- AmbientOcclusion.comp and AmbientOcclusionBlur.comp (see Renderer::AmbientOcclusion) ---
 

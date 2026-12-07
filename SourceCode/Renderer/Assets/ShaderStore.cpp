@@ -91,6 +91,8 @@ namespace Abomination::Renderer
             layout(location = 42) uniform int uniSkippedParts;
             layout(location = 43) uniform int uniLampListCount;
             layout(location = 44) uniform int uniLampList[16];
+            layout(location = 60) uniform int uniWeaponShadowLight;
+            layout(location = 61) uniform mat4 uniViewToWeaponShadow;
 
             layout(location = 0) out vec4 FragColor;
 
@@ -106,7 +108,8 @@ namespace Abomination::Renderer
                             float(uniDynamicLightCount) + float(uniFireCount) + uniTransmission + uniViewToShadow[0].x +
                             uniShadowSoftness + float(uniHasSunShadow) + uniViewToSunShadow[0].x +
                             float(uniHasAmbientOcclusion) + uniAmbientOcclusionStrength + float(uniSkippedParts) +
-                            float(uniLampListCount) + float(uniLampList[0]);
+                            float(uniLampListCount) + float(uniLampList[0]) + float(uniWeaponShadowLight) +
+                            uniViewToWeaponShadow[0].x;
                 FragColor = vec4(1.0, 0.0, 1.0, 1.0) + vec4(step(1e30, abs(sum)));
             }
         )";

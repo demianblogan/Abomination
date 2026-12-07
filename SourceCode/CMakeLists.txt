@@ -218,6 +218,8 @@ set(LIBRARY_SOURCES
     Renderer/LightBuffer.h
     Renderer/LightProbeVolume.h
     Renderer/LightBuffer.cpp
+    Renderer/WeaponShadow.h
+    Renderer/WeaponShadow.cpp
     Renderer/Material.h
     Renderer/MeshRenderer.h
     Renderer/ModelPose.h

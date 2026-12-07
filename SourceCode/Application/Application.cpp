@@ -308,6 +308,11 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Ambient occlusion not created: {}",
                              ambientOcclusion.error());
+        if (std::expected<Renderer::AmbientOcclusion, std::string> weaponAmbientOcclusion =
+                Renderer::AmbientOcclusion::Create(m_assetsDirectory / "Shaders" / "AmbientOcclusion.comp",
+                                                   m_assetsDirectory / "Shaders" / "AmbientOcclusionBlur.comp");
+            weaponAmbientOcclusion.has_value())
+            m_weaponAmbientOcclusion = std::move(*weaponAmbientOcclusion);
 
         // Eye adaptation. Without it the exposure stays the one of the Renderer window.
         if (std::expected<Renderer::EyeAdaptation, std::string> eyeAdaptation =
@@ -874,7 +879,23 @@ namespace Abomination
                 }
             }
 
-            m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
+            // The weapon in the hands has an occlusion of its own: it is not in the depth of the scene (it is drawn over
+            // the scene, with its own projection), and without it the stock lay on the hand without a shadow, a light gap
+            // between them. From the depth of the weapon and the hands alone, at the same time as the scene's, before the
+            // scene is drawn (the weapon is drawn last, into the scene's framebuffer).
+            bool isWeaponOccluded = false;
+            if (const std::optional<glm::mat4> weaponProjection = FindWeaponProjection(aspectRatio);
+                weaponProjection.has_value() && m_weaponAmbientOcclusion.has_value() &&
+                m_renderSettings.ambientOcclusion.isWeaponEnabled)
+            {
+                Renderer::GLDebugGroup group("Weapon ambient occlusion");
+                const auto drawWeaponDepth = [&] {
+                    DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting, true);
+                };
+                isWeaponOccluded = m_weaponAmbientOcclusion->Update(drawWeaponDepth, *weaponProjection,
+                                                                    m_renderSettings.ambientOcclusion.weaponRadius,
+                                                                    m_renderSettings, sceneWidth, sceneHeight);
+            }
 
             // In the order things cover each other: the solid world, the see-through effects in it, the debug lines, the
             // weapon in the hands; then the scene goes onto the screen, and the game interface is drawn over everything.
@@ -895,6 +916,47 @@ namespace Abomination
                                     m_renderSettings.shadows.lightShaftStrength);
                 lighting.fogVolume = &m_fogVolume->GetTexture();
             }
+
+            // The shadow the weapon in the hands and the hands throw on each other (see Renderer/WeaponShadow.h), from the
+            // light that lights them most: the sun, where the way to it from the eyes is open, or a lamp. Its map holds
+            // the sphere around the weapon, seen along that light; drawn before the scene, which has its own framebuffer.
+            Renderer::SceneLighting weaponShadowing;
+            if (const std::optional<glm::mat4> weaponProjection = FindWeaponProjection(aspectRatio);
+                weaponProjection.has_value() && m_renderSettings.shadows.isWeaponEnabled)
+            {
+                const auto& weaponViewModel = m_registry.get<Gameplay::WeaponViewModel>(m_gameplay.player);
+                const glm::mat4 weaponMatrix = Gameplay::CalculateWeaponViewModelMatrix(weaponViewModel);
+                const glm::vec3 weaponCenter = glm::vec3(weaponMatrix[3]);
+                const float weaponRadius = glm::length(m_renderAssets.models.Get(weaponViewModel.model).size) * 0.5f *
+                                           glm::length(glm::vec3(weaponMatrix[0])) * Renderer::WeaponShadowMargin;
+
+                // A ray from the eyes to the sun: open if it reaches the sky (or nothing) before 500 m.
+                const glm::dvec3 eyes(view.position);
+                const World::TraceResult towardsSun = World::TraceBox(
+                    m_level.GetCollisionBrushes(), eyes, eyes + glm::dvec3(m_level.GetSun().towardsSun) * 500.0,
+                    glm::dvec3(0.0));
+                const bool seesSun = towardsSun.fraction >= 1.0 || towardsSun.hasHitSky;
+
+                const std::optional<Renderer::WeaponShadowLight> shadowLight = Renderer::ChooseWeaponShadowLight(
+                    lighting.lights, lighting.dynamicLightCount, weaponCenter,
+                    seesSun ? lighting.probeSunColor : glm::vec3(0.0f), lighting.sunDirection, m_weaponShadowLight);
+                m_weaponShadowLight.reset();
+                if (shadowLight.has_value())
+                {
+                    Renderer::GLDebugGroup group("Weapon shadow map");
+                    m_weaponShadowLight = shadowLight->lightIndex;
+                    const glm::mat4 shadowMatrix =
+                        Renderer::CalculateWeaponShadowMatrix(weaponCenter, weaponRadius, shadowLight->towardsLight);
+                    m_weaponShadowMap.Begin(Renderer::WeaponShadowMapSize);
+                    const Renderer::View shadowView{.projectionMatrix = shadowMatrix};
+                    DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting, true, &shadowView);
+                    weaponShadowing.weaponShadowMap = &m_weaponShadowMap;
+                    weaponShadowing.weaponShadowLight = shadowLight->lightIndex;
+                    weaponShadowing.viewToWeaponShadow = shadowMatrix;
+                }
+            }
+
+            m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
             lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
             {
                 Renderer::GLDebugGroup group("World");
@@ -925,7 +987,13 @@ namespace Abomination
             }
             {
                 Renderer::GLDebugGroup group("Weapon");
-                DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting);
+                // The weapon reads its own occlusion (see above); the scene's is that of the wall behind it.
+                Renderer::SceneLighting weaponLighting = lighting;
+                weaponLighting.ambientOcclusion = isWeaponOccluded ? &*m_weaponAmbientOcclusion : nullptr;
+                weaponLighting.weaponShadowMap = weaponShadowing.weaponShadowMap;
+                weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
+                weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;
+                DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting);
             }
             // How bright the finished scene is, before it goes onto the screen.
             if (m_eyeAdaptation.has_value())
@@ -1158,15 +1226,21 @@ namespace Abomination
         }
     }
 
+    std::optional<glm::mat4> Application::FindWeaponProjection(float aspectRatio) const
+    {
+        // As DrawWeaponViewModel decides: a weapon, not lowered out of sight, seen by the player (not the free-fly camera).
+        const auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player);
+        if (weaponViewModel == nullptr || Gameplay::CalculateWeaponLowering(m_gameplay.playerDeath) >= 1.0f ||
+            m_gameplay.controlMode != Gameplay::ControlMode::Player)
+            return std::nullopt;
+        return Renderer::CalculateWeaponViewModelProjection(weaponViewModel->verticalFOV, aspectRatio);
+    }
+
     void Application::DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
-                                          const Renderer::SceneLighting& sceneLighting)
+                                          const Renderer::SceneLighting& lighting, bool drawsDepthOnly,
+                                          const Renderer::View* depthView)
     {
         PROFILE_ZONE();
-
-        // The weapon is not in the depth the ambient occlusion was computed from: what it would read at its pixels is the
-        // occlusion of the wall behind it.
-        Renderer::SceneLighting lighting = sceneLighting;
-        lighting.ambientOcclusion = nullptr;
 
         auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player);
         // Dead, the player lowers the weapon out of sight (see PlayerDeath), then it is not drawn at all.
@@ -1187,6 +1261,11 @@ namespace Abomination
                 Gameplay::CalculatePlayerEyeTransform(body, m_registry.get<Gameplay::LookAngles>(m_gameplay.player)));
         }
         const Renderer::View* worldView = isSeenByPlayer ? nullptr : &view;
+        if (drawsDepthOnly && !isSeenByPlayer)
+            return;
+        // Seen through depthView (the shadow map of the weapon), the weapon stays where it is relative to the eyes.
+        if (depthView != nullptr)
+            worldView = depthView;
 
         // The parts that move with the pump go back along the barrel: the model points along -Z, so back is +Z.
         std::vector<Renderer::ModelPartOffset> partOffsets;
@@ -1196,7 +1275,8 @@ namespace Abomination
         m_renderStatistics += Renderer::DrawWeaponViewModel(
             weaponViewModel->model, eyesInWorld * Gameplay::CalculateWeaponViewModelMatrix(*weaponViewModel),
             weaponViewModel->verticalFOV, aspectRatio, m_renderAssets, weaponViewModel->shaderProgram, m_systemShaders,
-            m_renderSettings, lighting, m_skinningBuffer, partOffsets, nullptr, isSeenByPlayer, worldView);
+            m_renderSettings, lighting, m_skinningBuffer, partOffsets, nullptr, isSeenByPlayer, worldView,
+            drawsDepthOnly);
 
         // The hands, posed for the weapon as it is now and drawn with it (its depth kept, so they hold it, not cover it).
         if (weaponViewModel->hands.isVisible)
@@ -1207,10 +1287,11 @@ namespace Abomination
                 weaponViewModel->hands.model,
                 eyesInWorld * Gameplay::CalculateWeaponHandsMatrix(*weaponViewModel, handsModel),
                 weaponViewModel->verticalFOV, aspectRatio, m_renderAssets, weaponViewModel->shaderProgram, m_systemShaders,
-                m_renderSettings, lighting, m_skinningBuffer, {}, &weaponViewModel->hands.pose, false, worldView);
+                m_renderSettings, lighting, m_skinningBuffer, {}, &weaponViewModel->hands.pose, false, worldView,
+                drawsDepthOnly);
         }
 
-        if (!isSeenByPlayer || weaponViewModel->flashTimeLeft <= 0.0f)
+        if (drawsDepthOnly || !isSeenByPlayer || weaponViewModel->flashTimeLeft <= 0.0f)
             return;
 
         // The muzzle flash, drawn with the weapon: in the space of the eyes (no view matrix) with the projection of the

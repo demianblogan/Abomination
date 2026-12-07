@@ -12,6 +12,7 @@
 #include "Renderer/RenderSettings.h"
 #include "Renderer/ShadowMap.h"
 #include "Renderer/SkinningBuffer.h"
+#include "Renderer/WeaponShadow.h"
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
@@ -104,6 +105,12 @@ namespace Abomination::Renderer
         // AmbientOcclusionSettings::strength).
         const AmbientOcclusion* ambientOcclusion = nullptr;
         float ambientOcclusionStrength = 0.0f;
+
+        // For the weapon in the hands: its own shadow map (see Renderer/WeaponShadow.h), the light it is the shadow of
+        // (NoWeaponShadow for everything else) and the matrix from the coordinates of the camera into the map.
+        const ShadowMap* weaponShadowMap = nullptr;
+        int weaponShadowLight = NoWeaponShadow;
+        glm::mat4 viewToWeaponShadow{1.0f};
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting
@@ -217,11 +224,13 @@ namespace Abomination::Renderer
     // the model (the pump), the others stay where the model has them. pose draws a model with a skeleton in a pose (the
     // hands); clearsDepth false draws it with what was drawn before (the hands after the weapon, so they hold it). worldView
     // draws it in the world instead, seen through that view, eyeSpaceMatrix then placing it in the world (the free-fly
-    // camera looking at the weapon in the hands of the player).
+    // camera looking at the weapon in the hands of the player). drawsDepthOnly draws only its depth, with the shadow depth
+    // shader (the ambient occlusion of the weapon works from it, see AmbientOcclusion).
     RenderStatistics DrawWeaponViewModel(ModelHandle model, const glm::mat4& eyeSpaceMatrix, float verticalFOV,
                                          float aspectRatio, const RenderAssets& assets, ShaderHandle shader,
                                          const SystemShaders& systemShaders, const RenderSettings& settings,
                                          const SceneLighting& lighting, SkinningBuffer& skinning,
                                          std::span<const ModelPartOffset> partOffsets = {}, const ModelPose* pose = nullptr,
-                                         bool clearsDepth = true, const View* worldView = nullptr);
+                                         bool clearsDepth = true, const View* worldView = nullptr,
+                                         bool drawsDepthOnly = false);
 }

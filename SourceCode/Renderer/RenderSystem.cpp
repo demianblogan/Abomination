@@ -163,6 +163,11 @@ namespace Abomination::Renderer
             program.SetUniform(HasAmbientOcclusionUniform, ambientOcclusion != nullptr);
             program.SetUniform(AmbientOcclusionStrengthUniform, pass.lighting.ambientOcclusionStrength);
             program.SetUniform(SkippedPartsUniform, pass.settings.skippedLitParts);
+            if (pass.lighting.weaponShadowMap != nullptr)
+                pass.lighting.weaponShadowMap->BindTexture(WeaponShadowMapTextureUnit);
+            program.SetUniform(WeaponShadowLightUniform,
+                               pass.lighting.weaponShadowMap != nullptr ? pass.lighting.weaponShadowLight : NoWeaponShadow);
+            program.SetUniform(ViewToWeaponShadowUniform, pass.lighting.viewToWeaponShadow);
             program.SetUniform(LampListCountUniform, pass.hasLampList ? static_cast<int>(pass.lamps.size()) : -1);
             if (!pass.lamps.empty())
                 program.SetUniform(LampListUniform, pass.lamps);
@@ -594,7 +599,8 @@ namespace Abomination::Renderer
                                          const SystemShaders& systemShaders, const RenderSettings& settings,
                                          const SceneLighting& lighting, SkinningBuffer& skinning,
                                          std::span<const ModelPartOffset> partOffsets,
-                                         const ModelPose* pose, bool clearsDepth, const View* worldView)
+                                         const ModelPose* pose, bool clearsDepth, const View* worldView,
+                                         bool drawsDepthOnly)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Weapon in the hands");
@@ -606,6 +612,14 @@ namespace Abomination::Renderer
         if (clearsDepth)
             ClearDepth();
         BeginMeshPass(settings);
+        // Only the depth: the faces as they are (no wireframe), not pushed away as in a shadow map (see DrawDepth), both
+        // sides of them (seen from a light, the inside of a sleeve is the side the light falls on).
+        if (drawsDepthOnly)
+        {
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+            glDisable(GL_POLYGON_OFFSET_FILL);
+            glDisable(GL_CULL_FACE);
+        }
 
         // The weapon is placed relative to the eyes, so no view matrix is needed (the identity: the eyes are at the
         // origin, looking along -Z). Its projection has its own field of view: a wider field of view of the world does
@@ -620,6 +634,7 @@ namespace Abomination::Renderer
             .lighting = lighting,
             .statistics = statistics,
             .skinning = skinning,
+            .isShadowPass = drawsDepthOnly,
         };
 
         // A moved part (the pump) is shifted in the coordinates of the model, before the model is placed at the eyes.

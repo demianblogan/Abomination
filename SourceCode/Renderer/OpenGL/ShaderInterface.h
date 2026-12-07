@@ -198,6 +198,13 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SpriteInverseScreenSizeUniform = 10;
     inline constexpr std::uint32_t SpriteFogVolumeDepthsUniform = 11;
 
+    // The light probes, which light the sprites that cover (ProbeRedTextureUnit and the next ones): whether there are
+    // any (bool), where the box of their textures begins and 1 / its size (vec3), the light of the sun (vec3).
+    inline constexpr std::uint32_t SpriteHasProbesUniform = 12;
+    inline constexpr std::uint32_t SpriteProbeCornerUniform = 13;
+    inline constexpr std::uint32_t SpriteProbeScaleUniform = 14;
+    inline constexpr std::uint32_t SpriteProbeSunColorUniform = 15;
+
     // --- GameUI (see RmlUiRendererBackend) ---
 
     // Vertex inputs: the corner in window pixels, its color (4 bytes, alpha premultiplied) and texture coordinates.

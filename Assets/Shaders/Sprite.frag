@@ -8,6 +8,7 @@ layout(location = 1) in vec4 Color;
 layout(location = 2) in float ViewDistance;
 layout(location = 3) in float WorldHeight;
 layout(location = 4) in float ViewDepth;
+layout(location = 5) in vec3 WorldPosition;
 
 layout(binding = 0) uniform sampler2D uniAlbedoTexture;
 
@@ -27,6 +28,19 @@ layout(binding = 11) uniform sampler3D uniFogVolume;
 layout(location = 9) uniform bool uniHasFogVolume;
 layout(location = 10) uniform vec2 uniInverseScreenSize;
 layout(location = 11) uniform vec2 uniFogVolumeDepths;
+
+// The light probes of the level (see Renderer::LightProbeVolume and Lit.frag), which light the sprites that cover (marks,
+// blood, smoke): whether there are any, where a point of the world is in their textures, and the light of the sun.
+layout(binding = 6) uniform sampler3D uniProbesRed;
+layout(binding = 7) uniform sampler3D uniProbesGreen;
+layout(binding = 8) uniform sampler3D uniProbesBlue;
+layout(binding = 9) uniform sampler3D uniProbesSun;
+layout(location = 12) uniform bool uniHasProbes;
+layout(location = 13) uniform vec3 uniProbeCorner;
+layout(location = 14) uniform vec3 uniProbeScale;
+layout(location = 15) uniform vec3 uniProbeSunColor;
+
+const float Pi = 3.14159265;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -78,6 +92,21 @@ void main()
     // Fully transparent pixels change nothing on the screen; throwing them away saves the work of blending them.
     if (color.a < 0.01)
         discard;
+
+    // A sprite that covers is lit like the surfaces around it, by the light probes: its texture is the color it reflects
+    // (as the base color of a surface), times the light that arrives there, divided by pi as a matte surface scatters
+    // it (see Lit.frag). Drawn in their own colors, the marks of the shots were bright spots on the dark walls of the
+    // hall. A sprite has no normal, so the light from all around is taken (a of the probes, the average over all
+    // directions), and the sun as on a surface turned half towards it. Sprites of light (flames, sparks) give light and
+    // stay as they are. Without probes (a level not baked yet) every sprite keeps its color.
+    if (!uniIsAdditive && uniHasProbes)
+    {
+        vec3 probeCoordinates = (WorldPosition - uniProbeCorner) * uniProbeScale;
+        vec3 around = vec3(texture(uniProbesRed, probeCoordinates).x, texture(uniProbesGreen, probeCoordinates).x,
+                           texture(uniProbesBlue, probeCoordinates).x);
+        float sunSeen = texture(uniProbesSun, probeCoordinates).r;
+        color.rgb *= max(around, 0.0) / Pi + uniProbeSunColor * (0.5 * sunSeen / Pi);
+    }
 
     // A sprite that covers takes the color of the fog where it is not seen; a sprite of light only grows dimmer: the fog
     // in front of a flame hides its light, it does not paint the flame green.

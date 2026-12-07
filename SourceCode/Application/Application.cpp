@@ -923,7 +923,8 @@ namespace Abomination
                                                                   m_renderAssets.textures,
                                                                   m_renderAssets.shaders.Get(m_systemShaders.sprites),
                                                                   lighting.fog, lighting.cameraHeight, lighting.fogVolume,
-                                                                  lighting.inverseScreenSize);
+                                                                  lighting.inverseScreenSize, lighting.probes,
+                                                                  lighting.probeSunColor);
     }
 
     void Application::AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor)

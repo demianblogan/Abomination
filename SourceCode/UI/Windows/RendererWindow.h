@@ -2,6 +2,7 @@
 
 namespace Abomination::Renderer
 {
+    class EyeAdaptation;
     struct RenderSettings;
     struct RenderStatistics;
     struct Sun;
@@ -39,7 +40,9 @@ namespace Abomination::UI
     // application reloads at the start of the next frame, not in the middle of drawing the overlay.
     //
     // Draws the window while *isOpen is true; its close button sets *isOpen to false.
+    // eyeAdaptation (may be nullptr) gives the histogram of the brightness of the frame.
     void DrawRendererWindow(bool* isOpen, Renderer::RenderSettings& settings, const Renderer::RenderStatistics& statistics,
+                            const Renderer::EyeAdaptation* eyeAdaptation,
                             const World::LevelMeshStatistics& levelStatistics, bool& isLevelReloadRequested,
                             LightmapControls& lightmap, Renderer::Sun& sun);
 }

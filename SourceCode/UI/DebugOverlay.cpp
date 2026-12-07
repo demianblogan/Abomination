@@ -141,7 +141,7 @@ namespace Abomination::UI
 
             if (m_isRendererWindowOpen)
                 DrawRendererWindow(&m_isRendererWindowOpen, context.renderSettings, context.renderStatistics,
-                                   context.levelStatistics, context.isLevelReloadRequested, context.lightmap, context.sun);
+                                   context.eyeAdaptation, context.levelStatistics, context.isLevelReloadRequested, context.lightmap, context.sun);
 
             if (m_isCollisionWindowOpen)
                 DrawCollisionWindow(&m_isCollisionWindowOpen, context.collisionSettings, context.cameraCast,

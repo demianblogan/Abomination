@@ -66,4 +66,20 @@ namespace Abomination::Renderer
         // The other passes expect the depth test on (the game interface switches it off for itself).
         glEnable(GL_DEPTH_TEST);
     }
+
+    void SceneFramebuffer::BindColorTexture(std::uint32_t unit) const
+    {
+        assert(m_framebuffer.has_value());
+        m_framebuffer->BindColorTexture(unit);
+    }
+
+    int SceneFramebuffer::GetWidth() const noexcept
+    {
+        return m_framebuffer.has_value() ? m_framebuffer->GetWidth() : 0;
+    }
+
+    int SceneFramebuffer::GetHeight() const noexcept
+    {
+        return m_framebuffer.has_value() ? m_framebuffer->GetHeight() : 0;
+    }
 }

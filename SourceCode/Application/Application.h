@@ -16,6 +16,7 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
+#include "Renderer/EyeAdaptation.h"
 #include "Renderer/FireBuffer.h"
 #include "Renderer/LightBuffer.h"
 #include "Renderer/FogVolume.h"
@@ -192,6 +193,10 @@ namespace Abomination
         // The color of the fog in front of every pixel, lit by the probes (see Renderer::FogVolume); nothing if its shader
         // could not be compiled.
         std::optional<Renderer::FogVolume> m_fogVolume;
+
+        // The exposure that follows the brightness of the frame (see Renderer::EyeAdaptation); nothing if its shaders
+        // could not be compiled.
+        std::optional<Renderer::EyeAdaptation> m_eyeAdaptation;
         std::vector<std::byte> m_mapFileBytes;
         std::uint64_t m_lightmapSignature = 0;
         Baking::BackgroundBake m_lightmapBake;

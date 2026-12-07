@@ -1,0 +1,64 @@
+#version 460 core
+
+// Counts how bright the pixels of the scene are (see Renderer::EyeAdaptation): a histogram of 256 bins. The HDR scene holds
+// linear values (proportional to the light), from almost 0 in a dark corner to 16 and more in a flame. The eye judges
+// light by ratios, not by differences (twice as bright looks "one step" brighter, whether 0.01 -> 0.02 or 1 -> 2), so the
+// bins are spread evenly over log2 of the brightness, in "stops" as on a camera: 16 stops from uniMinimumStops, about 16
+// bins per stop. Bin 0 counts the pixels darker than the first stop (pure black, the darkest corners), bins 1..255 the
+// rest; anything brighter than the last stop goes into bin 255.
+//
+// Every fourth pixel is counted (every second along x and along y): the average brightness of the frame does not change
+// by skipping neighbours, and a quarter of the reads is a quarter of the cost.
+
+// 16 x 16 = 256 invocations a group: exactly one invocation for every bin when the group adds its counts to the buffer.
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+// The scene of the frame (see Renderer::SceneFramebuffer).
+layout(binding = 0) uniform sampler2D uniSceneColor;
+
+// The counts of the frame, cleared to 0 before this shader runs.
+layout(std430, binding = 3) buffer Histogram
+{
+    uint uniHistogram[256];
+};
+
+// Where the first bin starts (log2 of the brightness) and 1 / how many stops the 255 bins cover together.
+layout(location = 0) uniform float uniMinimumStops;
+layout(location = 1) uniform float uniInverseStopRange;
+
+// The counts of this group alone, in fast memory shared by its invocations. Thousands of invocations adding 1 to the same
+// few bins of the buffer would wait for each other (an atomic add is one at a time per address); in a group they wait only
+// for the 255 others, and the group then adds its 256 sums to the buffer at once.
+shared uint groupBins[256];
+
+// Rec. 709 luminance: how bright a linear color looks to the eye. Green counts most, blue least (the same numbers sRGB uses).
+const vec3 LuminanceWeights = vec3(0.2126, 0.7152, 0.0722);
+
+void main()
+{
+    // Every invocation empties one bin of the group, and nobody counts before all are empty (barrier: the whole group waits
+    // here until every invocation has reached it).
+    groupBins[gl_LocalInvocationIndex] = 0u;
+    barrier();
+
+    // Every second pixel along both axes. The invocations past the edge of the scene count nothing, but they must still
+    // reach the barriers below, so they are skipped with an if, not with a return.
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy) * 2;
+    if (all(lessThan(pixel, textureSize(uniSceneColor, 0))))
+    {
+        float luminance = dot(texelFetch(uniSceneColor, pixel, 0).rgb, LuminanceWeights);
+
+        // Stops above the first one, as 0..1 of the range: log2(luminance) is the stop of the pixel (0.25 -> -2, 4 -> +2).
+        // Below the range (or 0, whose log2 is minus infinity) it is bin 0; otherwise 1 + 0..254.
+        float stops = log2(max(luminance, 1e-10));
+        float position = (stops - uniMinimumStops) * uniInverseStopRange;
+        uint bin = position < 0.0 ? 0u : uint(clamp(position, 0.0, 1.0) * 254.0) + 1u;
+        atomicAdd(groupBins[bin], 1u);
+    }
+    barrier();
+
+    // Every invocation adds one bin of the group to the buffer (empty bins are not written: fewer atomic adds).
+    uint count = groupBins[gl_LocalInvocationIndex];
+    if (count > 0u)
+        atomicAdd(uniHistogram[gl_LocalInvocationIndex], count);
+}

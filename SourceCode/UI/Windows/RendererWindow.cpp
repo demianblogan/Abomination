@@ -1,5 +1,6 @@
 #include "UI/Windows/RendererWindow.h"
 
+#include "Renderer/EyeAdaptation.h"
 #include "Renderer/Lightmap.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
@@ -11,6 +12,7 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <cstdio>
 
 namespace Abomination::UI
@@ -22,6 +24,7 @@ namespace Abomination::UI
     }
 
     void DrawRendererWindow(bool* isOpen, Renderer::RenderSettings& settings, const Renderer::RenderStatistics& statistics,
+                            const Renderer::EyeAdaptation* eyeAdaptation,
                             const World::LevelMeshStatistics& levelStatistics, bool& isLevelReloadRequested,
                             LightmapControls& lightmap, Renderer::Sun& sun)
     {
@@ -118,6 +121,30 @@ namespace Abomination::UI
                                   "softer contrast.");
             DrawSlider("Exposure", settings.exposureStops, -4.0f, 4.0f, "%.1f stops",
                        "Brightness before tone mapping, like a camera: +1 doubles it, -1 halves it.");
+
+            // How bright the pixels of the frame are (see Renderer::EyeAdaptation): dark on the left, bright on the right,
+            // the height of a bar the share of the pixels of that brightness. Bin 0 (darker than the range) is left out:
+            // in a dark room it would dwarf the rest.
+            if (eyeAdaptation != nullptr && ImGui::TreeNode("Brightness of the frame"))
+            {
+                const Renderer::EyeAdaptation::Histogram histogram = eyeAdaptation->ReadHistogram();
+                float bars[Renderer::EyeAdaptation::BinCount - 1];
+                float highest = 1.0f;
+                for (int bin = 1; bin < Renderer::EyeAdaptation::BinCount; ++bin)
+                {
+                    bars[bin - 1] = static_cast<float>(histogram[bin]);
+                    highest = std::max(highest, bars[bin - 1]);
+                }
+                char label[64];
+                std::snprintf(label, sizeof(label), "%.0f .. %+.0f stops", Renderer::EyeAdaptation::MinimumStops,
+                              Renderer::EyeAdaptation::MaximumStops);
+                ImGui::PlotHistogram("##Histogram", bars, Renderer::EyeAdaptation::BinCount - 1, 0, label, 0.0f, highest,
+                                     ScaleToUI(ImVec2(0.0f, 80.0f)));
+                ImGui::SetItemTooltip("The pixels of the frame by brightness, in stops (log2 of the light): every stop to\n"
+                                      "the right is twice as bright. Reading it back slows the frame down while it is open.");
+                ImGui::Text("Darker than the range: %u pixels", histogram[0]);
+                ImGui::TreePop();
+            }
 
             ImGui::SeparatorText("Last frame");
             ImGui::Text("Draw calls: %d", statistics.drawCallCount);

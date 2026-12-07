@@ -219,6 +219,15 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Fog volume not created: {}", fogVolume.error());
 
+        // Eye adaptation. Without it the exposure stays the one of the Renderer window.
+        if (std::expected<Renderer::EyeAdaptation, std::string> eyeAdaptation =
+                Renderer::EyeAdaptation::Create(m_assetsDirectory / "Shaders" / "LuminanceHistogram.comp");
+            eyeAdaptation.has_value())
+            m_eyeAdaptation = std::move(*eyeAdaptation);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Eye adaptation not created: {}",
+                             eyeAdaptation.error());
+
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
 
@@ -752,6 +761,12 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Weapon");
                 DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting);
             }
+            // How bright the finished scene is, before it goes onto the screen.
+            if (m_eyeAdaptation.has_value())
+            {
+                Renderer::GLDebugGroup group("Eye adaptation");
+                m_eyeAdaptation->Update(m_sceneFramebuffer);
+            }
             {
                 Renderer::GLDebugGroup group("Present");
                 m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present), m_renderSettings,
@@ -784,6 +799,7 @@ namespace Abomination
                 .registry = m_registry,
                 .renderSettings = m_renderSettings,
                 .renderStatistics = m_renderStatistics,
+                .eyeAdaptation = m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr,
                 .levelStatistics = m_level.GetStatistics(),
                 .isLevelReloadRequested = m_isLevelReloadRequested,
                 .lightmap = m_lightmapControls,

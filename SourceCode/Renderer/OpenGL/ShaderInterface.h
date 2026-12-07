@@ -243,4 +243,14 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FogVolumeBaseHeightUniform = 6;
     inline constexpr std::uint32_t FogVolumeNearDepthUniform = 7;
     inline constexpr std::uint32_t FogVolumeFarDepthUniform = 8;
+
+    // --- LuminanceHistogram.comp (see Renderer::EyeAdaptation) ---
+
+    // The counts it adds to: layout(std430, binding = 3) buffer Histogram { uint uniHistogram[256]; }. It reads the scene at
+    // SceneColorTextureUnit.
+    inline constexpr std::uint32_t LuminanceHistogramStorageBinding = 3;
+
+    // Uniforms (float): where the first bin starts in stops (log2 of the brightness), 1 / the stops all bins cover.
+    inline constexpr std::uint32_t HistogramMinimumStopsUniform = 0;
+    inline constexpr std::uint32_t HistogramInverseStopRangeUniform = 1;
 }

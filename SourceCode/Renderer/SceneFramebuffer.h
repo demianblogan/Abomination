@@ -6,6 +6,7 @@
 
 #include <glm/vec4.hpp>
 
+#include <cstdint>
 #include <optional>
 
 namespace Abomination::Renderer
@@ -33,6 +34,12 @@ namespace Abomination::Renderer
         // after Begin() in the same frame.
         void Present(const GLShaderProgram& program, const RenderSettings& settings, int screenWidthInPixels,
                      int screenHeightInPixels) const;
+
+        // The picture of the scene for a shader that reads it (eye adaptation counts its pixels), and its size in pixels.
+        // Only after Begin().
+        void BindColorTexture(std::uint32_t unit) const;
+        [[nodiscard]] int GetWidth() const noexcept;
+        [[nodiscard]] int GetHeight() const noexcept;
 
     private:
         std::optional<GLFramebuffer> m_framebuffer;

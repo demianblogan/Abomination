@@ -49,6 +49,13 @@
     _color(color255) : "Color" : "255 255 255"
 ]
 
+// Smoke with no flame: the embers of a fire burnt down, a smouldering heap. Thin puffs rise from the point and spread.
+@PointClass size(-8 -8 -8, 8 8 8) color(120 120 120) = smoke : "Smoke"
+[
+    rate(float) : "Puffs per second" : "1.5"
+    size(float) : "How wide a puff grows, in meters (half its size at the end)" : "0.6"
+]
+
 // A light shining in a cone: a lantern with a shutter, a light through a window. The editor shows the cone opening
 // the way it shines; the rotate tool turns it and writes its angles.
 @PointClass size(-8 -8 -8, 8 8 8) color(255 180 80) model({ "path": "Models/Editor/SpotLight.glb", "scale": 32 }) = spot_light : "Spot light"

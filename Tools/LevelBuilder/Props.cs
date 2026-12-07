@@ -638,7 +638,7 @@ public static class Props
     //   - the courtyard: a lantern on the deck of the gallows (Ground + 48) in the corner by its steps; a lantern on the
     //     ground under the canvas of the shelter, between the second and the third cot (y -396..-372); and the glow of
     //     the embers of the plague pyre: a light with no model, low over the middle of the crib (x 800..900,
-    //     y -640..-540), dull red, short.
+    //     y -640..-540), dull red, short, and a thin smoke rising from them (a smoke entity: puffs with no flame).
     // The dead trees and dry bushes (models of Tools/Blender/MakeTrees.py, placed as misc_model): { kind, x, y, angle }.
     // kind: 0 DeadTree (the big gnarled one), 1 DeadTreeSlender, 2 DeadTreeBroken, 3 DeadBush, 4 DeadBushLow. The
     // places were checked against the brushes of the map (graves, props, the parapet, the paths): every trunk keeps
@@ -681,6 +681,7 @@ public static class Props
             LevelBuilder.Entity("lantern", 846, -384, Ground + 5.9),
             LevelBuilder.Entity("point_light", 850, -590, Ground + 24, "intensity", "6", "range", "224",
                                 "_color", "255 80 30"),
+            LevelBuilder.Entity("smoke", 850, -590, Ground + 44, "rate", "1.2", "size", "0.7"),
         };
         foreach (double[] lantern in HangingLanterns)
             entities.Add(LevelBuilder.Entity("lantern", lantern[0], lantern[1],

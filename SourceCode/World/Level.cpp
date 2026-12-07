@@ -304,6 +304,23 @@ namespace Abomination::World
                     level.m_entities.push_back(flame);
                 }
             }
+            else if (*className == "smoke")
+            {
+                // Smoke with no flame (the embers of a fire burnt down): rate puffs per second, size meters wide.
+                const std::string* origin = FindProperty(mapEntity, "origin");
+                const std::optional<glm::dvec3> position =
+                    origin != nullptr ? ParseVectorProperty(*origin) : std::optional<glm::dvec3>();
+                if (!position.has_value())
+                    continue;
+                const entt::entity smoke = registry.create();
+                registry.emplace<Core::Name>(smoke, "Smoke");
+                registry.emplace<Core::Transform>(smoke, Core::Transform{.position = ConvertMapPosition(*position)});
+                registry.emplace<Renderer::SmokeSource>(smoke, Renderer::SmokeSource{
+                    .puffsPerSecond = static_cast<float>(ReadNumberProperty(mapEntity, "rate", 1.5)),
+                    .size = static_cast<float>(ReadNumberProperty(mapEntity, "size", 0.6)),
+                });
+                level.m_entities.push_back(smoke);
+            }
             else if (*className == "misc_model")
             {
                 const std::string* modelPath = FindProperty(mapEntity, "model");

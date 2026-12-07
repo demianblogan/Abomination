@@ -36355,83 +36355,91 @@
 }
 // entity 51
 {
-"classname" "lantern"
-"origin" "80 288 98.1"
+"classname" "smoke"
+"origin" "850 -590 -4"
+"rate" "1.2"
+"size" "0.7"
 "_tb_layer" "6"
 }
 // entity 52
 {
 "classname" "lantern"
-"origin" "80 544 98.1"
+"origin" "80 288 98.1"
 "_tb_layer" "6"
 }
 // entity 53
 {
 "classname" "lantern"
-"origin" "80 800 98.1"
+"origin" "80 544 98.1"
 "_tb_layer" "6"
 }
 // entity 54
 {
 "classname" "lantern"
-"origin" "80 1056 98.1"
+"origin" "80 800 98.1"
 "_tb_layer" "6"
 }
 // entity 55
 {
 "classname" "lantern"
-"origin" "224 80 98.1"
+"origin" "80 1056 98.1"
 "_tb_layer" "6"
 }
 // entity 56
 {
 "classname" "lantern"
-"origin" "384 80 98.1"
+"origin" "224 80 98.1"
 "_tb_layer" "6"
 }
 // entity 57
 {
 "classname" "lantern"
-"origin" "560 80 98.1"
+"origin" "384 80 98.1"
 "_tb_layer" "6"
 }
 // entity 58
 {
 "classname" "lantern"
-"origin" "712 80 98.1"
+"origin" "560 80 98.1"
 "_tb_layer" "6"
 }
 // entity 59
 {
 "classname" "lantern"
-"origin" "156 292 161.9"
+"origin" "712 80 98.1"
 "_tb_layer" "6"
 }
 // entity 60
 {
 "classname" "lantern"
-"origin" "156 804 161.9"
+"origin" "156 292 161.9"
 "_tb_layer" "6"
 }
 // entity 61
 {
 "classname" "lantern"
-"origin" "156 1116 161.9"
+"origin" "156 804 161.9"
 "_tb_layer" "6"
 }
 // entity 62
 {
 "classname" "lantern"
-"origin" "284 156 161.9"
+"origin" "156 1116 161.9"
 "_tb_layer" "6"
 }
 // entity 63
 {
 "classname" "lantern"
-"origin" "540 156 161.9"
+"origin" "284 156 161.9"
 "_tb_layer" "6"
 }
 // entity 64
+{
+"classname" "lantern"
+"origin" "540 156 161.9"
+"_tb_layer" "6"
+}
+// entity 65
 {
 "classname" "misc_model"
 "origin" "-230 -290 55.4"
@@ -36439,7 +36447,7 @@
 "angle" "30"
 "_tb_layer" "6"
 }
-// entity 65
+// entity 66
 {
 "classname" "misc_model"
 "origin" "150 -620 52.4"
@@ -36447,7 +36455,7 @@
 "angle" "200"
 "_tb_layer" "6"
 }
-// entity 66
+// entity 67
 {
 "classname" "misc_model"
 "origin" "90 -330 -2"
@@ -36455,7 +36463,7 @@
 "angle" "110"
 "_tb_layer" "6"
 }
-// entity 67
+// entity 68
 {
 "classname" "misc_model"
 "origin" "190 -420 52.4"
@@ -36463,7 +36471,7 @@
 "angle" "300"
 "_tb_layer" "6"
 }
-// entity 68
+// entity 69
 {
 "classname" "misc_model"
 "origin" "720 -520 55.4"
@@ -36471,7 +36479,7 @@
 "angle" "75"
 "_tb_layer" "6"
 }
-// entity 69
+// entity 70
 {
 "classname" "misc_model"
 "origin" "1320 -100 52.4"
@@ -36479,7 +36487,7 @@
 "angle" "140"
 "_tb_layer" "6"
 }
-// entity 70
+// entity 71
 {
 "classname" "misc_model"
 "origin" "1230 -95 -2"
@@ -36487,7 +36495,7 @@
 "angle" "10"
 "_tb_layer" "6"
 }
-// entity 71
+// entity 72
 {
 "classname" "misc_model"
 "origin" "160 1730 55.4"
@@ -36495,7 +36503,7 @@
 "angle" "330"
 "_tb_layer" "6"
 }
-// entity 72
+// entity 73
 {
 "classname" "misc_model"
 "origin" "560 1735 52.4"
@@ -36503,7 +36511,7 @@
 "angle" "60"
 "_tb_layer" "6"
 }
-// entity 73
+// entity 74
 {
 "classname" "misc_model"
 "origin" "900 1740 -2"
@@ -36511,7 +36519,7 @@
 "angle" "190"
 "_tb_layer" "6"
 }
-// entity 74
+// entity 75
 {
 "classname" "misc_model"
 "origin" "-200 1720 55.4"
@@ -36519,7 +36527,7 @@
 "angle" "120"
 "_tb_layer" "6"
 }
-// entity 75
+// entity 76
 {
 "classname" "misc_model"
 "origin" "-200 430 55.4"
@@ -36527,7 +36535,7 @@
 "angle" "215"
 "_tb_layer" "6"
 }
-// entity 76
+// entity 77
 {
 "classname" "misc_model"
 "origin" "-190 800 52.4"
@@ -36535,7 +36543,7 @@
 "angle" "20"
 "_tb_layer" "6"
 }
-// entity 77
+// entity 78
 {
 "classname" "misc_model"
 "origin" "-170 1250 -2"
@@ -36543,7 +36551,7 @@
 "angle" "280"
 "_tb_layer" "6"
 }
-// entity 78
+// entity 79
 {
 "classname" "misc_model"
 "origin" "-160 1480 52.4"
@@ -36551,7 +36559,7 @@
 "angle" "160"
 "_tb_layer" "6"
 }
-// entity 79
+// entity 80
 {
 "classname" "misc_model"
 "origin" "-150 -642 -37.2"
@@ -36559,7 +36567,7 @@
 "angle" "0"
 "_tb_layer" "6"
 }
-// entity 80
+// entity 81
 {
 "classname" "misc_model"
 "origin" "110 -640 -28.2"
@@ -36567,7 +36575,7 @@
 "angle" "70"
 "_tb_layer" "6"
 }
-// entity 81
+// entity 82
 {
 "classname" "misc_model"
 "origin" "540 -640 -28.2"
@@ -36575,7 +36583,7 @@
 "angle" "150"
 "_tb_layer" "6"
 }
-// entity 82
+// entity 83
 {
 "classname" "misc_model"
 "origin" "-150 -200 -28.2"
@@ -36583,7 +36591,7 @@
 "angle" "230"
 "_tb_layer" "6"
 }
-// entity 83
+// entity 84
 {
 "classname" "misc_model"
 "origin" "220 -110 -37.2"
@@ -36591,7 +36599,7 @@
 "angle" "40"
 "_tb_layer" "6"
 }
-// entity 84
+// entity 85
 {
 "classname" "misc_model"
 "origin" "560 -110 -28.2"
@@ -36599,7 +36607,7 @@
 "angle" "310"
 "_tb_layer" "6"
 }
-// entity 85
+// entity 86
 {
 "classname" "misc_model"
 "origin" "780 -120 -37.2"
@@ -36607,7 +36615,7 @@
 "angle" "100"
 "_tb_layer" "6"
 }
-// entity 86
+// entity 87
 {
 "classname" "misc_model"
 "origin" "850 200 -37.2"
@@ -36615,7 +36623,7 @@
 "angle" "200"
 "_tb_layer" "6"
 }
-// entity 87
+// entity 88
 {
 "classname" "misc_model"
 "origin" "850 1200 -28.2"
@@ -36623,7 +36631,7 @@
 "angle" "20"
 "_tb_layer" "6"
 }
-// entity 88
+// entity 89
 {
 "classname" "misc_model"
 "origin" "1100 1740 -37.2"
@@ -36631,7 +36639,7 @@
 "angle" "260"
 "_tb_layer" "6"
 }
-// entity 89
+// entity 90
 {
 "classname" "misc_model"
 "origin" "1150 1820 -28.2"
@@ -36639,7 +36647,7 @@
 "angle" "120"
 "_tb_layer" "6"
 }
-// entity 90
+// entity 91
 {
 "classname" "misc_model"
 "origin" "1160 1600 -37.2"
@@ -36647,7 +36655,7 @@
 "angle" "340"
 "_tb_layer" "6"
 }
-// entity 91
+// entity 92
 {
 "classname" "misc_model"
 "origin" "-150 1000 -28.2"
@@ -36655,7 +36663,7 @@
 "angle" "80"
 "_tb_layer" "6"
 }
-// entity 92
+// entity 93
 {
 "classname" "misc_model"
 "origin" "-250 1060 -37.2"
@@ -36663,7 +36671,7 @@
 "angle" "180"
 "_tb_layer" "6"
 }
-// entity 93
+// entity 94
 {
 "classname" "misc_model"
 "origin" "320 1800 -37.2"
@@ -36671,7 +36679,7 @@
 "angle" "290"
 "_tb_layer" "6"
 }
-// entity 94
+// entity 95
 {
 "classname" "misc_model"
 "origin" "704 1800 -28.2"
@@ -36679,7 +36687,7 @@
 "angle" "10"
 "_tb_layer" "6"
 }
-// entity 95
+// entity 96
 {
 "classname" "misc_model"
 "origin" "32 1800 -37.2"
@@ -36687,7 +36695,7 @@
 "angle" "140"
 "_tb_layer" "6"
 }
-// entity 96
+// entity 97
 {
 "classname" "misc_model"
 "origin" "-250 520 -28.2"
@@ -36695,7 +36703,7 @@
 "angle" "250"
 "_tb_layer" "6"
 }
-// entity 97
+// entity 98
 {
 "classname" "misc_model"
 "origin" "416 1800 -37.2"

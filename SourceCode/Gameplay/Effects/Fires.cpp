@@ -66,6 +66,31 @@ namespace Abomination::Gameplay
         }
     }
 
+    namespace
+    {
+        // A puff of the smoke of embers (see Renderer::SmokeSource): rising slower and living longer than the smoke of a
+        // flame, thinner, drifting a little; it starts small, a third of its last size, so the column is narrow at the
+        // bottom and spreads.
+        void EmitEmberSmoke(Effects& effects, const glm::vec3& bottom, const Renderer::SmokeSource& source)
+        {
+            Core::Random& random = effects.random;
+            effects.particles.Emit(Particle{
+                .position = bottom + glm::vec3(random.GetFloat(-0.15f, 0.15f), 0.0f, random.GetFloat(-0.15f, 0.15f)),
+                .velocity = {random.GetFloat(-0.06f, 0.06f), random.GetFloat(0.2f, 0.32f), random.GetFloat(-0.06f, 0.06f)},
+                .lifetime = random.GetFloat(4.0f, 6.0f),
+                .startHalfSize = source.size * 0.3f,
+                .endHalfSize = source.size,
+                .rotation = random.GetFloat(0.0f, glm::two_pi<float>()),
+                .rotationSpeed = random.GetFloat(-0.3f, 0.3f),
+                .startColor = {0.28f, 0.27f, 0.25f, 0.35f},
+                .endColor = {0.35f, 0.35f, 0.35f, 0.0f},
+                .drag = 0.2f,
+                .texture = effects.textures.smoke,
+                .blend = Renderer::SpriteBlend::Alpha,
+            });
+        }
+    }
+
     FlipbookFrame CalculateFlipbookFrame(int frame)
     {
         const int column = frame % FlipbookColumns;
@@ -116,6 +141,13 @@ namespace Abomination::Gameplay
             for (; flame.smokeDue >= 1.0f; flame.smokeDue -= 1.0f)
                 EmitSmoke(effects, transform.position, flame);
         }
+
+        // The smoke of embers, with no flame.
+        for (const auto [entity, source, transform] : registry.view<Renderer::SmokeSource, const Core::Transform>().each())
+        {
+            source.puffsDue += source.puffsPerSecond * deltaTime;
+            for (; source.puffsDue >= 1.0f; source.puffsDue -= 1.0f)
+                EmitEmberSmoke(effects, transform.position, source);        }
     }
 
     void AddFlameSprites(const entt::registry& registry, const Effects& effects, const glm::vec3& cameraPosition,

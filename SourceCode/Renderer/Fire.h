@@ -36,6 +36,18 @@ namespace Abomination::Renderer
         float smokeDue = 0.0f;
     };
 
+    // Component: smoke rising from the entity, whose Core::Transform is where it starts, with no flame: the embers of a fire
+    // burnt down, a smouldering heap. Thin and slow, the puffs grow as they rise and fade (see Gameplay::UpdateFires).
+    struct SmokeSource
+    {
+        // Puffs per second, and how wide a puff grows (meters, half its size at the end of its life).
+        float puffsPerSecond = 1.5f;
+        float size = 0.6f;
+
+        // The fraction of a puff left over, carried to the next frame.
+        float puffsDue = 0.0f;
+    };
+
     // Component: the light of the entity (Renderer::Light) wavers like the light of a fire: brighter and dimmer, and a
     // little to the sides, so the light and later the shadows it casts move as the flame does.
     struct Flicker

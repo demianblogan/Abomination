@@ -231,6 +231,8 @@ set(LIBRARY_SOURCES
     Renderer/Sky.cpp
     Renderer/ShadowMap.h
     Renderer/ShadowMap.cpp
+    Renderer/LevelSunShadow.h
+    Renderer/LevelSunShadow.cpp
     Renderer/StainedGlass.h
     Renderer/SkinningBuffer.h
     Renderer/SkinningBuffer.cpp

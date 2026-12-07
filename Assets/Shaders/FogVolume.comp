@@ -11,6 +11,12 @@
 // seen through the slices before it. The cell keeps the average light of all the fog in front of it, each part counted
 // as much as it is seen; times the fog color of the map, that is the color of the fog in front of the pixel. How much
 // of the pixel is hidden is still computed exactly in the pixel (CalculateFogTransmittance of Lit.frag).
+//
+// The light of a point of the fog has two parts. The probes give the light of the sky and the faces around (smooth, it
+// changes from probe to probe, a meter apart). The sun this shader adds itself, exactly where it shines: the shadow of
+// the sun of the level (see Renderer::LevelSunShadow) says whether the point sees it, and in what color the stained glass
+// lets it through. So the light through a window stands in the fog as a beam with edges, colored behind the glass. Fog
+// sends more of the sun on forwards than back: looking towards the sun, the beams are brighter (see CalculatePhase).
 
 // 8 x 8 columns a work group: the GPU runs the invocations of a group together.
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
@@ -22,6 +28,10 @@ layout(binding = 0, rgba16f) uniform writeonly image3D uniFogVolume;
 layout(binding = 10) uniform sampler3D uniProbesFog;
 layout(location = 0) uniform vec3 uniProbeCorner;
 layout(location = 1) uniform vec3 uniProbeScale;
+
+// How much of the sun every probe sees (0..1): the sun of the fog on average around a point, smooth from probe to probe
+// (beyond the shadow of the sun of the level, and farther than ShaftReach, all of it).
+layout(binding = 9) uniform sampler3D uniProbesSun;
 
 // The camera: from the screen into the coordinates of the camera (the inverse of the projection), from those into the
 // world (the inverse of the view).
@@ -38,8 +48,73 @@ layout(location = 6) uniform float uniFogBaseHeight;
 layout(location = 7) uniform float uniNearDepth;
 layout(location = 8) uniform float uniFarDepth;
 
+// The shadow of the sun of the level (see Renderer::LevelSunShadow): whether there is one, the matrix from the world into
+// its texture (x and y across it, z the depth from the sun, all 0..1), the depth of everything opaque, the depth of the
+// stained glass and the color it lets through (white where there is no glass).
+layout(location = 9) uniform bool uniHasLevelSunShadow;
+layout(location = 10) uniform mat4 uniWorldToLevelSun;
+layout(binding = 15) uniform sampler2DShadow uniLevelSunDepth;
+layout(binding = 16) uniform sampler2D uniLevelGlassColor;
+layout(binding = 17) uniform sampler2DShadow uniLevelGlassDepth;
+
+// The way to the sun (length 1), the light of the sun in the fog on the scale of the probes (Renderer::LightProbeVolume::
+// fogSunLight; 0 at night) and the g of the phase function (see CalculatePhase).
+layout(location = 11) uniform vec3 uniTowardsSun;
+layout(location = 12) uniform vec3 uniFogSunLight;
+layout(location = 13) uniform float uniForwardScattering;
+
+// How sharply the beams stand out, 0..1: the sun of the shadow map blended with the sun the probes see around (on
+// average the same, so the haze keeps its brightness; only the contrast of the beams changes).
+layout(location = 14) uniform float uniShaftStrength;
+
 // How many points of every slice its light is read at (see main).
 const int SamplesPerSlice = 4;
+
+// Where in its cell on the screen every point of a slice lies (in cells, 0 the middle of the column): a rotated grid, so
+// the 4 points cover the cell from 4 different sides and different heights. With all of them on the line through the
+// middle, the sharp edge of a beam fell into a cell whole or not at all, and the beam had steps a cell wide (12 pixels);
+// spread over the cell (and a little past it, 1.25 times), each cell gets the share of it that is lit, and the edge
+// becomes a smooth slope across the cells.
+const vec2 PointsInCell[SamplesPerSlice] = vec2[](vec2(-0.125, -0.375), vec2(0.375, -0.125), vec2(0.125, 0.375),
+                                                  vec2(-0.375, 0.125));
+const float CellSpread = 1.25;
+
+// How far from the eyes (meters of depth) the shadow of the sun of the level is read; farther the probes say how much of
+// the sun a point sees. So far the fog hides the edges of the beams anyway, and a quarter of the slices lie beyond.
+const float ShaftReach = 60.0;
+
+// How much of the sun a point of the world sees, in color: 0 in a shadow, the color of the glass behind stained glass, 1 in
+// the open sun. The depth maps are read with comparison (sampler2DShadow): 1 if the point is nearer to the sun than what
+// the map holds there, 0 if farther, blended between the 4 nearest texels, so the edge of a beam is not a staircase.
+vec3 CalculateSunSeen(vec3 position)
+{
+    vec3 onMap = (uniWorldToLevelSun * vec4(position, 1.0)).xyz;
+    if (!uniHasLevelSunShadow || any(lessThan(onMap, vec3(0.0))) || any(greaterThan(onMap, vec3(1.0))))
+        return vec3(texture(uniProbesSun, (position - uniProbeCorner) * uniProbeScale).r);
+
+    float lit = texture(uniLevelSunDepth, onMap);
+    if (lit <= 0.0)
+        return vec3(0.0);
+
+    // In front of the glass (nearer to the sun) the sun is white, behind it it has the color of the glass. Where no glass
+    // lies on the way of the sun (almost everywhere) the color is white, and its depth need not be read.
+    vec3 glassColor = texture(uniLevelGlassColor, onMap.xy).rgb;
+    if (all(greaterThanEqual(glassColor, vec3(1.0))))
+        return vec3(lit);
+    float beforeGlass = texture(uniLevelGlassDepth, onMap);
+    return lit * mix(glassColor, vec3(1.0), beforeGlass);
+}
+
+// How much of the sun the fog sends towards the eyes, by the angle between the way of the sun's light and the way to the
+// eyes (cosAngle = dot(the direction of the look, towardsSun): 1 looking straight at the sun). The Henyey-Greenstein
+// function, the usual model of haze: g = 0 sends the same every way, g towards 1 almost all of it forwards. Its formula
+// has 1 / (4 pi) to make its sum over all ways 1; here it is left out, so the average over all ways is 1 and the fog keeps
+// on average the brightness it had without it. With g = 0.35: 3.2 looking at the sun, 0.36 with the sun behind the back.
+float CalculatePhase(float cosAngle)
+{
+    float g = uniForwardScattering;
+    return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cosAngle, 1.5);
+}
 
 // The depth where slice k ends.
 float CalculateSliceEnd(int slice, int sliceCount)
@@ -64,6 +139,22 @@ void main()
     // A meter of depth is this long along the way (longer towards the edges of the screen).
     float wayPerDepth = length(oneMeterDeep);
 
+    // The same for the points of the slices, moved across the cell (see PointsInCell): a cell is 2 / size wide on the screen.
+    vec3 pointOneMeterDeep[SamplesPerSlice];
+    for (int point = 0; point < SamplesPerSlice; ++point)
+    {
+        vec2 pointOnScreen = onScreen + PointsInCell[point] * CellSpread * 2.0 / vec2(size.xy);
+        vec4 pointOnNearPlane = uniInverseProjection * vec4(pointOnScreen, -1.0, 1.0);
+        pointOneMeterDeep[point] = pointOnNearPlane.xyz / pointOnNearPlane.w;
+        pointOneMeterDeep[point] /= -pointOneMeterDeep[point].z;
+    }
+
+    // The sun as this column sees it in the fog: its light times the phase for the direction of the column in the world
+    // (the same for the whole column). At night (no sun light) the shadow map is not read at all.
+    vec3 lookInWorld = normalize(mat3(uniViewToWorld) * oneMeterDeep);
+    vec3 sunLight = uniFogSunLight * CalculatePhase(dot(lookInWorld, uniTowardsSun));
+    bool hasSun = any(greaterThan(sunLight, vec3(0.0)));
+
     vec3 light = vec3(0.0);
     float seen = 1.0;
     float start = 0.0;
@@ -71,16 +162,23 @@ void main()
     {
         float end = CalculateSliceEnd(slice, size.z);
 
-        // The light of the slice: the average of SamplesPerSlice points spread evenly along it. A far slice is meters
-        // deep, longer than the distance between two probes, and one point in its middle jumped from probe to probe as the
-        // camera moved (the slices move with it): the haze swam. Its density at the middle (it changes slowly, with the
-        // height only).
+        // The light of the slice: the average of SamplesPerSlice points spread evenly along it and across the cell (see
+        // PointsInCell). A far slice is meters deep, longer than the distance between two probes, and one point in its
+        // middle jumped from probe to probe as the camera moved (the slices move with it): the haze swam. Its density at the
+        // middle (it changes slowly, with the height only).
         vec3 sliceLight = vec3(0.0);
         for (int point = 0; point < SamplesPerSlice; ++point)
         {
             float depth = mix(start, end, (float(point) + 0.5) / float(SamplesPerSlice));
-            vec3 position = (uniViewToWorld * vec4(oneMeterDeep * depth, 1.0)).xyz;
+            vec3 position = (uniViewToWorld * vec4(pointOneMeterDeep[point] * depth, 1.0)).xyz;
             sliceLight += texture(uniProbesFog, (position - uniProbeCorner) * uniProbeScale).rgb;
+            if (hasSun)
+            {
+                float probeSun = texture(uniProbesSun, (position - uniProbeCorner) * uniProbeScale).r;
+                vec3 sunSeen = depth < ShaftReach ? mix(vec3(probeSun), CalculateSunSeen(position), uniShaftStrength)
+                                                  : vec3(probeSun);
+                sliceLight += sunLight * sunSeen;
+            }
         }
         sliceLight /= float(SamplesPerSlice);
         vec3 middle = (uniViewToWorld * vec4(oneMeterDeep * (start + end) * 0.5, 1.0)).xyz;

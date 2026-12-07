@@ -2,6 +2,7 @@
 
 #include "Renderer/Camera/View.h"
 #include "Renderer/Fog.h"
+#include "Renderer/LevelSunShadow.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/OpenGL/GLShaderProgram.h"
 #include "Renderer/OpenGL/GLTexture.h"
@@ -39,8 +40,12 @@ namespace Abomination::Renderer
         // Loads the compute shader from its file and creates the box in video memory. On failure the compiler log.
         [[nodiscard]] static std::expected<FogVolume, std::string> Create(const std::filesystem::path& computeShaderPath);
 
-        // Fills the box for the frame seen through view: the fog of the frame lit by the probes of the level.
-        void Update(const View& view, const LightProbeVolume& probes, const Fog& fog) const;
+        // Fills the box for the frame seen through view: the fog of the frame lit by the probes of the level, and by the
+        // sun (towardsSun, length 1) where levelSunShadow says it shines (nullptr: as much as the probes see of it, evenly).
+        // forwardScattering is the g of the phase function of the sun, shaftStrength how sharply its beams stand out (see
+        // ShadowSettings).
+        void Update(const View& view, const LightProbeVolume& probes, const Fog& fog, const glm::vec3& towardsSun,
+                    const LevelSunShadow* levelSunShadow, float forwardScattering, float shaftStrength) const;
 
         // The box, as Lit.frag and Sprite.frag read it (a sampler3D, smoothly between the cells).
         [[nodiscard]] const GLTexture& GetTexture() const noexcept;

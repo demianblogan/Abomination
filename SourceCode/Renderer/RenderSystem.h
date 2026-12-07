@@ -144,10 +144,15 @@ namespace Abomination::Renderer
     //   Everything   - the level and every model (the flashlight: nothing of its shadows is baked);
     //   MovingModels - only the models whose shadows are not baked (see ModelRenderer::hasBakedShadow): the dogs, the
     //                  bodies, the gibs. The sun: the lightmap holds the shadows of the level and of the trees already.
+    //   StaticLevel  - what never moves and is not glass: the faces of the level and the models standing in it, not the
+    //                  grass (the shadow of the whole level for the light shafts in the fog, see LevelSunShadow);
+    //   StainedGlass - only the faces of stained glass (see Material::transmission), writing the color they let through.
     enum class ShadowCasters
     {
         Everything,
         MovingModels,
+        StaticLevel,
+        StainedGlass,
     };
 
     // Draws every mesh and model of the registry (those casters asks for) that may lie in the view of a light

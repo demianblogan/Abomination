@@ -28,13 +28,15 @@ namespace Abomination::Renderer
         return FogVolume(std::move(*program), std::move(texture));
     }
 
-    void FogVolume::Update(const View& view, const LightProbeVolume& probes, const Fog& fog) const
+    void FogVolume::Update(const View& view, const LightProbeVolume& probes, const Fog& fog, const glm::vec3& towardsSun,
+                           const LevelSunShadow* levelSunShadow, float forwardScattering, float shaftStrength) const
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Fog volume");
 
         m_program.Use();
         probes.fog.Bind(ProbeFogTextureUnit);
+        probes.sun.Bind(ProbeSunTextureUnit);
         m_texture.BindAsImage(FogVolumeImageUnit);
         m_program.SetUniform(FogVolumeProbeCornerUniform, probes.corner);
         m_program.SetUniform(FogVolumeProbeScaleUniform, probes.scale);
@@ -45,6 +47,20 @@ namespace Abomination::Renderer
         m_program.SetUniform(FogVolumeBaseHeightUniform, fog.baseHeight);
         m_program.SetUniform(FogVolumeNearDepthUniform, NearDepth);
         m_program.SetUniform(FogVolumeFarDepthUniform, FarDepth);
+
+        // The sun in the fog. Without the shadow of the level the shader reads only the probes, and the samplers of the
+        // shadow stay unbound: a shader may declare a sampler it never reads.
+        const bool hasLevelSunShadow = levelSunShadow != nullptr && levelSunShadow->IsDrawn();
+        if (hasLevelSunShadow)
+        {
+            levelSunShadow->Bind(LevelSunDepthTextureUnit, LevelGlassColorTextureUnit, LevelGlassDepthTextureUnit);
+            m_program.SetUniform(FogVolumeWorldToLevelSunUniform, levelSunShadow->GetWorldToTexture());
+        }
+        m_program.SetUniform(FogVolumeHasLevelSunShadowUniform, hasLevelSunShadow);
+        m_program.SetUniform(FogVolumeTowardsSunUniform, towardsSun);
+        m_program.SetUniform(FogVolumeSunLightUniform, probes.fogSunLight);
+        m_program.SetUniform(FogVolumeForwardScatteringUniform, forwardScattering);
+        m_program.SetUniform(FogVolumeShaftStrengthUniform, shaftStrength);
 
         // One invocation per column, in groups of 8 x 8 (rounded up: the shader skips the columns past the edge).
         glDispatchCompute((Width + WorkGroupSize - 1) / WorkGroupSize, (Height + WorkGroupSize - 1) / WorkGroupSize, 1);

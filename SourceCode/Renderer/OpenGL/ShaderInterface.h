@@ -152,6 +152,13 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SunShadowMapTextureUnit = 14;
     inline constexpr std::uint32_t HasSunShadowUniform = 38;
     inline constexpr std::uint32_t ViewToSunShadowUniform = 39;
+
+    // The shadow of the sun of the whole level (see Renderer::LevelSunShadow), read only by the compute shader of the fog
+    // volume: the depth of the level (a sampler2DShadow), the color the stained glass lets through (a sampler2D) and the
+    // depth of the glass (a sampler2DShadow).
+    inline constexpr std::uint32_t LevelSunDepthTextureUnit = 15;
+    inline constexpr std::uint32_t LevelGlassColorTextureUnit = 16;
+    inline constexpr std::uint32_t LevelGlassDepthTextureUnit = 17;
     inline constexpr std::uint32_t FireLightmapTextureUnit = 12;
 
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
@@ -257,7 +264,8 @@ namespace Abomination::Renderer
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 
     // The box it fills: layout(binding = 0, rgba16f) uniform writeonly image3D. It reads the fog of the probes at
-    // ProbeFogTextureUnit.
+    // ProbeFogTextureUnit, how much of the sun they see at ProbeSunTextureUnit and the shadow of the sun of the level at
+    // LevelSunDepthTextureUnit and the two after it.
     inline constexpr std::uint32_t FogVolumeImageUnit = 0;
 
     // Uniforms: the box of the probes (vec3 corner, vec3 scale), the inverse of the projection and of the view (mat4), the
@@ -271,6 +279,18 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FogVolumeBaseHeightUniform = 6;
     inline constexpr std::uint32_t FogVolumeNearDepthUniform = 7;
     inline constexpr std::uint32_t FogVolumeFarDepthUniform = 8;
+
+    // The sun in the fog: whether there is a shadow of the sun of the level (bool; without it the probes say how much of the
+    // sun a point sees, ProbeSunTextureUnit), the matrix from the world into its texture (mat4), the way to the sun (vec3,
+    // length 1), the light of the sun in the fog (vec3, LightProbeVolume::fogSunLight) and how much more of it the fog
+    // sends on forwards than back (float, the g of the Henyey-Greenstein phase function, 0 the same every way) and how
+    // sharply its beams stand out (float, 0..1, see ShadowSettings::lightShaftStrength).
+    inline constexpr std::uint32_t FogVolumeHasLevelSunShadowUniform = 9;
+    inline constexpr std::uint32_t FogVolumeWorldToLevelSunUniform = 10;
+    inline constexpr std::uint32_t FogVolumeTowardsSunUniform = 11;
+    inline constexpr std::uint32_t FogVolumeSunLightUniform = 12;
+    inline constexpr std::uint32_t FogVolumeForwardScatteringUniform = 13;
+    inline constexpr std::uint32_t FogVolumeShaftStrengthUniform = 14;
 
     // --- LuminanceHistogram.comp (see Renderer::EyeAdaptation) ---
 

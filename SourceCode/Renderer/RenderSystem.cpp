@@ -13,6 +13,7 @@
 #include "Renderer/OpenGL/GPUProfileZone.h"
 #include "Renderer/OpenGL/RenderCommands.h"
 #include "Renderer/OpenGL/ShaderInterface.h"
+#include "Renderer/StainedGlass.h"
 
 #include <glad/gl.h>
 #include <glm/ext/matrix_clip_space.hpp>
@@ -74,8 +75,10 @@ namespace Abomination::Renderer
             RenderStatistics& statistics;
             SkinningBuffer& skinning;
 
-            // Drawing a shadow map (see DrawShadowCasters): every mesh with the shadow depth shader, only its depth.
+            // Drawing a shadow map (see DrawShadowCasters): every mesh with the shadow depth shader, only its depth; with
+            // the color the stained glass lets through (its GlassClarity) when that is drawn too, 0 otherwise.
             bool isShadowPass = false;
+            float glassClarity = 0.0f;
         };
 
         // Draws one mesh into a shadow map: placed as DrawMesh places it, with the color texture only for the shapes it
@@ -92,6 +95,7 @@ namespace Abomination::Renderer
             program.SetUniform(WindSwayUniform, windSway);
             program.SetUniform(WindTimeUniform, pass.lighting.windTime);
             program.SetUniform(BaseColorFactorUniform, material.baseColorFactor);
+            program.SetUniform(TransmissionUniform, pass.glassClarity);
             pass.assets.textures.Get(material.baseColor).Bind(AlbedoTextureUnit);
             mesh.Draw();
 
@@ -437,6 +441,7 @@ namespace Abomination::Renderer
             .statistics = statistics,
             .skinning = skinning,
             .isShadowPass = true,
+            .glassClarity = casters == ShadowCasters::StainedGlass ? GlassClarity : 0.0f,
         };
 
         // Only what may lie in the cone of the light (see DrawMeshes), and the grass only within its draw distance of the
@@ -445,7 +450,11 @@ namespace Abomination::Renderer
         const auto meshEntities = registry.view<const Core::Transform, const MeshRenderer>();
         meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
         {
-            if (casters == ShadowCasters::MovingModels)
+            // The grass sways (windSway): it never throws a static shadow; glass only into its own pass.
+            const bool isGlass = meshRenderer.material.transmission > 0.0f;
+            if (casters == ShadowCasters::MovingModels ||
+                (casters == ShadowCasters::StaticLevel && (isGlass || meshRenderer.windSway > 0.0f)) ||
+                (casters == ShadowCasters::StainedGlass && !isGlass))
                 return;
             if (meshRenderer.boundsRadius > 0.0f)
             {
@@ -464,7 +473,9 @@ namespace Abomination::Renderer
         const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
         modelEntities.each([&](entt::entity entity, const Core::Transform&, const ModelRenderer& modelRenderer)
         {
-            if (casters == ShadowCasters::MovingModels && modelRenderer.hasBakedShadow)
+            if ((casters == ShadowCasters::MovingModels && modelRenderer.hasBakedShadow) ||
+                (casters == ShadowCasters::StaticLevel && !modelRenderer.hasBakedShadow) ||
+                casters == ShadowCasters::StainedGlass)
                 return;
             const glm::mat4 entityMatrix =
                 Core::CalculateModelMatrix(CalculateEntityDrawnTransform(registry, entity, interpolationFactor));

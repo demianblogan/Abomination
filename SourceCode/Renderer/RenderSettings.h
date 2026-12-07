@@ -73,6 +73,17 @@ namespace Abomination::Renderer
         bool isSunEnabled = true;
         float sunHalfSize = 20.0f;
         int sunMapSize = 2048;
+
+        // The beams of the sun in the fog (see Renderer::LevelSunShadow and FogVolume): on (off, the sun lights the fog
+        // evenly, as much as the probes see of it) and how much more of the sun the fog sends forwards than back (the g of
+        // the Henyey-Greenstein function: 0 the same every way, 0.9 almost only towards the sun).
+        bool areLightShaftsEnabled = true;
+        float forwardScattering = 0.35f;
+
+        // How sharply the beams stand out (0..1): 1 the sun exactly where the shadow map says it shines, which was too
+        // bright in the dark hall once the eyes had adapted to it; less blends that with the sun the probes see around, on
+        // average (so in the open air, where both see the whole sun, the haze stays as it was).
+        float lightShaftStrength = 0.5f;
     };
 
     // How the exposure follows the brightness of the frame (see Renderer::EyeAdaptation).

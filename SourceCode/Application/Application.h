@@ -20,6 +20,7 @@
 #include "Renderer/FireBuffer.h"
 #include "Renderer/LightBuffer.h"
 #include "Renderer/FogVolume.h"
+#include "Renderer/LevelSunShadow.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
@@ -120,12 +121,15 @@ namespace Abomination
         //                   light (entt::null for none) and puts its map into lighting;
         //   DrawSunShadowMap - the shadow map of the sun of what moves (the dogs, the bodies) in front of the eyes, into
         //                      lighting;
+        //   UpdateLevelSunShadow - the shadow of the sun of the whole level for the beams in the fog, drawn again only when
+        //                          the probes or the sun change; returns it (nullptr: no beams);
         //   DrawEffects   - the marks on the walls, the flames and the particles, seen through the view, in the fog;
         //   AddDebugLines - the lines of the debug tools of this frame (collision, characters, pellets, world axes);
         //   DrawWeaponViewModel - the weapon in the hands with the hands and its muzzle flash, over everything (in the world
         //                         when the free-fly camera looks at the player).
         entt::entity DrawShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         void DrawSunShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
+        [[nodiscard]] const Renderer::LevelSunShadow* UpdateLevelSunShadow();
         void DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting);
         void AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
@@ -171,6 +175,11 @@ namespace Abomination
 
         // The shadows of the sun of what moves, drawn every frame (see Renderer::CalculateSunShadowMatrix).
         Renderer::ShadowMap m_sunShadowMap;
+
+        // The shadow of the sun of the whole level, for the beams in the fog (see Renderer::LevelSunShadow), and whether it
+        // must be drawn again: the probes, whose box it covers, were loaded or baked anew.
+        Renderer::LevelSunShadow m_levelSunShadow;
+        bool m_isLevelSunShadowStale = true;
 
         // How the fires of the level flicker this frame, read by the Lit shader on the faces with a lightmap.
         Renderer::FireBuffer m_fireBuffer;

@@ -37,6 +37,12 @@ namespace Abomination::Renderer
     [[nodiscard]] glm::mat4 CalculateSunShadowMatrix(const glm::vec3& center, const glm::vec3& towardsSun, float halfSize,
                                                      int mapSize);
 
+    // The matrix of the camera of the sun (towardsSun, length 1) that sees the whole box from boxMinimum to boxMaximum
+    // (meters): an orthographic projection just large enough for the 8 corners of the box, its near and far planes at the
+    // nearest and farthest of them. For the shadow map of the whole level, drawn once (see LevelSunShadow).
+    [[nodiscard]] glm::mat4 CalculateBoxSunShadowMatrix(const glm::vec3& towardsSun, const glm::vec3& boxMinimum,
+                                                        const glm::vec3& boxMaximum);
+
     // The texture of a shadow map and the framebuffer that draws into it. A square depth texture (GL_DEPTH_COMPONENT32F)
     // read by the shader as a sampler2DShadow: it compares the depth it is given with the depth stored, and with linear
     // filtering returns how many of the 4 nearest texels are lit (0, 0.25 ... 1), a soft step instead of a hard one; the

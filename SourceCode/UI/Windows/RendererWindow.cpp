@@ -123,6 +123,14 @@ namespace Abomination::UI
                 static_cast<int>(std::ranges::find(ShadowMapSizes, settings.shadows.sunMapSize) - ShadowMapSizes);
             if (ImGui::Combo("Sun shadow map size", &sunSizeIndex, ShadowMapSizeNames, IM_ARRAYSIZE(ShadowMapSizeNames)))
                 settings.shadows.sunMapSize = ShadowMapSizes[sunSizeIndex];
+            ImGui::Checkbox("Light shafts", &settings.shadows.areLightShaftsEnabled);
+            ImGui::SetItemTooltip("The sun stands in the fog as beams through the windows, colored by the stained\n"
+                                  "glass (one shadow map of the whole level, drawn when the level loads).");
+            DrawSlider("Forward scattering", settings.shadows.forwardScattering, 0.0f, 0.9f, "%.2f",
+                       "How much brighter the beams are looking towards the sun: 0 the same every way.");
+            DrawSlider("Light shaft strength", settings.shadows.lightShaftStrength, 0.0f, 1.0f, "%.2f",
+                       "How sharply the beams stand out: 1 the sun exactly where it shines, 0 spread evenly\n"
+                       "as the probes see it (the haze in the open air stays the same).");
 
             // How the HDR scene is fitted into what the screen shows (see Renderer::ToneMapping and Present.frag).
             ImGui::SeparatorText("Tone mapping");

@@ -107,4 +107,29 @@ namespace Abomination::Renderer
         EXPECT_NEAR(seenBefore.x, seenAfter.x, 1e-4f);
         EXPECT_NEAR(seenBefore.y, seenAfter.y, 1e-4f);
     }
+
+    TEST(ShadowMap, BoxSunMapHoldsTheWholeBoxAndItsNearestCornerFacesTheSun)
+    {
+        // The box of a level, 100 x 20 x 60 m, and a low sun from the south-east.
+        const glm::vec3 towardsSun = glm::normalize(glm::vec3(1.0f, 0.6f, 0.8f));
+        const glm::vec3 boxMinimum(-40.0f, -5.0f, -30.0f);
+        const glm::vec3 boxMaximum(60.0f, 15.0f, 30.0f);
+        const glm::mat4 matrix = CalculateBoxSunShadowMatrix(towardsSun, boxMinimum, boxMaximum);
+
+        // Every corner lies in the map, its depth too (a little margin for rounding).
+        for (int corner = 0; corner < 8; ++corner)
+        {
+            const glm::vec3 point((corner & 1) != 0 ? boxMaximum.x : boxMinimum.x,
+                                  (corner & 2) != 0 ? boxMaximum.y : boxMinimum.y,
+                                  (corner & 4) != 0 ? boxMaximum.z : boxMinimum.z);
+            const glm::vec3 seen = Project(matrix, point);
+            EXPECT_LE(std::abs(seen.x), 1.0001f);
+            EXPECT_LE(std::abs(seen.y), 1.0001f);
+            EXPECT_LE(std::abs(seen.z), 1.0001f);
+        }
+
+        // The corner nearest to the sun (all coordinates largest, as the sun is on that side) is the nearest in the map.
+        EXPECT_NEAR(Project(matrix, boxMaximum).z, -1.0f, 1e-3f);
+        EXPECT_NEAR(Project(matrix, boxMinimum).z, 1.0f, 1e-3f);
+    }
 }

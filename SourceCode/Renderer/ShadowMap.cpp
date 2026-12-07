@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <cassert>
 #include <string_view>
 #include <utility>
@@ -58,6 +59,33 @@ namespace Abomination::Renderer
         // The eye of the camera SunShadowDepth towards the sun from the middle; it sees twice that far along the rays.
         const glm::mat4 view = glm::lookAt(snapped + towardsSun * SunShadowDepth, snapped, up);
         const glm::mat4 projection = glm::ortho(-halfSize, halfSize, -halfSize, halfSize, 0.0f, 2.0f * SunShadowDepth);
+        return projection * view;
+    }
+
+    glm::mat4 CalculateBoxSunShadowMatrix(const glm::vec3& towardsSun, const glm::vec3& boxMinimum,
+                                          const glm::vec3& boxMaximum)
+    {
+        // Seen from the sun from beyond the box: the eye past the middle of the box by more than half its diagonal, so every
+        // corner is in front of it.
+        const glm::vec3 center = (boxMinimum + boxMaximum) * 0.5f;
+        const float reach = glm::length(boxMaximum - boxMinimum) * 0.5f + 1.0f;
+        const glm::vec3 up = std::abs(towardsSun.y) < 0.99f ? glm::vec3(0.0f, 0.0f, -1.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
+        const glm::mat4 view = glm::lookAt(center + towardsSun * reach, center, up);
+
+        // The corners in the axes of that eye: the picture spans their x and y, the depth (along -Z) from the nearest to
+        // the farthest.
+        glm::vec3 lowest(std::numeric_limits<float>::max());
+        glm::vec3 highest(std::numeric_limits<float>::lowest());
+        for (int corner = 0; corner < 8; ++corner)
+        {
+            const glm::vec3 point((corner & 1) != 0 ? boxMaximum.x : boxMinimum.x,
+                                  (corner & 2) != 0 ? boxMaximum.y : boxMinimum.y,
+                                  (corner & 4) != 0 ? boxMaximum.z : boxMinimum.z);
+            const glm::vec3 seen = glm::vec3(view * glm::vec4(point, 1.0f));
+            lowest = glm::min(lowest, seen);
+            highest = glm::max(highest, seen);
+        }
+        const glm::mat4 projection = glm::ortho(lowest.x, highest.x, lowest.y, highest.y, -highest.z, -lowest.z);
         return projection * view;
     }
 

@@ -149,7 +149,7 @@ namespace Abomination
                 green.insert(green.end(), {probe.green.x, probe.green.y, probe.green.z, probe.green.w});
                 blue.insert(blue.end(), {probe.blue.x, probe.blue.y, probe.blue.z, probe.blue.w});
                 sunSeen.push_back(probe.sunVisibility);
-                fogLights.push_back(Baking::CalculateProbeFogLight(probe, sunLight) / openAir);
+                fogLights.push_back(Baking::CalculateProbeFogLight(probe, glm::vec3(0.0f)) / openAir);
             }
             // No light of the courtyard through the walls (see SealProbeValuesAcrossWalls): a wall is where a line from probe
             // to probe hits a brush of the level (a box of no size: a ray), traced against the brushes of its chunk only.
@@ -178,6 +178,8 @@ namespace Abomination
                 .fog = create(fog, 4),
                 .corner = grid.origin - glm::vec3(grid.spacing * 0.5f),
                 .scale = 1.0f / (glm::vec3(size) * grid.spacing),
+                // The sun part of the fog light of a probe in full sun (see Baking::CalculateProbeFogLight).
+                .fogSunLight = Baking::CalculateProbeFogLight(Baking::LightProbe{.sunVisibility = 1.0f}, sunLight) / openAir,
             };
         }
 
@@ -596,6 +598,7 @@ namespace Abomination
         m_lightmapTexture.reset();
         m_fireLightmapTexture.reset();
         m_lightProbes.reset();
+        m_isLevelSunShadowStale = true;
         const std::filesystem::path mapPath = m_assetsDirectory / StartMapPath;
         // The bytes of the map are kept: a bake signs its lightmap with them and with the sun it was baked with.
         std::expected<std::vector<std::byte>, std::string> mapBytes = Core::ReadBinaryFile(mapPath);
@@ -661,6 +664,7 @@ namespace Abomination
             m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
             m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun(),
                                                    m_level.GetCollisionBrushes());
+            m_isLevelSunShadowStale = true;
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
 
             // Started with --bake: the work is done.
@@ -803,6 +807,7 @@ namespace Abomination
             // The shadow map has its own framebuffer, so it is drawn before the scene's.
             const entt::entity shadowedLight = DrawShadowMap(view, interpolationFactor, lighting);
             DrawSunShadowMap(view, interpolationFactor, lighting);
+            const Renderer::LevelSunShadow* levelSunShadow = UpdateLevelSunShadow();
 
             m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
 
@@ -819,7 +824,9 @@ namespace Abomination
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
             if (m_fogVolume.has_value() && lighting.probes != nullptr)
             {
-                m_fogVolume->Update(view, *lighting.probes, lighting.fog);
+                m_fogVolume->Update(view, *lighting.probes, lighting.fog, m_level.GetSun().towardsSun, levelSunShadow,
+                                    m_renderSettings.shadows.forwardScattering,
+                                    m_renderSettings.shadows.lightShaftStrength);
                 lighting.fogVolume = &m_fogVolume->GetTexture();
             }
             lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
@@ -1014,6 +1021,28 @@ namespace Abomination
             glm::translate(glm::mat4(1.0f), glm::vec3(0.5f)) * glm::scale(glm::mat4(1.0f), glm::vec3(0.5f));
         lighting.sunShadowMap = &m_sunShadowMap;
         lighting.viewToSunShadow = toTexture * shadowMatrix * glm::inverse(view.viewMatrix);
+    }
+
+    const Renderer::LevelSunShadow* Application::UpdateLevelSunShadow()
+    {
+        const Renderer::Sun& sun = m_level.GetSun();
+        if (!m_renderSettings.shadows.areLightShaftsEnabled || !m_lightProbes.has_value() || sun.intensity <= 0.0f ||
+            sun.towardsSun.y <= 0.0f)
+            return nullptr;
+
+        // The level never moves: drawn once, and again when the probes are new or the sun was moved (the Renderer window).
+        // The box is the box of the probes, so every point of the fog that has a probe has the shadow too (the corner plus
+        // 1 / scale: scale is 1 / its size on each axis, see LightProbeVolume).
+        if (m_isLevelSunShadowStale || !m_levelSunShadow.IsDrawn() || m_levelSunShadow.GetTowardsSun() != sun.towardsSun)
+        {
+            Renderer::GLDebugGroup group("Level sun shadow");
+            const glm::vec3 boxMinimum = m_lightProbes->corner;
+            const glm::vec3 boxMaximum = m_lightProbes->corner + 1.0f / m_lightProbes->scale;
+            m_levelSunShadow.Draw(m_registry, m_renderAssets, m_systemShaders, m_renderSettings, m_skinningBuffer,
+                                  sun.towardsSun, boxMinimum, boxMaximum);
+            m_isLevelSunShadowStale = false;
+        }
+        return &m_levelSunShadow;
     }
 
     void Application::DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting)

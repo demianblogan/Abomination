@@ -74,6 +74,7 @@ set(TEST_SOURCES
     Renderer/Assets/MeshPrimitivesTests.cpp
     Renderer/Assets/MeshTangentsTests.cpp
     Renderer/Assets/ModelPartSplitTests.cpp
+    Renderer/Camera/FrustumTests.cpp
     Renderer/Camera/ViewTests.cpp
     Renderer/ColorSpaceTests.cpp
     Renderer/FireBufferTests.cpp
@@ -92,6 +93,7 @@ set(TEST_SOURCES
     World/CollisionBrushTests.cpp
     World/CollisionDebugTests.cpp
     World/CollisionTraceTests.cpp
+    World/LevelGrassTests.cpp
     World/LevelMeshTests.cpp
     World/LightmapAtlasTests.cpp
     World/LightSourcesTests.cpp

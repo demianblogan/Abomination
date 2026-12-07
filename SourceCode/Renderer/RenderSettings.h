@@ -85,6 +85,11 @@ namespace Abomination::Renderer
         bool isFogEnabled = true;
         float fogDensityScale = 1.0f;
 
+        // How large the scene is drawn, as a part of the screen along each side (0.5..1), stretched over the screen then
+        // (see SceneFramebuffer::Present). Lit.frag costs the same for every pixel, and an integrated video card spends
+        // most of a frame on it: 0.75 draws 56% of the pixels. The game interface is drawn at the full size.
+        float renderScale = 1.0f;
+
         // Parallax occlusion mapping of the materials that have a height map (see Renderer::Material::height), and a
         // factor for their depth, to see how deep looks right.
         bool isParallaxEnabled = true;

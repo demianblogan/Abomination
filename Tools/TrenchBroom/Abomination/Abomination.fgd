@@ -99,3 +99,14 @@
     range(float) : "Where the light is faded out, in units (32 units are 1 m)" : "224"
     _color(color255) : "Color of the light" : "255 170 80"
 ]
+
+// A lantern hanging from the arm of a wooden post, for the graveyard and the paths outside. The post stands at the back of
+// its box; the angle turns the arm (and the lantern on it) the way it faces. Characters bump only into the post.
+@PointClass size(-12.8 -12.8 -42.1, 12.8 12.8 42.1) color(255 170 80) model({{ spawnflags == 1 -> { "path": "Models/Props/LamppostOut.glb", "scale": 32 }, { "path": "Models/Props/Lamppost.glb", "scale": 32 } }}) = lamppost : "Lamppost"
+[
+    angle(integer) : "Direction its arm reaches" : 0
+    spawnflags(flags) = [ 1 : "Out (no fire, no light)" : 0 ]
+    intensity(float) : "The light at 1 m: 3 lights a white surface fully" : "5"
+    range(float) : "Where the light is faded out, in units (32 units are 1 m)" : "224"
+    _color(color255) : "Color of the light" : "255 170 80"
+]

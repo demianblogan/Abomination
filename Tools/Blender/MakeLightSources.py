@@ -1,5 +1,6 @@
-# Makes the models of the light sources of Episode 1: a wall torch, a brazier, a group of candles and an oil lantern.
-# Low-poly like the props of Quake, all four textured from one pixel atlas of 64x64 texels made here: sixteen tiles of
+# Makes the models of the light sources of Episode 1: a wall torch, a brazier, a group of candles, an oil lantern and a
+# lamppost (the lantern hanging from the arm of a wooden post).
+# Low-poly like the props of Quake, all textured from one pixel atlas of 64x64 texels made here: sixteen tiles of
 # 16x16, one per material (iron, rust, wood, charred wood, pitch-soaked cloth, wax, glowing coals, horn panes, wick).
 # Every face takes the whole of its tile. The atlas has every map of a material (see Renderer::Material): color, normal
 # (from a height made with the color), roughness and metalness, and emission for the parts that glow (coals, the ember
@@ -11,8 +12,9 @@
 #
 # Run from the repository root:
 #   blender -b --python Tools/Blender/MakeLightSources.py -- [preview.png] [--install]
-# Writes Torch.glb, Brazier.glb, Candles.glb, Lantern.glb (meters) to Build/LightSources, to be looked at first, or
-# with --install to Assets/Models/Props, each also with its fire out (TorchOut.glb, ...); and previews of both.
+# Writes Torch.glb, Brazier.glb, Candles.glb, Lantern.glb, Lamppost.glb (meters) to Build/LightSources, to be looked
+# at first, or with --install to Assets/Models/Props, each also with its fire out (TorchOut.glb, ...); and previews of
+# them.
 
 import math
 import os
@@ -340,25 +342,80 @@ def make_candles(material, name):
     return join(name, parts, (0.01, 0.0, 0.25), wicks)
 
 
-def make_lantern(material, name):
-    """A six-sided iron lantern with horn panes lit from inside, a pointed roof and a ring to hang it by."""
-    parts = [cylinder_between((0, 0, 0), (0, 0, 0.03), 0.095, 0.095, 6, IRON, material),
-             cylinder_between((0, 0, 0.03), (0, 0, 0.21), 0.08, 0.08, 6, HORN, material),
-             cylinder_between((0, 0, 0.21), (0, 0, 0.29), 0.105, 0.025, 6, RUST, material)]
+def lantern_parts(material, base):
+    """The parts of the lantern, its foot at base: a six-sided iron lantern with horn panes lit from inside, a pointed
+    roof and a ring to hang it by (its top 0.365 above the foot)."""
+    base = Vector(base)
+    parts = [cylinder_between(base, base + Vector((0, 0, 0.03)), 0.095, 0.095, 6, IRON, material),
+             cylinder_between(base + Vector((0, 0, 0.03)), base + Vector((0, 0, 0.21)), 0.08, 0.08, 6, HORN, material),
+             cylinder_between(base + Vector((0, 0, 0.21)), base + Vector((0, 0, 0.29)), 0.105, 0.025, 6, RUST, material)]
     for index in range(6):
         angle = 2.0 * math.pi * index / 6.0
-        corner = Vector((math.cos(angle), math.sin(angle), 0.0)) * 0.085
+        corner = base + Vector((math.cos(angle), math.sin(angle), 0.0)) * 0.085
         parts.append(cylinder_between(corner + Vector((0, 0, 0.03)), corner + Vector((0, 0, 0.21)), 0.008, 0.008, 4,
                                       IRON, material))
 
     # The ring: eight short bars around a circle standing upright above the roof.
-    center, radius = Vector((0.0, 0.0, 0.33)), 0.035
+    center, radius = base + Vector((0.0, 0.0, 0.33)), 0.035
     for index in range(8):
         a0, a1 = 2.0 * math.pi * index / 8.0, 2.0 * math.pi * (index + 1) / 8.0
         p0 = center + Vector((math.cos(a0), 0.0, math.sin(a0))) * radius
         p1 = center + Vector((math.cos(a1), 0.0, math.sin(a1))) * radius
         parts.append(cylinder_between(p0, p1, 0.007, 0.007, 4, IRON, material))
-    return join(name, parts, (0.0, 0.0, 0.12))
+    return parts
+
+
+def make_lantern(material, name):
+    """An oil lantern standing on its foot (or hung by its ring)."""
+    return join(name, lantern_parts(material, (0.0, 0.0, 0.0)), (0.0, 0.0, 0.12))
+
+
+# The lamppost (meters): a square post of wood, an arm reaching out to the front from near its top, braced from below,
+# and the lantern hanging from the end of the arm by a short chain.
+POST_HEIGHT = 2.6
+POST_WIDTH = 0.12
+ARM_Z = 2.45
+ARM_REACH = 0.62
+CHAIN_LINKS = 4
+LINK_LENGTH = 0.05
+
+
+def chain_link(top, along_x, material):
+    """One oval link of iron hanging down from top: four thin bars round a rectangle 0.03 wide and LINK_LENGTH long,
+    in the plane of x (along_x) or of y, so neighbouring links stand crosswise like in a real chain."""
+    side = Vector((0.015, 0.0, 0.0)) if along_x else Vector((0.0, 0.015, 0.0))
+    top = Vector(top)
+    bottom = top - Vector((0.0, 0.0, LINK_LENGTH))
+    corners = [top - side, top + side, bottom + side, bottom - side]
+    return [cylinder_between(corners[index], corners[(index + 1) % 4], 0.005, 0.005, 4, IRON, material)
+            for index in range(4)]
+
+
+def make_lamppost(material, name):
+    """A lantern on a post for the graveyard: the post stands at y = 0 (its back), the arm reaches out along -Y (the
+    front, the way the entity faces), and the lantern hangs under the end of the arm, its light below the arm."""
+    half = POST_WIDTH / 2.0
+    parts = [box((0.0, 0.0, POST_HEIGHT / 2.0), (POST_WIDTH, POST_WIDTH, POST_HEIGHT), WOOD, material),
+             # A cap of iron on the top of the post against the rain, and a band of iron where it leaves the ground.
+             box((0.0, 0.0, POST_HEIGHT + 0.015), (POST_WIDTH + 0.03, POST_WIDTH + 0.03, 0.03), IRON, material),
+             box((0.0, 0.0, 0.1), (POST_WIDTH + 0.02, POST_WIDTH + 0.02, 0.05), RUST, material),
+             # The arm, out of the front face of the post, and its brace from the post up to the middle of the arm.
+             box((0.0, -half - ARM_REACH / 2.0, ARM_Z), (0.07, ARM_REACH, 0.07), WOOD, material),
+             cylinder_between((0.0, -half, ARM_Z - 0.45), (0.0, -half - ARM_REACH * 0.55, ARM_Z - 0.03), 0.025,
+                              0.025, 6, WOOD, material)]
+    # The hook at the end of the arm, the chain, and the lantern hanging from its ring.
+    end = Vector((0.0, -half - ARM_REACH + 0.06, ARM_Z - 0.035))
+    parts.append(box(end - Vector((0.0, 0.0, 0.03)), (0.012, 0.012, 0.06), IRON, material))
+    top = end - Vector((0.0, 0.0, 0.06))
+    for index in range(CHAIN_LINKS):
+        parts += chain_link(top - Vector((0.0, 0.0, index * LINK_LENGTH * 0.8)), index % 2 == 0, material)
+    ring_top = top - Vector((0.0, 0.0, (CHAIN_LINKS - 1) * LINK_LENGTH * 0.8 + LINK_LENGTH * 0.8))
+    lantern_foot = ring_top - Vector((0.0, 0.0, 0.365))
+    parts += lantern_parts(material, lantern_foot)
+    obj = join(name, parts, lantern_foot + Vector((0.0, 0.0, 0.12)))
+    # Where the post stands from the middle of the model (the game's collision box is the post alone).
+    print(f"POST {name}: lantern foot {lantern_foot.z:.3f} m up, arm end {end.y:.3f} m out")
+    return obj
 
 
 # --- Export and preview ---------------------------------------------------------------------------------------------
@@ -375,7 +432,8 @@ def export(obj):
 
 
 def render_preview(lit_models, unlit_models):
-    """Two pictures side by side in one scene setting: the four lit, and the four with their fire out."""
+    """Two pictures side by side in one scene setting: the four small ones lit, and the four with their fire out; and a
+    third of the lamppost (much taller), lit and out side by side, seen from further away."""
     scene = bpy.context.scene
     bpy.ops.object.camera_add(location=(0.0, -4.3, 0.1))
     camera = bpy.context.object
@@ -395,8 +453,10 @@ def render_preview(lit_models, unlit_models):
 
     # Side by side, turned so their fronts (-Y) are seen from the side, at about the heights they stand at.
     places = [(-1.2, 0.0, 0.25), (-0.35, 0.0, 0.0), (0.5, 0.0, -0.3), (1.15, 0.0, 0.25)]
-    for shown, hidden, path in [(lit_models, unlit_models, PREVIEW),
-                                (unlit_models, lit_models, PREVIEW.removesuffix(".png") + "Out.png")]:
+    small_lit, small_unlit = lit_models[:4], unlit_models[:4]
+    lampposts = [lit_models[4], unlit_models[4]]
+    for shown, hidden, path in [(small_lit, small_unlit + lampposts, PREVIEW),
+                                (small_unlit, small_lit + lampposts, PREVIEW.removesuffix(".png") + "Out.png")]:
         for obj, place in zip(shown, places):
             obj.location = place
             obj.rotation_euler = (0.0, 0.0, math.radians(-50))
@@ -406,14 +466,26 @@ def render_preview(lit_models, unlit_models):
         scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
 
+    for obj in small_lit + small_unlit:
+        obj.hide_render = True
+    for obj, x in zip(lampposts, (-1.0, 1.0)):
+        obj.location = (x, 0.0, 0.0)
+        obj.rotation_euler = (0.0, 0.0, math.radians(-60))
+        obj.hide_render = False
+    camera.location = (0.0, -7.0, 0.0)
+    camera.rotation_euler = (math.radians(90), 0.0, 0.0)
+    camera.data.lens = 30
+    scene.render.filepath = PREVIEW.removesuffix(".png") + "Lamppost.png"
+    bpy.ops.render.render(write_still=True)
+
 
 def main():
     global is_building_unlit
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUTPUT, exist_ok=True)
     material = make_material()
-    builders = [make_torch, make_brazier, make_candles, make_lantern]
-    names = ["Torch", "Brazier", "Candles", "Lantern"]
+    builders = [make_torch, make_brazier, make_candles, make_lantern, make_lamppost]
+    names = ["Torch", "Brazier", "Candles", "Lantern", "Lamppost"]
     lit_models = [build(material, name) for build, name in zip(builders, names)]
     is_building_unlit = True
     unlit_models = [build(material, name + "Out") for build, name in zip(builders, names)]

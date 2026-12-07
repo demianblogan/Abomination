@@ -74,6 +74,9 @@ namespace Abomination::Renderer
         // pixels, to find the column of a pixel in it.
         const GLTexture* fogVolume = nullptr;
         glm::vec2 inverseScreenSize{0.0f};
+
+        // The seconds the wind has blown, for the swaying grass (see MeshRenderer::windSway).
+        float windTime = 0.0f;
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting

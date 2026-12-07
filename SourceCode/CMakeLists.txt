@@ -259,6 +259,8 @@ set(LIBRARY_SOURCES
     Renderer/Camera/CameraLens.h
     Renderer/Camera/View.h
     Renderer/Camera/View.cpp
+    Renderer/Camera/Frustum.h
+    Renderer/Camera/Frustum.cpp
     Renderer/Debug/DebugLineRenderer.h
     Renderer/Debug/DebugLineRenderer.cpp
     Renderer/Debug/DebugLines.h
@@ -343,6 +345,8 @@ set(LIBRARY_SOURCES
     World/Level.cpp
     World/LevelMesh.h
     World/LevelMesh.cpp
+    World/LevelGrass.h
+    World/LevelGrass.cpp
     World/LightmapAtlas.h
     World/LightmapAtlas.cpp
     World/LightSources.h

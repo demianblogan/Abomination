@@ -32,11 +32,14 @@ public static class LevelBuilder
         public Vec Normalized() { double l = Length(); return new Vec(X / l, Y / l, Z / l); }
     }
 
-    // One face of a brush: a plane through Point, facing out along Normal, with its texture.
+    // One face of a brush: a plane through Point, facing out along Normal, with its texture, shifted by OffsetU and OffsetV
+    // pixels along its axes and scaled by ScaleU and ScaleV (units per pixel; see TextureAxes). A picture such as a door
+    // or the face of a headstone is put in place and fitted to its face this way.
     public class Face
     {
         public Vec Point, Normal;
         public string Texture;
+        public double OffsetU, OffsetV, ScaleU = 1, ScaleV = 1;
     }
 
     public class Brush
@@ -93,6 +96,26 @@ public static class LevelBuilder
         return brush;
     }
 
+    // A pyramid: a base rectangle x0..x1, y0..y1 at height zBase, and four sloped sides meeting in a point at apexZ above
+    // its middle (a spire). The normal of a side is perpendicular to its base edge and to the line from that edge up to
+    // the apex: for the west side the line goes (middleX - x0) east and (apexZ - zBase) up, so the normal points
+    // (-(apexZ - zBase), 0, middleX - x0): west and up.
+    public static Brush Pyramid(double x0, double y0, double x1, double y1, double zBase, double apexZ, TextureChooser texture)
+    {
+        double middleX = (x0 + x1) / 2, middleY = (y0 + y1) / 2, rise = apexZ - zBase;
+        Vec[] points = { new Vec(x0, middleY, zBase), new Vec(x1, middleY, zBase), new Vec(middleX, y0, zBase),
+                         new Vec(middleX, y1, zBase), new Vec(middleX, middleY, zBase) };
+        Vec[] normals = { new Vec(-rise, 0, middleX - x0), new Vec(rise, 0, x1 - middleX), new Vec(0, -rise, middleY - y0),
+                          new Vec(0, rise, y1 - middleY), new Vec(0, 0, -1) };
+        Brush brush = new Brush();
+        for (int i = 0; i < points.Length; i++)
+        {
+            Vec n = normals[i].Normalized();
+            brush.Faces.Add(new Face { Point = points[i], Normal = n, Texture = texture(n) });
+        }
+        return brush;
+    }
+
     // A beam of square section between two points in the plane of two axes (see Prism), thickness wide across it.
     public static Brush Beam(char axis, double a0, double b0, double a1, double b1, double thickness, double depth0, double depth1,
                              TextureChooser texture)
@@ -101,6 +124,23 @@ public static class LevelBuilder
         double na = -eb / length * thickness / 2, nb = ea / length * thickness / 2;
         return Prism(axis, new double[] { a0 + na, b0 + nb, a1 + na, b1 + nb, a1 - na, b1 - nb, a0 - na, b0 - nb },
                      depth0, depth1, texture);
+    }
+
+    // Turns a brush by quarter turns about z (one takes (x, y) to (-y, x): east to north) and then moves it by (dx, dy):
+    // the points and the normals of its faces. The texture axes follow from the normals when the map is written (see
+    // TextureAxes), so a brush built in its own frame (a grave facing east, a house facing east) can face any side.
+    public static Brush Turned(Brush brush, int quarterTurns, double dx, double dy)
+    {
+        foreach (Face face in brush.Faces)
+        {
+            for (int k = 0; k < ((quarterTurns % 4) + 4) % 4; k++)
+            {
+                face.Point = new Vec(-face.Point.Y, face.Point.X, face.Point.Z);
+                face.Normal = new Vec(-face.Normal.Y, face.Normal.X, face.Normal.Z);
+            }
+            face.Point = face.Point + new Vec(dx, dy, 0);
+        }
+        return brush;
     }
 
     // --- Writing --------------------------------------------------------------------------------------------------------
@@ -143,7 +183,8 @@ public static class LevelBuilder
         Vec u, v;
         TextureAxes(n, out u, out v);
         return Point(p0) + " " + Point(p1) + " " + Point(p2) + " " + face.Texture + " [ " + Number(u.X) + " " + Number(u.Y) + " " +
-               Number(u.Z) + " 0 ] [ " + Number(v.X) + " " + Number(v.Y) + " " + Number(v.Z) + " 0 ] 0 1 1";
+               Number(u.Z) + " " + Number(face.OffsetU) + " ] [ " + Number(v.X) + " " + Number(v.Y) + " " + Number(v.Z) + " " +
+               Number(face.OffsetV) + " ] 0 " + Number(face.ScaleU) + " " + Number(face.ScaleV);
     }
 
     static string BrushText(Brush brush, int index)
@@ -231,8 +272,8 @@ public static class LevelBuilder
 
     // Writes the map again: its header, every entity, and the layer layerName holding layerBrushes and pointEntities (all
     // replaced if the map has the layer, added otherwise; a point entity belongs to a layer by its _tb_layer property).
-    // removeFromWorld picks brushes of the world drawn by hand that the layer replaces, and removeEntity entities of other
-    // layers it replaces (both once: later runs find none). Returns how many brushes and entities were removed.
+    // removeFromWorld picks brushes of the world drawn by hand that the layer replaces, and removeEntity point entities placed
+    // by hand (in no layer) it replaces (both once: later runs find none). Returns how many brushes and entities were removed.
     public static int WriteLayer(string mapPath, string layerName, List<Brush> layerBrushes,
                                  Func<double, double, double, double, double, double, HashSet<string>, bool> removeFromWorld,
                                  List<Dictionary<string, string>> pointEntities, Func<string, bool> removeEntity)
@@ -265,7 +306,8 @@ public static class LevelBuilder
 
             // The point entities of the layer are written anew below; those it replaces are left out.
             if (entity.Property("_tb_layer") == layerId) continue;
-            if (!isWorld && !isLayer && className != null && removeEntity != null && removeEntity(className)) { removed++; continue; }
+            bool byHand = !isWorld && !isLayer && className != null && entity.Property("_tb_layer") == null;
+            if (byHand && removeEntity != null && removeEntity(className)) { removed++; continue; }
 
             text.Append("// entity " + index++ + "\n");
             if (!isWorld && !isLayer) { foreach (string line in entity.Lines) text.Append(line + "\n"); continue; }

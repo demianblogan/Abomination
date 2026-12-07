@@ -1,4 +1,5 @@
 #include "Renderer/RenderSystem.h"
+#include "Renderer/Camera/Frustum.h"
 
 #include "Core/Profiling/ProfileZone.h"
 #include "Core/Scene/Transform.h"
@@ -147,7 +148,8 @@ namespace Abomination::Renderer
         // drawn isSkinned is bent by the pose its model uploaded into the skinning buffer (drawn unbent otherwise).
         // In wireframe mode every mesh is drawn with the wireframe shader instead of its own, which reads no material.
         void DrawMesh(const MeshPass& pass, ShaderHandle shader, const Material& material, MeshHandle meshHandle,
-                      const glm::mat4& modelMatrix, bool isSkinned = false, bool usesLightmap = false)
+                      const glm::mat4& modelMatrix, bool isSkinned = false, bool usesLightmap = false,
+                      float windSway = 0.0f)
         {
             // The handles are turned into objects at the moment of use (see AssetCache::Get).
             const bool isWireframe = pass.settings.isWireframeEnabled;
@@ -166,7 +168,12 @@ namespace Abomination::Renderer
 
             // The wireframe program has no uniforms of a material: setting one it does not have is an OpenGL error.
             if (!isWireframe)
+            {
                 SetMaterial(pass, shaderProgram, material, usesLightmap);
+                // Set for every mesh like IsSkinned: only the grass sways, the rest must not keep its sway.
+                shaderProgram.SetUniform(WindSwayUniform, windSway);
+                shaderProgram.SetUniform(WindTimeUniform, pass.lighting.windTime);
+            }
 
             mesh.Draw();
 
@@ -310,12 +317,23 @@ namespace Abomination::Renderer
             PROFILE_ZONE_NAMED("Level and meshes");
             PROFILE_GPU_ZONE("Level and meshes");
 
+            // Frustum culling: a mesh with a sphere around it that lies wholly outside the view (or farther than its draw
+            // distance) is skipped. The spheres are in the world, so the meshes that have one do not move.
+            const Frustum frustum = CalculateFrustum(view.projectionMatrix * view.viewMatrix);
             const auto meshEntities = registry.view<const Core::Transform, const MeshRenderer>();
             meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
             {
+                if (meshRenderer.boundsRadius > 0.0f)
+                {
+                    if (!IsSphereInFrustum(frustum, meshRenderer.boundsCenter, meshRenderer.boundsRadius))
+                        return;
+                    const float distance = glm::distance(view.position, meshRenderer.boundsCenter) - meshRenderer.boundsRadius;
+                    if (meshRenderer.drawDistance > 0.0f && distance > meshRenderer.drawDistance)
+                        return;
+                }
                 const glm::mat4 modelMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
                 DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix, false,
-                         lighting.lightmap != nullptr);
+                         lighting.lightmap != nullptr, meshRenderer.windSway);
             });
         }
 

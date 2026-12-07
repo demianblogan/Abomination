@@ -32,6 +32,11 @@ layout(location = 1) uniform mat4 uniView;
 layout(location = 2) uniform mat4 uniProjection;
 layout(location = 3) uniform bool uniIsSkinned;
 
+// The wind (see Renderer::MeshRenderer::windSway): how far it sways the top of the mesh (meters; 0 for every mesh but the
+// grass) and the seconds it has blown.
+layout(location = 33) uniform float uniWindSway;
+layout(location = 34) uniform float uniWindTime;
+
 // The skinning matrix of every joint of the skeleton: how far it has moved the space around it since the skin was bound
 // (see Renderer::CalculateSkinningMatrices). std430 lays the matrices out one after another, as in C++.
 layout(std430, binding = 0) readonly buffer JointMatrices
@@ -64,11 +69,25 @@ void main()
                aWeights.z * uniJointMatrices[aJoints.z] + aWeights.w * uniJointMatrices[aJoints.w];
     }
 
-    // From the mesh straight into the coordinates of the camera: model, then view (applied from right to left).
+    // From the mesh into the world, then into the coordinates of the camera (applied from right to left).
     mat4 modelView = uniView * uniModel * skin;
-    vec4 viewPosition = modelView * vec4(aPosition, 1.0);
+    vec4 worldPosition = uniModel * skin * vec4(aPosition, 1.0);
 
-    WorldHeight = (uniModel * skin * vec4(aPosition, 1.0)).y;
+    // The wind: the grass sways sideways, its tips most (the square of V: 0 at the roots, 1 at the tips, so a blade bends
+    // rather than tilts), its roots not at all. Two slow waves of different speeds across the ground, with a phase from
+    // the place, so neighbouring tufts sway almost together and far ones apart, as a breeze runs over a field; a third,
+    // slower one makes gusts of it (between 0.5 and 1 of the sway). The normal is left as it was: the tips move a few
+    // centimeters, the light would not change visibly.
+    if (uniWindSway > 0.0)
+    {
+        float phase = dot(worldPosition.xz, vec2(0.9, 0.6));
+        float gust = 0.75 + 0.25 * sin(uniWindTime * 0.4 + phase * 0.15);
+        vec2 sway = vec2(sin(uniWindTime * 1.7 + phase), 0.5 * sin(uniWindTime * 1.1 + phase * 1.3));
+        worldPosition.xz += sway * (uniWindSway * gust * aTexCoord.y * aTexCoord.y);
+    }
+    vec4 viewPosition = uniView * worldPosition;
+
+    WorldHeight = worldPosition.y;
     TexCoord = aTexCoord;
     LightmapTexCoord = aLightmapTexCoord;
     // Back into whole numbers: 7 / 255 * 255 is 7 give or take a rounding error, so round, not cut off.

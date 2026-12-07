@@ -123,8 +123,8 @@ namespace Abomination::Gameplay
                 ? std::nullopt
                 : std::optional<glm::vec3>(registry.get<Core::Transform>(state.player).position);
 
-        // A jump leaves the ground upwards; walking off an edge leaves it with no upward speed.
-        if (sounds.wasOnGround && !body.isOnGround && body.velocity.y > 0.0f)
+        // Only a real jump: running into a slope (the mound of a grave) also throws the player up off the ground.
+        if (body.hasJumped)
             audio.Play(sounds.jump, position);
 
         if (!sounds.wasOnGround && body.isOnGround)

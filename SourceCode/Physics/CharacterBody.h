@@ -19,6 +19,10 @@ namespace Abomination::Physics
         // The box stands on a surface flat enough to walk on. Walking, friction and jumping depend on it.
         bool isOnGround = false;
 
+        // The box jumped in the last tick (a wished jump from the ground). The voice of the player is played by it: leaving
+        // the ground upwards is not enough, a run into the slope of a grave mound does that too.
+        bool hasJumped = false;
+
         // The normal of the ground it stands on (straight up on a floor, tilted on a slope). Walking follows it, so a
         // character goes up and down a slope along it instead of flying off it.
         glm::vec3 groundNormal{0.0f, 1.0f, 0.0f};

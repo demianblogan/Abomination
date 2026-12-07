@@ -352,7 +352,8 @@ namespace Abomination::Physics
 
         // A jump leaves the ground in this very tick: no friction for it, so a jump started at full speed keeps it. Pressing
         // jump again right on landing loses almost nothing to friction (the base of "bunny hopping" in Quake).
-        if (body.isOnGround && command.wantsToJump)
+        body.hasJumped = body.isOnGround && command.wantsToJump;
+        if (body.hasJumped)
         {
             body.velocity.y = movementSettings.jumpSpeed;
             body.isOnGround = false;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Baking/LightProbes.h"
+#include "Baking/RayTracer.h"
 #include "Core/Math/ConvexPolygon.h"
 #include "Renderer/Light.h"
 #include "World/LightmapAtlas.h"
@@ -54,6 +55,12 @@ namespace Abomination::Baking
         // How much of the light falling on every face it reflects, in the order of the atlas (linear values, 0..1): the
         // average color of its texture. A face without a value reflects half of every color.
         std::vector<glm::vec3> faceAlbedos;
+
+        // What casts shadows without a lightmap of its own (game meters): the models standing in the level and the grass.
+        // Rays stop at them, so they shade the faces around, but they are not lit, and the light they would reflect is
+        // left out (a ray that hits one brings nothing: under a bush the ground also gets less of the sky). Their ids are
+        // not used.
+        std::vector<Triangle> shadowCasters;
     };
 
     // How carefully to bake: more rays give smoother edges of shadows and take longer.

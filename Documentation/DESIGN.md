@@ -80,7 +80,7 @@ close to its concept art as possible, and every version makes it bigger.
 | Version | Level 1-1 |
 |---------|-----------|
 | 0.4 | The nave of the flooded chapel |
-| 0.5 | The player starts outside: a small courtyard and the entrance to the chapel, so the sun and the sky are seen outside and the fire inside; props (benches, chains, lanterns, torches); a better chapel |
+| 0.5 | The player starts outside: a causeway, a courtyard and a graveyard around the chapel, so the sun and the sky are seen outside and the fire inside; the chapel grown into the arena of the level; props (pews, graves, chains, lanterns, torches) |
 | 0.6 | Closer to the description above: more houses, the alley and the street |
 
 - **Concept art** comes from ChatGPT: the mood of every part of the level
@@ -118,6 +118,41 @@ The courtyard is built now; what stands in it comes as models later
 | A well boarded up | (96, −96) |
 | Chains between the posts of the parapet | every 4 m along it |
 | Puddles on the flagstones | with the water branch |
+
+### The chapel grows into the arena of the level (0.5)
+
+The chapel is the end of level 1-1, so it becomes a large arena, and the way
+to it a loop instead of a straight line (`feat/chapel-expansion`; the plan
+seen from above lies outside git, in `Build/Plans`). Map units, 32 = 1 m;
+x east, y north; the door of the chapel at y 0.
+
+| Part | Where and how large |
+|------|---------------------|
+| Dock and causeway | the player starts on a wooden dock at y −1340…−1216 and walks a causeway 4 m wide (x 320…448) 15 m north to the gate, posts with lanterns and chains on both sides, mud and fog around |
+| Island | x −320…1440, y −704…1888 (55 × 81 m); the courtyard south of the chapel as now; a low parapet with posts around it all |
+| Nave | inside x 0…768, y 0…1280 (24 × 40 m), walls 32 thick and 10 m high; windows and buttresses along both long walls |
+| Apse | north of the nave, x 192…576, 8 m deep, with its own windows; the altar on a platform of three steps |
+| Pillars | four pairs at x 176…240 and 528…592, y 288, 544, 800, 1056: cover, and aisles behind them |
+| Balcony and choir loft | a balcony along the whole west wall (x 0…160) and a choir loft over the door (y 0…160), the second tier of the arena; stairs at both ends |
+| Doors | the main door in the south wall (as now) and a side door in the east wall at y 880…960, to the graveyard |
+| Crypt passage | from the east wall, as now, behind a closed grate (the crypt comes with `feat/shadows`) |
+| Bell tower | against the south-west corner, 6 × 6 m, about 25 m high; seen from outside only for now |
+| Graveyard | east of the chapel (x 832…1440) and behind the apse (y 1600…1888): rows of graves, crosses, dead trees; a low iron fence with a gate from the courtyard |
+| Mausoleum | in the north-east corner of the graveyard, its grate closed (a way into the crypt later) |
+| West path | a narrow strip of mud between the west wall and the parapet, past the bell tower, around the apse into the graveyard |
+
+The ways of the player: through the courtyard to the main door; through the
+graveyard gate to the side door; or along the west wall around the apse and
+back through the graveyard. The props stand on these ways as cover:
+
+- **Of brushes** wherever they can be: pews in rows (some overturned), the
+  altar, graves and headstones, coffins, crates, broken fences. Brushes cast
+  baked shadows; models are lit by the probes and cast none.
+- **Models** only where brushes cannot do it (dead trees, a plague cart,
+  barrels, the cage of the gallows), each shown and approved first.
+- **Enemies:** one dog inside the chapel for now; the enemies of the level
+  (dogs and villagers) are placed when the level is final.
+- **Water** stays a bed of mud until the water branch.
 
 ### Light sources
 

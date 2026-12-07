@@ -89,7 +89,7 @@ public static class MaterialMaps
         settings["Window_Chapel"] = new Settings { Relief = 1.0, Roughness = 0.4, RoughnessFromDarkness = 0.3 };
 
         // The pillars and their bases: the same pictures as the blocks of the walls and the wet flagstones, without
-        // parallax. Parallax fakes depth inside one flat face; on the narrow faces of an octagonal pillar every face shows
+        // parallax (the blocks also on the long walls of the island and the bridge outside, seen at a grazing angle). Parallax fakes depth inside one flat face; on the narrow faces of an octagonal pillar every face shows
         // its own relief, cut off at its edges like a picture behind glass. (A variant of the material without a copy of the
         // picture comes with material files, 0.6.)
         settings["Pillar_MossyBlocks"] = new Settings { Relief = 3.0, Roughness = 0.85 };
@@ -97,6 +97,42 @@ public static class MaterialMaps
 
         // The shingles of the roof of the chapel: seen from far below, so no parallax.
         settings["Roof_Shingles"] = new Settings { Relief = 2.5, Roughness = 0.9 };
+
+        // The graveyard and the grounds around the chapel (0.5). Parallax only on the cobblestones and the marble blocks:
+        // loose ground (earth, grass, gravel, straw) has no joints to hide, and headstones, crosses and bars are narrow.
+        settings["Floor_GraveEarth"] = new Settings { Relief = 2.0, Roughness = 0.95, RoughnessFromDarkness = 0.05 };
+        settings["Floor_DeadGrass"] = new Settings { Relief = 1.5, Roughness = 0.95, RoughnessFromDarkness = 0.0 };
+        settings["Floor_Gravel"] = new Settings { Relief = 2.5, Roughness = 0.9 };
+        settings["Floor_Cobblestones"] =
+            new Settings { Relief = 3.0, Roughness = 0.8, HasParallax = true, ParallaxStrength = 0.5, HasJoints = true };
+        settings["Floor_Straw"] = new Settings { Relief = 2.0, Roughness = 0.95, RoughnessFromDarkness = 0.0 };
+        settings["Stone_LichenGranite"] = new Settings { Relief = 2.5, Roughness = 0.8 };
+        settings["Stone_Limestone"] = new Settings { Relief = 2.5, Roughness = 0.85 };
+        settings["Wall_DirtyMarble"] = new Settings { Relief = 2.5, Roughness = 0.5, HasParallax = true, HasJoints = true };
+        settings["Metal_RustyIron"] =
+            new Settings { Relief = 2.0, Roughness = 0.55, RoughnessFromDarkness = 0.0, IsIronMetal = true };
+        settings["Wood_WeatheredBoards"] = new Settings { Relief = 2.0, Roughness = 0.9 };
+        settings["Cloth_Sackcloth"] = new Settings { Relief = 1.5, Roughness = 1.0, RoughnessFromDarkness = 0.0 };
+        settings["Grave_Headstone"] = new Settings { Relief = 2.5, Roughness = 0.85 };
+
+        // The outside of the chapel and the props of the courtyard (0.5). No parallax at all: the clean ashlar had it at
+        // half depth, but its joints are too thin for MakeJointHeight, which took its dark stains for them, and every
+        // stain became a pit, so the stones of the bridge and the upper walls swam; the normal map is enough. The
+        // stained glass is smooth and shiny, its dark lead lines included.
+        settings["Wall_SandstoneAshlar"] = new Settings { Relief = 2.0, Roughness = 0.8, HasJoints = true };
+        // The weathered ashlar and the plinth without parallax: on the low outside walls, seen from close by and at a
+        // slant, their deep joints swam too much (and they cost frames over large walls); the normal map is enough.
+        settings["Wall_WeatheredAshlar"] = new Settings { Relief = 2.0, Roughness = 0.85, HasJoints = true };
+        settings["Stone_DarkPlinth"] = new Settings { Relief = 2.0, Roughness = 0.85, HasJoints = true };
+        settings["Door_Leaf"] = new Settings { Relief = 2.5, Roughness = 0.8 };
+        settings["Door_Planks"] = new Settings { Relief = 2.0, Roughness = 0.85 };
+        settings["Window_CorpseGlass"] = new Settings { Relief = 1.5, Roughness = 0.3, RoughnessFromDarkness = 0.0 };
+        settings["Wood_Charred"] = new Settings { Relief = 3.0, Roughness = 0.95 };
+        settings["Floor_AshEmbers"] = new Settings { Relief = 2.0, Roughness = 1.0, RoughnessFromDarkness = 0.0 };
+        settings["Cloth_FadedCanvas"] = new Settings { Relief = 1.5, Roughness = 1.0, RoughnessFromDarkness = 0.0 };
+        settings["Bark_DeadTree"] = new Settings { Relief = 3.0, Roughness = 0.95 };
+        settings["Wood_DarkBeams"] = new Settings { Relief = 2.0, Roughness = 0.85 };
+        settings["Floor_Rubble"] = new Settings { Relief = 3.0, Roughness = 0.9 };
         return settings;
     }
 

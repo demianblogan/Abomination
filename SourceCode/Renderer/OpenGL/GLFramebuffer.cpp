@@ -12,16 +12,15 @@ namespace Abomination::Renderer
 {
     namespace
     {
-        // A texture of one level (no mipmaps: it is drawn into and read back at its own size), read texel by texel.
-        GLuint CreateAttachmentTexture(GLenum format, int width, int height)
+        // A texture of one level (no mipmaps: it is drawn into at its own size), read with the given filter.
+        GLuint CreateAttachmentTexture(GLenum format, int width, int height, GLint filter)
         {
             GLuint textureID = 0;
             glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
             glTextureStorage2D(textureID, 1, format, width, height);
 
-            // Read back 1:1 (texelFetch), so no blending between texels and no wrapping is needed.
-            glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, filter);
+            glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, filter);
             glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
@@ -34,8 +33,11 @@ namespace Abomination::Renderer
         // A texture of 0 pixels is an OpenGL error (a minimized window has a height of 0: nothing is drawn then).
         assert(width > 0 && height > 0);
 
-        const GLuint colorTextureID = CreateAttachmentTexture(GL_RGBA16F, width, height);
-        const GLuint depthTextureID = CreateAttachmentTexture(GL_DEPTH_COMPONENT32F, width, height);
+        // The color is blended between texels when it is read: a scene drawn smaller than the screen (see
+        // RenderSettings::renderScale) is stretched over it smoothly; at the size of the screen every pixel reads the middle
+        // of its own texel, exactly. The depth is never stretched.
+        const GLuint colorTextureID = CreateAttachmentTexture(GL_RGBA16F, width, height, GL_LINEAR);
+        const GLuint depthTextureID = CreateAttachmentTexture(GL_DEPTH_COMPONENT32F, width, height, GL_NEAREST);
 
         // The framebuffer itself holds no pixels: it only says which textures the fragment shader output 0 and the depth
         // test write into.

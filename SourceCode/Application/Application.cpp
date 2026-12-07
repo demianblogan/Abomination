@@ -26,6 +26,7 @@
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Platform/SystemServices.h"
 #include "Renderer/Camera/View.h"
+#include "Renderer/Assets/GLTFLoader.h"
 #include "Renderer/ColorSpace.h"
 #include "Renderer/Debug/LightDebugLines.h"
 #include "Renderer/FogVolume.h"
@@ -39,13 +40,16 @@
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Sky.h"
 #include "World/Level.h"
+#include "World/MapCoordinates.h"
 #include "World/MapParser.h"
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <system_error>
 #include <unordered_map>
@@ -225,16 +229,37 @@ namespace Abomination
         m_level = World::Level::Create(m_registry, m_renderAssets, map, StartMapPath);
         LoadLevelLightmap();
 
+        // --start: somewhere else than the map says, placed like an info_player_start there.
+        if (options.startPlace.has_value())
+        {
+            const auto [x, y, z, angle] = *options.startPlace;
+            m_level.SetPlayerStart(World::PlayerStart{
+                .boxCenter = World::ConvertMapPosition({x, y, z + World::PlayerBoxCenterAboveOrigin}),
+                .yaw = World::ConvertMapAngleToYaw(angle),
+            });
+        }
+
         // The player appears where the map puts them. The free-fly camera waits at their eyes; F2 switches to it.
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+
+        // --bake: a final bake of the level from the first frame (see UpdateLightmapBake).
+        if (options.isBake)
+        {
+            m_isBakeRun = true;
+            m_lightmapControls.isDraft = false;
+            m_lightmapControls.isBakeRequested = true;
+        }
 
         // The benchmark: the dogs attack a player who never dies, until the game closes itself (see FixedUpdate).
         if (options.isBenchmark)
         {
             m_gameplay.isPlayerInvulnerable = true;
             m_benchmarkTicksLeft = BenchmarkDuration * SimulationTicksPerSecond;
+
+            // The dogs find their way by the navmesh from the first tick, as in every run, however long it takes to build.
+            m_level.FinishNavMesh();
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark: {} s, the player is invulnerable, input is ignored",
                              BenchmarkDuration);
         }
@@ -389,6 +414,9 @@ namespace Abomination
         // First of all: remember where every interpolated entity is before this tick moves anything.
         Core::StorePreviousTransforms(m_registry);
 
+        // The navmesh is built in the background after the level is loaded: the monsters use it once it is done.
+        m_level.CollectNavMesh();
+
         // Characters collide with clip; shots and sight go through it (see World::IsClipBrush).
         const std::span<const World::CollisionBrush> brushes = m_level.GetCollisionBrushes();
         const std::span<const World::CollisionBrush> shotBrushes = m_level.GetShotBrushes();
@@ -541,6 +569,10 @@ namespace Abomination
             m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
             m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun());
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
+
+            // Started with --bake: the work is done.
+            if (m_isBakeRun)
+                m_window.RequestClose();
         }
 
         m_lightmapControls.isLoaded = m_lightmapTexture.has_value();
@@ -590,6 +622,43 @@ namespace Abomination
                 bakeLight.fire = static_cast<int>(fire - fireLights.begin());
             scene.lights.push_back(bakeLight);
         });
+
+        // What casts shadows without a lightmap (see Baking::BakeScene::shadowCasters): the grass, and the models standing
+        // in the level, every triangle of every part moved where the model stands. Their files are read again here: the
+        // model store keeps only what the video card draws. A model is read once however many times it stands.
+        const std::vector<glm::vec3>& grass = m_level.GetGrassShadowCasters();
+        for (std::size_t corner = 0; corner + 2 < grass.size(); corner += 3)
+            scene.shadowCasters.push_back(Baking::Triangle{.a = grass[corner], .b = grass[corner + 1], .c = grass[corner + 2]});
+        std::unordered_map<std::string, std::optional<Renderer::ModelData>> models;
+        for (const World::Level::PlacedModel& placed : m_level.GetPlacedModels())
+        {
+            auto [place, isNew] = models.try_emplace(placed.modelPath);
+            if (isNew)
+            {
+                std::expected<Renderer::ModelData, std::string> loaded =
+                    Renderer::LoadGLTFFile(m_assetsDirectory / placed.modelPath);
+                if (loaded.has_value())
+                    place->second = std::move(*loaded);
+                else
+                    Core::Log::Write(LogCategory::World, LogLevel::Warning, "{} casts no shadow in the bake: {}",
+                                     placed.modelPath, loaded.error());
+            }
+            if (!place->second.has_value())
+                continue;
+            const glm::mat4 entityMatrix = Core::CalculateModelMatrix(placed.transform);
+            for (const Renderer::ModelPartData& part : place->second->parts)
+            {
+                const glm::mat4 matrix = entityMatrix * part.transform;
+                const auto at = [&](std::uint32_t index)
+                { return glm::vec3(matrix * glm::vec4(part.mesh.vertices[index].position, 1.0f)); };
+                const std::vector<std::uint32_t>& indices = part.mesh.indices;
+                for (std::size_t corner = 0; corner + 2 < indices.size(); corner += 3)
+                    scene.shadowCasters.push_back(Baking::Triangle{
+                        .a = at(indices[corner]), .b = at(indices[corner + 1]), .c = at(indices[corner + 2])});
+            }
+        }
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Bake: {} triangles of grass and models cast shadows",
+                         scene.shadowCasters.size());
         return scene;
     }
 
@@ -620,7 +689,13 @@ namespace Abomination
 
             // The scene is drawn into the HDR framebuffer in linear values, and the background with it: the color above is
             // given in sRGB, the way it was picked (see Renderer::SceneFramebuffer).
-            m_sceneFramebuffer.Begin(widthInPixels, heightInPixels, Renderer::ConvertSRGBToLinear(BackgroundColor));
+            // At the render scale (see Renderer::RenderSettings::renderScale): everything until Present is drawn at
+            // sceneWidth x sceneHeight.
+            const float renderScale = std::clamp(m_renderSettings.renderScale, 0.5f, 1.0f);
+            const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
+            const int sceneHeight =
+                std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
+            m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
 
             // In the order things cover each other: the solid world, the see-through effects in it, the debug lines, the
             // weapon in the hands; then the scene goes onto the screen, and the game interface is drawn over everything.
@@ -635,14 +710,17 @@ namespace Abomination
             lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
             lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
             lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
+            // Wrapped every hour: a float keeps its fractions of a second only while it is small, and the waves of the wind
+            // jump once an hour, unnoticed.
+            m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
+            lighting.windTime = m_windTime;
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
             if (m_fogVolume.has_value() && lighting.probes != nullptr)
             {
                 m_fogVolume->Update(view, *lighting.probes, lighting.fog);
                 lighting.fogVolume = &m_fogVolume->GetTexture();
             }
-            lighting.inverseScreenSize =
-                1.0f / glm::vec2(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
+            lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
             {
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics = Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
@@ -661,13 +739,14 @@ namespace Abomination
 
             AddDebugLines(cameraTransform, interpolationFactor);
             const glm::vec2 viewportSize(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
+            const glm::vec2 sceneSize(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
 
             {
                 Renderer::GLDebugGroup group("Debug lines");
 
                 // The line width is given at 100% display scale, like the debug overlay: on a 4K monitor at 200% it doubles.
                 m_debugLineRenderer.Draw(m_debugLines, view, m_renderAssets.shaders.Get(m_systemShaders.debugLines),
-                                         viewportSize, DebugLineWidth * m_window.GetDisplayScale());
+                                         sceneSize, DebugLineWidth * m_window.GetDisplayScale() * renderScale);
             }
             {
                 Renderer::GLDebugGroup group("Weapon");
@@ -675,7 +754,8 @@ namespace Abomination
             }
             {
                 Renderer::GLDebugGroup group("Present");
-                m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present), m_renderSettings);
+                m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present), m_renderSettings,
+                                           widthInPixels, heightInPixels);
             }
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay

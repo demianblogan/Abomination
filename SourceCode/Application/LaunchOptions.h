@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -15,6 +17,16 @@ namespace Abomination
         // controls, an invulnerable player the dogs attack, a screenshot halfway, and the game closes itself after
         // BenchmarkDuration.
         bool isBenchmark = false;
+
+        // --bake: bakes the lightmap of the start map at the final quality as soon as the level is loaded, saves it as a
+        // bake started from the Renderer window does (see Application::UpdateLightmapBake), and closes the game. For a
+        // long bake that nobody has to start or wait for by hand.
+        bool isBake = false;
+
+        // --start=x,y,z,angle: the player starts here instead of at the info_player_start of the map, in map units and
+        // degrees like an entity in TrenchBroom (z of its origin, angle of its facing). For measuring one place again and
+        // again with --benchmark (the stairs of the chapel, its nave). An argument that is not four numbers is unknown.
+        std::optional<std::array<double, 4>> startPlace;
 
         // Not from the command line: the Assets folder of the repository this executable was built from, when it is still
         // there (set by main(), empty on any other computer). A lightmap baked by a Release build is saved there too, so

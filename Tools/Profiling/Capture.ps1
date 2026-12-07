@@ -26,6 +26,10 @@ param(
     # How many zones the summary lists, the most expensive first.
     [int]$ZoneCount = 30,
 
+    # Where the player starts, "x,y,z,angle" in map units (see --start in Application/LaunchOptions.h): another place to
+    # measure than the start of the map.
+    [string]$Start = "",
+
     # Measure the game as it is built now.
     [switch]$NoBuild
 )
@@ -78,7 +82,9 @@ $tracePath = Join-Path $profilesDirectory "$baseName.tracy"
 $capture = Start-Process -FilePath $captureTool -ArgumentList @("-a", "127.0.0.1", "-o", "`"$tracePath`"", "-f") `
                          -PassThru -WindowStyle Hidden
 Write-Host "Running the benchmark ($Configuration, 20 s). Do not close the game window."
-$benchmark = Start-Process -FilePath $game -ArgumentList "--benchmark" -WorkingDirectory (Split-Path $game) -PassThru -Wait
+$gameArguments = @("--benchmark")
+if ($Start -ne "") { $gameArguments += "--start=$Start" }
+$benchmark = Start-Process -FilePath $game -ArgumentList $gameArguments -WorkingDirectory (Split-Path $game) -PassThru -Wait
 if ($benchmark.ExitCode -ne 0) { throw "The game exited with code $($benchmark.ExitCode); see Abomination.log next to it." }
 
 # The capture still saves the file after the game is gone.

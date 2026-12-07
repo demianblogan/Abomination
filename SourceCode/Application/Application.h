@@ -243,6 +243,12 @@ namespace Abomination
         // In a benchmark (--benchmark), the ticks left until the game closes itself; empty in a normal game.
         std::optional<int> m_benchmarkTicksLeft;
 
+        // The seconds the wind of the grass has blown (see Renderer::SceneLighting::windTime).
+        float m_windTime = 0.0f;
+
+        // Started with --bake: the bake starts at once, and the game closes once its lightmap is saved.
+        bool m_isBakeRun = false;
+
         // Set halfway through the benchmark: the next frame is saved (see SaveBenchmarkScreenshot).
         bool m_isBenchmarkScreenshotDue = false;
     };

@@ -129,6 +129,11 @@ namespace Abomination::Renderer
     // GLTexture::CreateFireLightmap), read at the same place as the lightmap.
     inline constexpr std::uint32_t FiresStorageBinding = 2;
     inline constexpr std::uint32_t FireCountUniform = 32;
+
+    // The wind of the grass (see MeshRenderer::windSway): how far it sways the top of a mesh (float, meters, 0 for every
+    // mesh but the grass), and the seconds it has blown (float), which move its waves.
+    inline constexpr std::uint32_t WindSwayUniform = 33;
+    inline constexpr std::uint32_t WindTimeUniform = 34;
     inline constexpr std::uint32_t FireLightmapTextureUnit = 12;
 
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
@@ -216,6 +221,10 @@ namespace Abomination::Renderer
     // Uniforms: the exposure as a multiplier (float) and the tone mapping (int, the value of Renderer::ToneMapping).
     inline constexpr std::uint32_t PresentExposureUniform = 0;
     inline constexpr std::uint32_t PresentToneMappingUniform = 1;
+
+    // 1 / the size of the screen in pixels (vec2): where a pixel of the screen lies on the scene, which may be smaller (see
+    // RenderSettings::renderScale).
+    inline constexpr std::uint32_t PresentInverseScreenSizeUniform = 2;
 
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 

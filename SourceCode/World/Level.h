@@ -4,6 +4,7 @@
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Fog.h"
 #include "Renderer/Light.h"
+#include "Core/Scene/Transform.h"
 #include "World/CollisionBrush.h"
 #include "World/LevelMesh.h"
 #include "World/MapData.h"
@@ -12,6 +13,8 @@
 
 #include <entt/entt.hpp>
 
+#include <expected>
+#include <future>
 #include <optional>
 #include <string>
 #include <vector>
@@ -44,6 +47,9 @@ namespace Abomination::World
         void Unload(entt::registry& registry, Renderer::RenderAssets& assets);
 
         [[nodiscard]] const PlayerStart& GetPlayerStart() const noexcept;
+
+        // Moves the start of the player (see LaunchOptions::startPlace): where they appear and respawn.
+        void SetPlayerStart(const PlayerStart& start) noexcept;
         [[nodiscard]] const LevelMeshStatistics& GetStatistics() const noexcept;
 
         // Where the monsters of the map stand (see MonsterStart).
@@ -55,8 +61,15 @@ namespace Abomination::World
         // The brushes that stop shots, shells and sight: all but clip.
         [[nodiscard]] const std::vector<CollisionBrush>& GetShotBrushes() const noexcept;
 
-        // The navmesh of the world, built for the size of the dog; nullptr if it could not be built (logged).
+        // The navmesh of the world, built for the size of the dog; nullptr while it is still being built (see
+        // CollectNavMesh) or if it could not be built (logged).
         [[nodiscard]] const Navigation::NavMesh* GetNavMesh() const noexcept;
+
+        // The navmesh takes seconds to build for a large level, so Create() builds it on a thread of its own and the game
+        // starts at once. CollectNavMesh takes it when it is done (called every tick, it costs nothing before and after);
+        // FinishNavMesh waits for it (the benchmark, whose dogs must behave the same in every run).
+        void CollectNavMesh();
+        void FinishNavMesh();
 
         // The sun of the map (see ReadMapSun): shown by the sky, baked into the lightmaps.
         [[nodiscard]] const Renderer::Sun& GetSun() const noexcept;
@@ -78,6 +91,21 @@ namespace Abomination::World
         // LightmapFace::fires) is the light of entity k.
         [[nodiscard]] const std::vector<entt::entity>& GetFireLights() const noexcept;
 
+        // A model standing in the level (misc_model): the file of the model and where it stands.
+        struct PlacedModel
+        {
+            std::string modelPath;
+            Core::Transform transform;
+        };
+
+        // The models standing in the level (the dead trees, the bushes): the baker lets them cast shadows (see
+        // Application::CollectBakeScene). Not the light sources: a lantern would stand in its own light.
+        [[nodiscard]] const std::vector<PlacedModel>& GetPlacedModels() const noexcept;
+
+        // The shadows of the grass for the baker (see BuildGrassShadowCasters): triangles in game meters, every three
+        // corners one triangle.
+        [[nodiscard]] const std::vector<glm::vec3>& GetGrassShadowCasters() const noexcept;
+
     private:
         // The entities of the level: those that draw the static geometry (one per texture) and the models standing in it.
         std::vector<entt::entity> m_entities;
@@ -85,6 +113,15 @@ namespace Abomination::World
         std::vector<CollisionBrush> m_collisionBrushes;
         std::vector<CollisionBrush> m_shotBrushes;
         std::optional<Navigation::NavMesh> m_navMesh;
+
+        // The navmesh being built in the background, with how long it took and the map it is for (for the log).
+        struct NavMeshBuild
+        {
+            std::expected<Navigation::NavMesh, std::string> navMesh;
+            double milliseconds = 0.0;
+            std::string mapPath;
+        };
+        std::future<NavMeshBuild> m_navMeshBuild;
 
         PlayerStart m_playerStart;
         std::vector<MonsterStart> m_monsterStarts;
@@ -96,5 +133,7 @@ namespace Abomination::World
         LightmapAtlas m_lightmap;
         std::vector<Core::ConvexPolygon> m_skyPolygons;
         std::vector<entt::entity> m_fireLights;
+        std::vector<PlacedModel> m_placedModels;
+        std::vector<glm::vec3> m_grassShadowCasters;
     };
 }

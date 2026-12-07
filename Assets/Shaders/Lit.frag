@@ -119,6 +119,11 @@ bool IsSkipped(int part) { return (uniSkippedParts & part) != 0; }
 
 // The lights that are not static come first in the buffer: uniDynamicLightCount of the uniLightCount (see
 // Renderer::LightBuffer).
+// The lights of a model: only those that reach it (see Renderer::GatherLampsReaching), uniLampListCount of the places in
+// uniLampList; -1 for a draw without such a list (the faces of the level go through the dynamic lights, see below).
+layout(location = 43) uniform int uniLampListCount;
+layout(location = 44) uniform int uniLampList[16];
+
 layout(std430, binding = 1) readonly buffer Lights
 {
     Light uniLights[];
@@ -447,13 +452,20 @@ float CalculateShadow(vec3 position, vec3 faceNormal, vec3 towardsLight, float d
 
     // PCF (percentage-closer filtering): the average of several compared reads around the point, so the edge of the
     // shadow fades over a few texels instead of a staircase of texels. Each read is already a blend of 4 (see above).
-    float texel = 1.0 / float(textureSize(uniShadowMap, 0).x);
+    // Most of the cone is all lit or all in shadow: four reads at the rim of the soft edge first, and if they agree, so
+    // does the rest (a shadow or a gap of light narrower than the rim would be missed; at a few texels it is not seen).
+    // Only the pixels at the edge of a shadow read all 13.
+    float radius = max(uniShadowSoftness, 1.0) / float(textureSize(uniShadowMap, 0).x);
+    float rim = texture(uniShadowMap, vec3(coordinates.xy + vec2(radius, radius), coordinates.z)) +
+                texture(uniShadowMap, vec3(coordinates.xy + vec2(-radius, radius), coordinates.z)) +
+                texture(uniShadowMap, vec3(coordinates.xy + vec2(radius, -radius), coordinates.z)) +
+                texture(uniShadowMap, vec3(coordinates.xy + vec2(-radius, -radius), coordinates.z));
+    if (rim >= 4.0 || rim <= 0.0)
+        return rim / 4.0;
+
     float lit = texture(uniShadowMap, coordinates);
     for (int index = 0; index < 12; ++index)
-    {
-        vec2 offset = ShadowDisc[index] * uniShadowSoftness * texel;
-        lit += texture(uniShadowMap, vec3(coordinates.xy + offset, coordinates.z));
-    }
+        lit += texture(uniShadowMap, vec3(coordinates.xy + ShadowDisc[index] * radius, coordinates.z));
     return lit / 13.0;
 }
 
@@ -539,6 +551,15 @@ float ReadAmbientOcclusion(float depth)
 {
     if (!uniHasAmbientOcclusion || IsSkipped(SkipAmbientOcclusion))
         return 1.0;
+
+    // First the 4 texels around the pixel blended as a texture blends them, the openness and the depth alike: one read.
+    // Where all 4 lie on the surface of the pixel, the blended depth is the depth of the pixel (a flat surface changes its
+    // depth evenly, so the blend of the depths around a point is the depth at the point) and the blended openness is the
+    // answer. Only near the edge of a nearer surface is the blended depth something between the two, and the 4 texels are
+    // read apart and weighed below. Most pixels of a frame are not at an edge: they read once instead of twice.
+    vec2 blended = texture(uniAmbientOcclusion, gl_FragCoord.xy * uniInverseScreenSize).rg;
+    if (abs(blended.g - depth) < 0.02 * depth)
+        return pow(max(blended.r, 0.0), uniAmbientOcclusionStrength);
 
     // Where the pixel lies among the texels: base the texel below and to the left of it, fraction how far past its center.
     // textureGather reads one channel of the 4 texels around a point, in the order (0, 1), (1, 1), (1, 0), (0, 0).
@@ -769,10 +790,14 @@ void main()
     // neighbouring pixels together, really saves the work.
     // The static lights are already in the lightmap of a face of the level; they come after the dynamic ones in the
     // buffer, so such a face stops at the dynamic ones and does not even read the others.
-    int lampCount = IsSkipped(SkipLamps) ? 0 : uniUsesLightmap ? uniDynamicLightCount : uniLightCount;
+    // A model goes only through the lights that reach it (see uniLampList).
+    bool hasLampList = uniLampListCount >= 0;
+    int lampCount = hasLampList ? uniLampListCount : uniUsesLightmap ? uniDynamicLightCount : uniLightCount;
+    if (IsSkipped(SkipLamps))
+        lampCount = 0;
     for (int index = 0; index < lampCount; ++index)
     {
-        Light lamp = uniLights[index];
+        Light lamp = uniLights[hasLampList ? uniLampList[index] : index];
 
         vec3 toLamp = lamp.positionAndRange.xyz - ViewPosition;
         float range = lamp.positionAndRange.w;

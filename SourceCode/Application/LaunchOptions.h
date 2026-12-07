@@ -29,7 +29,9 @@ namespace Abomination
 
         // --sweep: the render sweep (see Application/RenderSweep.h): the view stands still at the start of the map (or at
         // --start), the renderer turns its features off one at a time, and the game writes what each costs and closes.
+        // --sweep=ao,fog measures only the steps of these keys (see RenderSweepStep::key); sweepSteps holds them.
         bool isSweep = false;
+        std::vector<std::string> sweepSteps;
 
         // --start=x,y,z,angle: the player starts here instead of at the info_player_start of the map, in map units and
         // degrees like an entity in TrenchBroom (z of its origin, angle of its facing). For measuring one place again and

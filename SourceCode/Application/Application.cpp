@@ -362,10 +362,9 @@ namespace Abomination
         if (options.isSweep)
         {
             m_gameplay.isPlayerInvulnerable = true;
-            m_renderSweep.emplace(m_renderSettings);
+            m_renderSweep.emplace(m_renderSettings, options.sweepSteps);
             m_GPUFrameTimer.emplace();
-            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep: {} steps of {:.1f} s, input is ignored",
-                             GetRenderSweepSteps().size(), RenderSweep::SettleSeconds + RenderSweep::MeasureSeconds);
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep started, input is ignored");
         }
 
         // The benchmark: the dogs attack a player who never dies, until the game closes itself (see FixedUpdate).
@@ -883,6 +882,7 @@ namespace Abomination
             const Renderer::LightCounts lightCounts =
                 m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor, shadowedLight);
             lighting.lightCount = lightCounts.all;
+            lighting.lights = m_lightBuffer.GetLights();
             lighting.dynamicLightCount = lightCounts.dynamic;
             lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
             lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;

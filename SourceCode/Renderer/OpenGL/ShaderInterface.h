@@ -172,6 +172,12 @@ namespace Abomination::Renderer
     // Parts of Lit.frag skipped (int, the bits of Renderer::LitShaderPart), for the render sweep; 0 in the game.
     inline constexpr std::uint32_t SkippedPartsUniform = 42;
 
+    // The lights a model goes through (see GatherLampsReaching): how many (int; -1 without such a list, then the shader
+    // goes through all lights or the dynamic ones, as before), and their places in the light buffer (int[16], from
+    // location 44 to 59).
+    inline constexpr std::uint32_t LampListCountUniform = 43;
+    inline constexpr std::uint32_t LampListUniform = 44;
+
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 
     // Uniforms: layout(location = N) uniform mat4 ... . DebugLines has no model matrix: its lines are in world coordinates
@@ -312,10 +318,10 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t AmbientOcclusionDepthTextureUnit = 0;
     inline constexpr std::uint32_t AmbientOcclusionNoisyTextureUnit = 1;
 
-    // Uniforms of AmbientOcclusion.comp: the inverse of the projection (mat4, from the depth back into the coordinates of
-    // the camera), pixels per meter at 1 m in front of the eyes (float), the radius (float, meters), the directions and
-    // the steps along each (int).
-    inline constexpr std::uint32_t OcclusionInverseProjectionUniform = 0;
+    // Uniforms of AmbientOcclusion.comp: four numbers of the projection (vec4: p00, p11, p22, p32, from the depth back into
+    // the coordinates of the camera), pixels per meter at 1 m in front of the eyes (float), the radius (float, meters),
+    // the directions and the steps along each (int).
+    inline constexpr std::uint32_t OcclusionProjectionUniform = 0;
     inline constexpr std::uint32_t OcclusionPixelsPerMeterUniform = 1;
     inline constexpr std::uint32_t OcclusionRadiusUniform = 2;
     inline constexpr std::uint32_t OcclusionDirectionCountUniform = 3;

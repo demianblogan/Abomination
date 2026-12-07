@@ -62,6 +62,8 @@ namespace Abomination::Renderer
         void SetUniform(std::uint32_t location, float value) const;
         void SetUniform(std::uint32_t location, bool value) const;
         void SetUniform(std::uint32_t location, int value) const;
+        // An array of ints from its first element's location on (int name[N] in the shader).
+        void SetUniform(std::uint32_t location, std::span<const int> values) const;
 
     private:
         explicit GLShaderProgram(std::uint32_t programID) noexcept;

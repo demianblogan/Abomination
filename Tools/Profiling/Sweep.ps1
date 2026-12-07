@@ -3,7 +3,8 @@
 # Run from any folder:  powershell -ExecutionPolicy Bypass -File Tools/Profiling/Sweep.ps1 -Label nave -Start "384,700,0,90"
 #
 # 1. Builds the Release game, unless -NoBuild.
-# 2. Runs it with --sweep: the view stands still, the features go off one at a time, about a minute in all.
+# 2. Runs it with --sweep: the view stands still, the features go off one at a time, everything on measured between them
+#    (6 seconds a step: about 2 minutes for all of them, less with -Steps).
 # 3. Keeps the report as Build/Profiles/<date>-<time>-sweep-<label>.txt and shows it.
 
 param(
@@ -15,6 +16,9 @@ param(
 
     # With the flashlight of the player on (see --flashlight).
     [switch]$Flashlight,
+
+    # Only these steps, their keys with commas: "ao,aoread" (see the keys in Application/RenderSweep.cpp). All by default.
+    [string]$Steps = "",
 
     # Measure the game as it is built now.
     [switch]$NoBuild
@@ -49,10 +53,10 @@ if (-not (Test-Path $game)) { throw "$game not found: build the Release configur
 $report = Join-Path (Split-Path $game) "Sweep.txt"
 if (Test-Path $report) { Remove-Item $report }
 
-$gameArguments = @("--sweep")
+$gameArguments = @(if ($Steps -ne "") { "--sweep=$Steps" } else { "--sweep" })
 if ($Start -ne "") { $gameArguments += "--start=$Start" }
 if ($Flashlight) { $gameArguments += "--flashlight" }
-Write-Host "Running the render sweep (about a minute). Do not close the game window."
+Write-Host "Running the render sweep. Do not close the game window."
 $sweep = Start-Process -FilePath $game -ArgumentList $gameArguments -WorkingDirectory (Split-Path $game) -PassThru -Wait
 if ($sweep.ExitCode -ne 0) { throw "The game exited with code $($sweep.ExitCode); see Abomination.log next to it." }
 if (-not (Test-Path $report)) { throw "No report was written; see Abomination.log next to the game." }

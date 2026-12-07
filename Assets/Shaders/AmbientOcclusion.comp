@@ -22,9 +22,10 @@ layout(binding = 0) uniform sampler2D uniDepth;
 // r how open the pixel is (0..1), g its depth in front of the eyes (meters), for the blur and for Lit.frag.
 layout(binding = 0, rg16f) uniform writeonly image2D uniOcclusion;
 
-// From the depth back into the coordinates of the camera; how many pixels a meter spans 1 m in front of the eyes (n / d
-// at d meters); how far around the horizons are looked for (meters); the slices and the steps along each side.
-layout(location = 0) uniform mat4 uniInverseProjection;
+// The four numbers of the projection that turn a depth back into the coordinates of the camera (see LoadPosition); how
+// many pixels a meter spans 1 m in front of the eyes (n / d at d meters); how far around the horizons are looked for
+// (meters); the slices and the steps along each side.
+layout(location = 0) uniform vec4 uniProjection;
 layout(location = 1) uniform float uniPixelsPerMeter;
 layout(location = 2) uniform float uniRadius;
 layout(location = 3) uniform int uniDirectionCount;
@@ -47,15 +48,18 @@ const float FarDepth = 1.0;
 // The size of the occlusion, and of its depth (pixels).
 ivec2 Size;
 
-// The point of the surface seen at a pixel, in the coordinates of the camera: the pixel and its depth are a point of the
-// clip space (-1..1 each way), and the inverse of the projection takes it back (divided by w, as the projection was).
+// The point of the surface seen at a pixel, in the coordinates of the camera, read 18 times for every pixel. A perspective
+// projection is mostly zeros: of a point (x, y, z) it makes x' = p00 x, y' = p11 y, z' = p22 z + p32 and w' = -z, and the
+// screen and the depth (-1..1 each way) are those divided by w'. Backwards: the depth d gives z = -p32 / (d + p22), and
+// the screen x = -x' / z gives x = -screen.x z / p00 (y the same with p11). Four multiplications and a division instead of
+// the whole inverse matrix. uniProjection holds p00, p11, p22, p32.
 vec3 LoadPosition(ivec2 pixel)
 {
     pixel = clamp(pixel, ivec2(0), Size - 1);
-    float depth = texelFetch(uniDepth, pixel, 0).r;
+    float depth = texelFetch(uniDepth, pixel, 0).r * 2.0 - 1.0;
     vec2 onScreen = (vec2(pixel) + 0.5) / vec2(Size) * 2.0 - 1.0;
-    vec4 position = uniInverseProjection * vec4(onScreen, depth * 2.0 - 1.0, 1.0);
-    return position.xyz / position.w;
+    float z = -uniProjection.w / (depth + uniProjection.z);
+    return vec3(-onScreen * z / uniProjection.xy, z);
 }
 
 // The direction the surface faces at the pixel, from the points of its neighbours: the cross product of a step to the

@@ -50,6 +50,19 @@ namespace Abomination
         EXPECT_TRUE(options.unknownArguments.empty());
     }
 
+    TEST(LaunchOptions, SweepTakesTheKeysOfItsSteps)
+    {
+        const std::array<std::string_view, 1> arguments{"--sweep=ao,,aoread,"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_TRUE(options.isSweep);
+        ASSERT_EQ(options.sweepSteps.size(), 2u);
+        EXPECT_EQ(options.sweepSteps[0], "ao");
+        EXPECT_EQ(options.sweepSteps[1], "aoread");
+        EXPECT_TRUE(options.unknownArguments.empty());
+    }
+
     TEST(LaunchOptions, FlashlightIsRecognized)
     {
         const std::array<std::string_view, 2> arguments{"--benchmark", "--flashlight"};

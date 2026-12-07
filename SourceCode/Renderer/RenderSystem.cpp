@@ -25,6 +25,7 @@
 #include <glm/vec4.hpp>
 
 #include <algorithm>
+#include <array>
 #include <span>
 #include <vector>
 
@@ -80,6 +81,11 @@ namespace Abomination::Renderer
             // the color the stained glass lets through (its GlassClarity) when that is drawn too, 0 otherwise.
             bool isShadowPass = false;
             float glassClarity = 0.0f;
+
+            // The lights a model is lit by (see GatherLampsReaching), set by DrawModel for its parts; without a list
+            // (hasLampList false) the shader goes through all lights, or only the dynamic ones for a face with a lightmap.
+            bool hasLampList = false;
+            std::span<const int> lamps;
         };
 
         // Whether the material cuts nothing out of its surface: its texture has no transparent texel (see
@@ -157,6 +163,9 @@ namespace Abomination::Renderer
             program.SetUniform(HasAmbientOcclusionUniform, ambientOcclusion != nullptr);
             program.SetUniform(AmbientOcclusionStrengthUniform, pass.lighting.ambientOcclusionStrength);
             program.SetUniform(SkippedPartsUniform, pass.settings.skippedLitParts);
+            program.SetUniform(LampListCountUniform, pass.hasLampList ? static_cast<int>(pass.lamps.size()) : -1);
+            if (!pass.lamps.empty())
+                program.SetUniform(LampListUniform, pass.lamps);
 
             program.SetUniform(SunDirectionUniform, pass.lighting.sunDirection);
             program.SetUniform(SunColorUniform, pass.lighting.sunColor);
@@ -287,9 +296,27 @@ namespace Abomination::Renderer
         // transform is on the right. A model with a skeleton is drawn in pose (the matrix of every joint, see ModelPose)
         // or, without one, at rest: its skinned parts are bent by the joints, and a part held by a joint goes where that
         // joint is. partOffsets move parts by name in the coordinates of the model (the pump of the shotgun).
-        void DrawModel(const MeshPass& pass, const Model& model, ShaderHandle shader, const glm::mat4& placement,
+        void DrawModel(const MeshPass& outerPass, const Model& model, ShaderHandle shader, const glm::mat4& placement,
                        const ModelPose* pose, std::span<const ModelPartOffset> partOffsets = {})
         {
+            // The parts are lit only by the lights that reach the model (see GatherLampsReaching): the sphere around it
+            // in the coordinates of the camera, where the lights are. Its middle is the origin of the model (the model is
+            // centered on it, see Model::size); its radius half the diagonal of the box, scaled as placement scales the
+            // model (its longest axis), with a quarter more for the legs of an animation that reach out of the box.
+            MeshPass pass = outerPass;
+            std::array<int, MaximumLampsPerModel> lamps{};
+            if (!pass.isShadowPass)
+            {
+                constexpr float AnimationMargin = 1.25f;
+                const glm::vec3 center = glm::vec3(pass.viewMatrix * placement * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
+                const float scale = std::max({glm::length(glm::vec3(placement[0])), glm::length(glm::vec3(placement[1])),
+                                              glm::length(glm::vec3(placement[2]))});
+                const float radius = glm::length(model.size) / 2.0f * scale * AnimationMargin;
+                const int lampCount = GatherLampsReaching(pass.lighting.lights, center, radius, lamps);
+                pass.hasLampList = true;
+                pass.lamps = std::span<const int>(lamps).first(static_cast<std::size_t>(lampCount));
+            }
+
             std::span<const glm::mat4> jointMatrices = model.restJointMatrices;
             if (pose != nullptr && pose->jointMatrices.size() == model.restJointMatrices.size())
                 jointMatrices = pose->jointMatrices;

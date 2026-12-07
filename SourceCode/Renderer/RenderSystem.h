@@ -5,6 +5,7 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/Fog.h"
 #include "Renderer/Light.h"
+#include "Renderer/LightBuffer.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/ModelPose.h"
 #include "Renderer/OpenGL/GLTexture.h"
@@ -51,6 +52,10 @@ namespace Abomination::Renderer
         // LightBuffer::Upload).
         int lightCount = 0;
         int dynamicLightCount = 0;
+
+        // The same lights as the buffer holds them, in the coordinates of the camera: a model is given only the ones that
+        // reach it (see GatherLampsReaching).
+        std::span<const ShaderLight> lights;
 
         // The fog of the frame (density 0 when it is off) and the height of the eyes in the world, where every way through
         // the fog starts (see CalculateFogTransmittance).

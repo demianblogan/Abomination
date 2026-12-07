@@ -2,14 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
 
 namespace Abomination
 {
     namespace
     {
-        void ChangeNothing(Renderer::RenderSettings&) {}
-
         // A step that skips one part of the Lit shader (see Renderer::LitShaderPart).
         template <Renderer::LitShaderPart Part>
         void SkipLitPart(Renderer::RenderSettings& settings)
@@ -18,32 +17,32 @@ namespace Abomination
         }
 
         // Lambdas without captures turn into plain function pointers, so the table is built at compile time.
+        using Settings = Renderer::RenderSettings;
+        using Part = Renderer::LitShaderPart;
         constexpr std::array Steps{
-            RenderSweepStep{"Everything on", ChangeNothing},
-            RenderSweepStep{"Parallax off", [](Renderer::RenderSettings& s) { s.isParallaxEnabled = false; }},
-            RenderSweepStep{"Ambient occlusion off", [](Renderer::RenderSettings& s) { s.ambientOcclusion.isEnabled = false; }},
-            RenderSweepStep{"Fog off", [](Renderer::RenderSettings& s) { s.isFogEnabled = false; }},
-            RenderSweepStep{"Light shafts off", [](Renderer::RenderSettings& s) { s.shadows.areLightShaftsEnabled = false; }},
-            RenderSweepStep{"Sun shadows of models off", [](Renderer::RenderSettings& s) { s.shadows.isSunEnabled = false; }},
-            RenderSweepStep{"Flashlight shadows off", [](Renderer::RenderSettings& s) { s.shadows.isEnabled = false; }},
-            RenderSweepStep{"Flashlight shadow map 1024", [](Renderer::RenderSettings& s) { s.shadows.mapSize = 1024; }},
-            RenderSweepStep{"Specular anti-aliasing off",
-                            [](Renderer::RenderSettings& s) { s.isSpecularAntiAliasingEnabled = false; }},
-            RenderSweepStep{"Eye adaptation off", [](Renderer::RenderSettings& s) { s.eyeAdaptation.isEnabled = false; }},
+            RenderSweepStep{"parallax", "Parallax off", [](Settings& s) { s.isParallaxEnabled = false; }},
+            RenderSweepStep{"ao", "Ambient occlusion off", [](Settings& s) { s.ambientOcclusion.isEnabled = false; }},
+            RenderSweepStep{"fog", "Fog off", [](Settings& s) { s.isFogEnabled = false; }},
+            RenderSweepStep{"shafts", "Light shafts off", [](Settings& s) { s.shadows.areLightShaftsEnabled = false; }},
+            RenderSweepStep{"sunshadow", "Sun shadows of models off", [](Settings& s) { s.shadows.isSunEnabled = false; }},
+            RenderSweepStep{"flashshadow", "Flashlight shadows off", [](Settings& s) { s.shadows.isEnabled = false; }},
+            RenderSweepStep{"flashmap", "Flashlight shadow map 512", [](Settings& s) { s.shadows.mapSize = 512; }},
+            RenderSweepStep{"specaa", "Specular anti-aliasing off",
+                            [](Settings& s) { s.isSpecularAntiAliasingEnabled = false; }},
+            RenderSweepStep{"eye", "Eye adaptation off", [](Settings& s) { s.eyeAdaptation.isEnabled = false; }},
             // The color of the materials without any light: what the lighting of the Lit shader costs altogether.
-            RenderSweepStep{"No lighting (base color)",
-                            [](Renderer::RenderSettings& s) { s.shadingView = Renderer::ShadingView::BaseColor; }},
+            RenderSweepStep{"nolight", "No lighting (base color)",
+                            [](Settings& s) { s.shadingView = Renderer::ShadingView::BaseColor; }},
             // A quarter of the pixels: if the frame gets much faster, the pixels are what costs, not the geometry.
-            RenderSweepStep{"Half resolution", [](Renderer::RenderSettings& s) { s.renderScale = 0.5f; }},
+            RenderSweepStep{"half", "Half resolution", [](Settings& s) { s.renderScale = 0.5f; }},
             // The parts of the Lit shader, each skipped alone (the picture is wrong meanwhile).
-            RenderSweepStep{"Shader: no lamps", SkipLitPart<Renderer::LitShaderPart::Lamps>},
-            RenderSweepStep{"Shader: no fire flicker", SkipLitPart<Renderer::LitShaderPart::FireFlicker>},
-            RenderSweepStep{"Shader: no dog sun shadow", SkipLitPart<Renderer::LitShaderPart::SunShadow>},
-            RenderSweepStep{"Shader: no AO read", SkipLitPart<Renderer::LitShaderPart::AmbientOcclusion>},
-            RenderSweepStep{"Shader: no fog", SkipLitPart<Renderer::LitShaderPart::Fog>},
-            RenderSweepStep{"Shader: no lightmap read", SkipLitPart<Renderer::LitShaderPart::Lightmap>},
-            RenderSweepStep{"Shader: no normal/rough maps", SkipLitPart<Renderer::LitShaderPart::SurfaceMaps>},
-            RenderSweepStep{"Everything on again", ChangeNothing},
+            RenderSweepStep{"lamps", "Shader: no lamps", SkipLitPart<Part::Lamps>},
+            RenderSweepStep{"fires", "Shader: no fire flicker", SkipLitPart<Part::FireFlicker>},
+            RenderSweepStep{"dogshadow", "Shader: no dog sun shadow", SkipLitPart<Part::SunShadow>},
+            RenderSweepStep{"aoread", "Shader: no AO read", SkipLitPart<Part::AmbientOcclusion>},
+            RenderSweepStep{"fogread", "Shader: no fog", SkipLitPart<Part::Fog>},
+            RenderSweepStep{"lightmap", "Shader: no lightmap read", SkipLitPart<Part::Lightmap>},
+            RenderSweepStep{"maps", "Shader: no normal/rough maps", SkipLitPart<Part::SurfaceMaps>},
         };
     }
 
@@ -52,25 +51,53 @@ namespace Abomination
         return Steps;
     }
 
-    RenderSweep::RenderSweep(const Renderer::RenderSettings& baseline)
+    RenderSweep::RenderSweep(const Renderer::RenderSettings& baseline, std::span<const std::string> keys)
         : m_baseline(baseline)
         , m_settings(baseline)
     {
-        StartStep(0);
+        for (const RenderSweepStep& step : Steps)
+            if (keys.empty() || std::ranges::find(keys, step.key) != keys.end())
+                m_steps.push_back(&step);
+
+        StartMeasurement(0);
     }
 
-    void RenderSweep::StartStep(std::size_t step)
+    void RenderSweep::StartMeasurement(std::size_t index)
     {
-        m_step = step;
+        // Everything on before the first step, between every two and after the last: 2 n + 1 measurements.
+        m_index = index;
         m_settings = m_baseline;
-        if (step < Steps.size())
-            Steps[step].change(m_settings);
+        if (index % 2 == 1 && index / 2 < m_steps.size())
+            m_steps[index / 2]->change(m_settings);
 
-        m_stepSeconds = 0.0f;
+        m_seconds = 0.0f;
         m_frameSecondsSum = 0.0;
         m_frameCount = 0;
         m_GPUMillisecondsSum = 0.0;
         m_GPUCount = 0;
+    }
+
+    void RenderSweep::FinishMeasurement()
+    {
+        m_measurements.push_back(Measurement{
+            .frameMilliseconds = static_cast<float>(m_frameSecondsSum / m_frameCount * 1000.0),
+            .GPUMilliseconds = m_GPUCount > 0 ? static_cast<float>(m_GPUMillisecondsSum / m_GPUCount) : 0.0f,
+        });
+
+        // Everything on after a step: the step is done, compared with the measurements on both sides of it.
+        if (m_index % 2 == 0 && m_index > 0)
+        {
+            const Measurement& before = m_measurements[m_index - 2];
+            const Measurement& step = m_measurements[m_index - 1];
+            const Measurement& after = m_measurements[m_index];
+            m_results.push_back(RenderSweepResult{
+                .name = m_steps[m_index / 2 - 1]->name,
+                .frameMilliseconds = step.frameMilliseconds,
+                .GPUMilliseconds = step.GPUMilliseconds,
+                .baselineGPUMilliseconds = (before.GPUMilliseconds + after.GPUMilliseconds) / 2.0f,
+                .baselineSpread = std::abs(after.GPUMilliseconds - before.GPUMilliseconds),
+            });
+        }
     }
 
     void RenderSweep::AddFrame(float frameSeconds, std::optional<float> GPUMilliseconds)
@@ -78,8 +105,8 @@ namespace Abomination
         if (IsDone())
             return;
 
-        m_stepSeconds += frameSeconds;
-        if (m_stepSeconds <= SettleSeconds)
+        m_seconds += frameSeconds;
+        if (m_seconds <= SettleSeconds)
             return;
 
         m_frameSecondsSum += frameSeconds;
@@ -90,48 +117,53 @@ namespace Abomination
             ++m_GPUCount;
         }
 
-        if (m_stepSeconds >= SettleSeconds + MeasureSeconds)
+        if (m_seconds >= SettleSeconds + MeasureSeconds)
         {
-            m_results.push_back(RenderSweepResult{
-                .name = Steps[m_step].name,
-                .frameMilliseconds = static_cast<float>(m_frameSecondsSum / m_frameCount * 1000.0),
-                .GPUMilliseconds = m_GPUCount > 0 ? static_cast<float>(m_GPUMillisecondsSum / m_GPUCount) : 0.0f,
-            });
-            StartStep(m_step + 1);
+            FinishMeasurement();
+            StartMeasurement(m_index + 1);
         }
     }
 
     bool RenderSweep::IsDone() const
     {
-        return m_step >= Steps.size();
+        return m_index >= m_steps.size() * 2 + 1;
     }
 
     std::string RenderSweep::FormatReport() const
     {
-        if (m_results.size() < 2)
+        if (m_measurements.empty())
             return "The sweep did not finish.\n";
 
-        // Everything on: the average of the first and the last step, and how far apart they are (the drift of the run).
-        const RenderSweepResult& first = m_results.front();
-        const RenderSweepResult& last = m_results.back();
-        const float baselineGPU = (first.GPUMilliseconds + last.GPUMilliseconds) / 2.0f;
-        const float baselineFrame = (first.frameMilliseconds + last.frameMilliseconds) / 2.0f;
+        // Everything on, over all its measurements: the average, and the slowest and the fastest of them.
+        float sum = 0.0f;
+        int count = 0;
+        float slowest = 0.0f;
+        float fastest = 1e9f;
+        float frameSum = 0.0f;
+        for (std::size_t index = 0; index < m_measurements.size(); index += 2)
+        {
+            sum += m_measurements[index].GPUMilliseconds;
+            frameSum += m_measurements[index].frameMilliseconds;
+            slowest = std::max(slowest, m_measurements[index].GPUMilliseconds);
+            fastest = std::min(fastest, m_measurements[index].GPUMilliseconds);
+            ++count;
+        }
+        const float frame = frameSum / static_cast<float>(count);
+        std::string report = std::format("Everything on: {:.2f} ms per frame ({:.0f} FPS), GPU {:.2f} ms (from {:.2f} to "
+                                         "{:.2f} over the run)\n\n",
+                                         frame, 1000.0f / frame, sum / static_cast<float>(count), fastest, slowest);
+        report += std::format("{:<30} {:>9} {:>9} {:>12} {:>12}\n", "Step", "Frame ms", "GPU ms", "GPU saved ms",
+                              "Uncertain by");
 
-        std::string report = std::format("Everything on: {:.2f} ms per frame ({:.0f} FPS), GPU {:.2f} ms\n", baselineFrame,
-                                         1000.0f / baselineFrame, baselineGPU);
-        report += std::format("Drift between the first and the last measurement: GPU {:+.2f} ms (smaller savings mean "
-                              "nothing)\n\n",
-                              last.GPUMilliseconds - first.GPUMilliseconds);
-        report += std::format("{:<30} {:>9} {:>9} {:>12}\n", "Step", "Frame ms", "GPU ms", "GPU saved ms");
-
-        // The steps between the two baselines, the most saved first.
-        std::vector<RenderSweepResult> steps(m_results.begin() + 1, m_results.end() - 1);
-        std::ranges::sort(steps, [](const RenderSweepResult& a, const RenderSweepResult& b) {
-            return a.GPUMilliseconds < b.GPUMilliseconds;
+        // The most saved first. "Uncertain by" is how far everything on before and after the step differed.
+        std::vector<RenderSweepResult> results = m_results;
+        std::ranges::sort(results, [](const RenderSweepResult& a, const RenderSweepResult& b) {
+            return a.baselineGPUMilliseconds - a.GPUMilliseconds > b.baselineGPUMilliseconds - b.GPUMilliseconds;
         });
-        for (const RenderSweepResult& step : steps)
-            report += std::format("{:<30} {:>9.2f} {:>9.2f} {:>12.2f}\n", step.name, step.frameMilliseconds,
-                                  step.GPUMilliseconds, baselineGPU - step.GPUMilliseconds);
+        for (const RenderSweepResult& result : results)
+            report += std::format("{:<30} {:>9.2f} {:>9.2f} {:>12.2f} {:>12.2f}\n", result.name, result.frameMilliseconds,
+                                  result.GPUMilliseconds, result.baselineGPUMilliseconds - result.GPUMilliseconds,
+                                  result.baselineSpread);
 
         return report;
     }

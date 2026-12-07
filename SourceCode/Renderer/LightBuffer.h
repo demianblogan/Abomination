@@ -3,10 +3,12 @@
 #include "Renderer/OpenGL/GLBuffer.h"
 
 #include <glm/mat4x4.hpp>
+#include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
 #include <entt/entt.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -45,6 +47,18 @@ namespace Abomination::Renderer
     int GatherShaderLights(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor,
                            std::vector<ShaderLight>& lights, entt::entity shadowedLight = entt::null);
 
+    // The most lights one model reads (see GatherLampsReaching): more than ever reach one place of the chapel.
+    inline constexpr int MaximumLampsPerModel = 16;
+
+    // The lights a model may be lit by, as their places in lights (the list of the light buffer): those whose range
+    // reaches the sphere around the model (center and radius, in the coordinates of the lights). The others add nothing
+    // to any pixel of the model, but Lit.frag would still go through all of them for every pixel: the weapon in the hands
+    // went through the 55 lamps of the level, most of them far away, 2 ms of a laptop a frame. Written into indices in the
+    // order of the buffer (the dynamic lights first, so the flashlight is never dropped), at most as many as it holds;
+    // returns how many.
+    int GatherLampsReaching(std::span<const ShaderLight> lights, const glm::vec3& center, float radius,
+                            std::span<int> indices);
+
     // How many lights the light buffer holds this frame, and how many of them, at its start, are not static (see
     // GatherShaderLights).
     struct LightCounts
@@ -69,6 +83,13 @@ namespace Abomination::Renderer
         // shader reads. Lights beyond MaximumLightCount are left out: static ones first, since they come last.
         LightCounts Upload(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor,
                            entt::entity shadowedLight = entt::null);
+
+        // The lights uploaded last, as the buffer holds them (to choose the ones that reach a model, see
+        // GatherLampsReaching).
+        [[nodiscard]] std::span<const ShaderLight> GetLights() const
+        {
+            return std::span<const ShaderLight>(m_lights).first(std::min(m_lights.size(), MaximumLightCount));
+        }
 
     private:
         GLBuffer m_buffer;

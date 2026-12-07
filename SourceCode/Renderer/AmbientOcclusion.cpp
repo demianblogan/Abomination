@@ -6,7 +6,8 @@
 #include "Renderer/OpenGL/ShaderInterface.h"
 
 #include <glad/gl.h>
-#include <glm/matrix.hpp>
+#include <glm/mat4x4.hpp>
+#include <glm/vec4.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -24,15 +25,15 @@ namespace Abomination::Renderer
         constexpr int DirectionCount = 2;
         constexpr int StepCount = 4;
 
-        // A texture of one level, of width x height, read without filtering (the shaders pick their texels themselves,
-        // and blending two depths of different surfaces would make a depth of neither).
-        GLuint CreateTexture(GLenum format, int width, int height, const char* name)
+        // A texture of one level, of width x height, read without filtering by default (the shaders pick their texels
+        // themselves, and blending two depths of different surfaces would make a depth of neither).
+        GLuint CreateTexture(GLenum format, int width, int height, const char* name, GLint filter = GL_NEAREST)
         {
             GLuint textureID = 0;
             glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
             glTextureStorage2D(textureID, 1, format, width, height);
-            glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, filter);
+            glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, filter);
             glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             glObjectLabel(GL_TEXTURE, textureID, -1, name);
@@ -113,7 +114,9 @@ namespace Abomination::Renderer
         // The depth as the scene's (32-bit float), and the occlusion with the depth in front of the eyes, two half floats.
         m_depthTextureID = CreateTexture(GL_DEPTH_COMPONENT32F, width, height, "Ambient occlusion depth");
         m_noisyTextureID = CreateTexture(GL_RG16F, width, height, "Ambient occlusion noisy");
-        m_resultTextureID = CreateTexture(GL_RG16F, width, height, "Ambient occlusion");
+        // The result is read blended by Lit.frag first (see ReadAmbientOcclusion), and its texels picked one by one only
+        // where the blend mixes two surfaces.
+        m_resultTextureID = CreateTexture(GL_RG16F, width, height, "Ambient occlusion", GL_LINEAR);
 
         // Only a depth attachment: no color is drawn.
         glCreateFramebuffers(1, &m_framebufferID);
@@ -163,7 +166,10 @@ namespace Abomination::Renderer
         m_occlusionProgram.Use();
         glBindTextureUnit(AmbientOcclusionDepthTextureUnit, m_depthTextureID);
         glBindImageTexture(AmbientOcclusionImageUnit, m_noisyTextureID, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RG16F);
-        m_occlusionProgram.SetUniform(OcclusionInverseProjectionUniform, glm::inverse(view.projectionMatrix));
+        // glm keeps a matrix column by column: [column][row], so p32 (row 2 of column 3) is [3][2].
+        const glm::mat4& projection = view.projectionMatrix;
+        m_occlusionProgram.SetUniform(OcclusionProjectionUniform,
+                                      glm::vec4(projection[0][0], projection[1][1], projection[2][2], projection[3][2]));
         m_occlusionProgram.SetUniform(OcclusionPixelsPerMeterUniform, pixelsPerMeter);
         m_occlusionProgram.SetUniform(OcclusionRadiusUniform, std::max(occlusion.radius, 0.05f));
         m_occlusionProgram.SetUniform(OcclusionDirectionCountUniform, DirectionCount);

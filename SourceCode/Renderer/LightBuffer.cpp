@@ -54,6 +54,21 @@ namespace Abomination::Renderer
         : m_buffer(GLBuffer::CreateDynamic(MaximumLightCount * sizeof(ShaderLight)))
     {}
 
+    int GatherLampsReaching(std::span<const ShaderLight> lights, const glm::vec3& center, float radius,
+                            std::span<int> indices)
+    {
+        // A light reaches the sphere when its own sphere (its range) and the model's overlap: the distance of their middles
+        // is less than the two radii together. A spot is taken by its whole range, its cone aside: a little too many.
+        int count = 0;
+        for (std::size_t index = 0; index < lights.size() && count < static_cast<int>(indices.size()); ++index)
+        {
+            const glm::vec4& positionAndRange = lights[index].positionAndRange;
+            if (glm::distance(glm::vec3(positionAndRange), center) < positionAndRange.w + radius)
+                indices[count++] = static_cast<int>(index);
+        }
+        return count;
+    }
+
     LightCounts LightBuffer::Upload(const entt::registry& registry, const glm::mat4& viewMatrix,
                                     float interpolationFactor, entt::entity shadowedLight)
     {

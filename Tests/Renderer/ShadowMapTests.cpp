@@ -63,4 +63,48 @@ namespace Abomination::Renderer
         EXPECT_NEAR(ahead.y, 0.0f, 1e-5f);
         EXPECT_LT((matrix * glm::vec4(3.0f, 0.0f, 0.0f, 1.0f)).w, 0.0f);
     }
+
+    TEST(ShadowMap, SunMapHoldsItsAreaAndTheShadowOfAPointLiesAlongTheRays)
+    {
+        // A sun from the south-east and above; an area 20 m on either side of a point, over 2048 texels.
+        const glm::vec3 towardsSun = glm::normalize(glm::vec3(1.0f, 1.5f, 1.0f));
+        const glm::vec3 center(10.0f, 0.0f, -30.0f);
+        const glm::mat4 matrix = CalculateSunShadowMatrix(center, towardsSun, 20.0f, 2048);
+
+        // The middle lies in the middle of the map (moved by at most a texel, 2 / 2048 of the width), at a depth inside it.
+        const glm::vec3 middle = Project(matrix, center);
+        EXPECT_NEAR(middle.x, 0.0f, 2.0f / 2048.0f);
+        EXPECT_NEAR(middle.y, 0.0f, 2.0f / 2048.0f);
+        EXPECT_GT(middle.z, -1.0f);
+        EXPECT_LT(middle.z, 1.0f);
+
+        // A point 3 m up along the rays falls on the same texel, nearer to the sun.
+        const glm::vec3 above = Project(matrix, center + towardsSun * 3.0f);
+        EXPECT_NEAR(above.x, middle.x, 1e-4f);
+        EXPECT_NEAR(above.y, middle.y, 1e-4f);
+        EXPECT_LT(above.z, middle.z);
+
+        // A point 15 m to the side is still in the map.
+        const glm::vec3 side = Project(matrix, center + glm::vec3(15.0f, 0.0f, 0.0f));
+        EXPECT_LT(std::abs(side.x), 1.0f);
+        EXPECT_LT(std::abs(side.y), 1.0f);
+    }
+
+    TEST(ShadowMap, SunMapMovesOnlyInWholeTexels)
+    {
+        // The area follows the eyes, but a step of a fifth of a texel (2 cm here) leaves the matrix as it was, so the
+        // texels stay where they are on the ground and the edges of the shadows do not shimmer.
+        const glm::vec3 towardsSun = glm::normalize(glm::vec3(1.0f, 1.5f, 1.0f));
+        const float texel = 40.0f / 2048.0f;
+        const glm::vec3 center(texel * 100.5f, 0.0f, 0.0f);
+        const glm::mat4 before = CalculateSunShadowMatrix(center, towardsSun, 20.0f, 2048);
+        const glm::vec3 moved = center + glm::vec3(texel * 0.05f, 0.0f, 0.0f);
+        const glm::mat4 after = CalculateSunShadowMatrix(moved, towardsSun, 20.0f, 2048);
+
+        const glm::vec3 point(3.0f, 0.0f, 4.0f);
+        const glm::vec3 seenBefore = Project(before, point);
+        const glm::vec3 seenAfter = Project(after, point);
+        EXPECT_NEAR(seenBefore.x, seenAfter.x, 1e-4f);
+        EXPECT_NEAR(seenBefore.y, seenAfter.y, 1e-4f);
+    }
 }

@@ -6,8 +6,10 @@
 #include <glad/gl.h>
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/matrix.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cassert>
 #include <string_view>
 #include <utility>
@@ -34,6 +36,28 @@ namespace Abomination::Renderer
         // 170 degrees: a perspective of 180 would be infinitely wide.
         const float fieldOfView = std::min(2.0f * (outerConeAngle + ShadowConeMargin), glm::radians(170.0f));
         const glm::mat4 projection = glm::perspective(fieldOfView, 1.0f, ShadowNearPlane, std::max(range, 0.1f));
+        return projection * view;
+    }
+
+    glm::mat4 CalculateSunShadowMatrix(const glm::vec3& center, const glm::vec3& towardsSun, float halfSize, int mapSize)
+    {
+        // The turn of the camera of the sun: looking from the sun along its rays. Its up is any direction not along them:
+        // the north (-Z) for a sun not straight overhead, else +X.
+        const glm::vec3 up = std::abs(towardsSun.y) < 0.99f ? glm::vec3(0.0f, 0.0f, -1.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
+        const glm::mat4 turn = glm::lookAt(glm::vec3(0.0f), -towardsSun, up);
+
+        // The middle of the area in the turned axes, x and y rounded to whole texels (the area is 2 * halfSize wide over
+        // mapSize texels); z is along the rays and needs no rounding. Back into the world, the area keeps its texels on
+        // the same places of the ground however the eyes move, and only jumps by whole texels.
+        const float texel = 2.0f * halfSize / static_cast<float>(std::max(mapSize, 1));
+        glm::vec3 inTurned = glm::vec3(turn * glm::vec4(center, 1.0f));
+        inTurned.x = std::floor(inTurned.x / texel) * texel;
+        inTurned.y = std::floor(inTurned.y / texel) * texel;
+        const glm::vec3 snapped = glm::vec3(glm::inverse(turn) * glm::vec4(inTurned, 1.0f));
+
+        // The eye of the camera SunShadowDepth towards the sun from the middle; it sees twice that far along the rays.
+        const glm::mat4 view = glm::lookAt(snapped + towardsSun * SunShadowDepth, snapped, up);
+        const glm::mat4 projection = glm::ortho(-halfSize, halfSize, -halfSize, halfSize, 0.0f, 2.0f * SunShadowDepth);
         return projection * view;
     }
 

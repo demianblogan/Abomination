@@ -122,6 +122,10 @@ namespace Abomination::Renderer
                 pass.lighting.shadowMap->BindTexture(ShadowMapTextureUnit);
             program.SetUniform(ViewToShadowUniform, pass.lighting.viewToShadow);
             program.SetUniform(ShadowSoftnessUniform, pass.lighting.shadowSoftness);
+            if (pass.lighting.sunShadowMap != nullptr)
+                pass.lighting.sunShadowMap->BindTexture(SunShadowMapTextureUnit);
+            program.SetUniform(HasSunShadowUniform, pass.lighting.sunShadowMap != nullptr);
+            program.SetUniform(ViewToSunShadowUniform, pass.lighting.viewToSunShadow);
 
             program.SetUniform(SunDirectionUniform, pass.lighting.sunDirection);
             program.SetUniform(SunColorUniform, pass.lighting.sunColor);
@@ -405,7 +409,7 @@ namespace Abomination::Renderer
                                        const glm::vec3& lightPosition, float interpolationFactor,
                                        const RenderAssets& assets, const SystemShaders& systemShaders,
                                        const RenderSettings& settings, const SceneLighting& lighting,
-                                       SkinningBuffer& skinning)
+                                       SkinningBuffer& skinning, ShadowCasters casters)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Shadow map");
@@ -441,6 +445,8 @@ namespace Abomination::Renderer
         const auto meshEntities = registry.view<const Core::Transform, const MeshRenderer>();
         meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
         {
+            if (casters == ShadowCasters::MovingModels)
+                return;
             if (meshRenderer.boundsRadius > 0.0f)
             {
                 if (!IsSphereInFrustum(frustum, meshRenderer.boundsCenter, meshRenderer.boundsRadius))
@@ -458,6 +464,8 @@ namespace Abomination::Renderer
         const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
         modelEntities.each([&](entt::entity entity, const Core::Transform&, const ModelRenderer& modelRenderer)
         {
+            if (casters == ShadowCasters::MovingModels && modelRenderer.hasBakedShadow)
+                return;
             const glm::mat4 entityMatrix =
                 Core::CalculateModelMatrix(CalculateEntityDrawnTransform(registry, entity, interpolationFactor));
             DrawModel(pass, assets.models.Get(modelRenderer.model), modelRenderer.shaderProgram, entityMatrix,

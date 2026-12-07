@@ -145,6 +145,13 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t ShadowMapTextureUnit = 13;
     inline constexpr std::uint32_t ViewToShadowUniform = 36;
     inline constexpr std::uint32_t ShadowSoftnessUniform = 37;
+
+    // The shadow map of the sun, which holds only the models that move (see Renderer::ShadowCasters::MovingModels): read
+    // as a sampler2DShadow; whether there is one this frame (bool) and the matrix from the coordinates of the camera into
+    // its texture (mat4).
+    inline constexpr std::uint32_t SunShadowMapTextureUnit = 14;
+    inline constexpr std::uint32_t HasSunShadowUniform = 38;
+    inline constexpr std::uint32_t ViewToSunShadowUniform = 39;
     inline constexpr std::uint32_t FireLightmapTextureUnit = 12;
 
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---

@@ -85,6 +85,12 @@ namespace Abomination::Renderer
         const ShadowMap* shadowMap = nullptr;
         glm::mat4 viewToShadow{1.0f};
         float shadowSoftness = 0.0f;
+
+        // The shadow map of the sun (see CalculateSunShadowMatrix), which holds only what moves (see
+        // ShadowCasters::MovingModels): the shadows of the dogs and the bodies on the ground and on each other. nullptr
+        // without one; the matrix takes a point from the coordinates of the camera into its texture, as viewToShadow.
+        const ShadowMap* sunShadowMap = nullptr;
+        glm::mat4 viewToSunShadow{1.0f};
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting
@@ -134,16 +140,26 @@ namespace Abomination::Renderer
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
                                 const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning);
 
-    // Draws every mesh and model of the registry that may lie in the view of a light (shadowMatrix, see
-    // CalculateSpotShadowMatrix) into the shadow map that is bound (see ShadowMap::Begin), only their depth, with the shadow
-    // depth shader of systemShaders: what the light sees, so what throws shadows. Both sides of every face: a single wall of
-    // grass throws a shadow from either side. Placed between their last two ticks like DrawMeshes. Returns how much was
-    // drawn.
+    // What is drawn into a shadow map:
+    //   Everything   - the level and every model (the flashlight: nothing of its shadows is baked);
+    //   MovingModels - only the models whose shadows are not baked (see ModelRenderer::hasBakedShadow): the dogs, the
+    //                  bodies, the gibs. The sun: the lightmap holds the shadows of the level and of the trees already.
+    enum class ShadowCasters
+    {
+        Everything,
+        MovingModels,
+    };
+
+    // Draws every mesh and model of the registry (those casters asks for) that may lie in the view of a light
+    // (shadowMatrix, see CalculateSpotShadowMatrix or CalculateSunShadowMatrix) into the shadow map that is bound (see
+    // ShadowMap::Begin), only their depth, with the shadow depth shader of systemShaders: what the light sees, so what
+    // throws shadows. Both sides of every face: a single wall of grass throws a shadow from either side. Placed between
+    // their last two ticks like DrawMeshes. Returns how much was drawn.
     RenderStatistics DrawShadowCasters(const entt::registry& registry, const glm::mat4& shadowMatrix,
                                        const glm::vec3& lightPosition, float interpolationFactor,
                                        const RenderAssets& assets, const SystemShaders& systemShaders,
                                        const RenderSettings& settings, const SceneLighting& lighting,
-                                       SkinningBuffer& skinning);
+                                       SkinningBuffer& skinning, ShadowCasters casters = ShadowCasters::Everything);
 
     // The projection the weapon in the hands is drawn with (see DrawWeaponViewModel): its own vertical field of view (radians)
     // and near and far planes close to the eyes. Sprites drawn with the weapon (its muzzle flash) use it too.

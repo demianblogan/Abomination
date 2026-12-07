@@ -113,6 +113,16 @@ namespace Abomination::UI
             ImGui::SetItemTooltip("Pixels on a side of the shadow map: sharper shadows far away, more to draw.");
             DrawSlider("Shadow softness", settings.shadows.softness, 0.0f, 4.0f, "%.1f texels",
                        "How far apart the reads of the soft edge are: 0 hard, more softer.");
+            ImGui::Checkbox("Sun shadows of what moves", &settings.shadows.isSunEnabled);
+            ImGui::SetItemTooltip("The dogs and the bodies throw shadows of the sun on the ground and on each other\n"
+                                  "(the shadows of the level and the trees are baked).");
+            DrawSlider("Sun shadow reach", settings.shadows.sunHalfSize, 5.0f, 60.0f, "%.0f m",
+                       "The area of the sun's shadow map reaches this far on either side of its middle, in front\n"
+                       "of the eyes: farther shows shadows farther away, each of them coarser.");
+            int sunSizeIndex =
+                static_cast<int>(std::ranges::find(ShadowMapSizes, settings.shadows.sunMapSize) - ShadowMapSizes);
+            if (ImGui::Combo("Sun shadow map size", &sunSizeIndex, ShadowMapSizeNames, IM_ARRAYSIZE(ShadowMapSizeNames)))
+                settings.shadows.sunMapSize = ShadowMapSizes[sunSizeIndex];
 
             // How the HDR scene is fitted into what the screen shows (see Renderer::ToneMapping and Present.frag).
             ImGui::SeparatorText("Tone mapping");

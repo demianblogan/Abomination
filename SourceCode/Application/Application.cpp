@@ -802,6 +802,7 @@ namespace Abomination
 
             // The shadow map has its own framebuffer, so it is drawn before the scene's.
             const entt::entity shadowedLight = DrawShadowMap(view, interpolationFactor, lighting);
+            DrawSunShadowMap(view, interpolationFactor, lighting);
 
             m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
 
@@ -982,7 +983,41 @@ namespace Abomination
         return shadowedLight;
     }
 
-    void Application::DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting)    {
+    void Application::DrawSunShadowMap(const Renderer::View& view, float interpolationFactor,
+                                       Renderer::SceneLighting& lighting)
+    {
+        const Renderer::ShadowSettings& settings = m_renderSettings.shadows;
+        const Renderer::Sun& sun = m_level.GetSun();
+        if (!settings.isSunEnabled || sun.intensity <= 0.0f || sun.towardsSun.y <= 0.0f)
+            return;
+
+        // The middle of the area in front of the eyes, half its reach ahead along the ground: the area holds what is seen
+        // from a few meters behind the eyes (a dog that has run past still throws its shadow into the view) to well in
+        // front of them. The way the eyes look comes from the view matrix: its third row is the backward axis of the camera.
+        const glm::vec3 backward(view.viewMatrix[0][2], view.viewMatrix[1][2], view.viewMatrix[2][2]);
+        glm::vec3 ahead(-backward.x, 0.0f, -backward.z);
+        ahead = glm::dot(ahead, ahead) > 1e-6f ? glm::normalize(ahead) : glm::vec3(0.0f);
+        const float halfSize = std::clamp(settings.sunHalfSize, 1.0f, 200.0f);
+        const int mapSize = std::clamp(settings.sunMapSize, 256, 8192);
+        const glm::vec3 center = view.position + ahead * (halfSize * 0.5f);
+        const glm::mat4 shadowMatrix = Renderer::CalculateSunShadowMatrix(center, sun.towardsSun, halfSize, mapSize);
+        {
+            Renderer::GLDebugGroup group("Sun shadow map");
+            m_sunShadowMap.Begin(mapSize);
+            m_renderStatistics += Renderer::DrawShadowCasters(m_registry, shadowMatrix, center, interpolationFactor,
+                                                              m_renderAssets, m_systemShaders, m_renderSettings, lighting,
+                                                              m_skinningBuffer, Renderer::ShadowCasters::MovingModels);
+        }
+
+        // As for the flashlight (see DrawShadowMap): camera -> world -> the clip space of the sun -> the texture.
+        const glm::mat4 toTexture =
+            glm::translate(glm::mat4(1.0f), glm::vec3(0.5f)) * glm::scale(glm::mat4(1.0f), glm::vec3(0.5f));
+        lighting.sunShadowMap = &m_sunShadowMap;
+        lighting.viewToSunShadow = toTexture * shadowMatrix * glm::inverse(view.viewMatrix);
+    }
+
+    void Application::DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting)
+    {
         PROFILE_ZONE();
 
         // The see-through things after the solid world: the marks on the walls, the flames and the particles.

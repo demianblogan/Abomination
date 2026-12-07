@@ -83,6 +83,13 @@ layout(binding = 13) uniform sampler2DShadow uniShadowMap;
 layout(location = 36) uniform mat4 uniViewToShadow;
 layout(location = 37) uniform float uniShadowSoftness;
 
+// The shadow map of the sun, which holds only the models that move (the dogs, the bodies; see
+// Renderer::ShadowCasters::MovingModels), over a square area in front of the eyes; whether there is one this frame, and the
+// matrix from the coordinates of the camera into its texture (an orthographic projection: no division by w is needed).
+layout(binding = 14) uniform sampler2DShadow uniSunShadowMap;
+layout(location = 38) uniform bool uniHasSunShadow;
+layout(location = 39) uniform mat4 uniViewToSunShadow;
+
 // The lights that are not static come first in the buffer: uniDynamicLightCount of the uniLightCount (see
 // Renderer::LightBuffer).
 layout(std430, binding = 1) readonly buffer Lights
@@ -422,6 +429,42 @@ float CalculateShadow(vec3 position, vec3 faceNormal, vec3 towardsLight, float d
     return lit / 13.0;
 }
 
+// How much of the sun is not blocked by a model that moves (see uniSunShadowMap) at position (coordinates of the camera),
+// on a surface with the normal faceNormal (of the face): 1 nothing in the way, 0 a dog stands between it and the sun.
+// Outside the area of the map nothing is in the way, and the last tenth of it fades to that, so the end of the area is
+// not a line across the ground.
+float CalculateSunShadow(vec3 position, vec3 faceNormal)
+{
+    if (!uniHasSunShadow)
+        return 1.0;
+
+    // Normal offset (see CalculateShadow): a texel of this map is the same size everywhere (2 cm), so a fixed 3 cm off
+    // the surface keeps a dog from shading itself in stripes.
+    vec3 coordinates = (uniViewToSunShadow * vec4(position + faceNormal * 0.03, 1.0)).xyz;
+    vec2 fromMiddle = abs(coordinates.xy - 0.5) * 2.0;
+    float edge = max(fromMiddle.x, fromMiddle.y);
+    if (edge >= 1.0 || coordinates.z >= 1.0)
+        return 1.0;
+
+    // Most of the ground has no dog near it: four reads at the rim of the soft edge first, and if all four are lit, so is
+    // the rest (a shadow smaller than the rim would be missed: none is, the softness is 1.5 texels). Only the pixels at
+    // a shadow read all 13.
+    float texel = 1.0 / float(textureSize(uniSunShadowMap, 0).x);
+    float radius = max(uniShadowSoftness, 1.0) * texel;
+    float rim = texture(uniSunShadowMap, vec3(coordinates.xy + vec2(radius, radius), coordinates.z)) +
+                texture(uniSunShadowMap, vec3(coordinates.xy + vec2(-radius, radius), coordinates.z)) +
+                texture(uniSunShadowMap, vec3(coordinates.xy + vec2(radius, -radius), coordinates.z)) +
+                texture(uniSunShadowMap, vec3(coordinates.xy + vec2(-radius, -radius), coordinates.z));
+    if (rim >= 4.0)
+        return 1.0;
+
+    float lit = texture(uniSunShadowMap, coordinates);
+    for (int index = 0; index < 12; ++index)
+        lit += texture(uniSunShadowMap, vec3(coordinates.xy + ShadowDisc[index] * radius, coordinates.z));
+    lit /= 13.0;
+    return mix(lit, 1.0, smoothstep(0.9, 1.0, edge));
+}
+
 // How much of the surface is still seen through the fog: 1 all of it, 0 only fog. The light from the surface is weakened
 // by all the fog on its way to the eyes; the fog is densest at its base height and thins out upwards, so the way is
 // integrated: the density at the eyes, times the distance, times the average of exp(-falloff * rise) along the rise
@@ -590,6 +633,24 @@ void main()
             baked = max(baked, 0.0);
         }
 
+        // The shadow of a dog in the sun: the lightmap holds the sun on this bit of the face, baked without the dog, so where
+        // a dog stands between it and the sun that part of the baked light is taken away again. How much of the baked
+        // light is sun is not stored; the probes say how much of the sun reaches this place (all of it in the courtyard,
+        // none in the hall, its edge blurred over a meter), and the sun a surface facing it so gets is the light of the
+        // sun times the cosine, as the baker counts it.
+        if (uniHasSunShadow && uniHasProbes)
+        {
+            vec3 faceNormal = normalize(ViewNormal);
+            float facing = dot(faceNormal, uniSunDirection);
+            float blocked = facing > 0.0 ? 1.0 - CalculateSunShadow(ViewPosition, faceNormal) : 0.0;
+            if (blocked > 0.0)
+            {
+                vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
+                float sunSeen = texture(uniProbesSun, (worldPosition - uniProbeCorner) * uniProbeScale).r;
+                baked = max(baked - uniProbeSunColor * (facing * sunSeen * blocked), 0.0);
+            }
+        }
+
         // A metal scatters nothing, it reflects its surroundings, which are about as bright as the baked light, in its
         // own color (as with the probes below). Without it the iron of a gate was black next to a torch, and only the
         // spots of rust on it were lit.
@@ -606,7 +667,8 @@ void main()
 
         // The sun, sharp from its direction like a lamp, as much as the probes see it: none in the hall, all of it in
         // the courtyard (no shadows of its own: a dog half in a shadow is lit as the probes around it say).
-        float sunSeen = texture(uniProbesSun, probeCoordinates).r;
+        // A dog in the way of the sun shades the model (another dog, the body of one, its own legs).
+        float sunSeen = texture(uniProbesSun, probeCoordinates).r * CalculateSunShadow(ViewPosition, normalize(ViewNormal));
         color += LightSurface(surface, uniSunDirection, uniProbeSunColor * sunSeen);
 
         // The light from everywhere else (the sky and the faces around): a + dot(b, normal) of every color (see

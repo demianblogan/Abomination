@@ -336,8 +336,10 @@ namespace Abomination::World
                     continue;
                 }
                 const Core::Transform transform = ReadMapModelTransform(mapEntity);
-                level.m_entities.push_back(
-                    CreateModelEntity(registry, assets, "Model: " + *modelPath, *modelPath, transform, shaderProgram));
+                const entt::entity model =
+                    CreateModelEntity(registry, assets, "Model: " + *modelPath, *modelPath, transform, shaderProgram);
+                registry.get<Renderer::ModelRenderer>(model).hasBakedShadow = true;
+                level.m_entities.push_back(model);
                 level.m_placedModels.push_back(PlacedModel{.modelPath = *modelPath, .transform = transform});
             }
             else if (className->starts_with("monster_"))

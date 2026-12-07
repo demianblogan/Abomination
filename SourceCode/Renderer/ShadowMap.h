@@ -26,6 +26,17 @@ namespace Abomination::Renderer
     [[nodiscard]] glm::mat4 CalculateSpotShadowMatrix(const glm::vec3& position, const glm::quat& rotation,
                                                       float outerConeAngle, float range);
 
+    // How far along the sun the camera of the sun's shadow map sees on either side of the middle of its area (meters): from
+    // the highest roof that may throw a shadow into it to below the lowest floor.
+    inline constexpr float SunShadowDepth = 60.0f;
+
+    // The matrix of the camera of the sun for a square area halfSize meters on either side of center, seen from the sun
+    // (towardsSun, length 1): an orthographic projection, the sun being so far that its rays are parallel. mapSize is the
+    // size of the shadow map in pixels: the area is moved only in whole texels of the map (in the plane of the map), so
+    // while the eyes move the texels stay where they are on the ground and the edges of the shadows do not shimmer.
+    [[nodiscard]] glm::mat4 CalculateSunShadowMatrix(const glm::vec3& center, const glm::vec3& towardsSun, float halfSize,
+                                                     int mapSize);
+
     // The texture of a shadow map and the framebuffer that draws into it. A square depth texture (GL_DEPTH_COMPONENT32F)
     // read by the shader as a sampler2DShadow: it compares the depth it is given with the depth stored, and with linear
     // filtering returns how many of the 4 nearest texels are lit (0, 0.25 ... 1), a soft step instead of a hard one; the

@@ -12,5 +12,10 @@ namespace Abomination::Renderer
     {
         ModelHandle model;
         ShaderHandle shaderProgram;
+
+        // A model standing in the level for good (a dead tree, a bush): its shadow of the sun is baked into the lightmap
+        // (see Baking::BakeScene::shadowCasters), so it is left out of the shadow map of the sun, which holds only what
+        // moves (the dogs, the bodies; see ShadowCasters::MovingModels). A second shadow would darken the baked one.
+        bool hasBakedShadow = false;
     };
 }

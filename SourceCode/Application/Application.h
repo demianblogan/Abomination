@@ -118,11 +118,14 @@ namespace Abomination
         // The steps of Render():
         //   DrawShadowMap - the shadow map of the light that throws shadows (the flashlight), if one shines: returns that
         //                   light (entt::null for none) and puts its map into lighting;
+        //   DrawSunShadowMap - the shadow map of the sun of what moves (the dogs, the bodies) in front of the eyes, into
+        //                      lighting;
         //   DrawEffects   - the marks on the walls, the flames and the particles, seen through the view, in the fog;
         //   AddDebugLines - the lines of the debug tools of this frame (collision, characters, pellets, world axes);
         //   DrawWeaponViewModel - the weapon in the hands with the hands and its muzzle flash, over everything (in the world
         //                         when the free-fly camera looks at the player).
         entt::entity DrawShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
+        void DrawSunShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         void DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting);
         void AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
@@ -165,6 +168,9 @@ namespace Abomination
 
         // The shadows of the flashlight, drawn every frame it shines (see Renderer/ShadowMap.h).
         Renderer::ShadowMap m_shadowMap;
+
+        // The shadows of the sun of what moves, drawn every frame (see Renderer::CalculateSunShadowMatrix).
+        Renderer::ShadowMap m_sunShadowMap;
 
         // How the fires of the level flicker this frame, read by the Lit shader on the faces with a lightmap.
         Renderer::FireBuffer m_fireBuffer;

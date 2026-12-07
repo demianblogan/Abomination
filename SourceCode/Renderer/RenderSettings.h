@@ -66,6 +66,13 @@ namespace Abomination::Renderer
         // How far apart the reads of the soft edge are spread (texels of the shadow map): 0 is the 2 x 2 blend of the GPU
         // alone, a hard edge; more is softer, as the shadow of a light larger than a point.
         float softness = 1.5f;
+
+        // The shadows of the sun of what moves (the dogs, the bodies; the rest is baked): on or off, how far the square
+        // area of its shadow map reaches on either side of its middle, which lies in front of the eyes (meters), and the
+        // pixels on a side of its map. 2048 over 40 m: a texel of 2 cm.
+        bool isSunEnabled = true;
+        float sunHalfSize = 20.0f;
+        int sunMapSize = 2048;
     };
 
     // How the exposure follows the brightness of the frame (see Renderer::EyeAdaptation).

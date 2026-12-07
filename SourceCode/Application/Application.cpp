@@ -88,15 +88,19 @@ namespace Abomination
             const glm::vec3 sunLight = sun.color * sun.intensity;
             const glm::vec3 openAir = glm::max(Baking::CalculateOpenAirFogLight(grid, sunLight), glm::vec3(1e-4f));
             std::vector<float> red, green, blue, sunSeen, fog;
+            std::vector<glm::vec3> fogLights;
             for (const Baking::LightProbe& probe : grid.probes)
             {
                 red.insert(red.end(), {probe.red.x, probe.red.y, probe.red.z, probe.red.w});
                 green.insert(green.end(), {probe.green.x, probe.green.y, probe.green.z, probe.green.w});
                 blue.insert(blue.end(), {probe.blue.x, probe.blue.y, probe.blue.z, probe.blue.w});
                 sunSeen.push_back(probe.sunVisibility);
-                const glm::vec3 fogLight = Baking::CalculateProbeFogLight(probe, sunLight) / openAir;
-                fog.insert(fog.end(), {fogLight.r, fogLight.g, fogLight.b, 1.0f});
+                fogLights.push_back(Baking::CalculateProbeFogLight(probe, sunLight) / openAir);
             }
+            // Smoothed over the neighbouring probes: no boxes of haze where the sun comes in (see BlurProbeValues).
+            Baking::BlurProbeValues(fogLights, grid.size);
+            for (const glm::vec3& fogLight : fogLights)
+                fog.insert(fog.end(), {fogLight.r, fogLight.g, fogLight.b, 1.0f});
             const glm::ivec3 size = grid.size;
             const auto create = [&size](const std::vector<float>& values, int channelCount)
             {

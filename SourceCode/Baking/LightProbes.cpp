@@ -61,6 +61,32 @@ namespace Abomination::Baking
         return glm::vec3(probe.red.x, probe.green.x, probe.blue.x) + sunLight * (0.25f * probe.sunVisibility);
     }
 
+    void BlurProbeValues(std::vector<glm::vec3>& values, const glm::ivec3& size)
+    {
+        // Separable: along x, then y, then z (the same as the 3 x 3 x 3 weights, the product of 1 2 1 along each axis).
+        const auto index = [&size](int x, int y, int z)
+        {
+            return (static_cast<std::size_t>(z) * size.y + y) * size.x + x;
+        };
+        std::vector<glm::vec3> pass(values.size());
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            for (int z = 0; z < size.z; ++z)
+                for (int y = 0; y < size.y; ++y)
+                    for (int x = 0; x < size.x; ++x)
+                    {
+                        const glm::ivec3 here(x, y, z);
+                        glm::ivec3 before = here, after = here;
+                        before[axis] = std::max(here[axis] - 1, 0);
+                        after[axis] = std::min(here[axis] + 1, size[axis] - 1);
+                        pass[index(x, y, z)] = 0.25f * values[index(before.x, before.y, before.z)] +
+                                               0.5f * values[index(x, y, z)] +
+                                               0.25f * values[index(after.x, after.y, after.z)];
+                    }
+            values.swap(pass);
+        }
+    }
+
     glm::vec3 CalculateOpenAirFogLight(const LightProbeGrid& grid, const glm::vec3& sunLight)
     {
         const bool anySeesSun = std::ranges::any_of(grid.probes, [](const LightProbe& probe)

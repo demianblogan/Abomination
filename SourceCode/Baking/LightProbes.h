@@ -62,4 +62,11 @@ namespace Abomination::Baking
     // there; the shader makes fog darker where its light is less than this (in the hall) and brighter where it is more.
     // The median, not the average: a few probes beside a bright wall or deep in the ground do not move it.
     [[nodiscard]] glm::vec3 CalculateOpenAirFogLight(const LightProbeGrid& grid, const glm::vec3& sunLight);
+
+    // Smooths a value of every probe of a grid of size (x fastest, then y, then z, as LightProbeGrid::probes) in place:
+    // weights 1 2 1 along each axis, the edge repeated beyond the edges. For the light of the fog: whether a probe sees
+    // the sun is nearly yes or no, and with a probe every meter the sun through the windows of the chapel lit boxes of
+    // haze, a meter wide, which a brighter exposure showed. Blurred over the neighbours, a shaft of sun becomes a soft
+    // glow along its way. (Sharp shafts need the shadow of the sun at every point of the fog: the shadows branch.)
+    void BlurProbeValues(std::vector<glm::vec3>& values, const glm::ivec3& size);
 }

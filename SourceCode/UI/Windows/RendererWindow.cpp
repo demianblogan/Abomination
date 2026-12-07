@@ -100,6 +100,20 @@ namespace Abomination::UI
             ImGui::SetItemTooltip("Widens highlights where the surface turns fast from pixel to pixel,\n"
                                   "so they do not flicker when the camera moves.");
 
+            // The shadows of the flashlight (see Renderer::ShadowSettings).
+            ImGui::SeparatorText("Shadows");
+            ImGui::Checkbox("Flashlight shadows", &settings.shadows.isEnabled);
+            ImGui::SetItemTooltip("The flashlight (F) throws shadows: the scene is drawn from it into a shadow map\n"
+                                  "every frame it is on.");
+            constexpr int ShadowMapSizes[] = {512, 1024, 2048, 4096};
+            constexpr const char* ShadowMapSizeNames[] = {"512", "1024", "2048", "4096"};
+            int sizeIndex = static_cast<int>(std::ranges::find(ShadowMapSizes, settings.shadows.mapSize) - ShadowMapSizes);
+            if (ImGui::Combo("Shadow map size", &sizeIndex, ShadowMapSizeNames, IM_ARRAYSIZE(ShadowMapSizeNames)))
+                settings.shadows.mapSize = ShadowMapSizes[sizeIndex];
+            ImGui::SetItemTooltip("Pixels on a side of the shadow map: sharper shadows far away, more to draw.");
+            DrawSlider("Shadow softness", settings.shadows.softness, 0.0f, 4.0f, "%.1f texels",
+                       "How far apart the reads of the soft edge are: 0 hard, more softer.");
+
             // How the HDR scene is fitted into what the screen shows (see Renderer::ToneMapping and Present.frag).
             ImGui::SeparatorText("Tone mapping");
             if (ImGui::RadioButton("None", settings.toneMapping == Renderer::ToneMapping::None))

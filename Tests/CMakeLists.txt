@@ -44,6 +44,7 @@ set(TEST_SOURCES
     Gameplay/Effects/ParticlesTests.cpp
     Gameplay/Effects/TumblingTests.cpp
     Gameplay/Player/DamageReactionTests.cpp
+    Gameplay/Player/FlashlightTests.cpp
     Gameplay/Player/LandingDipTests.cpp
     Gameplay/Player/PlayerDeathTests.cpp
     Gameplay/Player/PlayerSystemTests.cpp
@@ -81,6 +82,7 @@ set(TEST_SOURCES
     Renderer/FireBufferTests.cpp
     Renderer/FogTests.cpp
     Renderer/LightBufferTests.cpp
+    Renderer/ShadowMapTests.cpp
     Renderer/Debug/DebugLinesTests.cpp
     Renderer/Debug/LightDebugLinesTests.cpp
     Renderer/OpenGL/GLTextureTests.cpp

@@ -39,22 +39,28 @@
 #include "Renderer/OpenGL/RenderCommands.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Sky.h"
+#include "Renderer/StainedGlass.h"
 #include "World/CollisionTrace.h"
 #include "World/Level.h"
 #include "World/MapCoordinates.h"
 #include "World/MapParser.h"
 
+#include <glm/exponential.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/matrix.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <system_error>
 #include <unordered_map>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -198,6 +204,15 @@ namespace Abomination
             if (count == 0)
                 return glm::vec3(0.5f);
             return glm::min(glm::vec3(sum / static_cast<double>(count)), glm::vec3(0.9f));
+        }
+
+        // The light one face of a pane of stained glass lets through (see Renderer::StainedGlass.h), from the average color
+        // of its texture (albedo, linear): the hue of the picture made as bright as GlassClarity in its brightest color,
+        // then its square root, as a ray crosses the two faces of the pane.
+        glm::vec3 CalculateGlassTransmittance(const glm::vec3& albedo)
+        {
+            const float brightest = std::max({albedo.r, albedo.g, albedo.b, 0.001f});
+            return glm::sqrt(albedo * (Renderer::GlassClarity / brightest));
         }
     }
 
@@ -450,6 +465,9 @@ namespace Abomination
         if (m_actionStates.WasActionStarted(Input::Action::ToggleFreeFlyCamera))
             Gameplay::ToggleFreeFlyCamera(m_gameplay, m_registry);
 
+        if (m_actionStates.WasActionStarted(Input::Action::ToggleFlashlight))
+            Gameplay::ToggleFlashlight(m_gameplay);
+
         // The mouse is captured (hidden, locked inside the window, reporting only movement) while it turns a view: always
         // while playing, unless the debug overlay or the console is open and needs the cursor; and while LookAroundMode
         // is active (the right mouse button), like in the Unity and Unreal editors. Capturing is done here because the
@@ -530,6 +548,7 @@ namespace Abomination
             Gameplay::CalculateViewTransform(m_gameplay, m_registry, m_fixedTimestep.GetInterpolationFactor());
         Gameplay::UpdateShells(m_gameplay, m_registry, eyes, m_level.GetShotBrushes(), m_audio, deltaTime);
         Gameplay::UpdateMuzzleLight(m_gameplay, m_registry, eyes, deltaTime);
+        Gameplay::UpdateFlashlight(m_gameplay, m_registry, eyes, deltaTime);
         Gameplay::UpdateGibs(m_gameplay, m_registry, m_level.GetShotBrushes(), deltaTime);
         Gameplay::UpdateDamageReaction(m_gameplay, m_registry, m_audio, deltaTime);
     }
@@ -663,7 +682,8 @@ namespace Abomination
             .sun = m_level.GetSun(),
         };
 
-        // How much every face reflects: the average color of its texture, for the bounce. Every texture is read once.
+        // How much every face reflects: the average color of its texture, for the bounce. Every texture is read once. A
+        // face of stained glass also lets light through, in the hue of the same color.
         std::unordered_map<std::string, glm::vec3> albedos;
         for (const World::LightmapFace& face : scene.atlas.faces)
         {
@@ -671,6 +691,8 @@ namespace Abomination
             if (isNew)
                 place->second = CalculateTextureAlbedo(m_assetsDirectory / ("Textures/" + face.textureName + ".png"));
             scene.faceAlbedos.push_back(place->second);
+            const bool isGlass = Renderer::IsStainedGlass(face.textureName);
+            scene.faceTransmittances.push_back(isGlass ? CalculateGlassTransmittance(place->second) : glm::vec3(0.0f));
         }
 
         // Every static light where it stands. A fire is baked at its steady light: its flicker moves it and changes its
@@ -769,25 +791,30 @@ namespace Abomination
             const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
             const int sceneHeight =
                 std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
+            // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
+            // whatever space the weapon is drawn in. The wind first: the grass sways in the shadow map too.
+            Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
+                                                                                m_level.GetFog());
+            // Wrapped every hour: a float keeps its fractions of a second only while it is small, and the waves of the wind
+            // jump once an hour, unnoticed.
+            m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
+            lighting.windTime = m_windTime;
+
+            // The shadow map has its own framebuffer, so it is drawn before the scene's.
+            const entt::entity shadowedLight = DrawShadowMap(view, interpolationFactor, lighting);
+
             m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
 
             // In the order things cover each other: the solid world, the see-through effects in it, the debug lines, the
             // weapon in the hands; then the scene goes onto the screen, and the game interface is drawn over everything.
             // Every pass is a named group of OpenGL commands, so a frame captured by RenderDoc reads as these passes.
-            // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
-            // whatever space the weapon is drawn in.
-            Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
-                                                                                m_level.GetFog());
-            const Renderer::LightCounts lightCounts = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
+            const Renderer::LightCounts lightCounts =
+                m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor, shadowedLight);
             lighting.lightCount = lightCounts.all;
             lighting.dynamicLightCount = lightCounts.dynamic;
             lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
             lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
             lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
-            // Wrapped every hour: a float keeps its fractions of a second only while it is small, and the waves of the wind
-            // jump once an hour, unnoticed.
-            m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
-            lighting.windTime = m_windTime;
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
             if (m_fogVolume.has_value() && lighting.probes != nullptr)
             {
@@ -797,7 +824,7 @@ namespace Abomination
             lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
             {
                 Renderer::GLDebugGroup group("World");
-                m_renderStatistics = Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
+                m_renderStatistics += Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
                                                           m_systemShaders, m_renderSettings, lighting, m_skinningBuffer);
             }
             {
@@ -910,8 +937,52 @@ namespace Abomination
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark screenshot saved: {}", Core::ToUTF8String(path));
     }
 
-    void Application::DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting)
+    entt::entity Application::DrawShadowMap(const Renderer::View& view, float interpolationFactor,
+                                            Renderer::SceneLighting& lighting)
     {
+        if (!m_renderSettings.shadows.isEnabled)
+            return entt::null;
+
+        // The first spot that throws shadows (the flashlight; one at a time, see Renderer::Light::castsShadows).
+        entt::entity shadowedLight = entt::null;
+        const auto lights = m_registry.view<const Core::Transform, const Renderer::Light>();
+        for (const entt::entity entity : lights)
+        {
+            const Renderer::Light& light = lights.get<const Renderer::Light>(entity);
+            if (light.castsShadows && light.type == Renderer::LightType::Spot)
+            {
+                shadowedLight = entity;
+                break;
+            }
+        }
+        if (shadowedLight == entt::null)
+            return entt::null;
+
+        // The scene seen from the light, where it is drawn this frame (as the light buffer places it).
+        const Renderer::Light& light = lights.get<const Renderer::Light>(shadowedLight);
+        const Core::Transform transform = Core::CalculateDrawnTransform(m_registry, shadowedLight, interpolationFactor);
+        const glm::mat4 shadowMatrix =
+            Renderer::CalculateSpotShadowMatrix(transform.position, transform.rotation, light.outerConeAngle, light.range);
+        {
+            Renderer::GLDebugGroup group("Shadow map");
+            m_shadowMap.Begin(std::clamp(m_renderSettings.shadows.mapSize, 256, 8192));
+            m_renderStatistics += Renderer::DrawShadowCasters(m_registry, shadowMatrix, transform.position,
+                                                              interpolationFactor, m_renderAssets, m_systemShaders,
+                                                              m_renderSettings, lighting, m_skinningBuffer);
+        }
+
+        // A pixel is lit in the coordinates of the camera: back into the world (the inverse of the view), into the clip
+        // space of the light, then from -1..1 into the 0..1 of the texture (times a half, plus a half; applied from right
+        // to left).
+        const glm::mat4 toTexture =
+            glm::translate(glm::mat4(1.0f), glm::vec3(0.5f)) * glm::scale(glm::mat4(1.0f), glm::vec3(0.5f));
+        lighting.shadowMap = &m_shadowMap;
+        lighting.viewToShadow = toTexture * shadowMatrix * glm::inverse(view.viewMatrix);
+        lighting.shadowSoftness = m_renderSettings.shadows.softness;
+        return shadowedLight;
+    }
+
+    void Application::DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting)    {
         PROFILE_ZONE();
 
         // The see-through things after the solid world: the marks on the walls, the flames and the particles.

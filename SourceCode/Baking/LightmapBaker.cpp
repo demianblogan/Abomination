@@ -72,6 +72,57 @@ namespace Abomination::Baking
             return triangles;
         }
 
+        // A ray goes through at most this many faces of glass (see BakeScene::faceTransmittances); behind more it is dark.
+        // Two panes one behind the other are 4 faces.
+        constexpr int MaximumGlassCrossings = 8;
+
+        // What a ray meets behind the glass on its way (see TraceThroughGlass): the first hit that lets no light through,
+        // or nothing if it reaches no such face, and the part of the light of each color the glass on the way lets
+        // through (1 without glass).
+        struct GlassTrace
+        {
+            std::optional<RayHit> hit;
+            glm::vec3 passed{1.0f};
+        };
+
+        // The color a face lets through (see BakeScene::faceTransmittances): black for the sky, the shadow casters and every
+        // face without glass.
+        glm::vec3 GetTransmittance(const BakeScene& scene, std::uint32_t id)
+        {
+            return id < scene.faceTransmittances.size() ? scene.faceTransmittances[id] : glm::vec3(0.0f);
+        }
+
+        // The nearest hit of the ray from origin along direction (length 1) closer than maxDistance, as
+        // BoundingVolumeHierarchy::Intersect, except that a face of glass does not stop it: the ray goes on behind it (a
+        // little further, so it does not hit the same face again), and its light is multiplied by the color of the glass.
+        // The distance of the hit is counted from origin, through the glass.
+        GlassTrace TraceThroughGlass(const BakeScene& scene, const BoundingVolumeHierarchy& tree, glm::vec3 origin,
+                                     const glm::vec3& direction, float maxDistance)
+        {
+            GlassTrace trace;
+            float travelled = 0.0f;
+            for (int crossing = 0; crossing <= MaximumGlassCrossings; ++crossing)
+            {
+                std::optional<RayHit> hit = tree.Intersect(origin, direction, maxDistance - travelled);
+                if (!hit.has_value())
+                    return trace;
+                const glm::vec3 transmittance = GetTransmittance(scene, tree.GetTriangles()[hit->triangle].id);
+                if (transmittance == glm::vec3(0.0f) || crossing == MaximumGlassCrossings)
+                {
+                    hit->distance += travelled;
+                    trace.hit = hit;
+                    if (transmittance != glm::vec3(0.0f))
+                        trace.passed = glm::vec3(0.0f);
+                    return trace;
+                }
+                trace.passed *= transmittance;
+                const float step = hit->distance + RayOffset;
+                origin += direction * step;
+                travelled += step;
+            }
+            return trace;
+        }
+
         // Two directions at right angles to direction (length 1), and to each other.
         void CalculatePerpendiculars(const glm::vec3& direction, glm::vec3& first, glm::vec3& second)
         {
@@ -170,7 +221,8 @@ namespace Abomination::Baking
                             fireLight[place] += falloff * facing;
             }
 
-            // The sun: a ray that reaches the sky (or leaves the level) brings its light.
+            // The sun: a ray that reaches the sky (or leaves the level) brings its light, colored by the glass it went
+            // through (a patch of green sun on the floor under a stained-glass window).
             const glm::vec3 towardsSun = scene.sun.towardsSun;
             const float facingSun = glm::dot(normal, towardsSun);
             if (facingSun > 0.0f && scene.sun.intensity > 0.0f)
@@ -179,9 +231,9 @@ namespace Abomination::Baking
                 CalculatePerpendiculars(towardsSun, across, up);
                 const glm::vec2 onDisc = SpreadOverDisc(onLight, settings.sampleCount, turn) * std::tan(settings.sunAngle);
                 const glm::vec3 direction = glm::normalize(towardsSun + across * onDisc.x + up * onDisc.y);
-                const std::optional<RayHit> hit = tree.Intersect(start, direction, SunRayLength);
-                if (!hit.has_value() || tree.GetTriangles()[hit->triangle].id == SkyId)
-                    light += scene.sun.color * scene.sun.intensity * facingSun;
+                const GlassTrace trace = TraceThroughGlass(scene, tree, start, direction, SunRayLength);
+                if (!trace.hit.has_value() || tree.GetTriangles()[trace.hit->triangle].id == SkyId)
+                    light += scene.sun.color * scene.sun.intensity * facingSun * trace.passed;
             }
 
             return light;
@@ -308,18 +360,20 @@ namespace Abomination::Baking
                 const float height = std::sqrt(std::max(0.0f, 1.0f - glm::dot(onDisc, onDisc)));
                 const glm::vec3 direction = across * onDisc.x + up * onDisc.y + normal * height;
 
-                const std::optional<RayHit> hit = tree.Intersect(start, direction, SunRayLength);
+                // Through glass, as the sun: what is behind it comes in its color.
+                const GlassTrace trace = TraceThroughGlass(scene, tree, start, direction, SunRayLength);
+                const std::optional<RayHit>& hit = trace.hit;
                 // A ray that leaves the level brings the sky only going up: below the level there is no sky, only the
                 // ground the map does not have (an underside open to the void would otherwise glow).
                 if (!hit.has_value())
                 {
                     if (direction.y > 0.0f)
-                        sum += skyLight;
+                        sum += skyLight * trace.passed;
                     continue;
                 }
                 if (tree.GetTriangles()[hit->triangle].id == SkyId)
                 {
-                    sum += skyLight;
+                    sum += skyLight * trace.passed;
                     continue;
                 }
                 if (tree.GetTriangles()[hit->triangle].id == ShadowCasterId)
@@ -338,7 +392,7 @@ namespace Abomination::Baking
                 const float luminance = glm::dot(light, LuminanceWeights);
                 if (luminance > MaximumRayLight)
                     light *= MaximumRayLight / luminance;
-                sum += albedo * light;
+                sum += albedo * light * trace.passed;
             }
             return sum / static_cast<float>(count);
         }
@@ -462,7 +516,8 @@ namespace Abomination::Baking
             {
                 const glm::vec3 direction = SpreadOverSphere(ray, count);
                 glm::vec3 light(0.0f);
-                const std::optional<RayHit> hit = tree.Intersect(position, direction, SunRayLength);
+                const GlassTrace trace = TraceThroughGlass(scene, tree, position, direction, SunRayLength);
+                const std::optional<RayHit>& hit = trace.hit;
                 if (!hit.has_value())
                     light = direction.y > 0.0f ? skyLight : glm::vec3(0.0f);
                 else if (tree.GetTriangles()[hit->triangle].id == SkyId)
@@ -481,6 +536,7 @@ namespace Abomination::Baking
                         light = albedo * ReadFaceLight(face, scene.atlas.luxelSize, baked[faceIndex], point);
                     }
                 }
+                light *= trace.passed;
                 average += light;
                 for (int color = 0; color < 3; ++color)
                     towards[color] += light[color] * direction;
@@ -495,10 +551,11 @@ namespace Abomination::Baking
             probe.blue = glm::vec4(average.b, towards[2]);
 
             // The sun: one ray to it. Between probes the shader blends their visibility, so the edge of a shadow is soft
-            // over the distance between two probes.
-            const std::optional<RayHit> sunHit = tree.Intersect(position, scene.sun.towardsSun, SunRayLength);
-            const bool seesSun = !sunHit.has_value() || tree.GetTriangles()[sunHit->triangle].id == SkyId;
-            probe.sunVisibility = seesSun ? 1.0f : 0.0f;
+            // over the distance between two probes. Through glass it sees as much of the sun as the glass lets through (its
+            // brightness: a probe keeps one number for the sun, not a color).
+            const GlassTrace sunTrace = TraceThroughGlass(scene, tree, position, scene.sun.towardsSun, SunRayLength);
+            const bool seesSun = !sunTrace.hit.has_value() || tree.GetTriangles()[sunTrace.hit->triangle].id == SkyId;
+            probe.sunVisibility = seesSun ? glm::dot(sunTrace.passed, LuminanceWeights) : 0.0f;
 
             return static_cast<float>(backFaceCount) <= InsideWallShare * static_cast<float>(count);
         }

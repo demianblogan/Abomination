@@ -27,7 +27,8 @@ namespace Abomination::Renderer
         // xyz: the direction a spot shines (length 1); w: the cosine of its outer cone angle.
         glm::vec4 directionAndOuterCosine{0.0f};
 
-        // x: the cosine of the inner cone angle of a spot; yzw unused.
+        // x: the cosine of the inner cone angle of a spot; y: 1 for the light whose shadows are in the shadow map of the
+        // frame (see ShadowMap.h), 0 for the others; zw unused.
         glm::vec4 innerCosine{0.0f};
     };
     static_assert(sizeof(ShaderLight) == 64, "ShaderLight must match struct Light of Lit.frag");
@@ -39,8 +40,10 @@ namespace Abomination::Renderer
     // The lights that are not static come first, and their number is returned: a face of the level with a lightmap has
     // the static lights baked in, so Lit.frag goes only through those first ones for it. Skipping every static light
     // inside the loop still cost reading it for every pixel: 4 ms a frame with the 18 lights around the chapel.
+    //
+    // shadowedLight is the light whose shadows the shadow map of the frame holds (entt::null for none): it is marked.
     int GatherShaderLights(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor,
-                           std::vector<ShaderLight>& lights);
+                           std::vector<ShaderLight>& lights, entt::entity shadowedLight = entt::null);
 
     // How many lights the light buffer holds this frame, and how many of them, at its start, are not static (see
     // GatherShaderLights).
@@ -64,7 +67,8 @@ namespace Abomination::Renderer
 
         // Gathers the lights (see GatherShaderLights), copies them into the buffer and connects it to the binding the
         // shader reads. Lights beyond MaximumLightCount are left out: static ones first, since they come last.
-        LightCounts Upload(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor);
+        LightCounts Upload(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor,
+                           entt::entity shadowedLight = entt::null);
 
     private:
         GLBuffer m_buffer;

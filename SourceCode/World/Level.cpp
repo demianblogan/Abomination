@@ -9,6 +9,7 @@
 #include "Renderer/MeshRenderer.h"
 #include "Renderer/ModelRenderer.h"
 #include "Renderer/Sky.h"
+#include "Renderer/StainedGlass.h"
 #include "World/LevelGrass.h"
 #include "World/LightSources.h"
 #include "World/MapCoordinates.h"
@@ -218,13 +219,18 @@ namespace Abomination::World
                 continue;
             }
 
+            // Stained glass glows with the light behind it (see Renderer::StainedGlass.h).
+            Renderer::Material material = Renderer::LoadMaterialByFileNames(assets.textures, MakeTexturePath(part.textureName),
+                                                                            Core::AssetLifetime::Level);
+            if (Renderer::IsStainedGlass(part.textureName))
+                material.transmission = Renderer::GlassGlowClarity;
+
             const entt::entity entity = registry.create();
             registry.emplace<Core::Name>(entity, "World geometry: " + part.textureName);
             registry.emplace<Core::Transform>(entity);
             registry.emplace<Renderer::MeshRenderer>(entity, Renderer::MeshRenderer{
                 .mesh = assets.meshes.Add(mapPath + "#" + part.textureName, part.data, Core::AssetLifetime::Level),
-                .material = Renderer::LoadMaterialByFileNames(assets.textures, MakeTexturePath(part.textureName),
-                                                              Core::AssetLifetime::Level),
+                .material = material,
                 .shaderProgram = shaderProgram,
             });
             level.m_entities.push_back(entity);

@@ -4,6 +4,7 @@
 #include "World/MapLights.h"
 #include "World/MapParser.h"
 
+#include <glm/exponential.hpp>
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
@@ -170,6 +171,33 @@ namespace Abomination::Baking
         EXPECT_FLOAT_EQ(ReadLuxel(baked, scene, 0, 8, 16).x, 0.0f);
     }
 
+    TEST(LightmapBaker, SunThroughStainedGlassTakesItsColor)
+    {
+        // The floor; above it at 2 m a pane of green glass over its half x < 64 (a thin box: its underside and its top),
+        // the sky over the whole floor above it. The sun is straight up.
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0), Square(0.0, 0.0, 64.0, 128.0, 64.0, false),
+                                     Square(0.0, 0.0, 64.0, 128.0, 68.0)});
+        scene.skyPolygons.push_back(Square(-500.0, -500.0, 1128.0, 1128.0, 200.0, false).polygon);
+        scene.sun = Renderer::Sun{.towardsSun = {0.0f, 1.0f, 0.0f}, .color = glm::vec3(1.0f), .intensity = 3.0f};
+
+        // The pane lets through a quarter of the red and the blue and all of the green: each of its two faces the square
+        // root of that.
+        const glm::vec3 paneColor(0.25f, 1.0f, 0.25f);
+        scene.faceTransmittances = {glm::vec3(0.0f), glm::sqrt(paneColor), glm::sqrt(paneColor)};
+
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeDirectLight(scene, BakeSettings{}, facesDone);
+
+        // Beside the pane (map x 96) the floor gets the whole white sun; under it (map x 32), the sun in its color.
+        const glm::vec3 open = ReadLuxel(baked, scene, 0, 24, 16);
+        const glm::vec3 underGlass = ReadLuxel(baked, scene, 0, 8, 16);
+        EXPECT_NEAR(open.r, 3.0f, 0.01f);
+        EXPECT_NEAR(open.g, 3.0f, 0.01f);
+        EXPECT_NEAR(underGlass.r, 0.75f, 0.01f);
+        EXPECT_NEAR(underGlass.g, 3.0f, 0.01f);
+        EXPECT_NEAR(underGlass.b, 0.75f, 0.01f);
+    }
+
     TEST(LightmapBaker, BarsThinnerThanALuxelGiveAnEvenHalfShade)
     {
         // The floor and, 2 m above it, bars 1 unit wide every 4 units (a quarter of every luxel, each inside one luxel:
@@ -312,6 +340,24 @@ namespace Abomination::Baking
 
         EXPECT_EQ(grid.probes[0].sunVisibility, 0.0f);
         EXPECT_EQ(grid.probes[1].sunVisibility, 1.0f);
+    }
+
+    TEST(LightmapBaker, ProbeUnderGlassSeesThePartOfTheSunItLetsThrough)
+    {
+        // The roof above of the test before, made of glass that lets through half of every color (each of its two faces
+        // the square root of that).
+        BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0), Square(-500.0, -500.0, 1128.0, 1128.0, 64.0, false),
+                                     Square(-500.0, -500.0, 1128.0, 1128.0, 68.0)});
+        scene.sun = Renderer::Sun{.towardsSun = {0.0f, 1.0f, 0.0f}, .intensity = 3.0f};
+        scene.faceTransmittances = {glm::vec3(0.0f), glm::vec3(std::sqrt(0.5f)), glm::vec3(std::sqrt(0.5f))};
+        std::atomic<int> facesDone = 0;
+        const BakedLightmap baked = BakeLightmap(scene, BakeSettings{}, facesDone);
+
+        LightProbeGrid grid{.origin = {2.0f, 1.0f, -2.0f}, .spacing = 2.0f, .size = {1, 1, 1}};
+        grid.probes.resize(1);
+        BakeLightProbes(scene, BakeSettings{}, baked, grid);
+
+        EXPECT_NEAR(grid.probes[0].sunVisibility, 0.5f, 0.001f);
     }
 
     TEST(LightmapBaker, ProbeInsideAWallTakesTheLightOfItsNeighbors)

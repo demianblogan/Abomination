@@ -134,6 +134,17 @@ namespace Abomination::Renderer
     // mesh but the grass), and the seconds it has blown (float), which move its waves.
     inline constexpr std::uint32_t WindSwayUniform = 33;
     inline constexpr std::uint32_t WindTimeUniform = 34;
+
+    // Stained glass (see Material::transmission): how much of the light behind the surface comes through (float, 0 for
+    // everything opaque).
+    inline constexpr std::uint32_t TransmissionUniform = 35;
+
+    // The shadow map of the light that throws shadows this frame (see Renderer::ShadowMap; the light buffer marks the light,
+    // see ShaderLight::innerCosine), read as a sampler2DShadow; the matrix from the coordinates of the camera into its
+    // texture (mat4) and how far apart the reads of its soft edge are (float, texels).
+    inline constexpr std::uint32_t ShadowMapTextureUnit = 13;
+    inline constexpr std::uint32_t ViewToShadowUniform = 36;
+    inline constexpr std::uint32_t ShadowSoftnessUniform = 37;
     inline constexpr std::uint32_t FireLightmapTextureUnit = 12;
 
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---

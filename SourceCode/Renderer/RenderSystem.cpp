@@ -73,7 +73,31 @@ namespace Abomination::Renderer
             const SceneLighting& lighting;
             RenderStatistics& statistics;
             SkinningBuffer& skinning;
+
+            // Drawing a shadow map (see DrawShadowCasters): every mesh with the shadow depth shader, only its depth.
+            bool isShadowPass = false;
         };
+
+        // Draws one mesh into a shadow map: placed as DrawMesh places it, with the color texture only for the shapes it
+        // cuts out (see ShadowDepth.frag).
+        void DrawShadowMesh(const MeshPass& pass, const Material& material, const Mesh& mesh, const glm::mat4& modelMatrix,
+                            bool isSkinned, float windSway)
+        {
+            const GLShaderProgram& program = pass.assets.shaders.Get(pass.systemShaders.shadowDepth);
+            program.Use();
+            program.SetUniform(ModelUniform, modelMatrix);
+            program.SetUniform(ViewUniform, pass.viewMatrix);
+            program.SetUniform(ProjectionUniform, pass.projectionMatrix);
+            program.SetUniform(IsSkinnedUniform, isSkinned && mesh.IsSkinned());
+            program.SetUniform(WindSwayUniform, windSway);
+            program.SetUniform(WindTimeUniform, pass.lighting.windTime);
+            program.SetUniform(BaseColorFactorUniform, material.baseColorFactor);
+            pass.assets.textures.Get(material.baseColor).Bind(AlbedoTextureUnit);
+            mesh.Draw();
+
+            ++pass.statistics.drawCallCount;
+            pass.statistics.triangleCount += static_cast<int>(mesh.GetIndexCount() / 3);
+        }
 
         // Gives the program the maps and numbers of the material and the light of the scene (see Lit.frag). A map the
         // material does not have is read as a built-in texture of one texel: flat, white (the factor alone) or black.
@@ -90,6 +114,14 @@ namespace Abomination::Renderer
             program.SetUniform(RoughnessFactorUniform, material.roughnessFactor);
             program.SetUniform(MetalnessFactorUniform, material.metalnessFactor);
             program.SetUniform(EmissiveFactorUniform, material.emissiveFactor);
+            program.SetUniform(TransmissionUniform, material.transmission);
+
+            // The shadow map of the light marked in the light buffer, if there is one this frame: the shader reads it only
+            // for that light.
+            if (pass.lighting.shadowMap != nullptr)
+                pass.lighting.shadowMap->BindTexture(ShadowMapTextureUnit);
+            program.SetUniform(ViewToShadowUniform, pass.lighting.viewToShadow);
+            program.SetUniform(ShadowSoftnessUniform, pass.lighting.shadowSoftness);
 
             program.SetUniform(SunDirectionUniform, pass.lighting.sunDirection);
             program.SetUniform(SunColorUniform, pass.lighting.sunColor);
@@ -151,6 +183,12 @@ namespace Abomination::Renderer
                       const glm::mat4& modelMatrix, bool isSkinned = false, bool usesLightmap = false,
                       float windSway = 0.0f)
         {
+            if (pass.isShadowPass)
+            {
+                DrawShadowMesh(pass, material, pass.assets.meshes.Get(meshHandle), modelMatrix, isSkinned, windSway);
+                return;
+            }
+
             // The handles are turned into objects at the moment of use (see AssetCache::Get).
             const bool isWireframe = pass.settings.isWireframeEnabled;
             const GLShaderProgram& shaderProgram = pass.assets.shaders.Get(isWireframe ? pass.systemShaders.wireframe : shader);
@@ -184,6 +222,26 @@ namespace Abomination::Renderer
 
     namespace
     {
+        // Where an entity is drawn this frame: between its last two ticks if it moves in ticks, otherwise where it is.
+        Core::Transform CalculateEntityDrawnTransform(const entt::registry& registry, entt::entity entity,
+                                                      float interpolationFactor)
+        {
+            Core::Transform drawn = Core::CalculateDrawnTransform(registry, entity, interpolationFactor);
+
+            // A character gliding up a stair is drawn below its body, a dog on a stair tilted (see DrawOffset).
+            if (const DrawOffset* drawOffset = registry.try_get<DrawOffset>(entity); drawOffset != nullptr)
+            {
+                drawn.position += glm::mix(drawOffset->previousOffset, drawOffset->offset, interpolationFactor);
+
+                // Multiplied on the right, the tilt turns the model around its own right axis (after its facing), not
+                // around the right axis of the world.
+                const float pitch = glm::mix(drawOffset->previousPitch, drawOffset->pitch, interpolationFactor);
+                drawn.rotation = drawn.rotation * glm::angleAxis(pitch, Core::LocalRight);
+            }
+
+            return drawn;
+        }
+
         // Draws a model part by part, placed by placement (the entity in the world, or the weapon at the eyes). Each
         // part is first placed in the model, then the model is placed: matrices apply from right to left, so the part's
         // transform is on the right. A model with a skeleton is drawn in pose (the matrix of every joint, see ModelPose)
@@ -238,6 +296,7 @@ namespace Abomination::Renderer
             .gameUI = shaders.Load("Shaders/GameUI"),
             .present = shaders.Load("Shaders/Present"),
             .sky = shaders.Load("Shaders/Sky"),
+            .shadowDepth = shaders.Load("Shaders/ShadowDepth"),
         };
     }
 
@@ -279,23 +338,9 @@ namespace Abomination::Renderer
         RenderStatistics statistics;
         BeginMeshPass(settings);
 
-        // Where an entity is drawn this frame: between its last two ticks if it moves in ticks, otherwise where it is.
         const auto calculateDrawnTransform = [&](entt::entity entity)
         {
-            Core::Transform drawn = Core::CalculateDrawnTransform(registry, entity, interpolationFactor);
-
-            // A character gliding up a stair is drawn below its body, a dog on a stair tilted (see DrawOffset).
-            if (const DrawOffset* drawOffset = registry.try_get<DrawOffset>(entity); drawOffset != nullptr)
-            {
-                drawn.position += glm::mix(drawOffset->previousOffset, drawOffset->offset, interpolationFactor);
-
-                // Multiplied on the right, the tilt turns the model around its own right axis (after its facing), not
-                // around the right axis of the world.
-                const float pitch = glm::mix(drawOffset->previousPitch, drawOffset->pitch, interpolationFactor);
-                drawn.rotation = drawn.rotation * glm::angleAxis(pitch, Core::LocalRight);
-            }
-
-            return drawn;
+            return CalculateEntityDrawnTransform(registry, entity, interpolationFactor);
         };
 
         const MeshPass pass{
@@ -352,6 +397,75 @@ namespace Abomination::Renderer
         }
 
         EndMeshPass();
+
+        return statistics;
+    }
+
+    RenderStatistics DrawShadowCasters(const entt::registry& registry, const glm::mat4& shadowMatrix,
+                                       const glm::vec3& lightPosition, float interpolationFactor,
+                                       const RenderAssets& assets, const SystemShaders& systemShaders,
+                                       const RenderSettings& settings, const SceneLighting& lighting,
+                                       SkinningBuffer& skinning)
+    {
+        PROFILE_ZONE();
+        PROFILE_GPU_ZONE("Shadow map");
+
+        RenderStatistics statistics;
+
+        // Both sides of every face (no culling): the grass and the leaves of a model are single sheets. A slope-scaled
+        // depth offset pushes every depth written a little away from the light, more on faces seen at a grazing angle:
+        // without it a lit surface, compared with its own depth in the map, would shade itself in stripes ("shadow
+        // acne"), the depths of the map being rounded to its texels.
+        glEnable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+        glPolygonOffset(1.5f, 2.0f);
+
+        // The whole matrix of the light is the view; the projection is in it already.
+        const MeshPass pass{
+            .assets = assets,
+            .systemShaders = systemShaders,
+            .settings = settings,
+            .viewMatrix = shadowMatrix,
+            .projectionMatrix = glm::mat4(1.0f),
+            .lighting = lighting,
+            .statistics = statistics,
+            .skinning = skinning,
+            .isShadowPass = true,
+        };
+
+        // Only what may lie in the cone of the light (see DrawMeshes), and the grass only within its draw distance of the
+        // light, as of the eyes.
+        const Frustum frustum = CalculateFrustum(shadowMatrix);
+        const auto meshEntities = registry.view<const Core::Transform, const MeshRenderer>();
+        meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
+        {
+            if (meshRenderer.boundsRadius > 0.0f)
+            {
+                if (!IsSphereInFrustum(frustum, meshRenderer.boundsCenter, meshRenderer.boundsRadius))
+                    return;
+                const float distance = glm::distance(lightPosition, meshRenderer.boundsCenter) - meshRenderer.boundsRadius;
+                if (meshRenderer.drawDistance > 0.0f && distance > meshRenderer.drawDistance)
+                    return;
+            }
+            const glm::mat4 modelMatrix =
+                Core::CalculateModelMatrix(CalculateEntityDrawnTransform(registry, entity, interpolationFactor));
+            DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix, false, false,
+                     meshRenderer.windSway);
+        });
+
+        const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
+        modelEntities.each([&](entt::entity entity, const Core::Transform&, const ModelRenderer& modelRenderer)
+        {
+            const glm::mat4 entityMatrix =
+                Core::CalculateModelMatrix(CalculateEntityDrawnTransform(registry, entity, interpolationFactor));
+            DrawModel(pass, assets.models.Get(modelRenderer.model), modelRenderer.shaderProgram, entityMatrix,
+                      registry.try_get<ModelPose>(entity));
+        });
+
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        glEnable(GL_CULL_FACE);
 
         return statistics;
     }

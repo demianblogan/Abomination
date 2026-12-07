@@ -85,4 +85,28 @@ namespace Abomination::Renderer
         EXPECT_TRUE(std::ranges::is_permutation(dynamicRanges, std::vector<float>{2.0f, 4.0f}));
         EXPECT_TRUE(std::ranges::is_permutation(staticRanges, std::vector<float>{1.0f, 3.0f}));
     }
+
+    TEST(LightBuffer, OnlyTheLightOfTheShadowMapIsMarked)
+    {
+        // Two spots; the shadow map of the frame holds the shadows of the second.
+        entt::registry registry;
+        const entt::entity first = registry.create();
+        registry.emplace<Core::Transform>(first);
+        registry.emplace<Light>(first, Light{.type = LightType::Spot, .range = 1.0f});
+        const entt::entity second = registry.create();
+        registry.emplace<Core::Transform>(second);
+        registry.emplace<Light>(second, Light{.type = LightType::Spot, .range = 2.0f, .castsShadows = true});
+
+        std::vector<ShaderLight> lights;
+        GatherShaderLights(registry, glm::mat4(1.0f), 1.0f, lights, second);
+
+        ASSERT_EQ(lights.size(), 2u);
+        for (const ShaderLight& light : lights)
+            EXPECT_EQ(light.innerCosine.y, light.positionAndRange.w == 2.0f ? 1.0f : 0.0f);
+
+        // Without a shadow map no light is marked.
+        GatherShaderLights(registry, glm::mat4(1.0f), 1.0f, lights);
+        for (const ShaderLight& light : lights)
+            EXPECT_EQ(light.innerCosine.y, 0.0f);
+    }
 }

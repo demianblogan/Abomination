@@ -47,5 +47,10 @@ namespace Abomination::Renderer
         // side. parallaxDepth is how deep black lies below white, in texture coordinates; 0 (and no map) is a flat surface.
         TextureHandle height;
         float parallaxDepth = 0.0f;
+
+        // Stained glass (see StainedGlass.h): how much of the light falling on the back of the surface comes through to the
+        // front, in the color of its texture made as bright as this part (GlassGlowClarity), so the glass glows with the
+        // sunlight outside. 0 for everything opaque.
+        float transmission = 0.0f;
     };
 }

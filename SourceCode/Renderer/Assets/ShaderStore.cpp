@@ -79,6 +79,9 @@ namespace Abomination::Renderer
             layout(location = 30) uniform bool uniHasFogVolume;
             layout(location = 31) uniform int uniDynamicLightCount;
             layout(location = 32) uniform int uniFireCount;
+            layout(location = 35) uniform float uniTransmission;
+            layout(location = 36) uniform mat4 uniViewToShadow;
+            layout(location = 37) uniform float uniShadowSoftness;
 
             layout(location = 0) out vec4 FragColor;
 
@@ -91,7 +94,8 @@ namespace Abomination::Renderer
                             uniCameraHeight + uniLightmapSize.x + float(uniUsesLightmap) + float(uniHasProbes) +
                             uniViewToWorld[0].x + uniProbeCorner.x + uniProbeScale.x + uniProbeSunColor.x +
                             uniFogVolumeDepths.x + uniInverseScreenSize.x + float(uniHasFogVolume) +
-                            float(uniDynamicLightCount) + float(uniFireCount);
+                            float(uniDynamicLightCount) + float(uniFireCount) + uniTransmission + uniViewToShadow[0].x +
+                            uniShadowSoftness;
                 FragColor = vec4(1.0, 0.0, 1.0, 1.0) + vec4(step(1e30, abs(sum)));
             }
         )";

@@ -9,6 +9,7 @@
 #include "Renderer/ModelPose.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
+#include "Renderer/ShadowMap.h"
 #include "Renderer/SkinningBuffer.h"
 
 #include <glm/mat4x4.hpp>
@@ -77,6 +78,13 @@ namespace Abomination::Renderer
 
         // The seconds the wind has blown, for the swaying grass (see MeshRenderer::windSway).
         float windTime = 0.0f;
+
+        // The shadow map of the light that throws shadows this frame (see ShadowMap.h; the light is marked in the light
+        // buffer), nullptr without one; the matrix that takes a point from the coordinates of the camera to the texture
+        // of the map (x and y 0..1 across it, z its depth 0..1); how far apart the reads of its soft edge are (texels).
+        const ShadowMap* shadowMap = nullptr;
+        glm::mat4 viewToShadow{1.0f};
+        float shadowSoftness = 0.0f;
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting
@@ -106,6 +114,8 @@ namespace Abomination::Renderer
 
         // Draws the faces of sky brushes as the sky (see DrawSky).
         ShaderHandle sky;
+        // Draws the depth of every mesh into a shadow map (see DrawShadowCasters).
+        ShaderHandle shadowDepth;
     };
 
     // Loads the system shaders. Called once at startup, after the stores are created.
@@ -123,6 +133,17 @@ namespace Abomination::Renderer
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
                                 const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning);
+
+    // Draws every mesh and model of the registry that may lie in the view of a light (shadowMatrix, see
+    // CalculateSpotShadowMatrix) into the shadow map that is bound (see ShadowMap::Begin), only their depth, with the shadow
+    // depth shader of systemShaders: what the light sees, so what throws shadows. Both sides of every face: a single wall of
+    // grass throws a shadow from either side. Placed between their last two ticks like DrawMeshes. Returns how much was
+    // drawn.
+    RenderStatistics DrawShadowCasters(const entt::registry& registry, const glm::mat4& shadowMatrix,
+                                       const glm::vec3& lightPosition, float interpolationFactor,
+                                       const RenderAssets& assets, const SystemShaders& systemShaders,
+                                       const RenderSettings& settings, const SceneLighting& lighting,
+                                       SkinningBuffer& skinning);
 
     // The projection the weapon in the hands is drawn with (see DrawWeaponViewModel): its own vertical field of view (radians)
     // and near and far planes close to the eyes. Sprites drawn with the weapon (its muzzle flash) use it too.

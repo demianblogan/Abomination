@@ -131,6 +131,8 @@ set(LIBRARY_SOURCES
     Gameplay/Enemies/Monsters.cpp
     Gameplay/Player/DamageReaction.h
     Gameplay/Player/DamageReaction.cpp
+    Gameplay/Player/Flashlight.h
+    Gameplay/Player/Flashlight.cpp
     Gameplay/Player/LandingDip.h
     Gameplay/Player/LandingDip.cpp
     Gameplay/Player/Player.h
@@ -227,6 +229,9 @@ set(LIBRARY_SOURCES
     Renderer/SceneFramebuffer.cpp
     Renderer/Sky.h
     Renderer/Sky.cpp
+    Renderer/ShadowMap.h
+    Renderer/ShadowMap.cpp
+    Renderer/StainedGlass.h
     Renderer/SkinningBuffer.h
     Renderer/SkinningBuffer.cpp
     Renderer/Sprites/SpriteBatch.h

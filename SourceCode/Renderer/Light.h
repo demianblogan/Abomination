@@ -47,6 +47,10 @@ namespace Abomination::Renderer
         // How large the source is (meters): a flame, the panes of a lantern. Shadows of a larger source have softer edges
         // (the baker aims its rays at points spread this far around the light).
         float radius = 0.05f;
+
+        // A spot that throws shadows of everything in its cone, drawn every frame into a shadow map (see ShadowMap.h): the
+        // flashlight. One light at a time has one (the first found); a static light has its shadows baked instead.
+        bool castsShadows = false;
     };
 
     // How much of the light of a light reaches a point distanceSquared (meters^2) away, without a spot's cone: weaker

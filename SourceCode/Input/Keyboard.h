@@ -18,6 +18,7 @@ namespace Abomination::Input
         A = 4,
         D = 7,
         E = 8,
+        F = 9,
         Q = 20,
         S = 22,
         W = 26,

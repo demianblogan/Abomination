@@ -15,7 +15,7 @@
 namespace Abomination::Renderer
 {
     int GatherShaderLights(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor,
-                           std::vector<ShaderLight>& lights)
+                           std::vector<ShaderLight>& lights, entt::entity shadowedLight)
     {
         lights.clear();
         int dynamicCount = 0;
@@ -37,7 +37,7 @@ namespace Abomination::Renderer
                 .positionAndRange = {position, light.range},
                 .colorAndType = {light.color * light.intensity, static_cast<float>(light.type)},
                 .directionAndOuterCosine = {direction, std::cos(light.outerConeAngle)},
-                .innerCosine = {std::cos(light.innerConeAngle), 0.0f, 0.0f, 0.0f},
+                .innerCosine = {std::cos(light.innerConeAngle), entity == shadowedLight ? 1.0f : 0.0f, 0.0f, 0.0f},
             };
 
             // A static light goes to the end, a dynamic one right after the dynamic ones before it. Dynamic lights are
@@ -55,11 +55,11 @@ namespace Abomination::Renderer
     {}
 
     LightCounts LightBuffer::Upload(const entt::registry& registry, const glm::mat4& viewMatrix,
-                                    float interpolationFactor)
+                                    float interpolationFactor, entt::entity shadowedLight)
     {
         PROFILE_ZONE();
 
-        const int dynamicCount = GatherShaderLights(registry, viewMatrix, interpolationFactor, m_lights);
+        const int dynamicCount = GatherShaderLights(registry, viewMatrix, interpolationFactor, m_lights, shadowedLight);
         const std::size_t count = std::min(m_lights.size(), MaximumLightCount);
         if (count > 0)
             m_buffer.Update(std::as_bytes(std::span<const ShaderLight>(m_lights).first(count)));

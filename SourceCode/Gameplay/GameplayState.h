@@ -7,6 +7,7 @@
 #include "Gameplay/Effects/Gibs.h"
 #include "Gameplay/Enemies/DogMind.h"
 #include "Gameplay/Player/PlayerController.h"
+#include "Gameplay/Player/Flashlight.h"
 #include "Gameplay/Player/PlayerDeath.h"
 #include "Gameplay/Weapons/MuzzleLight.h"
 #include "Gameplay/Weapons/Shells.h"
@@ -137,6 +138,9 @@ namespace Abomination::Gameplay
 
         // The light of the shots (see MuzzleLight.h).
         MuzzleLight muzzleLight;
+
+        // The flashlight of the player (see Flashlight.h).
+        Flashlight flashlight;
 
         // The spent shells thrown out by the pump (see Shells.h).
         Shells shells;

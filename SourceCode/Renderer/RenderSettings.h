@@ -54,6 +54,20 @@ namespace Abomination::Renderer
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.
+    // The shadows of the light that throws them every frame, the flashlight (see Renderer/ShadowMap.h).
+    struct ShadowSettings
+    {
+        // Off: the flashlight lights through everything, as the other dynamic lights.
+        bool isEnabled = true;
+
+        // Pixels on a side of the shadow map: more makes sharper edges far away and costs more memory and drawing.
+        int mapSize = 2048;
+
+        // How far apart the reads of the soft edge are spread (texels of the shadow map): 0 is the 2 x 2 blend of the GPU
+        // alone, a hard edge; more is softer, as the shadow of a light larger than a point.
+        float softness = 1.5f;
+    };
+
     // How the exposure follows the brightness of the frame (see Renderer::EyeAdaptation).
     struct EyeAdaptationSettings
     {
@@ -101,6 +115,8 @@ namespace Abomination::Renderer
         float exposureStops = 0.0f;
 
         EyeAdaptationSettings eyeAdaptation;
+
+        ShadowSettings shadows;
 
         ToneMapping toneMapping = ToneMapping::ACES;
 

@@ -28,6 +28,9 @@ namespace Abomination::Input
         Fire,
         Jump,
 
+        // Turns the flashlight on and off (see Gameplay::Flashlight).
+        ToggleFlashlight,
+
         // Application
         // Closes the game. Escape for now; from 0.8 Escape opens the pause menu, and quitting moves to a button there.
         Quit,

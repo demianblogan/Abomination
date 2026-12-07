@@ -72,8 +72,16 @@ struct Light
     vec4 positionAndRange;        // xyz where it is, w where its light ends (meters)
     vec4 colorAndType;            // rgb color times intensity (the light at 1 m), w 0 point or 1 spot
     vec4 directionAndOuterCosine; // xyz where a spot shines, w the cosine of its outer cone angle
-    vec4 innerCosine;             // x the cosine of its inner cone angle
+    vec4 innerCosine;             // x the cosine of its inner cone angle, y 1 if its shadows are in the shadow map
 };
+
+// The shadow map of the light marked in the light buffer (see Renderer::ShadowMap): read as a sampler2DShadow, it compares
+// the depth it is given with the depth stored and answers 1 lit, 0 in shadow, blended over the 4 nearest texels. The
+// matrix takes a point from the coordinates of the camera into its texture (xy 0..1 across it, z the depth to compare),
+// and the reads of the soft edge are spread this many texels apart.
+layout(binding = 13) uniform sampler2DShadow uniShadowMap;
+layout(location = 36) uniform mat4 uniViewToShadow;
+layout(location = 37) uniform float uniShadowSoftness;
 
 // The lights that are not static come first in the buffer: uniDynamicLightCount of the uniLightCount (see
 // Renderer::LightBuffer).
@@ -123,6 +131,14 @@ layout(location = 27) uniform vec3 uniProbeSunColor;
 layout(location = 28) uniform vec2 uniFogVolumeDepths;
 layout(location = 29) uniform vec2 uniInverseScreenSize;
 layout(location = 30) uniform bool uniHasFogVolume;
+
+// Stained glass (see Renderer::Material::transmission): how much of the light behind the surface comes through it, in the
+// color of its texture; 0 for everything opaque.
+layout(location = 35) uniform float uniTransmission;
+
+// How far behind a pane of glass its light from behind is measured (meters): past the pane (4 map units, 0.125 m) into
+// the air on the other side, but less than the distance between two probes, so the probes there say what is outside.
+const float GlassBackDistance = 0.4;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -368,6 +384,44 @@ vec3 ReachLight(Light lamp, vec3 position, out vec3 towardsLight)
     return lamp.colorAndType.rgb * falloff;
 }
 
+// The reads of the soft edge of a shadow: 12 points spread over a disc of radius 1 (a Poisson disc: none too close to
+// another, so few reads cover it evenly), the same for every pixel, so the edge is calm, without the grain of points turned
+// at random.
+const vec2 ShadowDisc[12] = vec2[](
+    vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621),
+    vec2(0.962, -0.195), vec2(0.473, -0.480), vec2(0.519, 0.767), vec2(0.185, -0.893),
+    vec2(0.507, 0.064), vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
+
+// How much of the light of the shadowed lamp reaches the surface at position (coordinates of the camera) with the normal
+// faceNormal (of the face, not of the normal map), towards the lamp along towardsLight, distanceToLamp meters from it: 1 lit,
+// 0 in shadow, between on the soft edge.
+float CalculateShadow(vec3 position, vec3 faceNormal, vec3 towardsLight, float distanceToLamp)
+{
+    // Normal offset: the point is moved a little off its surface before it is looked up, more the farther it is from the
+    // lamp (a texel of the map covers more of the world there) and the more the surface turns away from it. The depth of
+    // the map is the depth of the texel's middle; without the offset a lit surface would be half behind its own depth
+    // and shade itself in stripes ("shadow acne"). With the slope offset of the shadow pass this keeps it clean.
+    float grazing = 1.0 - clamp(dot(faceNormal, towardsLight), 0.0, 1.0);
+    vec3 offsetPosition = position + faceNormal * (0.01 + 0.02 * grazing) * min(distanceToLamp + 1.0, 10.0);
+
+    // Into the map: the matrix includes the perspective of the lamp, so x, y and z are divided by w.
+    vec4 inMap = uniViewToShadow * vec4(offsetPosition, 1.0);
+    vec3 coordinates = inMap.xyz / inMap.w;
+    if (inMap.w <= 0.0 || coordinates.z >= 1.0)
+        return 1.0;
+
+    // PCF (percentage-closer filtering): the average of several compared reads around the point, so the edge of the
+    // shadow fades over a few texels instead of a staircase of texels. Each read is already a blend of 4 (see above).
+    float texel = 1.0 / float(textureSize(uniShadowMap, 0).x);
+    float lit = texture(uniShadowMap, coordinates);
+    for (int index = 0; index < 12; ++index)
+    {
+        vec2 offset = ShadowDisc[index] * uniShadowSoftness * texel;
+        lit += texture(uniShadowMap, vec3(coordinates.xy + offset, coordinates.z));
+    }
+    return lit / 13.0;
+}
+
 // How much of the surface is still seen through the fog: 1 all of it, 0 only fog. The light from the surface is weakened
 // by all the fog on its way to the eyes; the fog is densest at its base height and thins out upwards, so the way is
 // integrated: the density at the eyes, times the distance, times the average of exp(-falloff * rise) along the rise
@@ -589,6 +643,16 @@ void main()
 
         vec3 towardsLight;
         vec3 light = ReachLight(lamp, ViewPosition, towardsLight);
+
+        // Outside the cone of a spot no light arrives: nothing to light, and no shadow to read (most of the screen is
+        // outside the cone of the flashlight; its 13 reads of the shadow map for every pixel cost a third of the frame).
+        if (light == vec3(0.0))
+            continue;
+
+        // The flashlight: what stands between it and the surface throws a shadow (see CalculateShadow).
+        if (lamp.innerCosine.y > 0.5)
+            light *= CalculateShadow(ViewPosition, normalize(ViewNormal), towardsLight, length(toLamp));
+
         color += LightSurface(surface, towardsLight, light);
     }
 
@@ -608,6 +672,38 @@ void main()
 
     // Light the surface gives off itself, added on top: no light makes it brighter or darker.
     color += Sample(uniEmissiveTexture, texCoord).rgb * uniEmissiveFactor;
+
+    // Stained glass glows with the light that falls on its back: the sun and the sky outside a window shine through it
+    // into the dark hall, so it is as bright as the patch of light it throws on the floor (the bake sends the same light
+    // through it, see Baking::BakeScene::faceTransmittances).
+    if (uniTransmission > 0.0 && uniHasProbes)
+    {
+        // The light on the back of the pane, as on a surface facing away from this side: measured by the probes a little
+        // behind it (GlassBackDistance) with the normal turned around. The face's own normal, not the one of the normal
+        // map: the light behind does not care about the relief of this side.
+        vec3 faceNormal = normalize(ViewNormal);
+        vec3 worldBack = -normalize(mat3(uniViewToWorld) * faceNormal);
+        vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
+        vec3 probeCoordinates = (worldPosition + worldBack * GlassBackDistance - uniProbeCorner) * uniProbeScale;
+
+        // The sun on the back (the units of the lightmap: the light arriving, already times how much the back faces it)
+        // and the light from everywhere else there (see the probes above).
+        float sunSeen = texture(uniProbesSun, probeCoordinates).r;
+        vec3 behind = uniProbeSunColor * sunSeen * max(dot(-faceNormal, uniSunDirection), 0.0);
+        vec4 red = texture(uniProbesRed, probeCoordinates);
+        vec4 green = texture(uniProbesGreen, probeCoordinates);
+        vec4 blue = texture(uniProbesBlue, probeCoordinates);
+        behind += max(vec3(red.x + dot(red.yzw, worldBack), green.x + dot(green.yzw, worldBack),
+                           blue.x + dot(blue.yzw, worldBack)), 0.0);
+
+        // What comes through: every texel lets through its own color, the whole picture made as bright as the
+        // transmission in the brightest color of its average (the smallest mipmap level, 1 x 1 texel, is the average
+        // of the texture), as the bake does. The glass scatters it to all sides like a matte surface: / pi.
+        vec3 average = textureLod(uniAlbedoTexture, vec2(0.5), 16.0).rgb;
+        float brightest = max(max(average.r, average.g), max(average.b, 0.001));
+        vec3 passed = baseColor.rgb * (uniTransmission / brightest);
+        color += passed * behind / Pi;
+    }
 
     // Last, the fog between the surface and the eyes: what is not seen of the surface is the color of the fog.
     float seen = CalculateFogTransmittance(length(ViewPosition), WorldHeight);

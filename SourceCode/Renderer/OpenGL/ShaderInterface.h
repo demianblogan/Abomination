@@ -253,4 +253,24 @@ namespace Abomination::Renderer
     // Uniforms (float): where the first bin starts in stops (log2 of the brightness), 1 / the stops all bins cover.
     inline constexpr std::uint32_t HistogramMinimumStopsUniform = 0;
     inline constexpr std::uint32_t HistogramInverseStopRangeUniform = 1;
+
+    // --- EyeAdaptation.comp (see Renderer::EyeAdaptation) ---
+
+    // The state it keeps between frames: layout(std430, binding = 4) buffer Exposure (Renderer::EyeAdaptation::State). It
+    // reads the histogram at LuminanceHistogramStorageBinding.
+    inline constexpr std::uint32_t EyeAdaptationStateStorageBinding = 4;
+
+    // Uniforms: the range of the histogram (float: its first stop, the stops it covers), the shares of the darkest and the
+    // brightest pixels left out, the limits of the exposure in stops, the speeds into light and into darkness, the seconds
+    // since the last frame (float) and whether to jump to the target (bool).
+    inline constexpr std::uint32_t AdaptationMinimumStopsUniform = 0;
+    inline constexpr std::uint32_t AdaptationStopRangeUniform = 1;
+    inline constexpr std::uint32_t AdaptationDarkestIgnoredUniform = 2;
+    inline constexpr std::uint32_t AdaptationBrightestIgnoredUniform = 3;
+    inline constexpr std::uint32_t AdaptationMinimumExposureUniform = 4;
+    inline constexpr std::uint32_t AdaptationMaximumExposureUniform = 5;
+    inline constexpr std::uint32_t AdaptationSpeedToLightUniform = 6;
+    inline constexpr std::uint32_t AdaptationSpeedToDarkUniform = 7;
+    inline constexpr std::uint32_t AdaptationDeltaTimeUniform = 8;
+    inline constexpr std::uint32_t AdaptationIsResetUniform = 9;
 }

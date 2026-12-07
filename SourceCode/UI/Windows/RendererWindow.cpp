@@ -143,6 +143,12 @@ namespace Abomination::UI
                 ImGui::SetItemTooltip("The pixels of the frame by brightness, in stops (log2 of the light): every stop to\n"
                                       "the right is twice as bright. Reading it back slows the frame down while it is open.");
                 ImGui::Text("Darker than the range: %u pixels", histogram[0]);
+
+                // What the adaptation made of it (see EyeAdaptation.comp): the average without the darkest and the brightest
+                // pixels, the exposure that makes it middle gray, and the exposure it has reached so far.
+                const Renderer::EyeAdaptation::State state = eyeAdaptation->ReadState();
+                ImGui::Text("Average:  %+.2f stops", state.averageStops);
+                ImGui::Text("Exposure: %+.2f stops (towards %+.2f)", state.adaptedStops, state.targetStops);
                 ImGui::TreePop();
             }
 

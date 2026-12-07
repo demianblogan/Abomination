@@ -221,7 +221,8 @@ namespace Abomination
 
         // Eye adaptation. Without it the exposure stays the one of the Renderer window.
         if (std::expected<Renderer::EyeAdaptation, std::string> eyeAdaptation =
-                Renderer::EyeAdaptation::Create(m_assetsDirectory / "Shaders" / "LuminanceHistogram.comp");
+                Renderer::EyeAdaptation::Create(m_assetsDirectory / "Shaders" / "LuminanceHistogram.comp",
+                                                m_assetsDirectory / "Shaders" / "EyeAdaptation.comp");
             eyeAdaptation.has_value())
             m_eyeAdaptation = std::move(*eyeAdaptation);
         else
@@ -765,7 +766,7 @@ namespace Abomination
             if (m_eyeAdaptation.has_value())
             {
                 Renderer::GLDebugGroup group("Eye adaptation");
-                m_eyeAdaptation->Update(m_sceneFramebuffer);
+                m_eyeAdaptation->Update(m_sceneFramebuffer, m_renderSettings.eyeAdaptation, deltaTime);
             }
             {
                 Renderer::GLDebugGroup group("Present");

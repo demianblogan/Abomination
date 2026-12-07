@@ -2,6 +2,7 @@
 
 #include "Renderer/OpenGL/GLBuffer.h"
 #include "Renderer/OpenGL/GLShaderProgram.h"
+#include "Renderer/RenderSettings.h"
 
 #include <array>
 #include <cstdint>
@@ -18,9 +19,10 @@ namespace Abomination::Renderer
     // a number of the frame, it only starts the compute shaders. A frame, after the scene and before Present:
     //
     //   1. LuminanceHistogram.comp  counts the pixels of the scene into 256 bins of brightness (log2, "stops")
+    //   2. EyeAdaptation.comp       finds their average, the exposure that makes it middle gray, and moves the exposure
+    //                               kept on the GPU towards it
     //
-    // (the average brightness and the exposure it asks for come with the next steps of the branch). Requires a current
-    // OpenGL context. Move-only.
+    // (the Present pass reads it with the next step of the branch). Requires a current OpenGL context. Move-only.
     class EyeAdaptation
     {
     public:
@@ -34,20 +36,44 @@ namespace Abomination::Renderer
 
         using Histogram = std::array<std::uint32_t, BinCount>;
 
-        // Loads the compute shader from its file and creates the buffer of the histogram. On failure the compiler log.
-        [[nodiscard]] static std::expected<EyeAdaptation, std::string> Create(const std::filesystem::path& histogramShaderPath);
+        // What EyeAdaptation.comp keeps between frames, in stops (the layout of its buffer Exposure): the exposure the frame
+        // is shown with, the one it moves towards, and the average brightness of the frame it was found from.
+        struct State
+        {
+            float adaptedStops = 0.0f;
+            float targetStops = 0.0f;
+            float averageStops = 0.0f;
+            float unused = 0.0f;
+        };
 
-        // Counts the pixels of the scene of this frame. After the scene is drawn, before Present.
-        void Update(const SceneFramebuffer& scene);
+        // Loads the compute shader from its file and creates the buffer of the histogram. On failure the compiler log.
+        // Loads the compute shaders from their files and creates the buffers. On failure the compiler log.
+        [[nodiscard]] static std::expected<EyeAdaptation, std::string> Create(
+            const std::filesystem::path& histogramShaderPath, const std::filesystem::path& adaptationShaderPath);
+
+        // Counts the pixels of the scene of this frame and moves the exposure towards what they ask for, as far as
+        // deltaTime (seconds since the last frame) allows. After the scene is drawn, before Present. Does nothing while
+        // settings are off; switched on again, it jumps to the exposure of the frame, like the first frame.
+        void Update(const SceneFramebuffer& scene, const EyeAdaptationSettings& settings, float deltaTime);
 
         // The histogram of the last Update, for the Renderer window. Reading it back makes the CPU wait until the GPU has
         // finished the frame so far: only for debugging, never in the game itself.
         [[nodiscard]] Histogram ReadHistogram() const;
 
+        // The exposure and the average brightness of the last Update, for the Renderer window; slow like ReadHistogram.
+        [[nodiscard]] State ReadState() const;
+
     private:
-        EyeAdaptation(GLShaderProgram histogramProgram, GLBuffer histogram) noexcept;
+        EyeAdaptation(GLShaderProgram histogramProgram, GLShaderProgram adaptationProgram, GLBuffer histogram,
+                      GLBuffer state) noexcept;
 
         GLShaderProgram m_histogramProgram;
+        GLShaderProgram m_adaptationProgram;
         GLBuffer m_histogram;
+        GLBuffer m_state;
+
+        // The next Update jumps to the exposure of the frame instead of moving towards it: at the start nothing was
+        // adapted yet.
+        bool m_isResetDue = true;
     };
 }

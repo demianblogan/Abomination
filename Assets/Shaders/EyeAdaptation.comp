@@ -1,0 +1,118 @@
+#version 460 core
+
+// The exposure of the frame from the histogram of its brightness (see Renderer::EyeAdaptation and LuminanceHistogram.comp):
+//
+//   1. the average brightness of the frame, in stops, without the darkest and the brightest pixels: a torch in the corner
+//      of the screen or a bright window must not decide how the whole room is exposed, nor a black doorway;
+//   2. the exposure that brings that average to middle gray (0.18, the gray a camera meter aims at), within limits;
+//   3. the exposure of the frame moves towards it a little every frame, faster into light than into darkness, like the
+//      eye: stepping out into the courtyard dazzles for a moment, the dark of the chapel takes a few seconds.
+//
+// The exposure stays in a buffer on the GPU from frame to frame: the CPU never reads it, the Present pass does (step 4).
+// One work group of 256 invocations: each fetches one bin, then the first one alone walks the 256 bins; that is far less
+// work than starting a second pass.
+
+layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
+
+// The counts of this frame (see LuminanceHistogram.comp): bin 0 darker than the range, bins 1..255 evenly over its stops.
+layout(std430, binding = 3) readonly buffer Histogram
+{
+    uint uniHistogram[256];
+};
+
+// The state kept between frames, in stops (log2): the exposure the frame is shown with, the one it moves towards, and
+// the average brightness it was found from (for the Renderer window).
+layout(std430, binding = 4) buffer Exposure
+{
+    float adaptedStops;
+    float targetStops;
+    float averageStops;
+    float unused;
+} uniExposure;
+
+// The range of the histogram (the same numbers as LuminanceHistogram.comp gets): where bin 1 starts, how many stops the
+// bins 1..255 cover.
+layout(location = 0) uniform float uniMinimumStops;
+layout(location = 1) uniform float uniStopRange;
+
+// The share of the darkest and of the brightest pixels left out of the average (0.1: a tenth each).
+layout(location = 2) uniform float uniDarkestIgnored;
+layout(location = 3) uniform float uniBrightestIgnored;
+
+// The lowest and the highest exposure, in stops: a black room is not lit up into day, the sky not darkened into night.
+layout(location = 4) uniform float uniMinimumExposure;
+layout(location = 5) uniform float uniMaximumExposure;
+
+// How fast the exposure follows (per second; see below) when the frame got brighter and when it got darker, the seconds
+// since the last frame, and whether to jump to the target at once (the first frame, or adaptation just switched on).
+layout(location = 6) uniform float uniSpeedToLight;
+layout(location = 7) uniform float uniSpeedToDark;
+layout(location = 8) uniform float uniDeltaTime;
+layout(location = 9) uniform bool uniIsReset;
+
+// The gray a scene is exposed for: 18% of white, what a light meter of a camera assumes the world averages to.
+const float MiddleGray = 0.18;
+
+shared uint bins[256];
+
+void main()
+{
+    uint index = gl_LocalInvocationIndex;
+    bins[index] = uniHistogram[index];
+    barrier();
+
+    // From here the first invocation works alone: the others are done (no barrier follows, so they may leave).
+    if (index != 0u)
+        return;
+
+    uint total = 0u;
+    for (int bin = 0; bin < 256; ++bin)
+        total += bins[bin];
+    if (total == 0u)
+        return;
+
+    // The pixels sorted from dark to bright are counted off; only those between the first low and the first high of them
+    // count. A bin that straddles a border counts with the part of its pixels inside. For example 1000 pixels and a tenth
+    // left out at each end: the pixels from the 100th to the 900th, 800 of them.
+    float low = float(total) * uniDarkestIgnored;
+    float high = float(total) * (1.0 - uniBrightestIgnored);
+    float before = 0.0;
+    float stopSum = 0.0;
+    float counted = 0.0;
+    for (int bin = 0; bin < 256; ++bin)
+    {
+        float count = float(bins[bin]);
+        float inside = clamp(before + count, low, high) - clamp(before, low, high);
+
+        // The middle of the bin in stops; bin 0 (darker than the range) is taken as its first stop.
+        float stops = bin == 0 ? uniMinimumStops : uniMinimumStops + (float(bin) - 0.5) / 254.0 * uniStopRange;
+        stopSum += inside * stops;
+        counted += inside;
+        before += count;
+    }
+    // The average of the stops, not of the brightness: the eye averages ratios (a geometric mean), so a few very bright
+    // pixels do not pull it up the way they would pull up an average of the light itself.
+    float average = counted > 0.0 ? stopSum / counted : uniMinimumStops;
+
+    // The exposure that makes the average middle gray: average * 2^exposure = 0.18, so exposure = log2(0.18) - average.
+    // A frame averaging 2^-5 (0.03) gets log2(0.18) + 5 = +2.5 stops.
+    float target = clamp(log2(MiddleGray) - average, uniMinimumExposure, uniMaximumExposure);
+
+    // Towards the target by a part of the way every frame: 1 - e^(-speed * time) is the part covered in time at a constant
+    // rate, whatever the frame rate (two frames of 8 ms cover what one of 16 ms does). At speed 1, 63% of the way in a
+    // second, 95% in three. The frame got brighter when the target is a lower exposure.
+    float adapted = uniExposure.adaptedStops;
+    if (uniIsReset)
+    {
+        adapted = target;
+    }
+    else
+    {
+        float speed = target < adapted ? uniSpeedToLight : uniSpeedToDark;
+        adapted += (target - adapted) * (1.0 - exp(-speed * uniDeltaTime));
+    }
+
+    uniExposure.adaptedStops = adapted;
+    uniExposure.targetStops = target;
+    uniExposure.averageStops = average;
+}

@@ -136,6 +136,61 @@ public static class Props
         return LevelBuilder.Prism('y', RoundSection(x, z, half), y0, y1, LevelBuilder.All(texture));
     }
 
+    // A lumpy round polygon for a frustum: its corners evenly spread round (x, y), the first at startAngle degrees from
+    // east, corner i radii[i] away from the middle. With 5 corners or more and radii that differ by a third at most it
+    // stays convex. Example: radii { 10, 12, 9, 11 } at 0 degrees: corners (10, 0), (0, 12), (-9, 0), (0, -11).
+    static double[] Lumpy(double x, double y, double[] radii, double startAngle)
+    {
+        double[] polygon = new double[radii.Length * 2];
+        for (int i = 0; i < radii.Length; i++)
+        {
+            double angle = (startAngle + i * 360.0 / radii.Length) * Math.PI / 180;
+            polygon[i * 2] = x + radii[i] * Math.Cos(angle);
+            polygon[i * 2 + 1] = y + radii[i] * Math.Sin(angle);
+        }
+        return polygon;
+    }
+
+    // A round stack of straw (2.25 m wide, 2 m high) standing at (x, y) on z0: tiers of 16 sides, each a frustum from one
+    // radius to the next, so the outline bellies out a third of the way up and closes into a dome. The top leans a little
+    // east, as stacks settle. A thin lumpy skirt of fallen straw hides where the stack meets the ground.
+    static void AddHaystack(List<LevelBuilder.Brush> brushes, double x, double y, double z0)
+    {
+        double[] heights = { 0, 10, 26, 38, 48, 56, 62, 65 };
+        double[] radii = { 31, 35, 36, 32, 25, 16, 7, 2 };
+        double[] lean = { 0, 0, 0.5, 1, 1.5, 2, 2.5, 2.5 };
+        LevelBuilder.TextureChooser straw = LevelBuilder.All(Straw);
+        for (int tier = 0; tier + 1 < heights.Length; tier++)
+        {
+            double[] ring = new double[16];
+            for (int i = 0; i < 16; i++) ring[i] = radii[tier];
+            // The top of a tier is its bottom shrunk to the next radius and moved by the change of the lean.
+            brushes.Add(LevelBuilder.Frustum(Lumpy(x + lean[tier], y, ring, 11.25), z0 + heights[tier], z0 + heights[tier + 1],
+                                             radii[tier + 1] / radii[tier], lean[tier + 1] - lean[tier], 0, straw));
+        }
+        brushes.Add(LevelBuilder.Frustum(Lumpy(x, y, new double[] { 40, 43, 38, 42, 44, 39, 41, 37, 43, 40 }, 10),
+                                         z0, z0 + 3, 0.85, 0, 0, straw));
+    }
+
+    // A heap of rubble 30 high and about 90 across, built round (0, 0) and then turned by quarter turns and moved to
+    // (x, y) (see LevelBuilder.Turned), so two heaps of the same shape look different: a wide lumpy base, a smaller lump on
+    // it and a cap, and three low lumps spilled round it.
+    static void AddRubbleHeap(List<LevelBuilder.Brush> brushes, double x, double y, double z0, int quarterTurns)
+    {
+        LevelBuilder.TextureChooser rubble = LevelBuilder.All(Rubble);
+        List<LevelBuilder.Brush> heap = new List<LevelBuilder.Brush> {
+            LevelBuilder.Frustum(Lumpy(0, 0, new double[] { 44, 38, 46, 40, 43, 36, 45, 39 }, 0), z0, z0 + 14,
+                                 0.6, 3, -2, rubble),
+            LevelBuilder.Frustum(Lumpy(3, -2, new double[] { 25, 21, 26, 22, 24, 20, 23 }, 15), z0 + 13, z0 + 26, 0.35, -2, 1,
+                                 rubble),
+            LevelBuilder.Frustum(Lumpy(1, -1, new double[] { 9, 8, 10, 7, 9 }, 0), z0 + 25, z0 + 30, 0.3, 1, 0, rubble),
+            LevelBuilder.Frustum(Lumpy(-34, 30, new double[] { 16, 13, 15, 12, 14, 11 }, 0), z0, z0 + 8, 0.4, 2, -2, rubble),
+            LevelBuilder.Frustum(Lumpy(34, -38, new double[] { 14, 12, 15, 11, 13 }, 20), z0, z0 + 7, 0.35, 0, 0, rubble),
+            LevelBuilder.Frustum(Lumpy(-24, -40, new double[] { 12, 10, 11, 9, 12 }, 10), z0, z0 + 6, 0.4, 0, 0, rubble) };
+        foreach (LevelBuilder.Brush brush in heap)
+            brushes.Add(LevelBuilder.Turned(brush, quarterTurns, x, y));
+    }
+
     // A tool leaning against the west wall (x 0), in the plane y: the head of rusty iron stands on the floor (12 high)
     // with its lower end at x foot, the handle of boards goes on in the same line up to the wall, top above the floor. The
     // head is the blade of a shovel (10 wide across y) or, with fork, the three prongs of a pitchfork.
@@ -429,8 +484,7 @@ public static class Props
 
         // A stack of straw in the south-west corner, and a broken fence of boards along the west parapet: posts every 2 m,
         // two rails, one post leaning, rails missing in two gaps.
-        brushes.Add(LevelBuilder.Box(-272, -656, Ground, -208, -592, Ground + 24, LevelBuilder.All(Straw)));
-        brushes.Add(LevelBuilder.Pyramid(-276, -660, -204, -588, Ground + 24, Ground + 60, LevelBuilder.All(Straw)));
+        AddHaystack(brushes, -240, -624, Ground);
         for (int post = 0; post < 5; post++)
         {
             double y = -560 + post * 64;
@@ -459,7 +513,7 @@ public static class Props
         LevelBuilder.TextureChooser plinth = LevelBuilder.All(DarkPlinth);
 
         // The plague pyre in the south-east corner (x 800..900, y -640..-540): a crib of charred logs in three layers,
-        // crossing (along x, along y, along x), two bodies on top, one burnt black; round it a patch of ash and embers,
+        // crossing (along x, along y, along x), two burnt bodies on top, black as the logs; round it a patch of ash and embers,
         // 1 unit thick, flat enough to walk over.
         brushes.Add(LevelBuilder.Box(768, -672, Ground, 928, -512, Ground + 1, LevelBuilder.All(AshEmbers)));
         for (int log = 0; log < 4; log++)
@@ -469,7 +523,7 @@ public static class Props
             brushes.Add(LyingAlongY(-640, -540, 808 + log * 28, Ground + 19, 7, Charred));
             brushes.Add(Lying(800, 900, across, Ground + 31, 7, Charred));
         }
-        brushes.Add(Lying(814, 870, -604, Ground + 45, 7, Sackcloth));
+        brushes.Add(Lying(814, 870, -604, Ground + 45, 7, Charred));
         brushes.Add(Lying(824, 880, -576, Ground + 45, 7, Charred));
 
         // The shelter of the sick along the east parapet (x 828..936, y -484..-284): four posts of dark beams under a roof
@@ -506,7 +560,7 @@ public static class Props
 
         // A heap of rubble piled in the north-east corner, with blocks of the
         // sandstone of the chapel and of the dark plinth lying round it.
-        brushes.Add(LevelBuilder.Pyramid(840, -280, 928, -184, Ground, Ground + 30, LevelBuilder.All(Rubble)));
+        AddRubbleHeap(brushes, 884, -232, Ground, 0);
         brushes.Add(LevelBuilder.Box(804, -268, Ground, 828, -252, Ground + 12, sandstone));
         brushes.Add(LevelBuilder.Box(820, -232, Ground, 836, -208, Ground + 16, plinth));
         brushes.Add(LevelBuilder.Box(880, -296, Ground, 908, -282, Ground + 10, sandstone));
@@ -565,7 +619,7 @@ public static class Props
         brushes.Add(LevelBuilder.Prism('z', RoundSection(-268, 728, 6), Ground, Ground + 12, sandstone));
 
         // A heap of rubble and blocks of sandstone where the masons left them.
-        brushes.Add(LevelBuilder.Pyramid(-288, 896, -192, 992, Ground, Ground + 28, LevelBuilder.All(Rubble)));
+        AddRubbleHeap(brushes, -240, 944, Ground, 2);
         brushes.Add(LevelBuilder.Box(-184, 912, Ground, -152, 936, Ground + 16, sandstone));
         brushes.Add(LevelBuilder.Box(-188, 952, Ground, -164, 968, Ground + 12, sandstone));
         brushes.Add(LevelBuilder.Box(-184, 940, Ground + 16, -160, 956, Ground + 28, sandstone));
@@ -638,7 +692,8 @@ public static class Props
     //   - the courtyard: a lantern on the deck of the gallows (Ground + 48) in the corner by its steps; a lantern on the
     //     ground under the canvas of the shelter, between the second and the third cot (y -396..-372); and the glow of
     //     the embers of the plague pyre: a light with no model, low over the middle of the crib (x 800..900,
-    //     y -640..-540), dull red, short, and a thin smoke rising from them (a smoke entity: puffs with no flame).
+    //     y -640..-540), dull red, short, and smoke rising from the ash under the crib through the logs (a smoke entity:
+    //     puffs with no flame).
     // The dead trees and dry bushes (models of Tools/Blender/MakeTrees.py, placed as misc_model): { kind, x, y, angle }.
     // kind: 0 DeadTree (the big gnarled one), 1 DeadTreeSlender, 2 DeadTreeBroken, 3 DeadBush, 4 DeadBushLow. The
     // places were checked against the brushes of the map (graves, props, the parapet, the paths): every trunk keeps
@@ -681,7 +736,7 @@ public static class Props
             LevelBuilder.Entity("lantern", 846, -384, Ground + 5.9),
             LevelBuilder.Entity("point_light", 850, -590, Ground + 24, "intensity", "6", "range", "224",
                                 "_color", "255 80 30"),
-            LevelBuilder.Entity("smoke", 850, -590, Ground + 44, "rate", "1.2", "size", "0.7"),
+            LevelBuilder.Entity("smoke", 850, -590, Ground + 1, "rate", "1.5", "size", "2.1", "height", "3.5"),
         };
         foreach (double[] lantern in HangingLanterns)
             entities.Add(LevelBuilder.Entity("lantern", lantern[0], lantern[1],

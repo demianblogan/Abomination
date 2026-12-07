@@ -54,6 +54,7 @@
 [
     rate(float) : "Puffs per second" : "1.5"
     size(float) : "How wide a puff grows, in meters (half its size at the end)" : "0.6"
+    height(float) : "How high a puff rises over its life, in meters" : "0.8"
 ]
 
 // A light shining in a cone: a lantern with a shutter, a light through a window. The editor shows the cone opening

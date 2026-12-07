@@ -116,6 +116,45 @@ public static class LevelBuilder
         return brush;
     }
 
+    // A frustum: a convex polygon of (x, y) pairs at height z0, and the same polygon shrunk towards its middle by topScale
+    // and moved by (topDx, topDy) at height z1, with sloped sides between them (a tier of a haystack, a mound of rubble).
+    // Each side is a flat trapezoid: its bottom edge and its top edge are parallel, because the top polygon is a shrunk
+    // copy of the bottom one. The normal of a side is the cross product of its bottom edge and its edge going up, turned
+    // away from the middle of the frustum. The corners must make a convex polygon, given round in either direction.
+    public static Brush Frustum(double[] polygon, double z0, double z1, double topScale, double topDx, double topDy,
+                                TextureChooser texture)
+    {
+        int count = polygon.Length / 2;
+        double mx = 0, my = 0;
+        for (int i = 0; i < count; i++) { mx += polygon[i * 2] / count; my += polygon[i * 2 + 1] / count; }
+        Func<int, Vec> bottom = i => new Vec(polygon[i * 2], polygon[i * 2 + 1], z0);
+        Func<int, Vec> top = i => new Vec(mx + (polygon[i * 2] - mx) * topScale + topDx,
+                                          my + (polygon[i * 2 + 1] - my) * topScale + topDy, z1);
+        // The middle of the solid, halfway up between the middles of the two polygons.
+        Vec middle = new Vec(mx + topDx / 2, my + topDy / 2, (z0 + z1) / 2);
+
+        Brush brush = new Brush();
+        int turn = 0;
+        for (int i = 0; i < count; i++)
+        {
+            int j = (i + 1) % count, k = (i + 2) % count;
+            Vec a = bottom(i), b = bottom(j);
+            // A convex polygon turns the same way at every corner: the z of the cross product of two edges keeps its sign.
+            int sign = Math.Sign((b - a).Cross(bottom(k) - b).Z);
+            if (sign != 0 && turn != 0 && sign != turn)
+                throw new ArgumentException("The polygon of a frustum is not convex.");
+            if (sign != 0) turn = sign;
+
+            Vec n = (b - a).Cross(top(i) - a).Normalized();
+            if (n.Dot(a - middle) < 0) n = -n;
+            brush.Faces.Add(new Face { Point = a, Normal = n, Texture = texture(n) });
+        }
+        Vec down = new Vec(0, 0, -1), up = new Vec(0, 0, 1);
+        brush.Faces.Add(new Face { Point = new Vec(mx, my, z0), Normal = down, Texture = texture(down) });
+        brush.Faces.Add(new Face { Point = top(0), Normal = up, Texture = texture(up) });
+        return brush;
+    }
+
     // A beam of square section between two points in the plane of two axes (see Prism), thickness wide across it.
     public static Brush Beam(char axis, double a0, double b0, double a1, double b1, double thickness, double depth0, double depth1,
                              TextureChooser texture)

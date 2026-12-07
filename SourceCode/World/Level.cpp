@@ -312,7 +312,8 @@ namespace Abomination::World
             }
             else if (*className == "smoke")
             {
-                // Smoke with no flame (the embers of a fire burnt down): rate puffs per second, size meters wide.
+                // Smoke with no flame (the embers of a fire burnt down): rate puffs per second, size meters wide, height
+                // meters the puffs rise.
                 const std::string* origin = FindProperty(mapEntity, "origin");
                 const std::optional<glm::dvec3> position =
                     origin != nullptr ? ParseVectorProperty(*origin) : std::optional<glm::dvec3>();
@@ -324,6 +325,7 @@ namespace Abomination::World
                 registry.emplace<Renderer::SmokeSource>(smoke, Renderer::SmokeSource{
                     .puffsPerSecond = static_cast<float>(ReadNumberProperty(mapEntity, "rate", 1.5)),
                     .size = static_cast<float>(ReadNumberProperty(mapEntity, "size", 0.6)),
+                    .height = static_cast<float>(ReadNumberProperty(mapEntity, "height", 0.8)),
                 });
                 level.m_entities.push_back(smoke);
             }

@@ -40,9 +40,11 @@ namespace Abomination::Renderer
     // burnt down, a smouldering heap. Thin and slow, the puffs grow as they rise and fade (see Gameplay::UpdateFires).
     struct SmokeSource
     {
-        // Puffs per second, and how wide a puff grows (meters, half its size at the end of its life).
+        // Puffs per second, how wide a puff grows (meters, half its size at the end of its life), and how high a puff
+        // rises over its life on average (meters).
         float puffsPerSecond = 1.5f;
         float size = 0.6f;
+        float height = 0.8f;
 
         // The fraction of a puff left over, carried to the next frame.
         float puffsDue = 0.0f;

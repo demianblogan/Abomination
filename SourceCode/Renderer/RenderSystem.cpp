@@ -4,6 +4,7 @@
 #include "Core/Profiling/ProfileZone.h"
 #include "Core/Scene/Transform.h"
 #include "Core/Scene/TransformInterpolation.h"
+#include "Renderer/AmbientOcclusion.h"
 #include "Renderer/DrawOffset.h"
 #include "Renderer/FogVolume.h"
 #include "Renderer/Lightmap.h"
@@ -130,6 +131,13 @@ namespace Abomination::Renderer
                 pass.lighting.sunShadowMap->BindTexture(SunShadowMapTextureUnit);
             program.SetUniform(HasSunShadowUniform, pass.lighting.sunShadowMap != nullptr);
             program.SetUniform(ViewToSunShadowUniform, pass.lighting.viewToSunShadow);
+
+            // The ambient occlusion, which darkens only the light from everywhere (the lightmap without the sun, the probes).
+            const AmbientOcclusion* ambientOcclusion = pass.lighting.ambientOcclusion;
+            if (ambientOcclusion != nullptr)
+                ambientOcclusion->BindTexture(AmbientOcclusionTextureUnit);
+            program.SetUniform(HasAmbientOcclusionUniform, ambientOcclusion != nullptr);
+            program.SetUniform(AmbientOcclusionStrengthUniform, pass.lighting.ambientOcclusionStrength);
 
             program.SetUniform(SunDirectionUniform, pass.lighting.sunDirection);
             program.SetUniform(SunColorUniform, pass.lighting.sunColor);
@@ -409,6 +417,98 @@ namespace Abomination::Renderer
         return statistics;
     }
 
+    namespace
+    {
+        // Draws the depth of what casters asks for, seen through viewMatrix and projectionMatrix (see DrawShadowCasters and
+        // DrawSceneDepth); lightPosition is where the draw distances of the grass are measured from.
+        RenderStatistics DrawDepth(const entt::registry& registry, const glm::mat4& viewMatrix,
+                                   const glm::mat4& projectionMatrix, const glm::vec3& lightPosition,
+                                   float interpolationFactor, const RenderAssets& assets,
+                                   const SystemShaders& systemShaders, const RenderSettings& settings,
+                                   const SceneLighting& lighting, SkinningBuffer& skinning, ShadowCasters casters)
+        {
+            RenderStatistics statistics;
+
+            // Both sides of every face (no culling): the grass and the leaves of a model are single sheets. A slope-scaled
+            // depth offset pushes every depth written a little away from the light, more on faces seen at a grazing angle:
+            // without it a lit surface, compared with its own depth in the map, would shade itself in stripes ("shadow
+            // acne"), the depths of the map being rounded to its texels.
+            // The depth of the scene for the camera is not compared with itself: it wants the depth as it is, and only the
+            // faces the camera sees, as DrawMeshes draws them.
+            const bool isSceneDepth = casters == ShadowCasters::SceneDepth;
+            glEnable(GL_DEPTH_TEST);
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+            if (isSceneDepth)
+            {
+                glEnable(GL_CULL_FACE);
+                glDisable(GL_POLYGON_OFFSET_FILL);
+            }
+            else
+            {
+                glDisable(GL_CULL_FACE);
+                glEnable(GL_POLYGON_OFFSET_FILL);
+                glPolygonOffset(1.5f, 2.0f);
+            }
+
+            const MeshPass pass{
+                .assets = assets,
+                .systemShaders = systemShaders,
+                .settings = settings,
+                .viewMatrix = viewMatrix,
+                .projectionMatrix = projectionMatrix,
+                .lighting = lighting,
+                .statistics = statistics,
+                .skinning = skinning,
+                .isShadowPass = true,
+                .glassClarity = casters == ShadowCasters::StainedGlass ? GlassClarity : 0.0f,
+            };
+
+            // Only what may lie in the cone of the light (see DrawMeshes), and the grass only within its draw distance of the
+            // light, as of the eyes.
+            const Frustum frustum = CalculateFrustum(projectionMatrix * viewMatrix);
+            const auto meshEntities = registry.view<const Core::Transform, const MeshRenderer>();
+            meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
+            {
+                // The grass sways (windSway): it never throws a static shadow; glass only into its own pass.
+                const bool isGlass = meshRenderer.material.transmission > 0.0f;
+                if (casters == ShadowCasters::MovingModels ||
+                    (casters == ShadowCasters::StaticLevel && (isGlass || meshRenderer.windSway > 0.0f)) ||
+                    (casters == ShadowCasters::StainedGlass && !isGlass))
+                    return;
+                if (meshRenderer.boundsRadius > 0.0f)
+                {
+                    if (!IsSphereInFrustum(frustum, meshRenderer.boundsCenter, meshRenderer.boundsRadius))
+                        return;
+                    const float distance = glm::distance(lightPosition, meshRenderer.boundsCenter) - meshRenderer.boundsRadius;
+                    if (meshRenderer.drawDistance > 0.0f && distance > meshRenderer.drawDistance)
+                        return;
+                }
+                const glm::mat4 modelMatrix =
+                    Core::CalculateModelMatrix(CalculateEntityDrawnTransform(registry, entity, interpolationFactor));
+                DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix, false, false,
+                         meshRenderer.windSway);
+            });
+
+            const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
+            modelEntities.each([&](entt::entity entity, const Core::Transform&, const ModelRenderer& modelRenderer)
+            {
+                if ((casters == ShadowCasters::MovingModels && modelRenderer.hasBakedShadow) ||
+                    (casters == ShadowCasters::StaticLevel && !modelRenderer.hasBakedShadow) ||
+                    casters == ShadowCasters::StainedGlass)
+                    return;
+                const glm::mat4 entityMatrix =
+                    Core::CalculateModelMatrix(CalculateEntityDrawnTransform(registry, entity, interpolationFactor));
+                DrawModel(pass, assets.models.Get(modelRenderer.model), modelRenderer.shaderProgram, entityMatrix,
+                          registry.try_get<ModelPose>(entity));
+            });
+
+            glDisable(GL_POLYGON_OFFSET_FILL);
+            glEnable(GL_CULL_FACE);
+
+            return statistics;
+        }
+    }
+
     RenderStatistics DrawShadowCasters(const entt::registry& registry, const glm::mat4& shadowMatrix,
                                        const glm::vec3& lightPosition, float interpolationFactor,
                                        const RenderAssets& assets, const SystemShaders& systemShaders,
@@ -418,75 +518,21 @@ namespace Abomination::Renderer
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Shadow map");
 
-        RenderStatistics statistics;
-
-        // Both sides of every face (no culling): the grass and the leaves of a model are single sheets. A slope-scaled
-        // depth offset pushes every depth written a little away from the light, more on faces seen at a grazing angle:
-        // without it a lit surface, compared with its own depth in the map, would shade itself in stripes ("shadow
-        // acne"), the depths of the map being rounded to its texels.
-        glEnable(GL_DEPTH_TEST);
-        glDisable(GL_CULL_FACE);
-        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-        glEnable(GL_POLYGON_OFFSET_FILL);
-        glPolygonOffset(1.5f, 2.0f);
-
         // The whole matrix of the light is the view; the projection is in it already.
-        const MeshPass pass{
-            .assets = assets,
-            .systemShaders = systemShaders,
-            .settings = settings,
-            .viewMatrix = shadowMatrix,
-            .projectionMatrix = glm::mat4(1.0f),
-            .lighting = lighting,
-            .statistics = statistics,
-            .skinning = skinning,
-            .isShadowPass = true,
-            .glassClarity = casters == ShadowCasters::StainedGlass ? GlassClarity : 0.0f,
-        };
+        return DrawDepth(registry, shadowMatrix, glm::mat4(1.0f), lightPosition, interpolationFactor, assets,
+                         systemShaders, settings, lighting, skinning, casters);
+    }
 
-        // Only what may lie in the cone of the light (see DrawMeshes), and the grass only within its draw distance of the
-        // light, as of the eyes.
-        const Frustum frustum = CalculateFrustum(shadowMatrix);
-        const auto meshEntities = registry.view<const Core::Transform, const MeshRenderer>();
-        meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
-        {
-            // The grass sways (windSway): it never throws a static shadow; glass only into its own pass.
-            const bool isGlass = meshRenderer.material.transmission > 0.0f;
-            if (casters == ShadowCasters::MovingModels ||
-                (casters == ShadowCasters::StaticLevel && (isGlass || meshRenderer.windSway > 0.0f)) ||
-                (casters == ShadowCasters::StainedGlass && !isGlass))
-                return;
-            if (meshRenderer.boundsRadius > 0.0f)
-            {
-                if (!IsSphereInFrustum(frustum, meshRenderer.boundsCenter, meshRenderer.boundsRadius))
-                    return;
-                const float distance = glm::distance(lightPosition, meshRenderer.boundsCenter) - meshRenderer.boundsRadius;
-                if (meshRenderer.drawDistance > 0.0f && distance > meshRenderer.drawDistance)
-                    return;
-            }
-            const glm::mat4 modelMatrix =
-                Core::CalculateModelMatrix(CalculateEntityDrawnTransform(registry, entity, interpolationFactor));
-            DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix, false, false,
-                     meshRenderer.windSway);
-        });
+    RenderStatistics DrawSceneDepth(const entt::registry& registry, const View& view, float interpolationFactor,
+                                    const RenderAssets& assets, const SystemShaders& systemShaders,
+                                    const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning)
+    {
+        PROFILE_ZONE();
+        PROFILE_GPU_ZONE("Scene depth");
 
-        const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
-        modelEntities.each([&](entt::entity entity, const Core::Transform&, const ModelRenderer& modelRenderer)
-        {
-            if ((casters == ShadowCasters::MovingModels && modelRenderer.hasBakedShadow) ||
-                (casters == ShadowCasters::StaticLevel && !modelRenderer.hasBakedShadow) ||
-                casters == ShadowCasters::StainedGlass)
-                return;
-            const glm::mat4 entityMatrix =
-                Core::CalculateModelMatrix(CalculateEntityDrawnTransform(registry, entity, interpolationFactor));
-            DrawModel(pass, assets.models.Get(modelRenderer.model), modelRenderer.shaderProgram, entityMatrix,
-                      registry.try_get<ModelPose>(entity));
-        });
-
-        glDisable(GL_POLYGON_OFFSET_FILL);
-        glEnable(GL_CULL_FACE);
-
-        return statistics;
+        // The view and the projection apart, as DrawMeshes gives them to Lit.vert.
+        return DrawDepth(registry, view.viewMatrix, view.projectionMatrix, view.position, interpolationFactor, assets,
+                         systemShaders, settings, lighting, skinning, ShadowCasters::SceneDepth);
     }
 
     RenderStatistics DrawWeaponViewModel(ModelHandle model, const glm::mat4& eyeSpaceMatrix, float verticalFOV,

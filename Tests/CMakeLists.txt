@@ -83,6 +83,7 @@ set(TEST_SOURCES
     Renderer/FogTests.cpp
     Renderer/LightBufferTests.cpp
     Renderer/ShadowMapTests.cpp
+    Renderer/AmbientOcclusionTests.cpp
     Renderer/Debug/DebugLinesTests.cpp
     Renderer/Debug/LightDebugLinesTests.cpp
     Renderer/OpenGL/GLTextureTests.cpp

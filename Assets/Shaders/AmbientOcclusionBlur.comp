@@ -1,0 +1,45 @@
+#version 460 core
+
+// Takes the pattern out of the ambient occlusion (see Renderer::AmbientOcclusion and AmbientOcclusion.comp): every pixel
+// there looked at the directions of its place in a 4 x 4 block, so the average of 4 x 4 neighbours is the occlusion of
+// all of them together, smooth. Any 4 neighbours in a row hold each of the 4 places of the block once, so the 4 x 4
+// pixels from -1 to +2 around the pixel hold the whole pattern. Only the neighbours on the same surface count: a
+// neighbour much nearer or farther (the edge of a crate in front of a wall) has other surroundings, and blending it in
+// would draw a light or dark rim around every edge.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+// r how open the pixel is, g its depth in front of the eyes (meters); the same into the result.
+layout(binding = 1) uniform sampler2D uniNoisyOcclusion;
+layout(binding = 0, rg16f) uniform writeonly image2D uniOcclusion;
+
+// How far apart in depth two pixels may be, as a part of the depth, to count as the same surface: 10% (10 cm at 1 m; a
+// floor seen far away at a grazing angle changes its depth by a few percent from pixel to pixel).
+const float SameSurfaceDepth = 0.1;
+
+void main()
+{
+    ivec2 size = imageSize(uniOcclusion);
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (pixel.x >= size.x || pixel.y >= size.y)
+        return;
+
+    float depth = texelFetch(uniNoisyOcclusion, pixel, 0).g;
+    float sum = 0.0;
+    float weightSum = 0.0;
+    for (int y = -1; y <= 2; ++y)
+    {
+        for (int x = -1; x <= 2; ++x)
+        {
+            vec2 neighbour = texelFetch(uniNoisyOcclusion, clamp(pixel + ivec2(x, y), ivec2(0), size - 1), 0).rg;
+
+            // 1 on the same depth, down to 0 at SameSurfaceDepth apart.
+            float weight = max(1.0 - abs(neighbour.g - depth) / (SameSurfaceDepth * depth), 0.0);
+            sum += neighbour.r * weight;
+            weightSum += weight;
+        }
+    }
+
+    // The pixel itself always has the weight 1, so weightSum is never 0.
+    imageStore(uniOcclusion, pixel, vec4(sum / weightSum, depth, 0.0, 0.0));
+}

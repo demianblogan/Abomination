@@ -233,6 +233,8 @@ set(LIBRARY_SOURCES
     Renderer/ShadowMap.cpp
     Renderer/LevelSunShadow.h
     Renderer/LevelSunShadow.cpp
+    Renderer/AmbientOcclusion.h
+    Renderer/AmbientOcclusion.cpp
     Renderer/StainedGlass.h
     Renderer/SkinningBuffer.h
     Renderer/SkinningBuffer.cpp

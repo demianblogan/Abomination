@@ -12,6 +12,7 @@
 #include "Input/InputDevices.h"
 #include "Platform/SDLLibrary.h"
 #include "Platform/Window.h"
+#include "Renderer/AmbientOcclusion.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Camera/View.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
@@ -214,6 +215,10 @@ namespace Abomination
         // The color of the fog in front of every pixel, lit by the probes (see Renderer::FogVolume); nothing if its shader
         // could not be compiled.
         std::optional<Renderer::FogVolume> m_fogVolume;
+
+        // The darkening of corners for the light from everywhere, computed every frame (see Renderer::AmbientOcclusion);
+        // nothing if its shaders could not be compiled.
+        std::optional<Renderer::AmbientOcclusion> m_ambientOcclusion;
 
         // The exposure that follows the brightness of the frame (see Renderer::EyeAdaptation); nothing if its shaders
         // could not be compiled.

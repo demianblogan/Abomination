@@ -51,6 +51,27 @@ namespace Abomination::Renderer
         // All the light (baked, lamps, probes) on surfaces made white and matte, without textures, emission and fog: how
         // much light arrives where, which dark textures would hide. Shown with exposure and tone mapping like the game.
         LightOnly = 8,
+
+        // The ambient occlusion of the frame (see Renderer::AmbientOcclusion) as gray: white open, black a deep corner.
+        // Black-and-white flat where it is off.
+        AmbientOcclusion = 9,
+    };
+
+    // The darkening of corners and creases for the light that comes from everywhere (see Renderer::AmbientOcclusion).
+    struct AmbientOcclusionSettings
+    {
+        // On or off. Computed in half the pixels of the scene each way: in all of them, with more directions, it cost
+        // twice as much and looked the same.
+        bool isEnabled = true;
+
+        // How far around a point the surfaces that hide the sky from it are looked for (meters): more darkens wider
+        // corners, less only the creases.
+        float radius = 1.0f;
+
+        // How deep the darkening is: how open a pixel is, to this power. 0 none, 1 as GTAO measures it, more deepens the
+        // half-hidden places much more than the open ones (0.8 open becomes 0.64 at 2, 0.5 becomes 0.25): the gaps
+        // between the blades of grass in the shade turn into dark outlines.
+        float strength = 1.0f;
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.
@@ -135,6 +156,8 @@ namespace Abomination::Renderer
         EyeAdaptationSettings eyeAdaptation;
 
         ShadowSettings shadows;
+
+        AmbientOcclusionSettings ambientOcclusion;
 
         ToneMapping toneMapping = ToneMapping::ACES;
 

@@ -298,6 +298,16 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Fog volume not created: {}", fogVolume.error());
 
+        // The ambient occlusion. Without it (its shaders failed) the light from everywhere is not darkened in corners.
+        if (std::expected<Renderer::AmbientOcclusion, std::string> ambientOcclusion = Renderer::AmbientOcclusion::Create(
+                m_assetsDirectory / "Shaders" / "AmbientOcclusion.comp",
+                m_assetsDirectory / "Shaders" / "AmbientOcclusionBlur.comp");
+            ambientOcclusion.has_value())
+            m_ambientOcclusion = std::move(*ambientOcclusion);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Ambient occlusion not created: {}",
+                             ambientOcclusion.error());
+
         // Eye adaptation. Without it the exposure stays the one of the Renderer window.
         if (std::expected<Renderer::EyeAdaptation, std::string> eyeAdaptation =
                 Renderer::EyeAdaptation::Create(m_assetsDirectory / "Shaders" / "LuminanceHistogram.comp",
@@ -809,6 +819,20 @@ namespace Abomination
             DrawSunShadowMap(view, interpolationFactor, lighting);
             const Renderer::LevelSunShadow* levelSunShadow = UpdateLevelSunShadow();
 
+            // The ambient occlusion needs the depth of the scene before the scene is drawn: it has its own framebuffer too.
+            if (m_ambientOcclusion.has_value())
+            {
+                Renderer::GLDebugGroup group("Ambient occlusion");
+                if (m_ambientOcclusion->Update(m_registry, view, interpolationFactor, m_renderAssets, m_systemShaders,
+                                               m_renderSettings, lighting, m_skinningBuffer, sceneWidth, sceneHeight,
+                                               m_renderStatistics))
+                {
+                    lighting.ambientOcclusion = &*m_ambientOcclusion;
+                    lighting.ambientOcclusionStrength =
+                        std::clamp(m_renderSettings.ambientOcclusion.strength, 0.0f, 4.0f);
+                }
+            }
+
             m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
 
             // In the order things cover each other: the solid world, the see-through effects in it, the debug lines, the
@@ -1091,9 +1115,14 @@ namespace Abomination
     }
 
     void Application::DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
-                                          const Renderer::SceneLighting& lighting)
+                                          const Renderer::SceneLighting& sceneLighting)
     {
         PROFILE_ZONE();
+
+        // The weapon is not in the depth the ambient occlusion was computed from: what it would read at its pixels is the
+        // occlusion of the wall behind it.
+        Renderer::SceneLighting lighting = sceneLighting;
+        lighting.ambientOcclusion = nullptr;
 
         auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player);
         // Dead, the player lowers the weapon out of sight (see PlayerDeath), then it is not drawn at all.

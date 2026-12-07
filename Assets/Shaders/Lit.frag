@@ -90,6 +90,13 @@ layout(binding = 14) uniform sampler2DShadow uniSunShadowMap;
 layout(location = 38) uniform bool uniHasSunShadow;
 layout(location = 39) uniform mat4 uniViewToSunShadow;
 
+// The ambient occlusion of the frame (see Renderer::AmbientOcclusion): r how open the pixel is, g its depth in front of the
+// eyes (meters); whether there is one (not for the weapon in the hands, which is not in it) and how deep it darkens (the
+// power of the openness, see Renderer::AmbientOcclusionSettings::strength).
+layout(binding = 18) uniform sampler2D uniAmbientOcclusion;
+layout(location = 40) uniform bool uniHasAmbientOcclusion;
+layout(location = 41) uniform float uniAmbientOcclusionStrength;
+
 // The lights that are not static come first in the buffer: uniDynamicLightCount of the uniLightCount (see
 // Renderer::LightBuffer).
 layout(std430, binding = 1) readonly buffer Lights
@@ -170,6 +177,7 @@ const int ShadingViewHeight = 5;
 const int ShadingViewLightmapLuxels = 6;
 const int ShadingViewFireLayers = 7;
 const int ShadingViewLightOnly = 8;
+const int ShadingViewAmbientOcclusion = 9;
 
 // The brightest light the lightmap of the fires holds (see Baking::LargestFireLight).
 const float LargestFireLight = 16.0;
@@ -503,6 +511,33 @@ vec3 CalculateFogColor(float depth)
     return uniFogColor * texture(uniFogVolume, at).rgb;
 }
 
+// How open the pixel is to the light from everywhere (see uniAmbientOcclusion): 1 open, less in a corner, to the power of
+// the strength. The occlusion may have half the pixels of the scene each way: then the 4 texels around the pixel are blended
+// as a texture would blend them, but each only as much as its depth matches the depth of the pixel. A texel of the wall
+// behind the edge of a crate belongs to other surroundings, and blending it in would put a dark or light rim on the crate.
+float ReadAmbientOcclusion(float depth)
+{
+    if (!uniHasAmbientOcclusion)
+        return 1.0;
+
+    // Where the pixel lies among the texels: base the texel below and to the left of it, fraction how far past its center.
+    // textureGather reads one channel of the 4 texels around a point, in the order (0, 1), (1, 1), (1, 0), (0, 0).
+    vec2 size = vec2(textureSize(uniAmbientOcclusion, 0));
+    vec2 inTexels = gl_FragCoord.xy * uniInverseScreenSize * size - 0.5;
+    vec2 base = floor(inTexels);
+    vec2 fraction = inTexels - base;
+    vec2 between = (base + 1.0) / size;
+    vec4 openness = textureGather(uniAmbientOcclusion, between, 0);
+    vec4 depths = textureGather(uniAmbientOcclusion, between, 1);
+    vec4 weights = vec4((1.0 - fraction.x) * fraction.y, fraction.x * fraction.y, fraction.x * (1.0 - fraction.y),
+                        (1.0 - fraction.x) * (1.0 - fraction.y));
+
+    // 1 at the same depth, down to almost nothing 10% of it apart (never 0: when no texel matches, all count alike).
+    weights *= max(1.0 - abs(depths - depth) / (0.1 * depth), 1e-3);
+    float open = dot(openness, weights) / dot(weights, vec4(1.0));
+    return pow(max(open, 0.0), uniAmbientOcclusionStrength);
+}
+
 // A value 0..1 shown as gray on the screen as it is: Present turns linear values into sRGB, so data is turned the other
 // way first (the formula of Renderer::ConvertSRGBToLinear).
 vec3 ShowData(vec3 value)
@@ -593,6 +628,13 @@ void main()
         return;
     }
 
+    float occlusion = ReadAmbientOcclusion(-ViewPosition.z);
+    if (uniShadingView == ShadingViewAmbientOcclusion)
+    {
+        FragColor = vec4(ShowData(vec3(occlusion)), 1.0);
+        return;
+    }
+
     // The light alone: every surface white and matte, so dark textures do not hide how much light arrives. The normal map
     // stays, so the relief still catches the light.
     if (uniShadingView == ShadingViewLightOnly)
@@ -651,6 +693,22 @@ void main()
             }
         }
 
+        // The ambient occlusion darkens the light from everywhere, not the sun: it comes from one direction, and the
+        // lightmap holds its shadows already. Its part is estimated as above (the light of the sun, times how much the
+        // face turns to it, times how much of it the probes see here), and only the rest is darkened.
+        if (occlusion < 1.0)
+        {
+            vec3 sunPart = vec3(0.0);
+            float facing = dot(normalize(ViewNormal), uniSunDirection);
+            if (uniHasProbes && facing > 0.0)
+            {
+                vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
+                float sunSeen = texture(uniProbesSun, (worldPosition - uniProbeCorner) * uniProbeScale).r;
+                sunPart = min(uniProbeSunColor * (facing * sunSeen), baked);
+            }
+            baked = sunPart + (baked - sunPart) * occlusion;
+        }
+
         // A metal scatters nothing, it reflects its surroundings, which are about as bright as the baked light, in its
         // own color (as with the probes below). Without it the iron of a gate was black next to a torch, and only the
         // spots of rust on it were lit.
@@ -673,12 +731,13 @@ void main()
 
         // The light from everywhere else (the sky and the faces around): a + dot(b, normal) of every color (see
         // Baking::LightProbe), in the units of the lightmap, so the surface scatters it the same way as the faces do.
-        // A metal reflects its surroundings, which are about that bright.
+        // A metal reflects its surroundings, which are about that bright. The probes are a meter apart and see past the
+        // model itself: the ambient occlusion darkens the folds of its body and the ground under it.
         vec4 red = texture(uniProbesRed, probeCoordinates);
         vec4 green = texture(uniProbesGreen, probeCoordinates);
         vec4 blue = texture(uniProbesBlue, probeCoordinates);
         vec3 around = max(vec3(red.x + dot(red.yzw, worldNormal), green.x + dot(green.yzw, worldNormal),
-                               blue.x + dot(blue.yzw, worldNormal)), 0.0);
+                               blue.x + dot(blue.yzw, worldNormal)), 0.0) * occlusion;
         color += around / Pi * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
     }
     else
@@ -723,7 +782,7 @@ void main()
     // A face of the level with a lightmap has the real light from everywhere baked into it (the sky it sees, the light
     // other faces reflect), so it takes none of this weak one; nor does a model lit by the probes, which hold it too.
     if (!uniUsesLightmap && !uniHasProbes)
-        color += uniAmbientColor * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+        color += uniAmbientColor * occlusion * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
 
     // The view of the light alone shows only what arrives: nothing the surface gives off, no fog in front of it.
     if (uniShadingView == ShadingViewLightOnly)

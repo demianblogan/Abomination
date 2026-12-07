@@ -19,6 +19,8 @@
 
 namespace Abomination::Renderer
 {
+    class AmbientOcclusion;
+
     // What one call of DrawMeshes sent to the GPU, for the debug overlay.
     struct RenderStatistics
     {
@@ -91,6 +93,12 @@ namespace Abomination::Renderer
         // without one; the matrix takes a point from the coordinates of the camera into its texture, as viewToShadow.
         const ShadowMap* sunShadowMap = nullptr;
         glm::mat4 viewToSunShadow{1.0f};
+
+        // The ambient occlusion of the frame (see AmbientOcclusion), nullptr without one (off, or for the weapon in the
+        // hands, which is not in it), and how deep it darkens the light from everywhere (the power of the openness, see
+        // AmbientOcclusionSettings::strength).
+        const AmbientOcclusion* ambientOcclusion = nullptr;
+        float ambientOcclusionStrength = 0.0f;
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting
@@ -146,13 +154,16 @@ namespace Abomination::Renderer
     //                  bodies, the gibs. The sun: the lightmap holds the shadows of the level and of the trees already.
     //   StaticLevel  - what never moves and is not glass: the faces of the level and the models standing in it, not the
     //                  grass (the shadow of the whole level for the light shafts in the fog, see LevelSunShadow);
-    //   StainedGlass - only the faces of stained glass (see Material::transmission), writing the color they let through.
+    //   StainedGlass - only the faces of stained glass (see Material::transmission), writing the color they let through;
+    //   SceneDepth   - everything, as Everything, but seen by the camera of the frame: only the front of every face, and
+    //                  no depth offset (used by DrawSceneDepth only).
     enum class ShadowCasters
     {
         Everything,
         MovingModels,
         StaticLevel,
         StainedGlass,
+        SceneDepth,
     };
 
     // Draws every mesh and model of the registry (those casters asks for) that may lie in the view of a light
@@ -165,6 +176,13 @@ namespace Abomination::Renderer
                                        const RenderAssets& assets, const SystemShaders& systemShaders,
                                        const RenderSettings& settings, const SceneLighting& lighting,
                                        SkinningBuffer& skinning, ShadowCasters casters = ShadowCasters::Everything);
+
+    // Draws the depth of everything DrawMeshes would draw for view into the framebuffer that is bound (the ambient
+    // occlusion works from it, see AmbientOcclusion), with the shadow depth shader: only the front of every face, culled
+    // and placed as DrawMeshes places them. Returns how much was drawn.
+    RenderStatistics DrawSceneDepth(const entt::registry& registry, const View& view, float interpolationFactor,
+                                    const RenderAssets& assets, const SystemShaders& systemShaders,
+                                    const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning);
 
     // The projection the weapon in the hands is drawn with (see DrawWeaponViewModel): its own vertical field of view (radians)
     // and near and far planes close to the eyes. Sprites drawn with the weapon (its muzzle flash) use it too.

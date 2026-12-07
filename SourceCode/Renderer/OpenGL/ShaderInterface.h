@@ -161,6 +161,14 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t LevelGlassDepthTextureUnit = 17;
     inline constexpr std::uint32_t FireLightmapTextureUnit = 12;
 
+    // The ambient occlusion of the frame (see Renderer::AmbientOcclusion): a texture over the scene, r how open every pixel
+    // is (0..1), g its depth in front of the eyes (meters), to blend only the texels of the same surface when it is smaller
+    // than the scene; whether there is one (bool) and how deep it darkens the light from everywhere (float, the power of the
+    // openness).
+    inline constexpr std::uint32_t AmbientOcclusionTextureUnit = 18;
+    inline constexpr std::uint32_t HasAmbientOcclusionUniform = 40;
+    inline constexpr std::uint32_t AmbientOcclusionStrengthUniform = 41;
+
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 
     // Uniforms: layout(location = N) uniform mat4 ... . DebugLines has no model matrix: its lines are in world coordinates
@@ -291,6 +299,24 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FogVolumeSunLightUniform = 12;
     inline constexpr std::uint32_t FogVolumeForwardScatteringUniform = 13;
     inline constexpr std::uint32_t FogVolumeShaftStrengthUniform = 14;
+
+    // --- AmbientOcclusion.comp and AmbientOcclusionBlur.comp (see Renderer::AmbientOcclusion) ---
+
+    // The first reads the depth of the scene (a sampler2D at AmbientOcclusionDepthTextureUnit) and writes how open every
+    // pixel is and its depth in front of the eyes into layout(binding = 0, rg16f) uniform writeonly image2D; the second
+    // reads that (a sampler2D at AmbientOcclusionNoisyTextureUnit) and writes it blurred into the same kind of image.
+    inline constexpr std::uint32_t AmbientOcclusionImageUnit = 0;
+    inline constexpr std::uint32_t AmbientOcclusionDepthTextureUnit = 0;
+    inline constexpr std::uint32_t AmbientOcclusionNoisyTextureUnit = 1;
+
+    // Uniforms of AmbientOcclusion.comp: the inverse of the projection (mat4, from the depth back into the coordinates of
+    // the camera), pixels per meter at 1 m in front of the eyes (float), the radius (float, meters), the directions and
+    // the steps along each (int).
+    inline constexpr std::uint32_t OcclusionInverseProjectionUniform = 0;
+    inline constexpr std::uint32_t OcclusionPixelsPerMeterUniform = 1;
+    inline constexpr std::uint32_t OcclusionRadiusUniform = 2;
+    inline constexpr std::uint32_t OcclusionDirectionCountUniform = 3;
+    inline constexpr std::uint32_t OcclusionStepCountUniform = 4;
 
     // --- LuminanceHistogram.comp (see Renderer::EyeAdaptation) ---
 

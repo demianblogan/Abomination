@@ -1,0 +1,185 @@
+#version 460 core
+
+// The ambient occlusion of every pixel of the frame (see Renderer::AmbientOcclusion), with GTAO: ground-truth ambient
+// occlusion (Jimenez, Wu, Pesce, Jarabo, "Practical Realtime Strategies for Accurate Indirect Occlusion", 2016).
+//
+// A pixel is a bit of surface at the point P (the coordinates of the camera), facing N, seen from the direction V (from
+// P towards the eyes). The sky it sees is the half of all directions in front of its surface, less what the surfaces
+// around hide. GTAO cuts that half-sphere into slices, each a half-circle through V standing on one direction across the
+// screen. In a slice, walking along the screen from the pixel both ways, every point of the depth seen there is a point
+// of a surface; the one that rises highest above P (the smallest angle from V) is the horizon of that side. Between the
+// two horizons h0 and h1 the slice sees the sky, and the light from there, counted as the surface takes it (more from
+// straight in front, by the cosine), has an exact formula (see IntegrateArc). The average over the slices is how open
+// the pixel is: 1 nothing in the way, 0 shut in.
+
+// 8 x 8 pixels a work group: the GPU runs the invocations of a group together.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+// The depth of the scene as the camera drew it, of the size of the occlusion (0..1, nearer smaller; see
+// Renderer::DrawSceneDepth).
+layout(binding = 0) uniform sampler2D uniDepth;
+
+// r how open the pixel is (0..1), g its depth in front of the eyes (meters), for the blur and for Lit.frag.
+layout(binding = 0, rg16f) uniform writeonly image2D uniOcclusion;
+
+// From the depth back into the coordinates of the camera; how many pixels a meter spans 1 m in front of the eyes (n / d
+// at d meters); how far around the horizons are looked for (meters); the slices and the steps along each side.
+layout(location = 0) uniform mat4 uniInverseProjection;
+layout(location = 1) uniform float uniPixelsPerMeter;
+layout(location = 2) uniform float uniRadius;
+layout(location = 3) uniform int uniDirectionCount;
+layout(location = 4) uniform int uniStepCount;
+
+const float Pi = 3.14159265;
+const float HalfPi = 1.57079633;
+
+// The radius on the screen is never larger than this part of its height (81 pixels at 540): a wall right in front of the
+// eyes would otherwise send the 4 steps across the whole screen, so far apart that they would miss everything between.
+const float MaximumRadiusPart = 0.15;
+
+// The far part of the radius where a point counts less and less, down to nothing at the radius: a point just inside the
+// radius and one just outside would otherwise make the occlusion jump as the camera moves (XeGTAO uses 0.615).
+const float FalloffRange = 0.615;
+
+// The depth of the sky (nothing drawn there): such a pixel has no surface and no occlusion.
+const float FarDepth = 1.0;
+
+// The size of the occlusion, and of its depth (pixels).
+ivec2 Size;
+
+// The point of the surface seen at a pixel, in the coordinates of the camera: the pixel and its depth are a point of the
+// clip space (-1..1 each way), and the inverse of the projection takes it back (divided by w, as the projection was).
+vec3 LoadPosition(ivec2 pixel)
+{
+    pixel = clamp(pixel, ivec2(0), Size - 1);
+    float depth = texelFetch(uniDepth, pixel, 0).r;
+    vec2 onScreen = (vec2(pixel) + 0.5) / vec2(Size) * 2.0 - 1.0;
+    vec4 position = uniInverseProjection * vec4(onScreen, depth * 2.0 - 1.0, 1.0);
+    return position.xyz / position.w;
+}
+
+// The direction the surface faces at the pixel, from the points of its neighbours: the cross product of a step to the
+// side and a step up lies across both, so across the surface. Of the two neighbours on each axis the one nearer in depth
+// is taken: at the edge of a crate the neighbour on the wall behind would tilt the normal of the crate towards the wall.
+vec3 CalculateNormal(ivec2 pixel, vec3 center)
+{
+    vec3 left = LoadPosition(pixel + ivec2(-1, 0));
+    vec3 right = LoadPosition(pixel + ivec2(1, 0));
+    vec3 down = LoadPosition(pixel + ivec2(0, -1));
+    vec3 up = LoadPosition(pixel + ivec2(0, 1));
+    vec3 alongX = abs(right.z - center.z) < abs(center.z - left.z) ? right - center : center - left;
+    vec3 alongY = abs(up.z - center.z) < abs(center.z - down.z) ? up - center : center - down;
+    vec3 normal = normalize(cross(alongX, alongY));
+
+    // Towards the eyes (the camera looks along -Z, the eyes are at the origin).
+    return dot(normal, -center) < 0.0 ? -normal : normal;
+}
+
+// A number 0..1 for every pixel of a 4 x 4 block, each of them different (a Bayer matrix): turns the slices and moves the
+// steps of neighbouring pixels apart, so the 16 pixels of a block together look at 16 times as many directions. The
+// blur averages the block back into one smooth value.
+float CalculatePatternNoise(ivec2 pixel)
+{
+    const float Bayer[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+    ivec2 inBlock = pixel & 3;
+    return (Bayer[inBlock.y * 4 + inBlock.x] + 0.5) / 16.0;
+}
+
+// The light a slice lets through between the angle n of the normal in it (from V) and the horizon h (one side of the
+// slice; both measured from V), counted by the cosine to the normal: the integral of cos(x - n) * |sin x| from n to h
+// (the sine: a slice is thinner near V, as the meridians of a globe near the pole), as the paper gives it in closed form.
+float IntegrateArc(float h, float n)
+{
+    return 0.25 * (-cos(2.0 * h - n) + cos(n) + 2.0 * h * sin(n));
+}
+
+void main()
+{
+    Size = imageSize(uniOcclusion);
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (pixel.x >= Size.x || pixel.y >= Size.y)
+        return;
+
+    // The sky: no surface, nothing to hide it; its depth stays far, so the blur and Lit.frag never take it for a surface.
+    if (texelFetch(uniDepth, pixel, 0).r >= FarDepth)
+    {
+        imageStore(uniOcclusion, pixel, vec4(1.0, 1e4, 0.0, 0.0));
+        return;
+    }
+
+    vec3 center = LoadPosition(pixel);
+    vec3 normal = CalculateNormal(pixel, center);
+    vec3 towardsView = normalize(-center);
+    float distance = -center.z;
+
+    // The radius on the screen: a meter spans uniPixelsPerMeter / distance pixels here. A radius of less than a pixel
+    // finds nothing (a far wall): open.
+    float radiusPixels = min(uniRadius * uniPixelsPerMeter / distance, MaximumRadiusPart * float(Size.y));
+    if (radiusPixels < 1.0)
+    {
+        imageStore(uniOcclusion, pixel, vec4(1.0, distance, 0.0, 0.0));
+        return;
+    }
+
+    // A point closer than (1 - FalloffRange) * radius counts fully, one at the radius not at all, linearly between.
+    float falloffMultiplier = -1.0 / (FalloffRange * uniRadius);
+    float falloffAdd = (1.0 - FalloffRange) * uniRadius / (FalloffRange * uniRadius) + 1.0;
+
+    float noise = CalculatePatternNoise(pixel);
+    float visibility = 0.0;
+    for (int slice = 0; slice < uniDirectionCount; ++slice)
+    {
+        // The direction of the slice across the screen, half a turn shared among the slices (the other half is the same
+        // slices walked the other way), turned by the noise of the pixel. On the screen and in the coordinates of the
+        // camera x is right and y up both, so the same direction at P is (direction, 0).
+        float angle = (float(slice) + noise) / float(uniDirectionCount) * Pi;
+        vec2 direction = vec2(cos(angle), sin(angle));
+
+        // The plane of the slice: through V and the direction. axis stands across it; the normal projected into it has
+        // the length projectedLength (the part of the light of this slice the surface takes) and the angle n from V,
+        // positive towards the direction.
+        vec3 directionInView = vec3(direction, 0.0);
+        vec3 orthogonalDirection = directionInView - dot(directionInView, towardsView) * towardsView;
+        vec3 axis = normalize(cross(orthogonalDirection, towardsView));
+        vec3 projectedNormal = normal - axis * dot(normal, axis);
+        float projectedLength = length(projectedNormal);
+        float cosineN = clamp(dot(projectedNormal, towardsView) / max(projectedLength, 1e-4), -1.0, 1.0);
+        float n = sign(dot(orthogonalDirection, projectedNormal)) * acos(cosineN);
+
+        // The horizons start at the surface itself (n -/+ 90 degrees: nothing above it), as their cosines from V.
+        float horizonCosine0 = cos(n + HalfPi);
+        float horizonCosine1 = cos(n - HalfPi);
+        for (int step = 0; step < uniStepCount; ++step)
+        {
+            // The steps closer together near the pixel (squared), where a crease is: most of the occlusion comes from the
+            // nearest surfaces. Moved by the noise too, each at least a pixel away.
+            float along = (float(step) + fract(noise * 7.0 + float(slice) * 0.618)) / float(uniStepCount);
+            float offset = max(along * along * radiusPixels, 1.0 + float(step));
+            ivec2 shift = ivec2(round(direction * offset));
+
+            // Both sides: the point seen there, its direction from P and how high it rises (the cosine from V: 1 straight
+            // towards the eyes). A point farther than the radius counts less, so a wall far behind is not a horizon.
+            vec3 delta0 = LoadPosition(pixel + shift) - center;
+            vec3 delta1 = LoadPosition(pixel - shift) - center;
+            float length0 = length(delta0);
+            float length1 = length(delta1);
+            float cosine0 = dot(delta0 / length0, towardsView);
+            float cosine1 = dot(delta1 / length1, towardsView);
+            float weight0 = clamp(length0 * falloffMultiplier + falloffAdd, 0.0, 1.0);
+            float weight1 = clamp(length1 * falloffMultiplier + falloffAdd, 0.0, 1.0);
+            horizonCosine0 = max(horizonCosine0, mix(cos(n + HalfPi), cosine0, weight0));
+            horizonCosine1 = max(horizonCosine1, mix(cos(n - HalfPi), cosine1, weight1));
+        }
+
+        // The horizon angles from V (the side of the direction positive), kept within 90 degrees of the normal: what lies
+        // behind the surface hides nothing of its sky.
+        float h1 = acos(clamp(horizonCosine0, -1.0, 1.0));
+        float h0 = -acos(clamp(horizonCosine1, -1.0, 1.0));
+        h0 = n + clamp(h0 - n, -HalfPi, HalfPi);
+        h1 = n + clamp(h1 - n, -HalfPi, HalfPi);
+        visibility += projectedLength * (IntegrateArc(h0, n) + IntegrateArc(h1, n));
+    }
+    visibility /= float(uniDirectionCount);
+
+    imageStore(uniOcclusion, pixel, vec4(clamp(visibility, 0.0, 1.0), distance, 0.0, 0.0));
+}

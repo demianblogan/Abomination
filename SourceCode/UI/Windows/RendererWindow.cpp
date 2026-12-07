@@ -51,7 +51,7 @@ namespace Abomination::UI
             ImGui::SeparatorText("Shading");
             constexpr const char* ShadingViewNames[] = {"Final",     "Base color", "Normals",        "Roughness",
                                                           "Metalness", "Height",     "Lightmap luxels",
-                                                          "Fire layers", "Light only"};
+                                                          "Fire layers", "Light only", "Ambient occlusion"};
             int shadingView = static_cast<int>(settings.shadingView);
             if (ImGui::Combo("View", &shadingView, ShadingViewNames, IM_ARRAYSIZE(ShadingViewNames)))
                 settings.shadingView = static_cast<Renderer::ShadingView>(shadingView);
@@ -61,7 +61,8 @@ namespace Abomination::UI
                                   "Fire layers: the light of the fires that flicker on every face, the first fire red,\n"
                                   "the second green, the third blue, the fourth yellow.\n"
                                   "Light only: all the light on white matte surfaces, without textures: how much\n"
-                                  "arrives where.");
+                                  "arrives where.\n"
+                                  "Ambient occlusion: how open every pixel is to the light from everywhere (white open).");
             DrawSlider("Sun preview", settings.sunPreview, 0.0f, 2.0f, "x %.2f",
                        "The sun of the map lighting the level directly, without shadows (also through roofs):\n"
                        "to look at its direction and color. Its real light comes with the lightmaps.");
@@ -131,6 +132,16 @@ namespace Abomination::UI
             DrawSlider("Light shaft strength", settings.shadows.lightShaftStrength, 0.0f, 1.0f, "%.2f",
                        "How sharply the beams stand out: 1 the sun exactly where it shines, 0 spread evenly\n"
                        "as the probes see it (the haze in the open air stays the same).");
+
+            // The darkening of corners for the light from everywhere (see Renderer::AmbientOcclusion).
+            ImGui::SeparatorText("Ambient occlusion");
+            ImGui::Checkbox("Ambient occlusion (GTAO)", &settings.ambientOcclusion.isEnabled);
+            ImGui::SetItemTooltip("Corners, creases, the gaps in the grass and the ground under the dogs get less of the\n"
+                                  "light from everywhere (not of the sun and the lamps).");
+            DrawSlider("Occlusion radius", settings.ambientOcclusion.radius, 0.1f, 5.0f, "%.2f m",
+                       "How far around a point the surfaces that hide it are looked for: more darkens wider corners.");
+            DrawSlider("Occlusion strength", settings.ambientOcclusion.strength, 0.0f, 4.0f, "%.2f",
+                       "How deep the darkening is: 0 none, 1 as measured, more deepens the half-hidden places.");
 
             // How the HDR scene is fitted into what the screen shows (see Renderer::ToneMapping and Present.frag).
             ImGui::SeparatorText("Tone mapping");

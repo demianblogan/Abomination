@@ -181,6 +181,8 @@ set(LIBRARY_SOURCES
     Physics/CharacterMovement.cpp
     Platform/ImGuiPlatformBackend.h
     Platform/ImGuiPlatformBackend.cpp
+    Platform/RmlUiFileInterface.h
+    Platform/RmlUiFileInterface.cpp
     Platform/RmlUiPlatformBackend.h
     Platform/RmlUiPlatformBackend.cpp
     Platform/ScreenMode.h
@@ -201,8 +203,10 @@ set(LIBRARY_SOURCES
     Renderer/Fog.h
     Renderer/Fog.cpp
     Renderer/FireBuffer.h
+    Renderer/EyeAdaptation.h
     Renderer/FogVolume.h
     Renderer/FireBuffer.cpp
+    Renderer/EyeAdaptation.cpp
     Renderer/FogVolume.cpp
     Renderer/Fire.h
     Renderer/Light.h

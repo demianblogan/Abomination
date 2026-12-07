@@ -34,6 +34,14 @@ namespace Abomination::Renderer
         // before still see the old contents: OpenGL takes care of the order.
         void Update(std::span<const std::byte> data);
 
+        // Fills the whole buffer with zeros on the GPU, without sending any data (a buffer of counts before a shader adds to
+        // them). In order with the draw calls and dispatches around it.
+        void Clear();
+
+        // Copies the first bytes of the buffer into data (at most the size of the buffer). The CPU waits until the GPU has
+        // finished everything that writes the buffer: slow, for debugging tools only.
+        void Read(std::span<std::byte> data) const;
+
         // The name OpenGL gave the buffer; other OpenGL wrappers (GLVertexArray) need it.
         [[nodiscard]] std::uint32_t GetID() const noexcept;
 

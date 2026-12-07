@@ -60,6 +60,24 @@ namespace Abomination::Core
         EXPECT_NE(ShutdownAndReadLogFile().find("[Renderer] [warning] Texture Crate.png not found"), std::string::npos);
     }
 
+    // The game in a folder whose name has letters outside the code page of the system (Cyrillic on an English Windows)
+    // still writes its log: the file is opened by its wide name.
+    TEST_F(LogTest, WritesIntoFolderWithCyrillicName)
+    {
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / u8"AbominationЛогПривет";
+        std::filesystem::create_directories(folder);
+        const std::filesystem::path path = folder / "Abomination.log";
+        Log::Initialize(LogSettings{.filePath = path, .minimumLevel = LogLevel::Trace});
+
+        Log::Write(LogCategory::Core, LogLevel::Info, "Hello from a Cyrillic folder");
+        Log::Shutdown();
+
+        std::stringstream contents;
+        contents << std::ifstream(path).rdbuf(); // the file is closed at the end of this line, before it is removed
+        EXPECT_NE(contents.str().find("Hello from a Cyrillic folder"), std::string::npos);
+        std::filesystem::remove_all(folder);
+    }
+
     TEST_F(LogTest, DiscardsMessagesBelowMinimumLevel)
     {
         InitializeLog(LogLevel::Info);

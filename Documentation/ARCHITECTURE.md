@@ -259,6 +259,16 @@ A module may depend only on modules **below** it in this diagram.
   lists of check boxes with *All*), colors the level (and the whole message
   for warnings and worse), scrolls to new messages, and has opacity and
   height sliders. `ImGuiListClipper` draws only the lines that are visible.
+- **Any folder.** The game starts from a folder with any letters in its path
+  (Cyrillic on an English Windows). Windows opens a file by a narrow name in
+  the code page of the system, where such letters do not exist, so every
+  file is opened by its `std::filesystem::path` (a wide name): the log
+  through its own spdlog sink on `std::ofstream` (`basic_file_sink` takes a
+  narrow name, and `path.string()` threw before the log existed: the game
+  closed without a word), RmlUi through `Platform::RmlUiFileInterface`
+  instead of its `fopen`, the rest through `Core::ReadFile` or UTF-8 names
+  that the library widens itself (ImGui). An exception that nobody caught
+  is written to the log and shown in a window by `main`.
 
 **Startup order** (`Main.cpp` → `Application::Create`)
 
@@ -512,6 +522,7 @@ SceneFramebuffer::Begin   the HDR framebuffer of the size of the window, cleared
   Effects                 sprites: marks, flames, particles
   Debug lines
   Weapon                  the weapon in the hands, after clearing the depth
+Eye adaptation            two compute shaders: the histogram of the frame, the exposure
 Present                   one triangle over the screen: exposure, tone mapping, sRGB
 Game interface            RmlUi, on the screen, in sRGB
 Debug overlay             ImGui, on the screen
@@ -532,7 +543,8 @@ Debug overlay             ImGui, on the screen
   screen (corners from `gl_VertexID`, no vertex buffer; an empty vertex array
   is bound because OpenGL Core requires one), and every pixel reads its pixel
   of the scene with `texelFetch`. It multiplies by the exposure (stops of the
-  Renderer window: 2 to their power), fits the result into 0..1 with the
+  Renderer window plus those of eye adaptation: 2 to their power), fits the
+  result into 0..1 with the
   **ACES** filmic curve (Narkowicz's approximation: an S-curve that lifts the
   middle, deepens the darkest shadows and presses bright values together
   without a hard edge; per channel, so colors get more saturated and shift a
@@ -541,6 +553,23 @@ Debug overlay             ImGui, on the screen
   Stephen Hill (bright colors keep their hue, darker) and AgX of Blender 4
   (very bright colors go to white, softer contrast). Compared in the chapel
   with fire and shots, Narkowicz's ACES stays the default.
+- **Eye adaptation** (`Renderer/EyeAdaptation`, `LuminanceHistogram.comp`,
+  `EyeAdaptation.comp`): the exposure follows how bright the frame is, like
+  the eye. A compute shader counts every 4th pixel of the scene into 256
+  bins of brightness in stops (log2, −12 to +4), each work group in shared
+  memory first. A second one, one group of 256, averages the stops without
+  the darkest and the brightest tenth (a torch, the sky or a black doorway
+  do not decide it) and aims at a part of the way to a reference: the
+  exposure is `strength × (reference − average)`, within limits (−2 to
+  +7). The reference, −4.5 stops, is the sunny courtyard the level was lit
+  for, which so keeps its exposure; at strength 0.8 the nave (−11) gets
+  +5.2 stops: its dark corners show their stones, and it stays darker than
+  outside. A light meter (the average to middle gray) washed the courtyard
+  out by 2 stops. The exposure moves towards the target by
+  `1 − e^(−speed × time)` of the way every frame (speed 3 into light, 1 into
+  darkness, whatever the frame rate) and stays in a buffer on the GPU that
+  Present reads: nothing is read back, except by the Renderer window, which
+  shows the histogram and the numbers. Its cost: 0.5 ms of the Intel GPU.
 - **Cost** on the Intel GPU of the development laptop: about 1.3 ms per
   frame (Present 0.55 ms, writing 8 bytes per pixel instead of 4 the rest).
   `GL_R11F_G11F_B10F` (4 bytes, HDR without alpha) is the option to measure
@@ -691,14 +720,18 @@ runs from the Renderer window in the background while the game goes on.
   shadows, and a bar thinner than a luxel gives a calm half shade, not a
   ripple. The sun enters only through openings: a ray that reaches a
   `Common/Sky` face (or leaves the level) brings it.
-- **The light from everywhere** (`BakeLightmap`): 64 rays over the half of
+- **The light from everywhere** (`BakeLightmap`): 256 rays over the half of
   the directions in front of a luxel; those that reach the sky bring its
   light, those that hit a face the light that face reflects (its light times
   the average color of its texture). Then two more bounces of what the one
-  before brought, so the light of a window spreads over the hall. This light
-  changes slowly, so it is measured only at every 2nd luxel (the bounces at
-  every 4th) and blended. No separate ambient occlusion: corners are darker
-  because fewer rays leave them.
+  before brought (64 rays), so the light of a window spreads over the hall.
+  This light changes slowly, so it is measured only at every 2nd luxel (the
+  bounces at every 4th), blurred over its grid (1 4 6 4 1) and blended. One
+  ray brings at most a luminance of 10 (a *firefly clamp*): the walls right
+  by the torches are 10–20 times brighter than the rest of the hall, and a
+  luxel whose few rays happened to hit them was a bright speckle on the
+  dark roof. No separate ambient occlusion: corners are darker because
+  fewer rays leave them.
 - **Light probes** (`Baking/LightProbes`): a grid of points every meter
   over the level; each remembers the light from everywhere as `a + dot(b,
   n)` per color (the first two bands of spherical harmonics: smooth, like a
@@ -712,7 +745,18 @@ runs from the Renderer window in the background while the game goes on.
   camera (froxels; the slices thinner near the eyes) with the light of the
   fog in front of them; a pixel reads it once. Fog in the hall is dark, in
   the courtyard as bright as the map says (the color of the map belongs to
-  the open air: the median of the probes that see the sun).
+  the open air: the median of the probes that see the sun). A slice reads
+  the probes at 4 points along it, and a pixel takes the slices that end
+  in front of it: far away a slice is meters deep and reached through a
+  wall into the courtyard, 20 times brighter, which showed as boxes of haze
+  moving with the camera. When a level loads, two neighbouring probes with a
+  wall between them (a ray against the brushes of its 8 m chunk) and very
+  different light give the brighter the darker light
+  (`SealProbeValuesAcrossWalls`, 0.3 s for the chapel on all cores): without
+  it the fog along the inside of every wall blended in the light of the
+  courtyard, smoke along the walls. Then the light of the fog is blurred
+  over the neighbouring probes, so a shaft of sun through a window is a soft
+  glow, not boxes of a meter.
 - **Flicker of the fires** (Quake's light styles, done per fire): the
   lightmap holds every fire at its steady light. When a level loads,
   `ChooseFaceFires` gives every face the 4 fires that light it most (no
@@ -737,9 +781,11 @@ runs from the Renderer window in the background while the game goes on.
   bytes; `GL_RGB9_E5`), the probes, the rectangles of the fires. Its
   signature (FNV-1a of the map file, the sun and the version of the format)
   must match, or the level is lit as before, without baked light.
-- **Bake quality:** *Final* (the numbers above; the chapel in 42 s on 8
-  cores) and *Draft* (4 points, 16 rays at every 4th luxel, one bounce less,
-  a quarter of the probe rays: 6 s), for moving lights and walls.
+- **Bake quality:** *Final* (the numbers above; the expanded chapel in
+  about 14 minutes on 8 cores) and *Draft* (4 points, 16 rays at every 4th
+  luxel, one bounce less, a quarter of the probe rays), for moving lights
+  and walls. The signature skips the line ends of the map file, so a
+  checkout that turned them into CRLF keeps its lightmap.
 - **Debug views:** *Lightmap luxels* (a checkerboard of the luxels), *Fire
   layers* (the 4 fires of every face in red, green, blue and yellow) and
   *Light only* (all the light on white matte surfaces, shown with exposure
@@ -748,8 +794,8 @@ runs from the Renderer window in the background while the game goes on.
 - **Cost:** in front of the chapel the Release benchmark gives 88 FPS on the
   Intel GPU; the flicker of the fires costs nothing measurable.
 - **Later:** the light of the moving lights still passes through walls
-  (shadow maps, `feat/shadows`); the chapel interior looks too dark at a
-  fixed exposure, which eye adaptation will fix (`feat/post-processing`).
+  (shadow maps, `feat/shadows`); the probes that light the models blend
+  across walls as the fog did before it was sealed.
 
 The executable exports `NvOptimusEnablement` and
 `AmdPowerXpressRequestHighPerformance`, so laptops with hybrid graphics run

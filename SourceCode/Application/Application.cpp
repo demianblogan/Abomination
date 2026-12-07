@@ -39,6 +39,7 @@
 #include "Renderer/OpenGL/RenderCommands.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Sky.h"
+#include "World/CollisionTrace.h"
 #include "World/Level.h"
 #include "World/MapCoordinates.h"
 #include "World/MapParser.h"
@@ -77,26 +78,87 @@ namespace Abomination
         // How often a Debug build looks for changed shader files (seconds); a saved shader is used 0.5-1 s later.
         constexpr float ShaderCheckInterval = 0.5f;
 
+        // The brushes of the level sorted into cubes of ChunkSize meters over the grid of the probes, each cube with the
+        // brushes that reach into it or within a probe spacing beyond it. A line from a probe to its neighbour stays in the
+        // box from the smaller of their corners one spacing on, so it is traced against the brushes of the cube of that
+        // corner only: a few dozen instead of all of them (half a million lines took 19 s against all).
+        struct BrushChunks
+        {
+            static constexpr float ChunkSize = 8.0f;
+            glm::vec3 origin{0.0f};
+            glm::ivec3 count{0};
+            std::vector<std::vector<World::CollisionBrush>> brushes;
+
+            // The cube a point (meters) is in, clamped to the grid.
+            [[nodiscard]] glm::ivec3 FindChunk(const glm::vec3& position) const
+            {
+                return glm::clamp(glm::ivec3(glm::floor((position - origin) / ChunkSize)), glm::ivec3(0), count - 1);
+            }
+
+            [[nodiscard]] const std::vector<World::CollisionBrush>& FindBrushes(const glm::vec3& position) const
+            {
+                const glm::ivec3 chunk = FindChunk(position);
+                return brushes[(static_cast<std::size_t>(chunk.z) * count.y + chunk.y) * count.x + chunk.x];
+            }
+        };
+
+        BrushChunks SortBrushesIntoChunks(std::span<const World::CollisionBrush> brushes,
+                                          const Baking::LightProbeGrid& grid)
+        {
+            BrushChunks chunks;
+            chunks.origin = grid.origin;
+            chunks.count = glm::max(glm::ivec3(glm::ceil(glm::vec3(grid.size) * grid.spacing / BrushChunks::ChunkSize)),
+                                    glm::ivec3(1));
+            chunks.brushes.resize(static_cast<std::size_t>(chunks.count.x) * chunks.count.y * chunks.count.z);
+            for (const World::CollisionBrush& brush : brushes)
+            {
+                // Every cube the bounds of the brush, grown by a spacing towards the smaller side, reach.
+                const glm::ivec3 first = chunks.FindChunk(glm::vec3(brush.bounds.minimum) - grid.spacing);
+                const glm::ivec3 last = chunks.FindChunk(glm::vec3(brush.bounds.maximum));
+                for (int z = first.z; z <= last.z; ++z)
+                    for (int y = first.y; y <= last.y; ++y)
+                        for (int x = first.x; x <= last.x; ++x)
+                            chunks.brushes[(static_cast<std::size_t>(z) * chunks.count.y + y) * chunks.count.x + x]
+                                .push_back(brush);
+            }
+            return chunks;
+        }
+
         // The probes of a level in video memory (see Renderer::LightProbeVolume): their numbers split into the five
         // textures, and how brightly fog is lit at every probe compared with the open air under sun (see
         // Baking::CalculateOpenAirFogLight); nothing for an empty grid.
         std::optional<Renderer::LightProbeVolume> CreateLightProbeVolume(const Baking::LightProbeGrid& grid,
-                                                                         const Renderer::Sun& sun)
+                                                                         const Renderer::Sun& sun,
+                                                                         std::span<const World::CollisionBrush> brushes)
         {
             if (grid.probes.empty())
                 return std::nullopt;
             const glm::vec3 sunLight = sun.color * sun.intensity;
             const glm::vec3 openAir = glm::max(Baking::CalculateOpenAirFogLight(grid, sunLight), glm::vec3(1e-4f));
             std::vector<float> red, green, blue, sunSeen, fog;
+            std::vector<glm::vec3> fogLights;
             for (const Baking::LightProbe& probe : grid.probes)
             {
                 red.insert(red.end(), {probe.red.x, probe.red.y, probe.red.z, probe.red.w});
                 green.insert(green.end(), {probe.green.x, probe.green.y, probe.green.z, probe.green.w});
                 blue.insert(blue.end(), {probe.blue.x, probe.blue.y, probe.blue.z, probe.blue.w});
                 sunSeen.push_back(probe.sunVisibility);
-                const glm::vec3 fogLight = Baking::CalculateProbeFogLight(probe, sunLight) / openAir;
-                fog.insert(fog.end(), {fogLight.r, fogLight.g, fogLight.b, 1.0f});
+                fogLights.push_back(Baking::CalculateProbeFogLight(probe, sunLight) / openAir);
             }
+            // No light of the courtyard through the walls (see SealProbeValuesAcrossWalls): a wall is where a line from probe
+            // to probe hits a brush of the level (a box of no size: a ray), traced against the brushes of its chunk only.
+            // Then smoothed over the neighbouring probes: no boxes of haze where the sun comes in (see BlurProbeValues). In
+            // this order: the blur would carry the light through the walls again.
+            const BrushChunks chunks = SortBrushesIntoChunks(brushes, grid);
+            Baking::SealProbeValuesAcrossWalls(fogLights, grid, [&chunks](const glm::vec3& from, const glm::vec3& to)
+            {
+                const World::CollisionWorld walls(chunks.FindBrushes(glm::min(from, to)));
+                const World::TraceResult trace = World::TraceBox(walls, from, to, glm::dvec3(0.0));
+                return trace.startsInSolid || trace.fraction < 1.0;
+            });
+            Baking::BlurProbeValues(fogLights, grid.size);
+            for (const glm::vec3& fogLight : fogLights)
+                fog.insert(fog.end(), {fogLight.r, fogLight.g, fogLight.b, 1.0f});
             const glm::ivec3 size = grid.size;
             const auto create = [&size](const std::vector<float>& values, int channelCount)
             {
@@ -218,6 +280,16 @@ namespace Abomination
             m_fogVolume = std::move(*fogVolume);
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Fog volume not created: {}", fogVolume.error());
+
+        // Eye adaptation. Without it the exposure stays the one of the Renderer window.
+        if (std::expected<Renderer::EyeAdaptation, std::string> eyeAdaptation =
+                Renderer::EyeAdaptation::Create(m_assetsDirectory / "Shaders" / "LuminanceHistogram.comp",
+                                                m_assetsDirectory / "Shaders" / "EyeAdaptation.comp");
+            eyeAdaptation.has_value())
+            m_eyeAdaptation = std::move(*eyeAdaptation);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Eye adaptation not created: {}",
+                             eyeAdaptation.error());
 
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
@@ -521,7 +593,8 @@ namespace Abomination
         }
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
         m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
-        m_lightProbes = CreateLightProbeVolume(loaded->probes, m_level.GetSun());
+        m_lightProbes = CreateLightProbeVolume(loaded->probes, m_level.GetSun(),
+                                               m_level.GetCollisionBrushes());
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", StartMapPath);
     }
 
@@ -567,7 +640,8 @@ namespace Abomination
             }
             m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
             m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
-            m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun());
+            m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun(),
+                                                   m_level.GetCollisionBrushes());
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
 
             // Started with --bake: the work is done.
@@ -752,10 +826,17 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Weapon");
                 DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting);
             }
+            // How bright the finished scene is, before it goes onto the screen.
+            if (m_eyeAdaptation.has_value())
+            {
+                Renderer::GLDebugGroup group("Eye adaptation");
+                m_eyeAdaptation->Update(m_sceneFramebuffer, m_renderSettings.eyeAdaptation, deltaTime);
+            }
             {
                 Renderer::GLDebugGroup group("Present");
                 m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present), m_renderSettings,
-                                           widthInPixels, heightInPixels);
+                                           m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr, widthInPixels,
+                                           heightInPixels);
             }
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay
@@ -784,6 +865,7 @@ namespace Abomination
                 .registry = m_registry,
                 .renderSettings = m_renderSettings,
                 .renderStatistics = m_renderStatistics,
+                .eyeAdaptation = m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr,
                 .levelStatistics = m_level.GetStatistics(),
                 .isLevelReloadRequested = m_isLevelReloadRequested,
                 .lightmap = m_lightmapControls,

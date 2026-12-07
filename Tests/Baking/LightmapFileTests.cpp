@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <span>
+#include <string>
 #include <vector>
 
 namespace Abomination::Baking
@@ -154,6 +156,14 @@ namespace Abomination::Baking
         const std::uint64_t before = CalculateLightmapSignature(bytes, Renderer::Sun{});
         bytes[50] = std::byte{8};
         EXPECT_NE(CalculateLightmapSignature(bytes, Renderer::Sun{}), before);
+    }
+
+    TEST(LightmapFile, SignatureIgnoresLineEnds)
+    {
+        const std::string lf = "{\n\"classname\" \"worldspawn\"\n}\n";
+        const std::string crlf = "{\r\n\"classname\" \"worldspawn\"\r\n}\r\n";
+        EXPECT_EQ(CalculateLightmapSignature(std::as_bytes(std::span(lf)), Renderer::Sun{}),
+                  CalculateLightmapSignature(std::as_bytes(std::span(crlf)), Renderer::Sun{}));
     }
 
     TEST(LightmapFile, SignatureChangesWithTheSun)

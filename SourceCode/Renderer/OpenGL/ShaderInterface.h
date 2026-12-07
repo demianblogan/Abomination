@@ -226,6 +226,9 @@ namespace Abomination::Renderer
     // RenderSettings::renderScale).
     inline constexpr std::uint32_t PresentInverseScreenSizeUniform = 2;
 
+    // Whether the exposure of eye adaptation is added (bool); it is read from EyeAdaptationStateStorageBinding.
+    inline constexpr std::uint32_t PresentUsesEyeAdaptationUniform = 3;
+
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 
     // The box it fills: layout(binding = 0, rgba16f) uniform writeonly image3D. It reads the fog of the probes at
@@ -243,4 +246,37 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FogVolumeBaseHeightUniform = 6;
     inline constexpr std::uint32_t FogVolumeNearDepthUniform = 7;
     inline constexpr std::uint32_t FogVolumeFarDepthUniform = 8;
+
+    // --- LuminanceHistogram.comp (see Renderer::EyeAdaptation) ---
+
+    // The counts it adds to: layout(std430, binding = 3) buffer Histogram { uint uniHistogram[256]; }. It reads the scene at
+    // SceneColorTextureUnit.
+    inline constexpr std::uint32_t LuminanceHistogramStorageBinding = 3;
+
+    // Uniforms (float): where the first bin starts in stops (log2 of the brightness), 1 / the stops all bins cover.
+    inline constexpr std::uint32_t HistogramMinimumStopsUniform = 0;
+    inline constexpr std::uint32_t HistogramInverseStopRangeUniform = 1;
+
+    // --- EyeAdaptation.comp (see Renderer::EyeAdaptation) ---
+
+    // The state it keeps between frames: layout(std430, binding = 4) buffer Exposure (Renderer::EyeAdaptation::State). It
+    // reads the histogram at LuminanceHistogramStorageBinding.
+    inline constexpr std::uint32_t EyeAdaptationStateStorageBinding = 4;
+
+    // Uniforms: the range of the histogram (float: its first stop, the stops it covers), the shares of the darkest and the
+    // brightest pixels left out, the limits of the exposure in stops, the speeds into light and into darkness, the seconds
+    // since the last frame (float), whether to jump to the target (bool), the average brightness that keeps the exposure
+    // at 0 and the part of the difference from it made up (float).
+    inline constexpr std::uint32_t AdaptationMinimumStopsUniform = 0;
+    inline constexpr std::uint32_t AdaptationStopRangeUniform = 1;
+    inline constexpr std::uint32_t AdaptationDarkestIgnoredUniform = 2;
+    inline constexpr std::uint32_t AdaptationBrightestIgnoredUniform = 3;
+    inline constexpr std::uint32_t AdaptationMinimumExposureUniform = 4;
+    inline constexpr std::uint32_t AdaptationMaximumExposureUniform = 5;
+    inline constexpr std::uint32_t AdaptationSpeedToLightUniform = 6;
+    inline constexpr std::uint32_t AdaptationSpeedToDarkUniform = 7;
+    inline constexpr std::uint32_t AdaptationDeltaTimeUniform = 8;
+    inline constexpr std::uint32_t AdaptationIsResetUniform = 9;
+    inline constexpr std::uint32_t AdaptationReferenceStopsUniform = 10;
+    inline constexpr std::uint32_t AdaptationStrengthUniform = 11;
 }

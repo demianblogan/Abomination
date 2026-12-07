@@ -38,6 +38,16 @@ namespace Abomination::Baking
         // evenly (as the seeds of a sunflower).
         constexpr float GoldenAngle = 2.39996323f;
 
+        // The brightest light (luminance) one ray of the light from everywhere may bring back from a face ("firefly
+        // clamp", as every path tracer has). A torch hangs a hand's width from its wall, and the luxels right by it get
+        // 10-20 times the light of the rest of the hall; a luxel whose few rays happened to hit that spot came out several
+        // times brighter than its neighbour, a speckle. Faces lit by the sun or by a lamp a meter away stay under it; only
+        // the hot spots by the fires lose some of the light they reflect, which nobody sees.
+        constexpr float MaximumRayLight = 10.0f;
+
+        // Rec. 709 luminance: how bright a linear color looks.
+        constexpr glm::vec3 LuminanceWeights(0.2126f, 0.7152f, 0.0722f);
+
         // The triangles of the faces and of the sky, in meters, for the rays.
         std::vector<Triangle> CollectTriangles(const BakeScene& scene)
         {
@@ -324,7 +334,11 @@ namespace Abomination::Baking
                 const glm::vec3 albedo =
                     faceIndex < scene.faceAlbedos.size() ? scene.faceAlbedos[faceIndex] : glm::vec3(0.5f);
                 const glm::dvec3 point = ConvertToMapPosition(start + direction * hit->distance);
-                sum += albedo * ReadFaceLight(face, scene.atlas.luxelSize, source[faceIndex], point);
+                glm::vec3 light = ReadFaceLight(face, scene.atlas.luxelSize, source[faceIndex], point);
+                const float luminance = glm::dot(light, LuminanceWeights);
+                if (luminance > MaximumRayLight)
+                    light *= MaximumRayLight / luminance;
+                sum += albedo * light;
             }
             return sum / static_cast<float>(count);
         }
@@ -368,6 +382,9 @@ namespace Abomination::Baking
                     measured[row * columns.size() + column] =
                         GatherIndirectLight(scene, tree, source, isSkySeen, rayCount, position, normal, turn);
                 }
+
+            // The noise of the rays is averaged out between the measured places (see BlurLightGrid).
+            BlurLightGrid(measured, static_cast<int>(columns.size()), static_cast<int>(rows.size()));
 
             // Every luxel blends the four measured places around it.
             std::size_t row = 0;
@@ -588,6 +605,34 @@ namespace Abomination::Baking
             }
             return baked;
         }
+    }
+
+    void BlurLightGrid(std::vector<glm::vec3>& values, int width, int height)
+    {
+        if (width <= 0 || height <= 0)
+            return;
+
+        // Separable: along the rows, then along the columns; the same as the 5 x 5 weights (the product of 1 4 6 4 1 by
+        // itself), with 10 reads per value instead of 25. A place beyond the edge reads the edge (clamped).
+        constexpr std::array<float, 5> Weights = {1.0f / 16.0f, 4.0f / 16.0f, 6.0f / 16.0f, 4.0f / 16.0f, 1.0f / 16.0f};
+        std::vector<glm::vec3> pass(values.size());
+        const auto index = [width](int x, int y) { return static_cast<std::size_t>(y) * width + x; };
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x)
+            {
+                glm::vec3 sum(0.0f);
+                for (int offset = -2; offset <= 2; ++offset)
+                    sum += Weights[offset + 2] * values[index(std::clamp(x + offset, 0, width - 1), y)];
+                pass[index(x, y)] = sum;
+            }
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x)
+            {
+                glm::vec3 sum(0.0f);
+                for (int offset = -2; offset <= 2; ++offset)
+                    sum += Weights[offset + 2] * pass[index(x, std::clamp(y + offset, 0, height - 1))];
+                values[index(x, y)] = sum;
+            }
     }
 
     BakeSettings GetBakeSettings(BakeQuality quality)

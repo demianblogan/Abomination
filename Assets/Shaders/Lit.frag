@@ -388,6 +388,12 @@ float CalculateFogTransmittance(float distance, float pointHeight)
 // which end at depths growing by the same factor, so the number of the slice is the logarithm of the depth, scaled
 // (slice k ends at the depth of its texel center, (k + 0.5) / count). The volume holds the average light of the fog in
 // front of the pixel, 1 in the open air: the fog color of the map times that is the color of the fog.
+//
+// Read one slice nearer than the depth: the slices read then end before the pixel. The slice the pixel is in holds the
+// light of all of it, and far away a slice is meters deep: behind a wall of the chapel it reached into the sunny
+// courtyard, 20 times brighter, and the walls showed boxes of light haze, a cell of the volume each, moving with the
+// camera. The fog of that last slice is left out of the color only (how much fog there is, the pixel computes itself):
+// a part of the way that would hardly change it.
 vec3 CalculateFogColor(float depth)
 {
     if (!uniHasFogVolume)
@@ -395,7 +401,7 @@ vec3 CalculateFogColor(float depth)
 
     float sliceCount = float(textureSize(uniFogVolume, 0).z);
     float slice = log(max(depth, 1e-3) / uniFogVolumeDepths.x) / log(uniFogVolumeDepths.y / uniFogVolumeDepths.x) *
-                  (sliceCount - 1.0);
+                  (sliceCount - 1.0) - 1.0;
     vec3 at = vec3(gl_FragCoord.xy * uniInverseScreenSize, (slice + 0.5) / sliceCount);
     return uniFogColor * texture(uniFogVolume, at).rgb;
 }

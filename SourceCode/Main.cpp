@@ -7,6 +7,7 @@
 #include "Core/Version.h"
 #include "Platform/SystemServices.h"
 
+#include <exception>
 #include <expected>
 #include <filesystem>
 #include <string>
@@ -83,8 +84,19 @@ int main(int argc, char* argv[])
         Log::Write(LogCategory::Core, LogLevel::Warning, "Unknown command line argument {} ignored", argument);
 
     // The profiler runs while the application lives: its zones measure the start, the main loop and the shutdown.
+    // An exception nobody caught would end the game at once, without a word (Windows only reports a crash): it is
+    // written to the log and shown in a window instead, so a player can tell what happened.
     StartProfiler();
-    const int exitCode = RunApplication(logHistory, options);
+    int exitCode = 1;
+    try
+    {
+        exitCode = RunApplication(logHistory, options);
+    }
+    catch (const std::exception& exception)
+    {
+        Log::Write(LogCategory::Core, LogLevel::Critical, "Unexpected error: {}", exception.what());
+        Platform::ShowErrorDialog("Abomination", std::string("Unexpected error: ") + exception.what());
+    }
     StopProfiler();
 
     Log::Shutdown();

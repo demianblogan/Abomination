@@ -1,5 +1,6 @@
 #include "UI/Windows/RendererWindow.h"
 
+#include "Renderer/EyeAdaptation.h"
 #include "Renderer/Lightmap.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
@@ -11,6 +12,7 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <cstdio>
 
 namespace Abomination::UI
@@ -22,6 +24,7 @@ namespace Abomination::UI
     }
 
     void DrawRendererWindow(bool* isOpen, Renderer::RenderSettings& settings, const Renderer::RenderStatistics& statistics,
+                            const Renderer::EyeAdaptation* eyeAdaptation,
                             const World::LevelMeshStatistics& levelStatistics, bool& isLevelReloadRequested,
                             LightmapControls& lightmap, Renderer::Sun& sun)
     {
@@ -117,7 +120,65 @@ namespace Abomination::UI
             ImGui::SetItemTooltip("Blender 4: very bright colors go to white, like a photograph of a flame;\n"
                                   "softer contrast.");
             DrawSlider("Exposure", settings.exposureStops, -4.0f, 4.0f, "%.1f stops",
-                       "Brightness before tone mapping, like a camera: +1 doubles it, -1 halves it.");
+                       "Brightness before tone mapping, like a camera: +1 doubles it, -1 halves it.\n"
+                       "With eye adaptation on, a correction on top of what the eye chose.");
+
+            // The exposure that follows the brightness of the frame (see Renderer::EyeAdaptation).
+            Renderer::EyeAdaptationSettings& eye = settings.eyeAdaptation;
+            ImGui::SeparatorText("Eye adaptation");
+            ImGui::Checkbox("Eye adaptation", &eye.isEnabled);
+            ImGui::SetItemTooltip("The exposure follows how bright the frame is, like the eye: the dark of the chapel\n"
+                                  "gets brighter in a few seconds, the courtyard dazzles for a moment.");
+            DrawSlider("Darkest ignored", eye.darkestIgnored, 0.0f, 0.9f, "%.2f",
+                       "The share of the darkest pixels left out of the average: black corners do not brighten\n"
+                       "the whole frame.");
+            DrawSlider("Brightest ignored", eye.brightestIgnored, 0.0f, 0.9f, "%.2f",
+                       "The share of the brightest pixels left out of the average: a torch or a window does not\n"
+                       "darken the whole frame.");
+            DrawSlider("Reference brightness", eye.referenceStops, -12.0f, 0.0f, "%.1f stops",
+                       "The average brightness of a frame that keeps the exposure at 0: the sunny courtyard.\n"
+                       "See Average under Brightness of the frame.");
+            DrawSlider("Strength", eye.strength, 0.0f, 1.0f, "%.2f",
+                       "How much of the difference from the reference brightness is made up: 1 makes a dark\n"
+                       "hall as bright as the courtyard, 0 leaves it as it is.");
+            DrawSlider("Lowest exposure", eye.minimumStops, -8.0f, 0.0f, "%.1f stops",
+                       "The darkest the eye may make the frame (in a very bright place).");
+            DrawSlider("Highest exposure", eye.maximumStops, 0.0f, 12.0f, "%.1f stops",
+                       "The brightest the eye may make the frame: a dark room stays darker than day.");
+            DrawSlider("Speed into light", eye.speedToLight, 0.1f, 10.0f, "%.1f",
+                       "How fast the eye follows when the frame gets brighter: 1 covers 63% of the way in a second.");
+            DrawSlider("Speed into darkness", eye.speedToDark, 0.1f, 10.0f, "%.1f",
+                       "How fast the eye follows when the frame gets darker: 1 covers 63% of the way in a second.");
+
+            // How bright the pixels of the frame are (see Renderer::EyeAdaptation): dark on the left, bright on the right,
+            // the height of a bar the share of the pixels of that brightness. Bin 0 (darker than the range) is left out:
+            // in a dark room it would dwarf the rest.
+            if (eyeAdaptation != nullptr && ImGui::TreeNode("Brightness of the frame"))
+            {
+                const Renderer::EyeAdaptation::Histogram histogram = eyeAdaptation->ReadHistogram();
+                float bars[Renderer::EyeAdaptation::BinCount - 1];
+                float highest = 1.0f;
+                for (int bin = 1; bin < Renderer::EyeAdaptation::BinCount; ++bin)
+                {
+                    bars[bin - 1] = static_cast<float>(histogram[bin]);
+                    highest = std::max(highest, bars[bin - 1]);
+                }
+                char label[64];
+                std::snprintf(label, sizeof(label), "%.0f .. %+.0f stops", Renderer::EyeAdaptation::MinimumStops,
+                              Renderer::EyeAdaptation::MaximumStops);
+                ImGui::PlotHistogram("##Histogram", bars, Renderer::EyeAdaptation::BinCount - 1, 0, label, 0.0f, highest,
+                                     ScaleToUI(ImVec2(0.0f, 80.0f)));
+                ImGui::SetItemTooltip("The pixels of the frame by brightness, in stops (log2 of the light): every stop to\n"
+                                      "the right is twice as bright. Reading it back slows the frame down while it is open.");
+                ImGui::Text("Darker than the range: %u pixels", histogram[0]);
+
+                // What the adaptation made of it (see EyeAdaptation.comp): the average without the darkest and the brightest
+                // pixels, the exposure it aims at, and the exposure it has reached so far.
+                const Renderer::EyeAdaptation::State state = eyeAdaptation->ReadState();
+                ImGui::Text("Average:  %+.2f stops", state.averageStops);
+                ImGui::Text("Exposure: %+.2f stops (towards %+.2f)", state.adaptedStops, state.targetStops);
+                ImGui::TreePop();
+            }
 
             ImGui::SeparatorText("Last frame");
             ImGui::Text("Draw calls: %d", statistics.drawCallCount);

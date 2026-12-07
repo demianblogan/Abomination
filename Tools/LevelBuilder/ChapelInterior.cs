@@ -3,9 +3,10 @@ using System.Collections.Generic;
 
 // The inside of the chapel of Chapel.map (see ChapelExpansion.html and DESIGN.md), inside the shell of ChapelShell.cs: the
 // arena at the end of level 1-1. Four pairs of pillars carry the trusses of the roof and give cover; a wooden balcony runs
-// along the whole west wall and joins a choir loft over the main door, the second tier of the arena, reached by two
-// stairs: one along the east wall up to the loft, one across the nave up to the north end of the balcony. In the apse the
-// altar stands on a platform of three steps. The dog is still drawn by hand.
+// along the whole west wall and joins a choir loft over the main door, the second tier of the arena, reached by one
+// stair along the east wall up to the loft. (A second one across the nave, up to the north end of the balcony, stood in
+// the middle of the hall between the pews and the altar and looked out of place: removed, the railing closed.) In the
+// apse the altar stands on a platform of three steps. The dog is still drawn by hand.
 //
 // Measures as in ChapelShell.cs: the nave inside is x 0..768, y 0..1280, its floor at z 0, the apse x 192..576 up to
 // y 1536.
@@ -55,11 +56,9 @@ public static class ChapelInterior
                 box(a, a + 3, across - 1.5, across + 1.5, floor + 4, top - 4);
     }
 
-    // The stairs: 8 steps of 16 up and 32 deep, each 96 wide (3 m). The south one along the east wall rises south to
-    // the edge of the loft; the north one across the nave rises west to the edge of the balcony.
+    // The stair: 8 steps of 16 up and 32 deep, 96 wide (3 m), along the east wall, rising south to the edge of the loft.
     const double StepRise = 16, StepRun = 32, StairWidth = 96;
     const int StepCount = 8;
-    const double NorthStairSouth = 1120, NorthStairNorth = NorthStairSouth + 80;
 
     // The apse and the altar: the platform fills the apse at the height of three steps, the steps reach into the nave.
     const double ApseLeft = 192, ApseRight = 576, Length = 1280, ApseNorth = 1536;
@@ -102,13 +101,12 @@ public static class ChapelInterior
         foreach (double y in new double[] { 400, 656, 912, 1216 })
             brushes.Add(LevelBuilder.Box(BalconyEdge - 16, y, 0, BalconyEdge, y + 16, BalconyBottom, planks));
 
-        // The railings along the edges, their middle line 4 inside the edge, open where the stairs come up: the loft from
-        // its corner with the balcony to the south stair, the balcony up to the north stair and beyond it.
+        // The railings along the edges, their middle line 4 inside the edge: the loft from its corner with the balcony to
+        // the stair, where it is open, and the whole balcony up to the north wall.
         AddRailing(brushes, 'x', BalconyEdge - 8, 768 - StairWidth, LoftEdge - 4, BalconyTop, planks);
-        AddRailing(brushes, 'y', LoftEdge, NorthStairSouth, BalconyEdge - 4, BalconyTop, planks);
-        AddRailing(brushes, 'y', NorthStairNorth, Length, BalconyEdge - 4, BalconyTop, planks);
+        AddRailing(brushes, 'y', LoftEdge, Length, BalconyEdge - 4, BalconyTop, planks);
 
-        // The south stair along the east wall: step k (1..8) is 16 k high, the highest one against the edge of the loft.
+        // The stair along the east wall: step k (1..8) is 16 k high, the highest one against the edge of the loft.
         // A ramp of clip over it (see World::IsClipBrush) through the front edges of the steps, from one step before the
         // first, so characters walk up smoothly.
         double stairLeft = 768 - StairWidth, stairFoot = LoftEdge + StepCount * StepRun;
@@ -117,15 +115,6 @@ public static class ChapelInterior
                                          k * StepRise, boards));
         brushes.Add(LevelBuilder.Prism('x', new double[] {
             stairFoot + StepRun, 0, LoftEdge + StepRun, BalconyTop, LoftEdge + StepRun, 0 }, stairLeft, 768, clip));
-
-        // The north stair across the nave, rising west to the edge of the balcony, between the last pillar and the altar.
-        stairFoot = BalconyEdge + StepCount * StepRun;
-        for (int k = 1; k <= StepCount; k++)
-            brushes.Add(LevelBuilder.Box(stairFoot - k * StepRun, NorthStairSouth, 0, stairFoot - (k - 1) * StepRun,
-                                         NorthStairNorth, k * StepRise, boards));
-        brushes.Add(LevelBuilder.Prism('y', new double[] {
-            stairFoot + StepRun, 0, BalconyEdge + StepRun, BalconyTop, BalconyEdge + StepRun, 0 },
-            NorthStairSouth, NorthStairNorth, clip));
 
         // The altar platform: it fills the apse, three steps of 16 lead up to it from the nave through the arch, under a
         // ramp of clip. On it the altar, a block of stone with niches.
@@ -176,7 +165,7 @@ public static class ChapelInterior
     }
 
     // Which brushes of the world drawn by hand the interior replaces: everything that lay inside the nave (the pillars,
-    // the altar and its steps, the balcony, the stairs and their clip). The stair of the crypt outside the east wall is
+    // the altar and its steps, the balcony, the stair and its clip). The stair of the crypt outside the east wall is
     // built by ChapelShell.cs.
     public static bool IsReplaced(double minX, double maxX, double minY, double maxY, double minZ, double maxZ,
                                   HashSet<string> textures)

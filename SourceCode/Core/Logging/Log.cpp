@@ -5,9 +5,10 @@
 #include <spdlog/logger.h>
 #include <spdlog/pattern_formatter.h>
 #include <spdlog/sinks/base_sink.h>
-#include <spdlog/sinks/basic_file_sink.h>
 
 #include <array>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -104,6 +105,37 @@ namespace Abomination::Core::Log
             return LogCategory::Core;
         }
 
+        // A sink that writes every message as a line of text into a file, emptied when the sink is created. Instead of
+        // spdlog::sinks::basic_file_sink: that one takes the name of the file as a std::string and opens it with the
+        // narrow fopen of Windows, which reads the name in the code page of the system. A path with letters missing from
+        // that code page (the game in a folder "Привет" on an English Windows) made path.string() throw before the log
+        // even existed, and the game closed without a word. std::ofstream takes the std::filesystem::path itself, which
+        // Windows opens by its wide (UTF-16) name: any folder works.
+        class FileSink final : public spdlog::sinks::base_sink<std::mutex>
+        {
+        public:
+            explicit FileSink(const std::filesystem::path& path)
+                : m_file(path, std::ios::binary | std::ios::trunc)
+            {}
+
+        protected:
+            // Called by spdlog for every message that passed the level of the logger. formatter_ (of base_sink) turns it
+            // into the line of the pattern of the logger, the line end included.
+            void sink_it_(const spdlog::details::log_msg& message) override
+            {
+                spdlog::memory_buf_t line;
+                formatter_->format(message, line);
+                m_file.write(line.data(), static_cast<std::streamsize>(line.size()));
+            }
+
+            void flush_() override { m_file.flush(); }
+
+        private:
+            // If the file could not be opened (a folder without the right to write), the writes do nothing: the game
+            // runs without a log file.
+            std::ofstream m_file;
+        };
+
         // A sink that keeps every message in a LogHistory, in parts, instead of writing a line of text.
         // spdlog::sinks::base_sink<std::mutex> does the common work of a sink and locks the mutex around sink_it_(), so
         // this sink may be used from several threads, like the "_mt" sinks.
@@ -152,12 +184,8 @@ namespace Abomination::Core::Log
         //    The "_mt" suffix means "multi-threaded": the sink may be used from several threads at the same time.
         std::vector<spdlog::sink_ptr> sinks;
 
-        // The only place where path.string() (the code page of the system, not UTF-8, see Core::ToUTF8String) is right:
-        // spdlog opens the file with the narrow fopen of Windows, which expects exactly that code page. A folder with
-        // characters missing from the code page cannot be used for the log; spdlog would need to be built with wide file
-        // names (SPDLOG_WCHAR_FILENAMES) for that.
-        constexpr bool NeedToTruncateFile = true; // Every run starts with an empty log file
-        sinks.push_back(std::make_shared<spdlog::sinks::basic_file_sink_mt>(settings.filePath.string(), NeedToTruncateFile));
+        // Every run starts with an empty log file (see FileSink: any folder, whatever letters its path has).
+        sinks.push_back(std::make_shared<FileSink>(settings.filePath));
 
         if (settings.history != nullptr)
             sinks.push_back(std::make_shared<LogHistorySink>(*settings.history)); // Kept in memory for the in-game console

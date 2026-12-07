@@ -22,6 +22,7 @@ namespace Abomination::Gameplay
 
 namespace Abomination::Platform
 {
+    class RmlUiFileInterface;
     class RmlUiPlatformBackend;
     class Window;
 }
@@ -81,9 +82,11 @@ namespace Abomination::UI
 
         void Destroy() noexcept;
 
-        // RmlUi keeps pointers to both backends, so they live on the heap and keep their address when GameUI moves.
+        // RmlUi keeps pointers to the backends and the file interface, so they live on the heap and keep their address
+        // when GameUI moves.
         std::unique_ptr<Platform::RmlUiPlatformBackend> m_platformBackend;
         std::unique_ptr<Renderer::RmlUiRendererBackend> m_rendererBackend;
+        std::unique_ptr<Platform::RmlUiFileInterface> m_fileInterface;
 
         // Owned by RmlUi; destroyed with it in Rml::Shutdown().
         Rml::Context* m_context = nullptr;

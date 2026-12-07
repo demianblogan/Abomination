@@ -35,6 +35,7 @@ namespace Abomination::Gameplay
 
 namespace Abomination::Renderer
 {
+    class EyeAdaptation;
     struct RenderAssets;
     struct RenderSettings;
     struct RenderStatistics;
@@ -63,6 +64,8 @@ namespace Abomination::UI
         entt::registry& registry;
         Renderer::RenderSettings& renderSettings;
         const Renderer::RenderStatistics& renderStatistics;
+        // The histogram of the brightness of the frame is read from it for the Renderer window; nullptr without it.
+        const Renderer::EyeAdaptation* eyeAdaptation;
         const World::LevelMeshStatistics& levelStatistics;
         bool& isLevelReloadRequested;
         LightmapControls& lightmap;

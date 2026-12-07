@@ -192,8 +192,11 @@ namespace Abomination::Baking
             hash ^= byte;
             hash *= 1099511628211ull;
         };
+        // Without the '\r' of CRLF line ends: a checkout of another branch wrote the map with CRLF instead of the LF it
+        // was baked with, the lightmap no longer matched, and the level was drawn without it (every lamp lit in real time).
         for (const std::byte byte : mapFileBytes)
-            mix(static_cast<std::uint8_t>(byte));
+            if (byte != std::byte{'\r'})
+                mix(static_cast<std::uint8_t>(byte));
         const float sunValues[11] = {sun.towardsSun.x, sun.towardsSun.y, sun.towardsSun.z, sun.color.r,
                                      sun.color.g,      sun.color.b,      sun.intensity,    sun.skyColor.r,
                                      sun.skyColor.g,   sun.skyColor.b,   sun.skyIntensity};

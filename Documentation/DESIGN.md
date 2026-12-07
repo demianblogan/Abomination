@@ -133,7 +133,7 @@ x east, y north; the door of the chapel at y 0.
 | Nave | inside x 0…768, y 0…1280 (24 × 40 m), walls 32 thick and 10 m high; windows and buttresses along both long walls |
 | Apse | north of the nave, x 192…576, 8 m deep, with its own windows; the altar on a platform of three steps |
 | Pillars | four pairs at x 176…240 and 528…592, y 288, 544, 800, 1056: cover, and aisles behind them |
-| Balcony and choir loft | a balcony along the whole west wall (x 0…160) and a choir loft over the door (y 0…160), the second tier of the arena; stairs at both ends |
+| Balcony and choir loft | a balcony along the whole west wall (x 0…160) and a choir loft over the door (y 0…160), the second tier of the arena; one stair, along the east wall up to the loft (a second one across the nave, before the altar, looked out of place and was removed) |
 | Doors | the main door in the south wall (as now) and a side door in the east wall at y 880…960, to the graveyard |
 | Crypt passage | from the east wall, as now, behind a closed grate (the crypt comes with `feat/shadows`) |
 | Bell tower | against the south-west corner, 6 × 6 m, about 25 m high; seen from outside only for now |

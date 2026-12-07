@@ -38,6 +38,9 @@ layout(location = 6) uniform float uniFogBaseHeight;
 layout(location = 7) uniform float uniNearDepth;
 layout(location = 8) uniform float uniFarDepth;
 
+// How many points of every slice its light is read at (see main).
+const int SamplesPerSlice = 4;
+
 // The depth where slice k ends.
 float CalculateSliceEnd(int slice, int sliceCount)
 {
@@ -68,9 +71,19 @@ void main()
     {
         float end = CalculateSliceEnd(slice, size.z);
 
-        // The middle of the slice in the world, its light and its density there.
+        // The light of the slice: the average of SamplesPerSlice points spread evenly along it. A far slice is meters
+        // deep, longer than the distance between two probes, and one point in its middle jumped from probe to probe as the
+        // camera moved (the slices move with it): the haze swam. Its density at the middle (it changes slowly, with the
+        // height only).
+        vec3 sliceLight = vec3(0.0);
+        for (int point = 0; point < SamplesPerSlice; ++point)
+        {
+            float depth = mix(start, end, (float(point) + 0.5) / float(SamplesPerSlice));
+            vec3 position = (uniViewToWorld * vec4(oneMeterDeep * depth, 1.0)).xyz;
+            sliceLight += texture(uniProbesFog, (position - uniProbeCorner) * uniProbeScale).rgb;
+        }
+        sliceLight /= float(SamplesPerSlice);
         vec3 middle = (uniViewToWorld * vec4(oneMeterDeep * (start + end) * 0.5, 1.0)).xyz;
-        vec3 sliceLight = texture(uniProbesFog, (middle - uniProbeCorner) * uniProbeScale).rgb;
         float density = uniFogDensity * exp(-uniFogHeightFalloff * (middle.y - uniFogBaseHeight));
 
         // The part of what is behind that this slice hides, exp of the fog along it; it adds its light by that part of

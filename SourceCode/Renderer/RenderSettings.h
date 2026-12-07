@@ -54,6 +54,35 @@ namespace Abomination::Renderer
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.
+    // How the exposure follows the brightness of the frame (see Renderer::EyeAdaptation).
+    struct EyeAdaptationSettings
+    {
+        // Off: the exposure is only the stops of the Renderer window, as before.
+        bool isEnabled = true;
+
+        // The share of the darkest and of the brightest pixels left out of the average brightness: a torch, a bright
+        // window or a black doorway do not decide the exposure of the whole frame.
+        float darkestIgnored = 0.1f;
+        float brightestIgnored = 0.1f;
+
+        // The average brightness of a frame (stops, before the exposure) that keeps the exposure as it is: the sunny
+        // courtyard of the chapel, which the level was lit and its textures picked for. A frame darker than this is made
+        // brighter, but only by strength of the difference: 1 would make every room as bright as the courtyard (the dark
+        // hall like day), 0 leaves every room as it is. The hall averages 6.5 stops below the courtyard; at 0.8 it gets
+        // 5.2 stops brighter: its dark corners show their stones, and it is still darker than outside (picked by eye).
+        float referenceStops = -4.5f;
+        float strength = 0.8f;
+
+        // The lowest and the highest exposure it may choose, in stops: a black room is not lit up into day.
+        float minimumStops = -2.0f;
+        float maximumStops = 7.0f;
+
+        // How fast it follows, per second (a speed of 1 covers 63% of the way in a second, 95% in three): into light
+        // faster than into darkness, like the eye.
+        float speedToLight = 3.0f;
+        float speedToDark = 1.0f;
+    };
+
     struct RenderSettings
     {
         // Draw only the edges of triangles instead of filled surfaces: shows how surfaces are cut into triangles,
@@ -70,6 +99,8 @@ namespace Abomination::Renderer
         // The brightness of the scene before tone mapping, in stops like a camera: every +1 doubles it, every -1 halves
         // it, 0 leaves it as it is. A dark crypt will want more, a sunny street less.
         float exposureStops = 0.0f;
+
+        EyeAdaptationSettings eyeAdaptation;
 
         ToneMapping toneMapping = ToneMapping::ACES;
 

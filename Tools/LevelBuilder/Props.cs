@@ -260,7 +260,7 @@ public static class Props
             AddPew(brushes, 424, 496, y, Floor, row == 4, row == 5);
         }
 
-        // Two coffins before the steps of the altar, east of the north stair.
+        // Two coffins before the steps of the altar, on the east side.
         AddCoffin(brushes, 600, 1124, Floor);
         AddCoffin(brushes, 648, 1132, Floor);
 
@@ -307,8 +307,7 @@ public static class Props
 
         // What is stored up here stands against the walls, in a strip 1.5 m deep (x 0..48 along the west wall, y 0..40
         // along the south wall), so a way of more than 3 m stays clear along the railing to walk round and fight (the
-        // railing stands at x 152..160 and y 152..160). The ends of the two stairs stay clear: the north one comes up at
-        // y 1120..1200, the south one at x 672..768.
+        // railing stands at x 152..160 and y 152..160). The end of the stair stays clear: it comes up at x 672..768.
         double balcony = 128;
 
         // Sacks of grain, two lying along the wall and one on them.
@@ -347,7 +346,7 @@ public static class Props
             brushes.Add(LevelBuilder.Beam('y', 26 - plank * 2, balcony, 3, balcony + 70 - plank * 6, 3, y, y + 14, boards));
         }
 
-        // A sack and a crate before the north stair, a crate beyond it.
+        // A sack and a crate near the north end of the balcony, a crate in its corner.
         brushes.Add(LyingAlongY(1020, 1056, 13, balcony + 8, 8, Sackcloth));
         AddCrate(brushes, 4, 1064, balcony);
         AddCrate(brushes, 4, 1240, balcony);

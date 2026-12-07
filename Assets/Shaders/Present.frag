@@ -13,6 +13,18 @@ layout(location = 1) uniform int uniToneMapping;
 // 1 / the size of the screen in pixels: where a pixel of the screen lies on the scene (0..1).
 layout(location = 2) uniform vec2 uniInverseScreenSize;
 
+// Eye adaptation (see Renderer::EyeAdaptation): when it is on, the exposure it has reached, in stops, is added to the
+// stops of the Renderer window, which then work as a correction on top ("a little brighter than the eye would see").
+// It is read straight from the buffer EyeAdaptation.comp writes: the number never travels to the CPU and back.
+layout(location = 3) uniform bool uniUsesEyeAdaptation;
+layout(std430, binding = 4) readonly buffer Exposure
+{
+    float adaptedStops;
+    float targetStops;
+    float averageStops;
+    float unused;
+} uniEyeAdaptation;
+
 const int ToneMappingNone = 0;
 const int ToneMappingACES = 1;
 const int ToneMappingHillACES = 2;
@@ -102,8 +114,11 @@ void main()
     // the middle of a pixel is the middle of its texel, and it is read exactly, nothing blended.
     vec3 color = texture(uniSceneColor, gl_FragCoord.xy * uniInverseScreenSize).rgb;
 
-    // Exposure first, like the shutter of a camera, then the scene is fitted into the 0..1 the screen shows.
+    // Exposure first, like the shutter of a camera, then the scene is fitted into the 0..1 the screen shows. The stops of
+    // the eye become a multiplier the same way as those of the window: +1 stop = x2.
     color *= uniExposure;
+    if (uniUsesEyeAdaptation)
+        color *= exp2(uniEyeAdaptation.adaptedStops);
     if (uniToneMapping == ToneMappingACES)
         color = ApplyACES(color);
     else if (uniToneMapping == ToneMappingHillACES)

@@ -6,6 +6,7 @@
 #include <glm/vec4.hpp>
 
 #include <cstddef>
+#include <functional>
 #include <vector>
 
 // Light probes: the baked light for everything that has no lightmap (the models, the monsters, the weapon in the hands).
@@ -62,4 +63,23 @@ namespace Abomination::Baking
     // there; the shader makes fog darker where its light is less than this (in the hall) and brighter where it is more.
     // The median, not the average: a few probes beside a bright wall or deep in the ground do not move it.
     [[nodiscard]] glm::vec3 CalculateOpenAirFogLight(const LightProbeGrid& grid, const glm::vec3& sunLight);
+
+    // Smooths a value of every probe of a grid of size (x fastest, then y, then z, as LightProbeGrid::probes) in place:
+    // weights 1 2 1 along each axis, the edge repeated beyond the edges. For the light of the fog: whether a probe sees
+    // the sun is nearly yes or no, and with a probe every meter the sun through the windows of the chapel lit boxes of
+    // haze, a meter wide, which a brighter exposure showed. Blurred over the neighbours, a shaft of sun becomes a soft
+    // glow along its way. (Sharp shafts need the shadow of the sun at every point of the fog: the shadows branch.)
+    void BlurProbeValues(std::vector<glm::vec3>& values, const glm::ivec3& size);
+
+    // Keeps a value of the probes of grid (one per probe, in the order of LightProbeGrid::probes) from shining through
+    // walls: of two neighbouring probes (in the 3 x 3 x 3 around a probe, the corners of a cell the shader blends) with a
+    // wall between them (isBlocked(position, position)), the brighter takes the darker value, if it is more than 1.5
+    // times brighter (luminance). For the light of the fog: the shader blends the probes of a cell whatever stands
+    // between them, and with a probe every meter the fog by the inner side of a wall of the chapel took the light of the
+    // sunny courtyard behind it (or of a probe in the wall, which has the average of both sides): smoke along every wall,
+    // thickest in the corners. Dark wins because fog 20 times too bright in a dark hall is seen at once, while fog a little
+    // darker for a meter outside a wall is not. Two probes in the open air of one room keep their values (a shaft of sun).
+    // Runs on all cores: isBlocked is called from several threads at once.
+    void SealProbeValuesAcrossWalls(std::vector<glm::vec3>& values, const LightProbeGrid& grid,
+                                    const std::function<bool(const glm::vec3&, const glm::vec3&)>& isBlocked);
 }

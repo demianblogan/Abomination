@@ -51,6 +51,20 @@ namespace Abomination::Renderer
         glNamedBufferSubData(m_bufferID, 0, static_cast<GLsizeiptr>(data.size()), data.data());
     }
 
+    void GLBuffer::Clear()
+    {
+        // The value to fill with is given as one 32-bit unsigned number (GL_R32UI, read as GL_RED_INTEGER); nullptr means
+        // zero. The size of the buffer must be a multiple of 4 bytes, the size of that value.
+        assert(m_byteCount % sizeof(std::uint32_t) == 0);
+        glClearNamedBufferData(m_bufferID, GL_R32UI, GL_RED_INTEGER, GL_UNSIGNED_INT, nullptr);
+    }
+
+    void GLBuffer::Read(std::span<std::byte> data) const
+    {
+        assert(data.size() <= m_byteCount);
+        glGetNamedBufferSubData(m_bufferID, 0, static_cast<GLsizeiptr>(data.size()), data.data());
+    }
+
     GLBuffer::GLBuffer(GLBuffer&& other) noexcept
         : m_bufferID(std::exchange(other.m_bufferID, 0))
         , m_byteCount(std::exchange(other.m_byteCount, 0))

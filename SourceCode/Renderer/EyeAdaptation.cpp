@@ -77,7 +77,7 @@ namespace Abomination::Renderer
 
         // One group walks the 256 bins and moves the exposure (see EyeAdaptation.comp).
         m_adaptationProgram.Use();
-        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, EyeAdaptationStateStorageBinding, m_state.GetID());
+        BindState();
         m_adaptationProgram.SetUniform(AdaptationMinimumStopsUniform, MinimumStops);
         m_adaptationProgram.SetUniform(AdaptationStopRangeUniform, MaximumStops - MinimumStops);
         m_adaptationProgram.SetUniform(AdaptationDarkestIgnoredUniform, settings.darkestIgnored);
@@ -100,6 +100,11 @@ namespace Abomination::Renderer
         Histogram histogram{};
         m_histogram.Read(std::as_writable_bytes(std::span(histogram)));
         return histogram;
+    }
+
+    void EyeAdaptation::BindState() const
+    {
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, EyeAdaptationStateStorageBinding, m_state.GetID());
     }
 
     EyeAdaptation::State EyeAdaptation::ReadState() const

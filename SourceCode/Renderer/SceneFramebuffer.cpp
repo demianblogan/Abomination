@@ -1,6 +1,7 @@
 #include "Renderer/SceneFramebuffer.h"
 
 #include "Core/Profiling/ProfileZone.h"
+#include "Renderer/EyeAdaptation.h"
 #include "Renderer/OpenGL/GLShaderProgram.h"
 #include "Renderer/OpenGL/GPUProfileZone.h"
 #include "Renderer/OpenGL/RenderCommands.h"
@@ -28,7 +29,8 @@ namespace Abomination::Renderer
         ClearFrame(clearColor);
     }
 
-    void SceneFramebuffer::Present(const GLShaderProgram& program, const RenderSettings& settings, int screenWidthInPixels,
+    void SceneFramebuffer::Present(const GLShaderProgram& program, const RenderSettings& settings,
+                                   const EyeAdaptation* eyeAdaptation, int screenWidthInPixels,
                                    int screenHeightInPixels) const
     {
         PROFILE_ZONE();
@@ -56,6 +58,12 @@ namespace Abomination::Renderer
         const ToneMapping toneMapping = isPropertyShown ? ToneMapping::None : settings.toneMapping;
         program.SetUniform(PresentExposureUniform, exposure);
         program.SetUniform(PresentToneMappingUniform, static_cast<int>(toneMapping));
+
+        // The eye adapts to the light, not to a property of the surfaces: the debug views of properties stay as they are.
+        const bool usesEyeAdaptation = eyeAdaptation != nullptr && settings.eyeAdaptation.isEnabled && !isPropertyShown;
+        if (usesEyeAdaptation)
+            eyeAdaptation->BindState();
+        program.SetUniform(PresentUsesEyeAdaptationUniform, usesEyeAdaptation);
         program.SetUniform(PresentInverseScreenSizeUniform,
                            1.0f / glm::vec2(static_cast<float>(screenWidthInPixels), static_cast<float>(screenHeightInPixels)));
 

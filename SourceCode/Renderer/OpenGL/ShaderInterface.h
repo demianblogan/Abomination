@@ -226,6 +226,9 @@ namespace Abomination::Renderer
     // RenderSettings::renderScale).
     inline constexpr std::uint32_t PresentInverseScreenSizeUniform = 2;
 
+    // Whether the exposure of eye adaptation is added (bool); it is read from EyeAdaptationStateStorageBinding.
+    inline constexpr std::uint32_t PresentUsesEyeAdaptationUniform = 3;
+
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 
     // The box it fills: layout(binding = 0, rgba16f) uniform writeonly image3D. It reads the fog of the probes at

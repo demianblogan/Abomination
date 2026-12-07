@@ -120,7 +120,29 @@ namespace Abomination::UI
             ImGui::SetItemTooltip("Blender 4: very bright colors go to white, like a photograph of a flame;\n"
                                   "softer contrast.");
             DrawSlider("Exposure", settings.exposureStops, -4.0f, 4.0f, "%.1f stops",
-                       "Brightness before tone mapping, like a camera: +1 doubles it, -1 halves it.");
+                       "Brightness before tone mapping, like a camera: +1 doubles it, -1 halves it.\n"
+                       "With eye adaptation on, a correction on top of what the eye chose.");
+
+            // The exposure that follows the brightness of the frame (see Renderer::EyeAdaptation).
+            Renderer::EyeAdaptationSettings& eye = settings.eyeAdaptation;
+            ImGui::SeparatorText("Eye adaptation");
+            ImGui::Checkbox("Eye adaptation", &eye.isEnabled);
+            ImGui::SetItemTooltip("The exposure follows how bright the frame is, like the eye: the dark of the chapel\n"
+                                  "gets brighter in a few seconds, the courtyard dazzles for a moment.");
+            DrawSlider("Darkest ignored", eye.darkestIgnored, 0.0f, 0.9f, "%.2f",
+                       "The share of the darkest pixels left out of the average: black corners do not brighten\n"
+                       "the whole frame.");
+            DrawSlider("Brightest ignored", eye.brightestIgnored, 0.0f, 0.9f, "%.2f",
+                       "The share of the brightest pixels left out of the average: a torch or a window does not\n"
+                       "darken the whole frame.");
+            DrawSlider("Lowest exposure", eye.minimumStops, -8.0f, 0.0f, "%.1f stops",
+                       "The darkest the eye may make the frame (in a very bright place).");
+            DrawSlider("Highest exposure", eye.maximumStops, 0.0f, 12.0f, "%.1f stops",
+                       "The brightest the eye may make the frame: a dark room stays darker than day.");
+            DrawSlider("Speed into light", eye.speedToLight, 0.1f, 10.0f, "%.1f",
+                       "How fast the eye follows when the frame gets brighter: 1 covers 63% of the way in a second.");
+            DrawSlider("Speed into darkness", eye.speedToDark, 0.1f, 10.0f, "%.1f",
+                       "How fast the eye follows when the frame gets darker: 1 covers 63% of the way in a second.");
 
             // How bright the pixels of the frame are (see Renderer::EyeAdaptation): dark on the left, bright on the right,
             // the height of a bar the share of the pixels of that brightness. Bin 0 (darker than the range) is left out:

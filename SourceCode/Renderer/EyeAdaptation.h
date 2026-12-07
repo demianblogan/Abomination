@@ -22,7 +22,7 @@ namespace Abomination::Renderer
     //   2. EyeAdaptation.comp       finds their average, the exposure that makes it middle gray, and moves the exposure
     //                               kept on the GPU towards it
     //
-    // (the Present pass reads it with the next step of the branch). Requires a current OpenGL context. Move-only.
+    // and Present multiplies the scene by it (see BindState). Requires a current OpenGL context. Move-only.
     class EyeAdaptation
     {
     public:
@@ -59,6 +59,10 @@ namespace Abomination::Renderer
         // The histogram of the last Update, for the Renderer window. Reading it back makes the CPU wait until the GPU has
         // finished the frame so far: only for debugging, never in the game itself.
         [[nodiscard]] Histogram ReadHistogram() const;
+
+        // Binds the buffer of the state for a shader that reads the exposure (Present.frag) at
+        // EyeAdaptationStateStorageBinding.
+        void BindState() const;
 
         // The exposure and the average brightness of the last Update, for the Renderer window; slow like ReadHistogram.
         [[nodiscard]] State ReadState() const;

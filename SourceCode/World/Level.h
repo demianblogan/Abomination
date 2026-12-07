@@ -47,6 +47,9 @@ namespace Abomination::World
         void Unload(entt::registry& registry, Renderer::RenderAssets& assets);
 
         [[nodiscard]] const PlayerStart& GetPlayerStart() const noexcept;
+
+        // Moves the start of the player (see LaunchOptions::startPlace): where they appear and respawn.
+        void SetPlayerStart(const PlayerStart& start) noexcept;
         [[nodiscard]] const LevelMeshStatistics& GetStatistics() const noexcept;
 
         // Where the monsters of the map stand (see MonsterStart).

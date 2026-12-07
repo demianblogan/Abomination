@@ -10,6 +10,9 @@ layout(binding = 0) uniform sampler2D uniSceneColor;
 layout(location = 0) uniform float uniExposure;
 layout(location = 1) uniform int uniToneMapping;
 
+// 1 / the size of the screen in pixels: where a pixel of the screen lies on the scene (0..1).
+layout(location = 2) uniform vec2 uniInverseScreenSize;
+
 const int ToneMappingNone = 0;
 const int ToneMappingACES = 1;
 const int ToneMappingHillACES = 2;
@@ -94,9 +97,10 @@ float CalculatePixelNoise(vec2 pixel)
 
 void main()
 {
-    // The pixel of the scene under this pixel of the screen: both have the same size, so it is read 1:1 by its
-    // coordinates (texelFetch: no filtering, mipmap level 0).
-    vec3 color = texelFetch(uniSceneColor, ivec2(gl_FragCoord.xy), 0).rgb;
+    // The scene under this pixel of the screen, at the same place of both (0..1). The scene may be drawn smaller than the
+    // screen (see Renderer::RenderSettings::renderScale): its texels are blended then, a smooth stretch. At the same size
+    // the middle of a pixel is the middle of its texel, and it is read exactly, nothing blended.
+    vec3 color = texture(uniSceneColor, gl_FragCoord.xy * uniInverseScreenSize).rgb;
 
     // Exposure first, like the shutter of a camera, then the scene is fitted into the 0..1 the screen shows.
     color *= uniExposure;

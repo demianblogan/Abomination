@@ -21,6 +21,11 @@ namespace Abomination::World
     // breeze over dry grass.
     inline constexpr float GrassWindSway = 0.025f;
 
+    // The grass is drawn in squares of this size (meters, see SplitGrassIntoChunks), and only the squares in view and
+    // nearer than GrassDrawDistance (meters): farther away a tuft covers a few pixels, in the fog.
+    inline constexpr float GrassChunkSize = 8.0f;
+    inline constexpr float GrassDrawDistance = 25.0f;
+
     // A texture of the ground that grows grass, and how many tufts grow on a square meter of it, on average.
     struct GrassGround
     {
@@ -67,4 +72,17 @@ namespace Abomination::World
     // as wide and GrassShadowHeight as high, standing on the middle of its bottom edge. Triangles in game meters, every
     // three corners one triangle (two per quad). The baker has no textures, so it sees the blades only so.
     [[nodiscard]] std::vector<glm::vec3> BuildGrassShadowCasters(const Renderer::MeshData& grass);
+
+    // A square of the grass: its tufts as one mesh and a sphere around them (game meters), for culling.
+    struct GrassChunk
+    {
+        Renderer::MeshData mesh;
+        glm::vec3 center{0.0f};
+        float radius = 0.0f;
+    };
+
+    // Splits a grass mesh (BuildGrassMesh) into squares of chunkSize meters on the ground, every tuft into the square of
+    // its root, so whole squares out of view or far away are skipped (see Renderer::MeshRenderer::boundsRadius). The
+    // sphere of a square holds its tufts swaying in the wind too. Squares without tufts are left out.
+    [[nodiscard]] std::vector<GrassChunk> SplitGrassIntoChunks(const Renderer::MeshData& grass, float chunkSize);
 }

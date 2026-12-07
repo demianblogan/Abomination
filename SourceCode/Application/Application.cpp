@@ -40,12 +40,14 @@
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Sky.h"
 #include "World/Level.h"
+#include "World/MapCoordinates.h"
 #include "World/MapParser.h"
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -226,6 +228,16 @@ namespace Abomination
         Gameplay::PrepareGameplayModels(m_renderAssets);
         m_level = World::Level::Create(m_registry, m_renderAssets, map, StartMapPath);
         LoadLevelLightmap();
+
+        // --start: somewhere else than the map says, placed like an info_player_start there.
+        if (options.startPlace.has_value())
+        {
+            const auto [x, y, z, angle] = *options.startPlace;
+            m_level.SetPlayerStart(World::PlayerStart{
+                .boxCenter = World::ConvertMapPosition({x, y, z + World::PlayerBoxCenterAboveOrigin}),
+                .yaw = World::ConvertMapAngleToYaw(angle),
+            });
+        }
 
         // The player appears where the map puts them. The free-fly camera waits at their eyes; F2 switches to it.
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
@@ -677,7 +689,13 @@ namespace Abomination
 
             // The scene is drawn into the HDR framebuffer in linear values, and the background with it: the color above is
             // given in sRGB, the way it was picked (see Renderer::SceneFramebuffer).
-            m_sceneFramebuffer.Begin(widthInPixels, heightInPixels, Renderer::ConvertSRGBToLinear(BackgroundColor));
+            // At the render scale (see Renderer::RenderSettings::renderScale): everything until Present is drawn at
+            // sceneWidth x sceneHeight.
+            const float renderScale = std::clamp(m_renderSettings.renderScale, 0.5f, 1.0f);
+            const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
+            const int sceneHeight =
+                std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
+            m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
 
             // In the order things cover each other: the solid world, the see-through effects in it, the debug lines, the
             // weapon in the hands; then the scene goes onto the screen, and the game interface is drawn over everything.
@@ -702,8 +720,7 @@ namespace Abomination
                 m_fogVolume->Update(view, *lighting.probes, lighting.fog);
                 lighting.fogVolume = &m_fogVolume->GetTexture();
             }
-            lighting.inverseScreenSize =
-                1.0f / glm::vec2(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
+            lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
             {
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics = Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
@@ -722,13 +739,14 @@ namespace Abomination
 
             AddDebugLines(cameraTransform, interpolationFactor);
             const glm::vec2 viewportSize(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
+            const glm::vec2 sceneSize(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
 
             {
                 Renderer::GLDebugGroup group("Debug lines");
 
                 // The line width is given at 100% display scale, like the debug overlay: on a 4K monitor at 200% it doubles.
                 m_debugLineRenderer.Draw(m_debugLines, view, m_renderAssets.shaders.Get(m_systemShaders.debugLines),
-                                         viewportSize, DebugLineWidth * m_window.GetDisplayScale());
+                                         sceneSize, DebugLineWidth * m_window.GetDisplayScale() * renderScale);
             }
             {
                 Renderer::GLDebugGroup group("Weapon");
@@ -736,7 +754,8 @@ namespace Abomination
             }
             {
                 Renderer::GLDebugGroup group("Present");
-                m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present), m_renderSettings);
+                m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present), m_renderSettings,
+                                           widthInPixels, heightInPixels);
             }
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay

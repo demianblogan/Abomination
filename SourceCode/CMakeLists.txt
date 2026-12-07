@@ -259,6 +259,8 @@ set(LIBRARY_SOURCES
     Renderer/Camera/CameraLens.h
     Renderer/Camera/View.h
     Renderer/Camera/View.cpp
+    Renderer/Camera/Frustum.h
+    Renderer/Camera/Frustum.cpp
     Renderer/Debug/DebugLineRenderer.h
     Renderer/Debug/DebugLineRenderer.cpp
     Renderer/Debug/DebugLines.h

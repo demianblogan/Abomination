@@ -31,7 +31,8 @@ namespace Abomination::Renderer
         // Writes the scene onto the screen through program (Present): multiplied by the exposure, fitted into 0..1 by the
         // tone mapping of settings, converted into sRGB. Leaves the screen bound for what is drawn over the scene. Only
         // after Begin() in the same frame.
-        void Present(const GLShaderProgram& program, const RenderSettings& settings) const;
+        void Present(const GLShaderProgram& program, const RenderSettings& settings, int screenWidthInPixels,
+                     int screenHeightInPixels) const;
 
     private:
         std::optional<GLFramebuffer> m_framebuffer;

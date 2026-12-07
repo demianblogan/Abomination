@@ -1,4 +1,5 @@
 #include "Renderer/RenderSystem.h"
+#include "Renderer/Camera/Frustum.h"
 
 #include "Core/Profiling/ProfileZone.h"
 #include "Core/Scene/Transform.h"
@@ -316,9 +317,20 @@ namespace Abomination::Renderer
             PROFILE_ZONE_NAMED("Level and meshes");
             PROFILE_GPU_ZONE("Level and meshes");
 
+            // Frustum culling: a mesh with a sphere around it that lies wholly outside the view (or farther than its draw
+            // distance) is skipped. The spheres are in the world, so the meshes that have one do not move.
+            const Frustum frustum = CalculateFrustum(view.projectionMatrix * view.viewMatrix);
             const auto meshEntities = registry.view<const Core::Transform, const MeshRenderer>();
             meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
             {
+                if (meshRenderer.boundsRadius > 0.0f)
+                {
+                    if (!IsSphereInFrustum(frustum, meshRenderer.boundsCenter, meshRenderer.boundsRadius))
+                        return;
+                    const float distance = glm::distance(view.position, meshRenderer.boundsCenter) - meshRenderer.boundsRadius;
+                    if (meshRenderer.drawDistance > 0.0f && distance > meshRenderer.drawDistance)
+                        return;
+                }
                 const glm::mat4 modelMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
                 DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix, false,
                          lighting.lightmap != nullptr, meshRenderer.windSway);

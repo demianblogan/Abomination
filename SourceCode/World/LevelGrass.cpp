@@ -7,6 +7,9 @@
 #include <glm/geometric.hpp>
 
 #include <algorithm>
+#include <limits>
+#include <map>
+#include <utility>
 #include <cmath>
 #include <cstddef>
 #include <random>
@@ -193,6 +196,48 @@ namespace Abomination::World
             }
         }
         return mesh;
+    }
+
+    std::vector<GrassChunk> SplitGrassIntoChunks(const Renderer::MeshData& grass, float chunkSize)
+    {
+        // Every tuft is VerticesPerTuft vertices one after another and IndicesPerTuft indices of them (see AddTuft).
+        constexpr std::size_t VerticesPerTuft = QuadsPerTuft * 4;
+        constexpr std::size_t IndicesPerTuft = QuadsPerTuft * 12;
+
+        // The square of every tuft by the root (the middle of the bottom edge of its first quad), its x and z (the
+        // ground) divided by the size; std::map keeps the squares in one order, so the same grass gives the same chunks.
+        std::map<std::pair<int, int>, GrassChunk> squares;
+        for (std::size_t tuft = 0; (tuft + 1) * VerticesPerTuft <= grass.vertices.size(); ++tuft)
+        {
+            const std::size_t first = tuft * VerticesPerTuft;
+            const glm::vec3 root = (grass.vertices[first].position + grass.vertices[first + 1].position) / 2.0f;
+            const std::pair<int, int> square(static_cast<int>(std::floor(root.x / chunkSize)),
+                                             static_cast<int>(std::floor(root.z / chunkSize)));
+            Renderer::MeshData& mesh = squares[square].mesh;
+            const auto offset = static_cast<std::uint32_t>(mesh.vertices.size());
+            mesh.vertices.insert(mesh.vertices.end(), grass.vertices.begin() + static_cast<std::ptrdiff_t>(first),
+                                 grass.vertices.begin() + static_cast<std::ptrdiff_t>(first + VerticesPerTuft));
+            // The indices of the tuft counted from its first vertex, then from where it lies in the chunk.
+            for (std::size_t index = tuft * IndicesPerTuft; index < (tuft + 1) * IndicesPerTuft; ++index)
+                mesh.indices.push_back(grass.indices[index] - static_cast<std::uint32_t>(first) + offset);
+        }
+
+        std::vector<GrassChunk> chunks;
+        for (auto& [square, chunk] : squares)
+        {
+            glm::vec3 minimum(std::numeric_limits<float>::max());
+            glm::vec3 maximum(std::numeric_limits<float>::lowest());
+            for (const Renderer::MeshVertex& vertex : chunk.mesh.vertices)
+            {
+                minimum = glm::min(minimum, vertex.position);
+                maximum = glm::max(maximum, vertex.position);
+            }
+            chunk.center = (minimum + maximum) / 2.0f;
+            // Half the diagonal of the box, and the most the wind moves a tip.
+            chunk.radius = glm::length(maximum - minimum) / 2.0f + GrassWindSway;
+            chunks.push_back(std::move(chunk));
+        }
+        return chunks;
     }
 
     std::vector<glm::vec3> BuildGrassShadowCasters(const Renderer::MeshData& grass)

@@ -164,6 +164,12 @@ const int MaximumParallaxSteps = 64;
 const float ParallaxFadeStart = 1.0;
 const float ParallaxFadeEnd = 2.0;
 
+// And between these distances from the eye, in meters. Our textures are small (64 x 64), so a texel covers a pixel until
+// far away, and the fade by texels alone left parallax on every wall in sight (its steps were the most expensive part of
+// a frame on the steps of the chapel); beyond 10 m the relief of a joint is a few pixels and is not missed.
+const float ParallaxFadeStartDistance = 6.0;
+const float ParallaxFadeEndDistance = 10.0;
+
 // Specular anti-aliasing (see WidenRoughness): how strongly the change of the normal widens the highlight, and the most
 // it may add, the numbers of Filament (the renderer of Google).
 const float SpecularAntiAliasingVariance = 0.25;
@@ -203,7 +209,9 @@ float CalculateParallaxFade()
 {
     vec2 size = vec2(textureSize(uniHeightTexture, 0));
     float texelsPerPixel = sqrt(length(TexCoordStepX * size) * length(TexCoordStepY * size));
-    return 1.0 - smoothstep(ParallaxFadeStart, ParallaxFadeEnd, texelsPerPixel);
+    float byTexels = 1.0 - smoothstep(ParallaxFadeStart, ParallaxFadeEnd, texelsPerPixel);
+    float byDistance = 1.0 - smoothstep(ParallaxFadeStartDistance, ParallaxFadeEndDistance, length(ViewPosition));
+    return byTexels * byDistance;
 }
 
 // Parallax occlusion mapping: where the eye really meets the relief. The surface is drawn flat, but its height map says
@@ -522,7 +530,10 @@ void main()
             baked = max(baked, 0.0);
         }
 
-        color += baked * (1.0 - metalness) * baseColor.rgb / Pi;
+        // A metal scatters nothing, it reflects its surroundings, which are about as bright as the baked light, in its
+        // own color (as with the probes below). Without it the iron of a gate was black next to a torch, and only the
+        // spots of rust on it were lit.
+        color += baked / Pi * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
     }
     else if (uniHasProbes)
     {

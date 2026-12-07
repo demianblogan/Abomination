@@ -19,6 +19,8 @@
 
 #include <charconv>
 #include <chrono>
+#include <format>
+#include <string_view>
 #include <expected>
 #include <future>
 #include <optional>
@@ -123,6 +125,20 @@ namespace Abomination::World
         Level level;
         level.m_playerStart = ReadPlayerStart(map);
 
+        // How long every step of the loading takes, for the log: a level that loads slowly says where the time goes.
+        using LoadClock = std::chrono::steady_clock;
+        std::string loadSteps;
+        LoadClock::time_point stepStart = LoadClock::now();
+        const auto finishStep = [&loadSteps, &stepStart](std::string_view name)
+        {
+            const LoadClock::time_point now = LoadClock::now();
+            loadSteps += std::format("{}{} {:.0f} ms", loadSteps.empty() ? "" : ", ", name,
+                                     std::chrono::duration<double, std::milli>(now - stepStart).count());
+            stepStart = now;
+        };
+        // The textures load while the level mesh is built (it needs their sizes): their time is counted apart.
+        std::chrono::duration<double, std::milli> textureTime{0.0};
+
         const std::optional<MapEntity> gatheredWorld = GatherWorld(map);
         if (!gatheredWorld.has_value())
         {
@@ -135,16 +151,20 @@ namespace Abomination::World
         // Texture coordinates need the size of every texture, so the textures of the level are loaded here, into the Level
         // lifetime group like the meshes below: Unload() removes them all at once. A missing texture gets the
         // checkerboard fallback of the store (and a warning in the log), with the size of the fallback.
-        const TextureSizeLookup getTextureSize = [&assets](const std::string& textureName)
+        const TextureSizeLookup getTextureSize = [&assets, &textureTime](const std::string& textureName)
         {
+            const LoadClock::time_point start = LoadClock::now();
             const Renderer::TextureHandle handle =
                 assets.textures.Load(MakeTexturePath(textureName), Core::AssetLifetime::Level);
             const Renderer::GLTexture& texture = assets.textures.Get(handle);
+            textureTime += LoadClock::now() - start;
             return glm::ivec2(texture.GetWidth(), texture.GetHeight());
         };
         level.m_sun = ReadMapSun(*world);
         level.m_fog = ReadMapFog(*world);
         LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize, ReadMapFires(map));
+        finishStep("level mesh and lightmap layout");
+        loadSteps += std::format(" (textures {:.0f} ms of it)", textureTime.count());
         level.m_statistics = levelMesh.statistics;
 
         // What characters bump into: the brushes of the world and the boxes of the light sources (torches, braziers),
@@ -161,6 +181,7 @@ namespace Abomination::World
         // the light sources too. It is built on a thread of its own from a copy of the triangles (the lambda owns them),
         // so the game starts without waiting for it; CollectNavMesh takes it when it is done. Until then the dogs run
         // straight at the player (see Gameplay::UpdateMonsters).
+        finishStep("collision brushes");
         auto buildNavMesh = [geometry = BuildNavMeshGeometry(solidWorld), mapPath]
         {
             const auto start = std::chrono::steady_clock::now();
@@ -175,6 +196,7 @@ namespace Abomination::World
         // One entity per texture: every one is one draw call with its own material, found by the name of the texture (its
         // maps lie next to it, see Renderer::LoadMaterialByFileNames). The colors were loaded above, so their handles are
         // only returned now.
+        finishStep("navmesh geometry");
         const Renderer::ShaderHandle shaderProgram = assets.shaders.Load("Shaders/Lit");
         for (const LevelMeshPart& part : levelMesh.parts)
         {
@@ -208,24 +230,39 @@ namespace Abomination::World
             level.m_entities.push_back(entity);
         }
 
+        finishStep("meshes and materials");
+
         // The grass: tufts scattered over the grassy ground (see BuildGrassMesh), one more mesh of the level lit by its
         // lightmap. The brushes that stop shots stand on the ground (walls, graves); clip does not, so grass grows
         // around the trunks of the trees.
         if (Renderer::MeshData grass = BuildGrassMesh(levelMesh.lightmap, level.m_shotBrushes); !grass.vertices.empty())
         {
             level.m_grassShadowCasters = BuildGrassShadowCasters(grass);
-            const entt::entity entity = registry.create();
-            registry.emplace<Core::Name>(entity, "World geometry: grass");
-            registry.emplace<Core::Transform>(entity);
-            registry.emplace<Renderer::MeshRenderer>(entity, Renderer::MeshRenderer{
-                .mesh = assets.meshes.Add(mapPath + "#" + GrassTextureName, grass, Core::AssetLifetime::Level),
-                .material = Renderer::LoadMaterialByFileNames(assets.textures, MakeTexturePath(GrassTextureName),
-                                                              Core::AssetLifetime::Level),
-                .shaderProgram = shaderProgram,
-                .windSway = GrassWindSway,
-            });
-            level.m_entities.push_back(entity);
+            const Renderer::Material material = Renderer::LoadMaterialByFileNames(
+                assets.textures, MakeTexturePath(GrassTextureName), Core::AssetLifetime::Level);
+            // In squares, each drawn only when in view and near (see SplitGrassIntoChunks).
+            std::vector<GrassChunk> chunks = SplitGrassIntoChunks(grass, GrassChunkSize);
+            for (std::size_t index = 0; index < chunks.size(); ++index)
+            {
+                const GrassChunk& chunk = chunks[index];
+                const entt::entity entity = registry.create();
+                registry.emplace<Core::Name>(entity, std::format("World geometry: grass {}", index));
+                registry.emplace<Core::Transform>(entity);
+                registry.emplace<Renderer::MeshRenderer>(entity, Renderer::MeshRenderer{
+                    .mesh = assets.meshes.Add(std::format("{}#{}#{}", mapPath, GrassTextureName, index), chunk.mesh,
+                                              Core::AssetLifetime::Level),
+                    .material = material,
+                    .shaderProgram = shaderProgram,
+                    .windSway = GrassWindSway,
+                    .boundsCenter = chunk.center,
+                    .boundsRadius = chunk.radius,
+                    .drawDistance = GrassDrawDistance,
+                });
+                level.m_entities.push_back(entity);
+            }
         }
+
+        finishStep("grass");
 
         // Models standing in the level (like the textures and meshes, they belong to the Level lifetime group), lights,
         // and the places of the monsters.
@@ -291,6 +328,8 @@ namespace Abomination::World
             }
         }
 
+        finishStep("models, lights and monsters");
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} load steps: {}", mapPath, loadSteps);
         Core::Log::Write(LogCategory::World, LogLevel::Info,
                          "Level {} loaded: {} brushes, {} faces, {} triangles, {} textures, {} collision brushes, {} lights",
                          mapPath, level.m_statistics.brushCount, level.m_statistics.faceCount,
@@ -409,6 +448,11 @@ namespace Abomination::World
     const std::vector<entt::entity>& Level::GetFireLights() const noexcept
     {
         return m_fireLights;
+    }
+
+    void Level::SetPlayerStart(const PlayerStart& start) noexcept
+    {
+        m_playerStart = start;
     }
 
     const std::vector<Level::PlacedModel>& Level::GetPlacedModels() const noexcept

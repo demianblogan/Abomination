@@ -267,6 +267,7 @@ namespace Abomination::Physics
                         TickDuration);
         EXPECT_FALSE(body.isOnGround);
         EXPECT_GT(body.velocity.y, 0.0f);
+        EXPECT_TRUE(body.hasJumped);
 
         // The highest point: jumpSpeed² / (2 × gravity) = 8.44² / 50 = about 1.42 m.
         float highestY = transform.position.y;
@@ -274,6 +275,7 @@ namespace Abomination::Physics
         {
             UpdateCharacter(body, transform, brushes, PhysicsSettings{}, settings, {}, TickDuration);
             highestY = glm::max(highestY, transform.position.y);
+            EXPECT_FALSE(body.hasJumped); // only in the tick of the jump
         }
 
         EXPECT_NEAR(highestY - standingY, 1.42f, 0.1f);
@@ -290,6 +292,7 @@ namespace Abomination::Physics
                         MoveCommand{.wantsToJump = true}, TickDuration);
 
         EXPECT_LT(body.velocity.y, 0.0f); // still falling
+        EXPECT_FALSE(body.hasJumped);
     }
 
     TEST(CharacterMovement, AirControlAddsOnlyALittleSpeed)

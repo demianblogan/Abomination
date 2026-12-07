@@ -222,6 +222,10 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t PresentExposureUniform = 0;
     inline constexpr std::uint32_t PresentToneMappingUniform = 1;
 
+    // 1 / the size of the screen in pixels (vec2): where a pixel of the screen lies on the scene, which may be smaller (see
+    // RenderSettings::renderScale).
+    inline constexpr std::uint32_t PresentInverseScreenSizeUniform = 2;
+
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 
     // The box it fills: layout(binding = 0, rgba16f) uniform writeonly image3D. It reads the fog of the probes at

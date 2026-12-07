@@ -115,12 +115,11 @@ public static class MaterialMaps
         settings["Cloth_Sackcloth"] = new Settings { Relief = 1.5, Roughness = 1.0, RoughnessFromDarkness = 0.0 };
         settings["Grave_Headstone"] = new Settings { Relief = 2.5, Roughness = 0.85 };
 
-        // The outside of the chapel and the props of the courtyard (0.5). Parallax only on the clean ashlar of the upper
-        // walls, at half depth like the floors (at full depth its joints swam when seen at a slant); the pictures, the
-        // cloth, the bark and the loose ground without it. The stained glass is smooth and shiny, its dark lead lines
-        // included.
-        settings["Wall_SandstoneAshlar"] =
-            new Settings { Relief = 2.0, Roughness = 0.8, HasParallax = true, ParallaxStrength = 0.5, HasJoints = true };
+        // The outside of the chapel and the props of the courtyard (0.5). No parallax at all: the clean ashlar had it at
+        // half depth, but its joints are too thin for MakeJointHeight, which took its dark stains for them, and every
+        // stain became a pit, so the stones of the bridge and the upper walls swam; the normal map is enough. The
+        // stained glass is smooth and shiny, its dark lead lines included.
+        settings["Wall_SandstoneAshlar"] = new Settings { Relief = 2.0, Roughness = 0.8, HasJoints = true };
         // The weathered ashlar and the plinth without parallax: on the low outside walls, seen from close by and at a
         // slant, their deep joints swam too much (and they cost frames over large walls); the normal map is enough.
         settings["Wall_WeatheredAshlar"] = new Settings { Relief = 2.0, Roughness = 0.85, HasJoints = true };

@@ -74,6 +74,7 @@ set(TEST_SOURCES
     Renderer/Assets/MeshPrimitivesTests.cpp
     Renderer/Assets/MeshTangentsTests.cpp
     Renderer/Assets/ModelPartSplitTests.cpp
+    Renderer/Camera/FrustumTests.cpp
     Renderer/Camera/ViewTests.cpp
     Renderer/ColorSpaceTests.cpp
     Renderer/FireBufferTests.cpp

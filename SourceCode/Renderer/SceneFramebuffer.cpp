@@ -7,6 +7,7 @@
 #include "Renderer/OpenGL/ShaderInterface.h"
 
 #include <glad/gl.h>
+#include <glm/vec2.hpp>
 
 #include <cassert>
 #include <cmath>
@@ -27,7 +28,8 @@ namespace Abomination::Renderer
         ClearFrame(clearColor);
     }
 
-    void SceneFramebuffer::Present(const GLShaderProgram& program, const RenderSettings& settings) const
+    void SceneFramebuffer::Present(const GLShaderProgram& program, const RenderSettings& settings, int screenWidthInPixels,
+                                   int screenHeightInPixels) const
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Present");
@@ -36,7 +38,8 @@ namespace Abomination::Renderer
 
         // Framebuffer 0 is the screen (the back buffer of the window). Every pixel of it is written, so it is not cleared.
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        SetViewport(m_framebuffer->GetWidth(), m_framebuffer->GetHeight());
+        // The whole screen, whatever the size of the scene (see RenderSettings::renderScale): the shader stretches it.
+        SetViewport(screenWidthInPixels, screenHeightInPixels);
 
         // Every pixel is written as it is: nothing in front to test against, nothing to blend with.
         glDisable(GL_DEPTH_TEST);
@@ -53,6 +56,8 @@ namespace Abomination::Renderer
         const ToneMapping toneMapping = isPropertyShown ? ToneMapping::None : settings.toneMapping;
         program.SetUniform(PresentExposureUniform, exposure);
         program.SetUniform(PresentToneMappingUniform, static_cast<int>(toneMapping));
+        program.SetUniform(PresentInverseScreenSizeUniform,
+                           1.0f / glm::vec2(static_cast<float>(screenWidthInPixels), static_cast<float>(screenHeightInPixels)));
 
         m_framebuffer->BindColorTexture(SceneColorTextureUnit);
         m_emptyVertexArray.Bind();

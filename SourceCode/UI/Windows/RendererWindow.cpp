@@ -83,6 +83,9 @@ namespace Abomination::UI
             ImGui::SetItemTooltip("The fog of the map: far surfaces fade into its color; denser near the ground.");
             DrawSlider("Fog density", settings.fogDensityScale, 0.0f, 4.0f, "x %.2f",
                        "Times the density of the fog of the map.");
+            DrawSlider("Render scale", settings.renderScale, 0.5f, 1.0f, "x %.2f",
+                       "The scene is drawn this much smaller along each side and stretched over the screen:\n"
+                       "fewer pixels to light (0.75: 56%), a little softer picture. Not the game interface.");
             ImGui::Checkbox("Parallax", &settings.isParallaxEnabled);
             ImGui::SetItemTooltip("Parallax occlusion mapping of the materials with a height map (masonry):\n"
                                   "stones hide the joints behind them when seen from the side.");

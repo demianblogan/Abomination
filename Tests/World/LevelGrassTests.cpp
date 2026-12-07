@@ -5,7 +5,9 @@
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -154,5 +156,36 @@ namespace Abomination::World
             // The top: GrassShadowHeight of the quad above the bottom.
             EXPECT_NEAR(corners[2].y - corners[1].y, (topLeft.y - bottomLeft.y) * GrassShadowHeight, 1e-5f);
         }
+    }
+
+    TEST(LevelGrass, ChunksHoldEveryTuftOnceInTheSquareOfItsRoot)
+    {
+        // 10 x 10 m of grass in squares of 4 m: 3 x 3 squares (the last row and column 2 m wide).
+        const Renderer::MeshData grass = BuildGrassMesh(BuildSquareFace(DeadGrass), {});
+        const std::vector<GrassChunk> chunks = SplitGrassIntoChunks(grass, 4.0f);
+        EXPECT_EQ(chunks.size(), 9u);
+
+        std::size_t vertexCount = 0;
+        std::size_t indexCount = 0;
+        for (const GrassChunk& chunk : chunks)
+        {
+            vertexCount += chunk.mesh.vertices.size();
+            indexCount += chunk.mesh.indices.size();
+            for (const std::uint32_t index : chunk.mesh.indices)
+                ASSERT_LT(index, chunk.mesh.vertices.size());
+
+            // The roots of all its tufts in one square, and all its vertices inside its sphere.
+            const glm::vec3 firstRoot = (chunk.mesh.vertices[0].position + chunk.mesh.vertices[1].position) / 2.0f;
+            for (std::size_t first = 0; first < chunk.mesh.vertices.size(); first += VerticesPerTuft)
+            {
+                const glm::vec3 root = (chunk.mesh.vertices[first].position + chunk.mesh.vertices[first + 1].position) / 2.0f;
+                EXPECT_EQ(std::floor(root.x / 4.0f), std::floor(firstRoot.x / 4.0f));
+                EXPECT_EQ(std::floor(root.z / 4.0f), std::floor(firstRoot.z / 4.0f));
+            }
+            for (const Renderer::MeshVertex& vertex : chunk.mesh.vertices)
+                EXPECT_LE(glm::distance(vertex.position, chunk.center), chunk.radius);
+        }
+        EXPECT_EQ(vertexCount, grass.vertices.size());
+        EXPECT_EQ(indexCount, grass.indices.size());
     }
 }

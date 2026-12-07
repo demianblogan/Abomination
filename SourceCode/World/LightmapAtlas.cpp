@@ -184,6 +184,26 @@ namespace Abomination::World
             const glm::vec3 normal = glm::normalize(glm::vec3(ConvertMapDirection(face.normal)));
             const int width = face.size.x - 2 * LightmapBorder, height = face.size.y - 2 * LightmapBorder;
 
+            // The middles of the luxels in game meters, found once for all the fires (finding one is not cheap: a point
+            // outside the face is moved onto it), and the box around them and the face.
+            std::vector<glm::vec3> luxels;
+            luxels.reserve(static_cast<std::size_t>(std::max(0, width * height)));
+            for (int t = 0; t < height; ++t)
+                for (int s = 0; s < width; ++s)
+                    luxels.push_back(ConvertMapPosition(CalculateLuxelPosition(face, atlas.luxelSize, s, t)));
+            glm::vec3 boxMinimum(std::numeric_limits<float>::max());
+            glm::vec3 boxMaximum(std::numeric_limits<float>::lowest());
+            for (const glm::dvec3& corner : face.polygon)
+            {
+                boxMinimum = glm::min(boxMinimum, ConvertMapPosition(corner));
+                boxMaximum = glm::max(boxMaximum, ConvertMapPosition(corner));
+            }
+            for (const glm::vec3& luxel : luxels)
+            {
+                boxMinimum = glm::min(boxMinimum, luxel);
+                boxMaximum = glm::max(boxMaximum, luxel);
+            }
+
             // (strength, index) of every fire that reaches the face: how strongly it would light the middle of its
             // brightest luxel if nothing stood in the way (its intensity, the brightness of its color for the eye, which
             // sees green brightest and blue darkest, the distance and the angle).
@@ -193,21 +213,28 @@ namespace Abomination::World
                 const FireSource& fire = fires[index];
                 const glm::vec3 color = fire.light.color;
                 const float brightness = fire.light.intensity * (0.299f * color.r + 0.587f * color.g + 0.114f * color.b);
+
+                // A fire whose range ends before the box of the face lights none of its luxels (the falloff is 0 beyond
+                // the range): most fires of a large level are far from most faces, and are skipped without a look at a
+                // single luxel. The nearest point of the box to the fire is the fire clamped into the box.
+                const glm::vec3 nearest = glm::clamp(fire.position, boxMinimum, boxMaximum);
+                const glm::vec3 toBox = fire.position - nearest;
+                if (glm::dot(toBox, toBox) >= fire.light.range * fire.light.range)
+                    continue;
+
                 float strongest = 0.0f;
-                for (int t = 0; t < height; ++t)
-                    for (int s = 0; s < width; ++s)
-                    {
-                        const glm::vec3 position = ConvertMapPosition(CalculateLuxelPosition(face, atlas.luxelSize, s, t));
-                        const glm::vec3 toFire = fire.position - position;
-                        const float distanceSquared = glm::dot(toFire, toFire);
-                        if (distanceSquared <= 0.0f)
-                            continue;
-                        const float facing = glm::dot(normal, toFire) / std::sqrt(distanceSquared);
-                        if (facing > 0.0f)
-                            strongest = std::max(strongest, brightness * facing *
-                                                                Renderer::CalculateLightFalloff(fire.light.range,
-                                                                                                distanceSquared));
-                    }
+                for (const glm::vec3& position : luxels)
+                {
+                    const glm::vec3 toFire = fire.position - position;
+                    const float distanceSquared = glm::dot(toFire, toFire);
+                    if (distanceSquared <= 0.0f)
+                        continue;
+                    const float facing = glm::dot(normal, toFire) / std::sqrt(distanceSquared);
+                    if (facing > 0.0f)
+                        strongest = std::max(strongest, brightness * facing *
+                                                            Renderer::CalculateLightFalloff(fire.light.range,
+                                                                                            distanceSquared));
+                }
                 if (strongest > 0.0f)
                     reached.emplace_back(strongest, static_cast<int>(index));
             }

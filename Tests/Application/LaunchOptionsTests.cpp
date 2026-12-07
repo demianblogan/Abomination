@@ -37,6 +37,29 @@ namespace Abomination
         EXPECT_TRUE(options.unknownArguments.empty());
     }
 
+    TEST(LaunchOptions, StartPlaceIsFourNumbers)
+    {
+        const std::array<std::string_view, 1> arguments{"--start=384,-1280.5,-24,90"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        ASSERT_TRUE(options.startPlace.has_value());
+        EXPECT_DOUBLE_EQ((*options.startPlace)[0], 384.0);
+        EXPECT_DOUBLE_EQ((*options.startPlace)[1], -1280.5);
+        EXPECT_DOUBLE_EQ((*options.startPlace)[2], -24.0);
+        EXPECT_DOUBLE_EQ((*options.startPlace)[3], 90.0);
+    }
+
+    TEST(LaunchOptions, StartPlaceThatIsNotFourNumbersIsUnknown)
+    {
+        const std::array<std::string_view, 3> arguments{"--start=1,2,3", "--start=1,2,3,4,5", "--start=a,2,3,4"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_FALSE(options.startPlace.has_value());
+        EXPECT_EQ(options.unknownArguments.size(), 3u);
+    }
+
     TEST(LaunchOptions, UnknownArgumentsAreKeptForTheLog)
     {
         const std::array<std::string_view, 3> arguments{"--fast", "--benchmark", "level2"};

@@ -101,6 +101,21 @@ namespace Abomination::World
         EXPECT_FALSE(result.startsInSolid);
     }
 
+    TEST(CollisionTrace, TellsWhenTheSurfaceHitIsSky)
+    {
+        // The first face of the cube (x = 0, facing -X) is made a face of the sky; the top (y = 2) stays a wall.
+        std::vector<CollisionBrush> brushes = BuildFromMap(CubeMap);
+        brushes[0].isSkyFace = {true};
+
+        const TraceResult intoSky = TraceBox(brushes, {-3.0, 1.0, -1.0}, {1.0, 1.0, -1.0}, glm::dvec3(0.0));
+        const TraceResult intoTop = TraceBox(brushes, {1.0, 5.0, -1.0}, {1.0, 1.0, -1.0}, glm::dvec3(0.0));
+
+        EXPECT_LT(intoSky.fraction, 1.0);
+        EXPECT_TRUE(intoSky.hasHitSky);
+        EXPECT_LT(intoTop.fraction, 1.0);
+        EXPECT_FALSE(intoTop.hasHitSky);
+    }
+
     TEST(CollisionTrace, BoxEndingCloserThanEpsilonToWallIsStopped)
     {
         // The box already stands SurfaceEpsilon in front of the wall and moves on to 0.01 mm in front of it. Its box does

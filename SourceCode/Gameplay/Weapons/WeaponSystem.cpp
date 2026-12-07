@@ -97,8 +97,8 @@ namespace Abomination::Gameplay
                 const bool hasHitWall = trace.fraction < 1.0;
                 weapon.lastShotPellets.push_back(PelletTrace{.end = glm::vec3(trace.endPosition), .hasHit = hasHitWall});
 
-                // Sparks, dust and a mark where the pellet hit the wall.
-                if (hasHitWall)
+                // Sparks, dust and a mark where the pellet hit the wall; none on the sky, the pellet flew off into it.
+                if (hasHitWall && !trace.hasHitSky)
                     SpawnWallImpact(state.effects, glm::vec3(trace.endPosition), glm::vec3(trace.hitNormal));
                 return;
             }

@@ -27,6 +27,9 @@ namespace Abomination::World
         // The normal of the surface the box hit (pointing out of it, towards the box); zero if it hit nothing.
         glm::dvec3 hitNormal{0.0};
 
+        // The surface it hit is a face of the sky (see CollisionBrush::isSkyFace): nothing to leave a mark on.
+        bool hasHitSky = false;
+
         // The box started inside a brush. It may still be able to move out of it.
         bool startsInSolid = false;
 

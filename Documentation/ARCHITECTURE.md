@@ -266,8 +266,10 @@ A module may depend only on modules **below** it in this diagram.
    last 2000 messages are kept in memory (`Core::LogHistory`, owned by
    `main()`) for the in-game console.
 2. The command line is read (`ParseLaunchOptions`, `Application/LaunchOptions.h`):
-   `--benchmark` runs the repeatable scene of the profiler (section 17);
-   unknown arguments are written to the log.
+   `--benchmark` runs the repeatable scene of the profiler (section 17),
+   `--start=x,y,z,angle` puts the player somewhere else than the map says (in
+   map units, to measure another place), `--bake` starts a final bake of the
+   lightmap from the first frame; unknown arguments are written to the log.
 3. `Core::StartProfiler` starts the Tracy client (development builds only); it
    is stopped after the application is destroyed (section 17).
 4. `Platform::SDLLibrary` initializes SDL.

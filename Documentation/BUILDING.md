@@ -108,7 +108,8 @@ powershell -ExecutionPolicy Bypass -File Tools/Profiling/Capture.ps1 -Configurat
 
 Parameters: `-Configuration Debug|Release`, `-Label` (a word for the file
 names), `-TracyDirectory` (the unpacked archive, by default
-`Downloads\windows-0.14.1`), `-ZoneCount`, `-NoBuild`. The capture (`.tracy`),
+`Downloads\windows-0.14.1`), `-ZoneCount`, `-NoBuild`, `-Start "x,y,z,angle"`
+(another place to measure than the start of the map, in map units). The capture (`.tracy`),
 the tables (`.csv`) and the summary go to `Build/Profiles/`.
 
 **Looking at frames:** run the game, start `tracy-profiler.exe`, connect to

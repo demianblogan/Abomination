@@ -88,6 +88,8 @@ namespace Abomination::Renderer
         m_adaptationProgram.SetUniform(AdaptationSpeedToDarkUniform, settings.speedToDark);
         m_adaptationProgram.SetUniform(AdaptationDeltaTimeUniform, deltaTime);
         m_adaptationProgram.SetUniform(AdaptationIsResetUniform, m_isResetDue);
+        m_adaptationProgram.SetUniform(AdaptationReferenceStopsUniform, settings.referenceStops);
+        m_adaptationProgram.SetUniform(AdaptationStrengthUniform, settings.strength);
         glDispatchCompute(1, 1, 1);
         m_isResetDue = false;
 

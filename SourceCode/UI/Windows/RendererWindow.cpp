@@ -135,6 +135,12 @@ namespace Abomination::UI
             DrawSlider("Brightest ignored", eye.brightestIgnored, 0.0f, 0.9f, "%.2f",
                        "The share of the brightest pixels left out of the average: a torch or a window does not\n"
                        "darken the whole frame.");
+            DrawSlider("Reference brightness", eye.referenceStops, -12.0f, 0.0f, "%.1f stops",
+                       "The average brightness of a frame that keeps the exposure at 0: the sunny courtyard.\n"
+                       "See Average under Brightness of the frame.");
+            DrawSlider("Strength", eye.strength, 0.0f, 1.0f, "%.2f",
+                       "How much of the difference from the reference brightness is made up: 1 makes a dark\n"
+                       "hall as bright as the courtyard, 0 leaves it as it is.");
             DrawSlider("Lowest exposure", eye.minimumStops, -8.0f, 0.0f, "%.1f stops",
                        "The darkest the eye may make the frame (in a very bright place).");
             DrawSlider("Highest exposure", eye.maximumStops, 0.0f, 12.0f, "%.1f stops",
@@ -167,7 +173,7 @@ namespace Abomination::UI
                 ImGui::Text("Darker than the range: %u pixels", histogram[0]);
 
                 // What the adaptation made of it (see EyeAdaptation.comp): the average without the darkest and the brightest
-                // pixels, the exposure that makes it middle gray, and the exposure it has reached so far.
+                // pixels, the exposure it aims at, and the exposure it has reached so far.
                 const Renderer::EyeAdaptation::State state = eyeAdaptation->ReadState();
                 ImGui::Text("Average:  %+.2f stops", state.averageStops);
                 ImGui::Text("Exposure: %+.2f stops (towards %+.2f)", state.adaptedStops, state.targetStops);

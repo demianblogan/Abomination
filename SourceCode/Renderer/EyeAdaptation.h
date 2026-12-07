@@ -19,8 +19,8 @@ namespace Abomination::Renderer
     // a number of the frame, it only starts the compute shaders. A frame, after the scene and before Present:
     //
     //   1. LuminanceHistogram.comp  counts the pixels of the scene into 256 bins of brightness (log2, "stops")
-    //   2. EyeAdaptation.comp       finds their average, the exposure that makes it middle gray, and moves the exposure
-    //                               kept on the GPU towards it
+    //   2. EyeAdaptation.comp       finds their average, the exposure that brings it a part of the way to the brightness
+    //                               of the courtyard, and moves the exposure kept on the GPU towards it
     //
     // and Present multiplies the scene by it (see BindState). Requires a current OpenGL context. Move-only.
     class EyeAdaptation

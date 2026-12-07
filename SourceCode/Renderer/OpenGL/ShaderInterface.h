@@ -265,7 +265,8 @@ namespace Abomination::Renderer
 
     // Uniforms: the range of the histogram (float: its first stop, the stops it covers), the shares of the darkest and the
     // brightest pixels left out, the limits of the exposure in stops, the speeds into light and into darkness, the seconds
-    // since the last frame (float) and whether to jump to the target (bool).
+    // since the last frame (float), whether to jump to the target (bool), the average brightness that keeps the exposure
+    // at 0 and the part of the difference from it made up (float).
     inline constexpr std::uint32_t AdaptationMinimumStopsUniform = 0;
     inline constexpr std::uint32_t AdaptationStopRangeUniform = 1;
     inline constexpr std::uint32_t AdaptationDarkestIgnoredUniform = 2;
@@ -276,4 +277,6 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t AdaptationSpeedToDarkUniform = 7;
     inline constexpr std::uint32_t AdaptationDeltaTimeUniform = 8;
     inline constexpr std::uint32_t AdaptationIsResetUniform = 9;
+    inline constexpr std::uint32_t AdaptationReferenceStopsUniform = 10;
+    inline constexpr std::uint32_t AdaptationStrengthUniform = 11;
 }

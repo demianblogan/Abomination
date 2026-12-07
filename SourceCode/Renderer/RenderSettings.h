@@ -65,9 +65,17 @@ namespace Abomination::Renderer
         float darkestIgnored = 0.1f;
         float brightestIgnored = 0.1f;
 
+        // The average brightness of a frame (stops, before the exposure) that keeps the exposure as it is: the sunny
+        // courtyard of the chapel, which the level was lit and its textures picked for. A frame darker than this is made
+        // brighter, but only by strength of the difference: 1 would make every room as bright as the courtyard (the dark
+        // hall like day), 0 leaves every room as it is. The hall averages 6.5 stops below the courtyard; at 0.8 it gets
+        // 5.2 stops brighter: its dark corners show their stones, and it is still darker than outside (picked by eye).
+        float referenceStops = -4.5f;
+        float strength = 0.8f;
+
         // The lowest and the highest exposure it may choose, in stops: a black room is not lit up into day.
         float minimumStops = -2.0f;
-        float maximumStops = 4.0f;
+        float maximumStops = 7.0f;
 
         // How fast it follows, per second (a speed of 1 covers 63% of the way in a second, 95% in three): into light
         // faster than into darkness, like the eye.

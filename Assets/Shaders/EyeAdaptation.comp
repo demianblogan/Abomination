@@ -4,7 +4,7 @@
 //
 //   1. the average brightness of the frame, in stops, without the darkest and the brightest pixels: a torch in the corner
 //      of the screen or a bright window must not decide how the whole room is exposed, nor a black doorway;
-//   2. the exposure that brings that average to middle gray (0.18, the gray a camera meter aims at), within limits;
+//   2. the exposure that brings that average a part of the way to the brightness of the courtyard, within limits;
 //   3. the exposure of the frame moves towards it a little every frame, faster into light than into darkness, like the
 //      eye: stepping out into the courtyard dazzles for a moment, the dark of the chapel takes a few seconds.
 //
@@ -50,8 +50,10 @@ layout(location = 7) uniform float uniSpeedToDark;
 layout(location = 8) uniform float uniDeltaTime;
 layout(location = 9) uniform bool uniIsReset;
 
-// The gray a scene is exposed for: 18% of white, what a light meter of a camera assumes the world averages to.
-const float MiddleGray = 0.18;
+// The average brightness (stops) that keeps the exposure at 0, and the part of the difference from it that is made up
+// (see Renderer::EyeAdaptationSettings).
+layout(location = 10) uniform float uniReferenceStops;
+layout(location = 11) uniform float uniStrength;
 
 shared uint bins[256];
 
@@ -94,9 +96,11 @@ void main()
     // pixels do not pull it up the way they would pull up an average of the light itself.
     float average = counted > 0.0 ? stopSum / counted : uniMinimumStops;
 
-    // The exposure that makes the average middle gray: average * 2^exposure = 0.18, so exposure = log2(0.18) - average.
-    // A frame averaging 2^-5 (0.03) gets log2(0.18) + 5 = +2.5 stops.
-    float target = clamp(log2(MiddleGray) - average, uniMinimumExposure, uniMaximumExposure);
+    // The exposure that would bring the average to the reference is reference - average; a part of it, strength, is
+    // taken. The eye does not make a dark hall as bright as day, and a camera meter (which would, to middle gray) made
+    // the courtyard 2 stops too bright, washed out. With the reference -4.5 and strength 0.8: the courtyard (-4.5)
+    // keeps 0, the hall (-11) gets 0.8 * 6.5 = +5.2 stops.
+    float target = clamp(uniStrength * (uniReferenceStops - average), uniMinimumExposure, uniMaximumExposure);
 
     // Towards the target by a part of the way every frame: 1 - e^(-speed * time) is the part covered in time at a constant
     // rate, whatever the frame rate (two frames of 8 ms cover what one of 16 ms does). At speed 1, 63% of the way in a

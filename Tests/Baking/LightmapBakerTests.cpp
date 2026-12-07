@@ -362,6 +362,22 @@ namespace Abomination::Baking
         EXPECT_EQ(CalculateOpenAirFogLight(grid, glm::vec3(4.0f)), glm::vec3(3.0f));
     }
 
+    TEST(LightmapBaker, FogLightOfProbesIsBlurredOverTheirNeighbours)
+    {
+        // One bright probe in the middle of 3 x 3 x 3: with weights 1 2 1 along every axis it keeps (2/4)^3 = 1/8 of
+        // itself, a neighbour across a face gets (1/4)(2/4)(2/4) = 1/16. Even light stays even.
+        std::vector<glm::vec3> bright(27, glm::vec3(0.0f));
+        bright[13] = glm::vec3(1.0f);
+        BlurProbeValues(bright, {3, 3, 3});
+        EXPECT_NEAR(bright[13].x, 0.125f, 1e-6f);
+        EXPECT_NEAR(bright[12].x, 0.0625f, 1e-6f);
+
+        std::vector<glm::vec3> even(2 * 3 * 4, glm::vec3(5.0f));
+        BlurProbeValues(even, {2, 3, 4});
+        for (const glm::vec3& value : even)
+            EXPECT_NEAR(value.x, 5.0f, 1e-5f);
+    }
+
     TEST(LightmapBaker, ProbesFillTheBoxAroundTheFaces)
     {
         // A floor of 4 x 4 m: probes every meter from one edge to the other, 5 x 1 x 5.
@@ -449,5 +465,27 @@ namespace Abomination::Baking
         for (const int count : facesByFireCount)
             std::cout << ' ' << count;
         std::cout << '\n';
+    }
+
+    TEST(LightmapBaker, BlurKeepsEvenLightAndSpreadsASpeckle)
+    {
+        // Even light stays as it is, at the edges too.
+        std::vector<glm::vec3> even(6 * 4, glm::vec3(2.0f));
+        BlurLightGrid(even, 6, 4);
+        for (const glm::vec3& value : even)
+            EXPECT_NEAR(value.x, 2.0f, 1e-5f);
+
+        // A single bright place in the middle of 9 x 9 keeps (6/16)^2 of itself and gives the rest to its neighbours; far
+        // enough from the edges, nothing is lost: the sum stays 1.
+        std::vector<glm::vec3> speckle(9 * 9, glm::vec3(0.0f));
+        speckle[4 * 9 + 4] = glm::vec3(1.0f);
+        BlurLightGrid(speckle, 9, 9);
+        EXPECT_NEAR(speckle[4 * 9 + 4].x, 36.0f / 256.0f, 1e-5f);
+        EXPECT_NEAR(speckle[4 * 9 + 5].x, 24.0f / 256.0f, 1e-5f);
+        EXPECT_NEAR(speckle[0].x, 0.0f, 1e-6f);
+        float sum = 0.0f;
+        for (const glm::vec3& value : speckle)
+            sum += value.x;
+        EXPECT_NEAR(sum, 1.0f, 1e-5f);
     }
 }

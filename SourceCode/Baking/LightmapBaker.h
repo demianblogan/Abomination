@@ -77,8 +77,9 @@ namespace Abomination::Baking
         // The light that comes from everywhere around (see BakeLightmap): rays spread over the half of all directions in
         // front of a luxel. Those that reach the sky bring its light, those that hit a face the light that face reflects.
         // This light changes slowly across a face, so it is measured only at every indirectSpacing-th luxel in both
-        // directions and blended between them: 4 times less work for a spacing of 2.
-        int indirectRayCount = 64;
+        // directions and blended between them: 4 times less work for a spacing of 2. 256 rays: with 64 the dark hall of the
+        // chapel was speckled, a few rays more or less on the wall by a torch making one place much brighter than the next.
+        int indirectRayCount = 256;
         int indirectSpacing = 2;
 
         // The light reflected again: what the bounce before brought (the sky that came in through a window and fell on
@@ -86,7 +87,7 @@ namespace Abomination::Baking
         // hall. Every bounce is weaker and smoother than the one before, so it is measured with fewer rays and further
         // apart. bounceCount counts every bounce, the first one (above) included; 0 bakes only the direct light.
         int bounceCount = 3;
-        int bounceRayCount = 32;
+        int bounceRayCount = 64;
         int bounceSpacing = 4;
 
         // The light probes (see LightProbes.h): one every probeSpacing meters in every direction, each with probeRayCount
@@ -107,6 +108,14 @@ namespace Abomination::Baking
     };
 
     [[nodiscard]] BakeSettings GetBakeSettings(BakeQuality quality);
+
+    // Smooths a grid of light (width x height values, row by row) in place: every value becomes a weighted average of the
+    // 5 x 5 values around it, weights 1 4 6 4 1 along each direction (twice 1 2 1: close to a Gaussian), the grid repeating
+    // its edge values beyond its edges. The light from everywhere is measured with a limited number of rays, and in a dark
+    // hall a few of them hitting the wall by a torch made one place several times brighter than its neighbour: speckles
+    // that a higher exposure showed. That light changes slowly across a face by nature, so averaging over neighbours
+    // removes the noise without losing anything real. Only within one face: light never crosses into another.
+    void BlurLightGrid(std::vector<glm::vec3>& values, int width, int height);
 
     // The baked light of every face, in the order of the atlas: the luxels of its rectangle (see LightmapFace::size,
     // borders included), row by row. A face is stored on its own, not in a whole atlas: most of the atlas is empty, and

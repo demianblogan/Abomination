@@ -378,6 +378,31 @@ namespace Abomination::Baking
             EXPECT_NEAR(value.x, 5.0f, 1e-5f);
     }
 
+    TEST(LightmapBaker, FogLightDoesNotGoThroughWalls)
+    {
+        // Four probes in a row, 1 m apart: a sunny courtyard (1), a wall between x = 1 and x = 2, a dark hall (0.05).
+        LightProbeGrid grid{.spacing = 1.0f, .size = {4, 1, 1}};
+        grid.probes.resize(4);
+        const std::vector<glm::vec3> before = {glm::vec3(1.0f), glm::vec3(1.0f), glm::vec3(0.05f), glm::vec3(0.05f)};
+        const auto wallBetweenOneAndTwo = [](const glm::vec3& from, const glm::vec3& to)
+        {
+            return std::min(from.x, to.x) < 1.5f && std::max(from.x, to.x) > 1.5f;
+        };
+
+        // The courtyard probe by the wall takes the light of the hall; the one beyond and the hall keep theirs.
+        std::vector<glm::vec3> values = before;
+        SealProbeValuesAcrossWalls(values, grid, wallBetweenOneAndTwo);
+        EXPECT_FLOAT_EQ(values[0].x, 1.0f);
+        EXPECT_FLOAT_EQ(values[1].x, 0.05f);
+        EXPECT_FLOAT_EQ(values[2].x, 0.05f);
+        EXPECT_FLOAT_EQ(values[3].x, 0.05f);
+
+        // No wall: a shaft of sun in a room stays as it is.
+        values = before;
+        SealProbeValuesAcrossWalls(values, grid, [](const glm::vec3&, const glm::vec3&) { return false; });
+        EXPECT_EQ(values, before);
+    }
+
     TEST(LightmapBaker, ProbesFillTheBoxAroundTheFaces)
     {
         // A floor of 4 x 4 m: probes every meter from one edge to the other, 5 x 1 x 5.

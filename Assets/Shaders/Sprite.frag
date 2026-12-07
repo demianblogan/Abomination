@@ -65,7 +65,7 @@ vec3 CalculateFogColor(float depth)
 
     float sliceCount = float(textureSize(uniFogVolume, 0).z);
     float slice = log(max(depth, 1e-3) / uniFogVolumeDepths.x) / log(uniFogVolumeDepths.y / uniFogVolumeDepths.x) *
-                  (sliceCount - 1.0);
+                  (sliceCount - 1.0) - 1.0;
     vec3 at = vec3(gl_FragCoord.xy * uniInverseScreenSize, (slice + 0.5) / sliceCount);
     return uniFogColor * texture(uniFogVolume, at).rgb;
 }

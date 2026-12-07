@@ -6,9 +6,11 @@
 #include <glm/geometric.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <thread>
 #include <vector>
 
 namespace Abomination::Baking
@@ -85,6 +87,64 @@ namespace Abomination::Baking
                     }
             values.swap(pass);
         }
+    }
+
+    void SealProbeValuesAcrossWalls(std::vector<glm::vec3>& values, const LightProbeGrid& grid,
+                                    const std::function<bool(const glm::vec3&, const glm::vec3&)>& isBlocked)
+    {
+        // A pair counts when one is this many times brighter than the other: a wall between two probes of nearly the same
+        // light changes nothing, and most pairs are such, so fewer rays are traced.
+        constexpr float MinimumContrast = 1.5f;
+        const auto luminance = [](const glm::vec3& color)
+        {
+            return glm::dot(color, glm::vec3(0.2126f, 0.7152f, 0.0722f));
+        };
+        const glm::ivec3 size = grid.size;
+        const auto index = [&size](const glm::ivec3& cell)
+        {
+            return (static_cast<std::size_t>(cell.z) * size.y + cell.y) * size.x + cell.x;
+        };
+
+        // Every probe looks at its 26 neighbours that are darker by the contrast and takes the darkest of them it has a
+        // wall to. Only the brighter probe of a pair changes, so a pair is traced once, from its brighter side, and every
+        // probe writes only itself: the layers of the grid are shared among all cores. Read from the values as they came,
+        // so a dark value moves one probe only (from a room into its wall or through it to the probe beyond), not on and
+        // on into the open air.
+        const std::vector<glm::vec3> original = values;
+        const auto sealLayer = [&](int z)
+        {
+            for (int y = 0; y < size.y; ++y)
+                for (int x = 0; x < size.x; ++x)
+                {
+                    const glm::ivec3 here(x, y, z);
+                    const std::size_t a = index(here);
+                    const float light = luminance(original[a]);
+                    for (int dz = -1; dz <= 1; ++dz)
+                        for (int dy = -1; dy <= 1; ++dy)
+                            for (int dx = -1; dx <= 1; ++dx)
+                            {
+                                const glm::ivec3 there = here + glm::ivec3(dx, dy, dz);
+                                if (there == here || glm::any(glm::lessThan(there, glm::ivec3(0))) ||
+                                    glm::any(glm::greaterThanEqual(there, size)))
+                                    continue;
+                                const std::size_t b = index(there);
+                                if (light <= MinimumContrast * luminance(original[b]))
+                                    continue;
+                                if (isBlocked(CalculateProbePosition(grid, a), CalculateProbePosition(grid, b)))
+                                    values[a] = glm::min(values[a], original[b]);
+                            }
+                }
+        };
+        std::atomic<int> nextLayer{0};
+        const auto work = [&]()
+        {
+            for (int z = nextLayer++; z < size.z; z = nextLayer++)
+                sealLayer(z);
+        };
+        std::vector<std::jthread> workers;
+        const unsigned threadCount = std::max(1u, std::thread::hardware_concurrency());
+        for (unsigned i = 0; i < threadCount; ++i)
+            workers.emplace_back(work);
     }
 
     glm::vec3 CalculateOpenAirFogLight(const LightProbeGrid& grid, const glm::vec3& sunLight)

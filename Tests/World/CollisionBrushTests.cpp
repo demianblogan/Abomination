@@ -151,4 +151,18 @@ namespace Abomination::World
         EXPECT_EQ(BuildCollisionBrushes(world, BrushSelection::All).size(), 2u);
         EXPECT_EQ(BuildCollisionBrushes(world, BrushSelection::WithoutClip).size(), 1u);
     }
+
+    TEST(CollisionBrush, KnowsWhichFacesAreSky)
+    {
+        const std::expected<MapData, std::string> map = ParseMap(CubeMap);
+        ASSERT_TRUE(map.has_value());
+        MapEntity world = map.value().entities.at(0);
+        world.brushes.push_back(world.brushes[0]);
+        world.brushes[1].faces[2].textureName = std::string(SkyTextureName);
+
+        const std::vector<CollisionBrush> brushes = BuildCollisionBrushes(world, BrushSelection::All);
+        ASSERT_EQ(brushes.size(), 2u);
+        EXPECT_TRUE(brushes[0].isSkyFace.empty());
+        EXPECT_EQ(brushes[1].isSkyFace, (std::vector<bool>{false, false, true, false, false, false}));
+    }
 }

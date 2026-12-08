@@ -125,7 +125,8 @@ namespace Abomination::Renderer
     }
 
     std::expected<GLShaderProgram, std::string> GLShaderProgram::CreateFromFiles(
-        const std::filesystem::path& vertexShaderPath, const std::filesystem::path& fragmentShaderPath)
+        const std::filesystem::path& vertexShaderPath, const std::filesystem::path& fragmentShaderPath,
+        std::span<const std::string> defines)
     {
         const std::expected<std::string, std::string> vertexShaderSource = Core::ReadTextFile(vertexShaderPath);
         if (!vertexShaderSource.has_value())
@@ -135,10 +136,29 @@ namespace Abomination::Renderer
         if (!fragmentShaderSource.has_value())
             return std::unexpected(fragmentShaderSource.error());
 
-        const std::string debugName = std::format("{} + {}", Core::ToUTF8String(vertexShaderPath.filename()),
-                                                  Core::ToUTF8String(fragmentShaderPath.filename()));
+        std::string debugName = std::format("{} + {}", Core::ToUTF8String(vertexShaderPath.filename()),
+                                            Core::ToUTF8String(fragmentShaderPath.filename()));
+        for (const std::string& define : defines)
+            debugName += " #" + define;
 
-        return Create(*vertexShaderSource, *fragmentShaderSource, debugName);
+        return Create(InsertDefines(*vertexShaderSource, defines), InsertDefines(*fragmentShaderSource, defines),
+                      debugName);
+    }
+
+    std::string GLShaderProgram::InsertDefines(std::string_view source, std::span<const std::string> defines)
+    {
+        if (defines.empty())
+            return std::string(source);
+
+        // After the first line break; a source of one line gets one.
+        const std::size_t lineEnd = source.find('\n');
+        std::string result = lineEnd == std::string_view::npos ? std::string(source) + "\n"
+                                                                : std::string(source.substr(0, lineEnd + 1));
+        for (const std::string& define : defines)
+            result += "#define " + define + "\n";
+        if (lineEnd != std::string_view::npos)
+            result += source.substr(lineEnd + 1);
+        return result;
     }
 
     std::expected<GLShaderProgram, std::string> GLShaderProgram::CreateComputeFromFile(
@@ -240,5 +260,10 @@ namespace Abomination::Renderer
     void GLShaderProgram::SetUniform(std::uint32_t location, int value) const
     {
         glProgramUniform1i(m_programID, static_cast<GLint>(location), value);
+    }
+
+    void GLShaderProgram::SetUniform(std::uint32_t location, std::span<const int> values) const
+    {
+        glProgramUniform1iv(m_programID, static_cast<GLint>(location), static_cast<GLsizei>(values.size()), values.data());
     }
 }

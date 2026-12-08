@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -24,9 +25,17 @@ namespace Abomination::Renderer
                                                                                 std::string_view fragmentShaderSource,
                                                                                 std::string_view debugName);
 
-        // Reads both shaders from files and calls Create(). The debug name is made of the file names.
+        // Reads both shaders from files and calls Create(). The debug name is made of the file names. defines are names
+        // defined in both shaders (see InsertDefines): a variant of the same files, such as the Lit shader of a surface
+        // without cut-outs ("OPAQUE").
         [[nodiscard]] static std::expected<GLShaderProgram, std::string> CreateFromFiles(
-            const std::filesystem::path& vertexShaderPath, const std::filesystem::path& fragmentShaderPath);
+            const std::filesystem::path& vertexShaderPath, const std::filesystem::path& fragmentShaderPath,
+            std::span<const std::string> defines = {});
+
+        // The source with a line "#define NAME" for every name of defines, right after its first line (the #version line,
+        // which must come first in GLSL), so the shader can ask #ifdef NAME. Lines of the compiler log after it are then
+        // that many lines further down than in the file. Needs no OpenGL, so it can be tested.
+        [[nodiscard]] static std::string InsertDefines(std::string_view source, std::span<const std::string> defines);
 
         // A compute program: one compute shader, which the GPU runs not for vertices or pixels but for a grid of work it is
         // given (glDispatchCompute), writing its results into images. Read from a file; the debug name is its file name.
@@ -53,6 +62,8 @@ namespace Abomination::Renderer
         void SetUniform(std::uint32_t location, float value) const;
         void SetUniform(std::uint32_t location, bool value) const;
         void SetUniform(std::uint32_t location, int value) const;
+        // An array of ints from its first element's location on (int name[N] in the shader).
+        void SetUniform(std::uint32_t location, std::span<const int> values) const;
 
     private:
         explicit GLShaderProgram(std::uint32_t programID) noexcept;

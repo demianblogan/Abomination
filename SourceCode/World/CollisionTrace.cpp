@@ -49,12 +49,14 @@ namespace Abomination::World
             double enterFraction = -1.0;
             double leaveFraction = 1.0;
             const Core::Plane* hitPlane = nullptr;
+            std::size_t hitPlaneIndex = 0;
 
             bool startsOutside = false; // the start is in front of at least one plane, so it is not inside the brush
             bool endsOutside = false;   // the same for the end
 
-            for (const Core::Plane& plane : brush.planes)
+            for (std::size_t planeIndex = 0; planeIndex < brush.planes.size(); ++planeIndex)
             {
+                const Core::Plane& plane = brush.planes[planeIndex];
                 // Signed distances of the start and the end from the plane moved out for the box: positive in front.
                 const double movedDistanceFromOrigin = plane.distanceFromOrigin + CalculateReach(plane.normal, halfExtents);
                 const double startDistance = glm::dot(plane.normal, start) - movedDistanceFromOrigin;
@@ -91,6 +93,7 @@ namespace Abomination::World
                     {
                         enterFraction = fraction;
                         hitPlane = &plane;
+                        hitPlaneIndex = planeIndex;
                     }
                 }
                 else
@@ -120,6 +123,7 @@ namespace Abomination::World
             {
                 result.fraction = enterFraction;
                 result.hitNormal = hitPlane->normal;
+                result.hasHitSky = hitPlaneIndex < brush.isSkyFace.size() && brush.isSkyFace[hitPlaneIndex];
             }
         }
     }

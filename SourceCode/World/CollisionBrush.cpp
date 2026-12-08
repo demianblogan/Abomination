@@ -71,6 +71,15 @@ namespace Abomination::World
                 if (!mapPlane.has_value())
                     continue;
 
+                // A face of the sky: the faces before it get false, as the list was empty up to now.
+                if (face.textureName == SkyTextureName)
+                {
+                    brush.isSkyFace.resize(brush.planes.size(), false);
+                    brush.isSkyFace.push_back(true);
+                }
+                else if (!brush.isSkyFace.empty())
+                    brush.isSkyFace.push_back(false);
+
                 brush.planes.push_back(ConvertMapPlane(*mapPlane));
                 for (const glm::dvec3& vertex : polygons[faceIndex])
                     vertices.push_back(ConvertMapPositionPrecise(vertex));

@@ -5,11 +5,14 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/Fog.h"
 #include "Renderer/Light.h"
+#include "Renderer/LightBuffer.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/ModelPose.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
+#include "Renderer/ShadowMap.h"
 #include "Renderer/SkinningBuffer.h"
+#include "Renderer/WeaponShadow.h"
 
 #include <glm/mat4x4.hpp>
 #include <glm/vec2.hpp>
@@ -18,6 +21,8 @@
 
 namespace Abomination::Renderer
 {
+    class AmbientOcclusion;
+
     // What one call of DrawMeshes sent to the GPU, for the debug overlay.
     struct RenderStatistics
     {
@@ -49,6 +54,10 @@ namespace Abomination::Renderer
         int lightCount = 0;
         int dynamicLightCount = 0;
 
+        // The same lights as the buffer holds them, in the coordinates of the camera: a model is given only the ones that
+        // reach it (see GatherLampsReaching).
+        std::span<const ShaderLight> lights;
+
         // The fog of the frame (density 0 when it is off) and the height of the eyes in the world, where every way through
         // the fog starts (see CalculateFogTransmittance).
         Fog fog;
@@ -77,6 +86,31 @@ namespace Abomination::Renderer
 
         // The seconds the wind has blown, for the swaying grass (see MeshRenderer::windSway).
         float windTime = 0.0f;
+
+        // The shadow map of the light that throws shadows this frame (see ShadowMap.h; the light is marked in the light
+        // buffer), nullptr without one; the matrix that takes a point from the coordinates of the camera to the texture
+        // of the map (x and y 0..1 across it, z its depth 0..1); how far apart the reads of its soft edge are (texels).
+        const ShadowMap* shadowMap = nullptr;
+        glm::mat4 viewToShadow{1.0f};
+        float shadowSoftness = 0.0f;
+
+        // The shadow map of the sun (see CalculateSunShadowMatrix), which holds only what moves (see
+        // ShadowCasters::MovingModels): the shadows of the dogs and the bodies on the ground and on each other. nullptr
+        // without one; the matrix takes a point from the coordinates of the camera into its texture, as viewToShadow.
+        const ShadowMap* sunShadowMap = nullptr;
+        glm::mat4 viewToSunShadow{1.0f};
+
+        // The ambient occlusion of the frame (see AmbientOcclusion), nullptr without one (off, or for the weapon in the
+        // hands, which is not in it), and how deep it darkens the light from everywhere (the power of the openness, see
+        // AmbientOcclusionSettings::strength).
+        const AmbientOcclusion* ambientOcclusion = nullptr;
+        float ambientOcclusionStrength = 0.0f;
+
+        // For the weapon in the hands: its own shadow map (see Renderer/WeaponShadow.h), the light it is the shadow of
+        // (NoWeaponShadow for everything else) and the matrix from the coordinates of the camera into the map.
+        const ShadowMap* weaponShadowMap = nullptr;
+        int weaponShadowLight = NoWeaponShadow;
+        glm::mat4 viewToWeaponShadow{1.0f};
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting
@@ -106,6 +140,17 @@ namespace Abomination::Renderer
 
         // Draws the faces of sky brushes as the sky (see DrawSky).
         ShaderHandle sky;
+        // Draws the depth of every mesh into a shadow map (see DrawShadowCasters): shadowDepth for a surface that cuts
+        // shapes out of itself (it reads the texture), shadowDepthOpaque for every other (it reads nothing, see OPAQUE in
+        // ShadowDepth.frag).
+        ShaderHandle shadowDepth;
+        ShaderHandle shadowDepthOpaque;
+
+        // The Lit shader most meshes and models choose, and its variant for surfaces that cut nothing out of themselves,
+        // which the render system draws them with instead (see OPAQUE in Lit.frag): the GPU then tests the depth of a
+        // pixel before it lights it, and skips the lighting of what is hidden behind nearer surfaces.
+        ShaderHandle lit;
+        ShaderHandle litOpaque;
     };
 
     // Loads the system shaders. Called once at startup, after the stores are created.
@@ -123,6 +168,42 @@ namespace Abomination::Renderer
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
                                 const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning);
+
+    // What is drawn into a shadow map:
+    //   Everything   - the level and every model (the flashlight: nothing of its shadows is baked);
+    //   MovingModels - only the models whose shadows are not baked (see ModelRenderer::hasBakedShadow): the dogs, the
+    //                  bodies, the gibs. The sun: the lightmap holds the shadows of the level and of the trees already.
+    //   StaticLevel  - what never moves and is not glass: the faces of the level and the models standing in it, not the
+    //                  grass (the shadow of the whole level for the light shafts in the fog, see LevelSunShadow);
+    //   StainedGlass - only the faces of stained glass (see Material::transmission), writing the color they let through;
+    //   SceneDepth   - everything, as Everything, but seen by the camera of the frame: only the front of every face, and
+    //                  no depth offset (used by DrawSceneDepth only).
+    enum class ShadowCasters
+    {
+        Everything,
+        MovingModels,
+        StaticLevel,
+        StainedGlass,
+        SceneDepth,
+    };
+
+    // Draws every mesh and model of the registry (those casters asks for) that may lie in the view of a light
+    // (shadowMatrix, see CalculateSpotShadowMatrix or CalculateSunShadowMatrix) into the shadow map that is bound (see
+    // ShadowMap::Begin), only their depth, with the shadow depth shader of systemShaders: what the light sees, so what
+    // throws shadows. Both sides of every face: a single wall of grass throws a shadow from either side. Placed between
+    // their last two ticks like DrawMeshes. Returns how much was drawn.
+    RenderStatistics DrawShadowCasters(const entt::registry& registry, const glm::mat4& shadowMatrix,
+                                       const glm::vec3& lightPosition, float interpolationFactor,
+                                       const RenderAssets& assets, const SystemShaders& systemShaders,
+                                       const RenderSettings& settings, const SceneLighting& lighting,
+                                       SkinningBuffer& skinning, ShadowCasters casters = ShadowCasters::Everything);
+
+    // Draws the depth of everything DrawMeshes would draw for view into the framebuffer that is bound (the ambient
+    // occlusion works from it, see AmbientOcclusion), with the shadow depth shader: only the front of every face, culled
+    // and placed as DrawMeshes places them. Returns how much was drawn.
+    RenderStatistics DrawSceneDepth(const entt::registry& registry, const View& view, float interpolationFactor,
+                                    const RenderAssets& assets, const SystemShaders& systemShaders,
+                                    const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning);
 
     // The projection the weapon in the hands is drawn with (see DrawWeaponViewModel): its own vertical field of view (radians)
     // and near and far planes close to the eyes. Sprites drawn with the weapon (its muzzle flash) use it too.
@@ -143,11 +224,13 @@ namespace Abomination::Renderer
     // the model (the pump), the others stay where the model has them. pose draws a model with a skeleton in a pose (the
     // hands); clearsDepth false draws it with what was drawn before (the hands after the weapon, so they hold it). worldView
     // draws it in the world instead, seen through that view, eyeSpaceMatrix then placing it in the world (the free-fly
-    // camera looking at the weapon in the hands of the player).
+    // camera looking at the weapon in the hands of the player). drawsDepthOnly draws only its depth, with the shadow depth
+    // shader (the ambient occlusion of the weapon works from it, see AmbientOcclusion).
     RenderStatistics DrawWeaponViewModel(ModelHandle model, const glm::mat4& eyeSpaceMatrix, float verticalFOV,
                                          float aspectRatio, const RenderAssets& assets, ShaderHandle shader,
                                          const SystemShaders& systemShaders, const RenderSettings& settings,
                                          const SceneLighting& lighting, SkinningBuffer& skinning,
                                          std::span<const ModelPartOffset> partOffsets = {}, const ModelPose* pose = nullptr,
-                                         bool clearsDepth = true, const View* worldView = nullptr);
+                                         bool clearsDepth = true, const View* worldView = nullptr,
+                                         bool drawsDepthOnly = false);
 }

@@ -18,6 +18,9 @@ layout(location = 2) out float ViewDistance;
 layout(location = 3) out float WorldHeight;
 layout(location = 4) out float ViewDepth;
 
+// Where the corner is in the world, to find the light probes around it (see Sprite.frag).
+layout(location = 5) out vec3 WorldPosition;
+
 void main()
 {
     TexCoord = aTexCoord;
@@ -26,5 +29,6 @@ void main()
     ViewDistance = length(viewPosition.xyz);
     WorldHeight = aPosition.y;
     ViewDepth = -viewPosition.z;
+    WorldPosition = aPosition;
     gl_Position = uniProjection * viewPosition;
 }

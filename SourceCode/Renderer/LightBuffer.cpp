@@ -15,7 +15,7 @@
 namespace Abomination::Renderer
 {
     int GatherShaderLights(const entt::registry& registry, const glm::mat4& viewMatrix, float interpolationFactor,
-                           std::vector<ShaderLight>& lights)
+                           std::vector<ShaderLight>& lights, entt::entity shadowedLight)
     {
         lights.clear();
         int dynamicCount = 0;
@@ -37,7 +37,7 @@ namespace Abomination::Renderer
                 .positionAndRange = {position, light.range},
                 .colorAndType = {light.color * light.intensity, static_cast<float>(light.type)},
                 .directionAndOuterCosine = {direction, std::cos(light.outerConeAngle)},
-                .innerCosine = {std::cos(light.innerConeAngle), 0.0f, 0.0f, 0.0f},
+                .innerCosine = {std::cos(light.innerConeAngle), entity == shadowedLight ? 1.0f : 0.0f, 0.0f, 0.0f},
             };
 
             // A static light goes to the end, a dynamic one right after the dynamic ones before it. Dynamic lights are
@@ -54,12 +54,27 @@ namespace Abomination::Renderer
         : m_buffer(GLBuffer::CreateDynamic(MaximumLightCount * sizeof(ShaderLight)))
     {}
 
+    int GatherLampsReaching(std::span<const ShaderLight> lights, const glm::vec3& center, float radius,
+                            std::span<int> indices)
+    {
+        // A light reaches the sphere when its own sphere (its range) and the model's overlap: the distance of their middles
+        // is less than the two radii together. A spot is taken by its whole range, its cone aside: a little too many.
+        int count = 0;
+        for (std::size_t index = 0; index < lights.size() && count < static_cast<int>(indices.size()); ++index)
+        {
+            const glm::vec4& positionAndRange = lights[index].positionAndRange;
+            if (glm::distance(glm::vec3(positionAndRange), center) < positionAndRange.w + radius)
+                indices[count++] = static_cast<int>(index);
+        }
+        return count;
+    }
+
     LightCounts LightBuffer::Upload(const entt::registry& registry, const glm::mat4& viewMatrix,
-                                    float interpolationFactor)
+                                    float interpolationFactor, entt::entity shadowedLight)
     {
         PROFILE_ZONE();
 
-        const int dynamicCount = GatherShaderLights(registry, viewMatrix, interpolationFactor, m_lights);
+        const int dynamicCount = GatherShaderLights(registry, viewMatrix, interpolationFactor, m_lights, shadowedLight);
         const std::size_t count = std::min(m_lights.size(), MaximumLightCount);
         if (count > 0)
             m_buffer.Update(std::as_bytes(std::span<const ShaderLight>(m_lights).first(count)));

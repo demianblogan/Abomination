@@ -51,7 +51,7 @@ namespace Abomination::UI
             ImGui::SeparatorText("Shading");
             constexpr const char* ShadingViewNames[] = {"Final",     "Base color", "Normals",        "Roughness",
                                                           "Metalness", "Height",     "Lightmap luxels",
-                                                          "Fire layers", "Light only"};
+                                                          "Fire layers", "Light only", "Ambient occlusion"};
             int shadingView = static_cast<int>(settings.shadingView);
             if (ImGui::Combo("View", &shadingView, ShadingViewNames, IM_ARRAYSIZE(ShadingViewNames)))
                 settings.shadingView = static_cast<Renderer::ShadingView>(shadingView);
@@ -61,7 +61,8 @@ namespace Abomination::UI
                                   "Fire layers: the light of the fires that flicker on every face, the first fire red,\n"
                                   "the second green, the third blue, the fourth yellow.\n"
                                   "Light only: all the light on white matte surfaces, without textures: how much\n"
-                                  "arrives where.");
+                                  "arrives where.\n"
+                                  "Ambient occlusion: how open every pixel is to the light from everywhere (white open).");
             DrawSlider("Sun preview", settings.sunPreview, 0.0f, 2.0f, "x %.2f",
                        "The sun of the map lighting the level directly, without shadows (also through roofs):\n"
                        "to look at its direction and color. Its real light comes with the lightmaps.");
@@ -99,6 +100,54 @@ namespace Abomination::UI
             ImGui::Checkbox("Specular anti-aliasing", &settings.isSpecularAntiAliasingEnabled);
             ImGui::SetItemTooltip("Widens highlights where the surface turns fast from pixel to pixel,\n"
                                   "so they do not flicker when the camera moves.");
+
+            // The shadows of the flashlight (see Renderer::ShadowSettings).
+            ImGui::SeparatorText("Shadows");
+            ImGui::Checkbox("Flashlight shadows", &settings.shadows.isEnabled);
+            ImGui::SetItemTooltip("The flashlight (F) throws shadows: the scene is drawn from it into a shadow map\n"
+                                  "every frame it is on.");
+            constexpr int ShadowMapSizes[] = {512, 1024, 2048, 4096};
+            constexpr const char* ShadowMapSizeNames[] = {"512", "1024", "2048", "4096"};
+            int sizeIndex = static_cast<int>(std::ranges::find(ShadowMapSizes, settings.shadows.mapSize) - ShadowMapSizes);
+            if (ImGui::Combo("Shadow map size", &sizeIndex, ShadowMapSizeNames, IM_ARRAYSIZE(ShadowMapSizeNames)))
+                settings.shadows.mapSize = ShadowMapSizes[sizeIndex];
+            ImGui::SetItemTooltip("Pixels on a side of the shadow map: sharper shadows far away, more to draw.");
+            DrawSlider("Shadow softness", settings.shadows.softness, 0.0f, 4.0f, "%.1f texels",
+                       "How far apart the reads of the soft edge are: 0 hard, more softer.");
+            ImGui::Checkbox("Weapon shadow", &settings.shadows.isWeaponEnabled);
+            ImGui::SetItemTooltip("The weapon and the hands throw shadows on each other, from the light that lights\n"
+                                  "them most (the sun or the brightest lamp near).");
+            ImGui::Checkbox("Sun shadows of what moves", &settings.shadows.isSunEnabled);
+            ImGui::SetItemTooltip("The dogs and the bodies throw shadows of the sun on the ground and on each other\n"
+                                  "(the shadows of the level and the trees are baked).");
+            DrawSlider("Sun shadow reach", settings.shadows.sunHalfSize, 5.0f, 60.0f, "%.0f m",
+                       "The area of the sun's shadow map reaches this far on either side of its middle, in front\n"
+                       "of the eyes: farther shows shadows farther away, each of them coarser.");
+            int sunSizeIndex =
+                static_cast<int>(std::ranges::find(ShadowMapSizes, settings.shadows.sunMapSize) - ShadowMapSizes);
+            if (ImGui::Combo("Sun shadow map size", &sunSizeIndex, ShadowMapSizeNames, IM_ARRAYSIZE(ShadowMapSizeNames)))
+                settings.shadows.sunMapSize = ShadowMapSizes[sunSizeIndex];
+            ImGui::Checkbox("Light shafts", &settings.shadows.areLightShaftsEnabled);
+            ImGui::SetItemTooltip("The sun stands in the fog as beams through the windows, colored by the stained\n"
+                                  "glass (one shadow map of the whole level, drawn when the level loads).");
+            DrawSlider("Forward scattering", settings.shadows.forwardScattering, 0.0f, 0.9f, "%.2f",
+                       "How much brighter the beams are looking towards the sun: 0 the same every way.");
+            DrawSlider("Light shaft strength", settings.shadows.lightShaftStrength, 0.0f, 1.0f, "%.2f",
+                       "How sharply the beams stand out: 1 the sun exactly where it shines, 0 spread evenly\n"
+                       "as the probes see it (the haze in the open air stays the same).");
+
+            // The darkening of corners for the light from everywhere (see Renderer::AmbientOcclusion).
+            ImGui::SeparatorText("Ambient occlusion");
+            ImGui::Checkbox("Ambient occlusion (GTAO)", &settings.ambientOcclusion.isEnabled);
+            ImGui::SetItemTooltip("Corners, creases, the gaps in the grass and the ground under the dogs get less of the\n"
+                                  "light from everywhere (not of the sun and the lamps).");
+            DrawSlider("Occlusion radius", settings.ambientOcclusion.radius, 0.1f, 5.0f, "%.2f m",
+                       "How far around a point the surfaces that hide it are looked for: more darkens wider corners.");
+            ImGui::Checkbox("Weapon occlusion", &settings.ambientOcclusion.isWeaponEnabled);
+            DrawSlider("Weapon occlusion radius", settings.ambientOcclusion.weaponRadius, 0.01f, 0.5f, "%.2f m",
+                       "The same for the weapon and the hands: how far the hands darken the weapon and it the hands.");
+            DrawSlider("Occlusion strength", settings.ambientOcclusion.strength, 0.0f, 4.0f, "%.2f",
+                       "How deep the darkening is: 0 none, 1 as measured, more deepens the half-hidden places.");
 
             // How the HDR scene is fitted into what the screen shows (see Renderer::ToneMapping and Present.frag).
             ImGui::SeparatorText("Tone mapping");

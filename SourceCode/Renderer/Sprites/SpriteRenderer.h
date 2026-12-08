@@ -2,6 +2,7 @@
 
 #include "Renderer/Assets/TextureStore.h"
 #include "Renderer/Fog.h"
+#include "Renderer/LightProbeVolume.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/OpenGL/GLBuffer.h"
 #include "Renderer/OpenGL/GLShaderProgram.h"
@@ -35,11 +36,14 @@ namespace Abomination::Renderer
         // Draws the sprites with the program (Shaders/Sprite), seen through the view and projection matrices. Billboards
         // are turned to face the camera of viewMatrix. fog covers them like the world (no fog: the default), seen from eyes
         // at cameraHeight in the world; the fog volume of the frame (if any, see FogVolume) lights that fog as in front of
-        // the world, read at the pixels of a scene of 1 / inverseScreenSize pixels. Returns the number of draw calls.
+        // the world, read at the pixels of a scene of 1 / inverseScreenSize pixels. The light probes of the level (if any)
+        // light the sprites that cover, with the light of the sun probeSunColor (see Sprite.frag). Returns the number of
+        // draw calls.
         int Draw(const SpriteBatch& batch, const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix,
                  const TextureStore& textures, const GLShaderProgram& program, const Fog& fog = {},
                  float cameraHeight = 0.0f, const GLTexture* fogVolume = nullptr,
-                 const glm::vec2& inverseScreenSize = glm::vec2(0.0f));
+                 const glm::vec2& inverseScreenSize = glm::vec2(0.0f), const LightProbeVolume* probes = nullptr,
+                 const glm::vec3& probeSunColor = glm::vec3(0.0f));
 
     private:
         struct SpriteVertex

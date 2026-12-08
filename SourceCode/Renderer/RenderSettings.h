@@ -51,9 +51,88 @@ namespace Abomination::Renderer
         // All the light (baked, lamps, probes) on surfaces made white and matte, without textures, emission and fog: how
         // much light arrives where, which dark textures would hide. Shown with exposure and tone mapping like the game.
         LightOnly = 8,
+
+        // The ambient occlusion of the frame (see Renderer::AmbientOcclusion) as gray: white open, black a deep corner.
+        // Black-and-white flat where it is off.
+        AmbientOcclusion = 9,
+    };
+
+    // Parts of the Lit shader that can be skipped to measure what each costs (the render sweep, see
+    // Application/RenderSweep.h): bits of RenderSettings::skippedLitParts, the same numbers as the Skip constants of
+    // Lit.frag. The picture is wrong without them; the game skips none.
+    enum class LitShaderPart
+    {
+        Lamps = 1,
+        FireFlicker = 2,
+        SunShadow = 4,
+        AmbientOcclusion = 8,
+        Fog = 16,
+        Lightmap = 32,
+        SurfaceMaps = 64,
+    };
+
+    // The darkening of corners and creases for the light that comes from everywhere (see Renderer::AmbientOcclusion).
+    struct AmbientOcclusionSettings
+    {
+        // On or off. Computed in half the pixels of the scene each way: in all of them, with more directions, it cost
+        // twice as much and looked the same.
+        bool isEnabled = true;
+
+        // How far around a point the surfaces that hide the sky from it are looked for (meters): more darkens wider
+        // corners, less only the creases.
+        float radius = 1.0f;
+
+        // The same for the weapon in the hands, which has an occlusion of its own (see Application::Render): the gap
+        // between the fingers and the stock is a centimeter or two, and a radius of a meter would darken all of it.
+        float weaponRadius = 0.1f;
+
+        // Whether the weapon has that occlusion of its own (it darkens only the light from everywhere in its creases).
+        bool isWeaponEnabled = true;
+
+        // How deep the darkening is: how open a pixel is, to this power. 0 none, 1 as GTAO measures it, more deepens the
+        // half-hidden places much more than the open ones (0.8 open becomes 0.64 at 2, 0.5 becomes 0.25): the gaps
+        // between the blades of grass in the shade turn into dark outlines.
+        float strength = 1.0f;
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.
+    // The shadows of the light that throws them every frame, the flashlight (see Renderer/ShadowMap.h).
+    struct ShadowSettings
+    {
+        // Off: the flashlight lights through everything, as the other dynamic lights.
+        bool isEnabled = true;
+
+        // Pixels on a side of the shadow map: more makes sharper edges far away and costs more memory and drawing. 1024 is
+        // enough for the 9 m of the flashlight; 2048 cost 1.3 ms more of the GPU of a laptop in the nave (the render sweep).
+        int mapSize = 1024;
+
+        // How far apart the reads of the soft edge are spread (texels of the shadow map): 0 is the 2 x 2 blend of the GPU
+        // alone, a hard edge; more is softer, as the shadow of a light larger than a point.
+        float softness = 1.5f;
+
+        // The shadows of the sun of what moves (the dogs, the bodies; the rest is baked): on or off, how far the square
+        // area of its shadow map reaches on either side of its middle, which lies in front of the eyes (meters), and the
+        // pixels on a side of its map. 2048 over 40 m: a texel of 2 cm.
+        bool isSunEnabled = true;
+        float sunHalfSize = 20.0f;
+        int sunMapSize = 2048;
+
+        // The shadow the weapon in the hands and the hands throw on each other, from the light that lights them most
+        // (see Renderer/WeaponShadow.h): on or off.
+        bool isWeaponEnabled = true;
+
+        // The beams of the sun in the fog (see Renderer::LevelSunShadow and FogVolume): on (off, the sun lights the fog
+        // evenly, as much as the probes see of it) and how much more of the sun the fog sends forwards than back (the g of
+        // the Henyey-Greenstein function: 0 the same every way, 0.9 almost only towards the sun).
+        bool areLightShaftsEnabled = true;
+        float forwardScattering = 0.35f;
+
+        // How sharply the beams stand out (0..1): 1 the sun exactly where the shadow map says it shines, which was too
+        // bright in the dark hall once the eyes had adapted to it; less blends that with the sun the probes see around, on
+        // average (so in the open air, where both see the whole sun, the haze stays as it was).
+        float lightShaftStrength = 0.5f;
+    };
+
     // How the exposure follows the brightness of the frame (see Renderer::EyeAdaptation).
     struct EyeAdaptationSettings
     {
@@ -102,9 +181,16 @@ namespace Abomination::Renderer
 
         EyeAdaptationSettings eyeAdaptation;
 
+        ShadowSettings shadows;
+
+        AmbientOcclusionSettings ambientOcclusion;
+
         ToneMapping toneMapping = ToneMapping::ACES;
 
         ShadingView shadingView = ShadingView::Final;
+
+        // The parts of the Lit shader skipped (bits of LitShaderPart): only the render sweep sets any.
+        int skippedLitParts = 0;
 
         // A preview of the sun of the level (see Renderer::Sun) lighting it directly, times this: without shadows, it lights
         // through roofs as well, so it is off; its real light is baked into the lightmaps. And ambientIntensity of light

@@ -66,7 +66,19 @@ namespace Abomination::Renderer
         glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
-        return GLTexture(textureID, image.width, image.height);
+        GLTexture texture(textureID, image.width, image.height);
+        texture.m_hasCutOuts = FindCutOuts(image);
+        return texture;
+    }
+
+    bool GLTexture::FindCutOuts(const Core::Image& image) noexcept
+    {
+        // The pixels are red, green, blue, alpha, one byte each: every fourth byte from the fourth is an alpha.
+        constexpr auto Step = static_cast<std::size_t>(Core::ImageChannelCount);
+        for (std::size_t index = Step - 1; index < image.pixels.size(); index += Step)
+            if (image.pixels[index] < CutOutAlpha)
+                return true;
+        return false;
     }
 
     std::expected<GLTexture, std::string> GLTexture::CreateFromFile(const std::filesystem::path& path,
@@ -161,6 +173,7 @@ namespace Abomination::Renderer
         : m_textureID(std::exchange(other.m_textureID, 0))
         , m_width(other.m_width)
         , m_height(other.m_height)
+        , m_hasCutOuts(other.m_hasCutOuts)
     {}
 
     GLTexture& GLTexture::operator=(GLTexture&& other) noexcept
@@ -172,6 +185,7 @@ namespace Abomination::Renderer
             m_textureID = std::exchange(other.m_textureID, 0);
             m_width = other.m_width;
             m_height = other.m_height;
+            m_hasCutOuts = other.m_hasCutOuts;
         }
 
         return *this;

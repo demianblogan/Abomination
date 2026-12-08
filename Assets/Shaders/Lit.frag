@@ -72,11 +72,66 @@ struct Light
     vec4 positionAndRange;        // xyz where it is, w where its light ends (meters)
     vec4 colorAndType;            // rgb color times intensity (the light at 1 m), w 0 point or 1 spot
     vec4 directionAndOuterCosine; // xyz where a spot shines, w the cosine of its outer cone angle
-    vec4 innerCosine;             // x the cosine of its inner cone angle
+    vec4 innerCosine;             // x the cosine of its inner cone angle, y 1 if its shadows are in the shadow map
 };
+
+// The shadow map of the light marked in the light buffer (see Renderer::ShadowMap): read as a sampler2DShadow, it compares
+// the depth it is given with the depth stored and answers 1 lit, 0 in shadow, blended over the 4 nearest texels. The
+// matrix takes a point from the coordinates of the camera into its texture (xy 0..1 across it, z the depth to compare),
+// and the reads of the soft edge are spread this many texels apart.
+layout(binding = 13) uniform sampler2DShadow uniShadowMap;
+layout(location = 36) uniform mat4 uniViewToShadow;
+layout(location = 37) uniform float uniShadowSoftness;
+
+// The shadow map of the sun, which holds only the models that move (the dogs, the bodies; see
+// Renderer::ShadowCasters::MovingModels), over a square area in front of the eyes; whether there is one this frame, and the
+// matrix from the coordinates of the camera into its texture (an orthographic projection: no division by w is needed).
+layout(binding = 14) uniform sampler2DShadow uniSunShadowMap;
+layout(location = 38) uniform bool uniHasSunShadow;
+layout(location = 39) uniform mat4 uniViewToSunShadow;
+
+// The ambient occlusion of the frame (see Renderer::AmbientOcclusion): r how open the pixel is, g its depth in front of the
+// eyes (meters); whether there is one (not for the weapon in the hands, which is not in it) and how deep it darkens (the
+// power of the openness, see Renderer::AmbientOcclusionSettings::strength).
+layout(binding = 18) uniform sampler2D uniAmbientOcclusion;
+
+// The shadow the weapon in the hands throws on the hands and itself (see Renderer/WeaponShadow.h and
+// CalculateWeaponShadow): its own map, which light it is the shadow of (-1 the sun, else the place of the lamp in the
+// light buffer; -2 for everything but the weapon) and the matrix from the coordinates of the camera into the map (-1..1).
+layout(binding = 19) uniform sampler2DShadow uniWeaponShadowMap;
+layout(location = 60) uniform int uniWeaponShadowLight;
+layout(location = 61) uniform mat4 uniViewToWeaponShadow;
+const int WeaponShadowFromSun = -1;
+layout(location = 40) uniform bool uniHasAmbientOcclusion;
+layout(location = 41) uniform float uniAmbientOcclusionStrength;
+
+// Defined OPAQUE (the variant "Shaders/Lit#OPAQUE", which the render system draws a surface without cut-outs with, see
+// GLTexture::HasCutOuts) the shader never discards a pixel, so the GPU may test the depth before it runs the shader, and
+// the pixels hidden behind a surface drawn before are never lit at all. A shader that may discard must run first, as the
+// GPU cannot know before whether the pixel is written: every surface behind another was lit for nothing. Asked for
+// explicitly, as the driver would not always do it on its own.
+#ifdef OPAQUE
+layout(early_fragment_tests) in;
+#endif
+
+// Parts of this shader skipped, to measure what each costs (the render sweep, see Renderer::LitShaderPart); 0 in the game.
+layout(location = 42) uniform int uniSkippedParts;
+const int SkipLamps = 1;
+const int SkipFireFlicker = 2;
+const int SkipSunShadow = 4;
+const int SkipAmbientOcclusion = 8;
+const int SkipFog = 16;
+const int SkipLightmap = 32;
+const int SkipSurfaceMaps = 64;
+bool IsSkipped(int part) { return (uniSkippedParts & part) != 0; }
 
 // The lights that are not static come first in the buffer: uniDynamicLightCount of the uniLightCount (see
 // Renderer::LightBuffer).
+// The lights of a model: only those that reach it (see Renderer::GatherLampsReaching), uniLampListCount of the places in
+// uniLampList; -1 for a draw without such a list (the faces of the level go through the dynamic lights, see below).
+layout(location = 43) uniform int uniLampListCount;
+layout(location = 44) uniform int uniLampList[16];
+
 layout(std430, binding = 1) readonly buffer Lights
 {
     Light uniLights[];
@@ -124,6 +179,14 @@ layout(location = 28) uniform vec2 uniFogVolumeDepths;
 layout(location = 29) uniform vec2 uniInverseScreenSize;
 layout(location = 30) uniform bool uniHasFogVolume;
 
+// Stained glass (see Renderer::Material::transmission): how much of the light behind the surface comes through it, in the
+// color of its texture; 0 for everything opaque.
+layout(location = 35) uniform float uniTransmission;
+
+// How far behind a pane of glass its light from behind is measured (meters): past the pane (4 map units, 0.125 m) into
+// the air on the other side, but less than the distance between two probes, so the probes there say what is outside.
+const float GlassBackDistance = 0.4;
+
 layout(location = 0) out vec4 FragColor;
 
 const float Pi = 3.14159265;
@@ -147,6 +210,7 @@ const int ShadingViewHeight = 5;
 const int ShadingViewLightmapLuxels = 6;
 const int ShadingViewFireLayers = 7;
 const int ShadingViewLightOnly = 8;
+const int ShadingViewAmbientOcclusion = 9;
 
 // The brightest light the lightmap of the fires holds (see Baking::LargestFireLight).
 const float LargestFireLight = 16.0;
@@ -166,9 +230,10 @@ const float ParallaxFadeEnd = 2.0;
 
 // And between these distances from the eye, in meters. Our textures are small (64 x 64), so a texel covers a pixel until
 // far away, and the fade by texels alone left parallax on every wall in sight (its steps were the most expensive part of
-// a frame on the steps of the chapel); beyond 10 m the relief of a joint is a few pixels and is not missed.
-const float ParallaxFadeStartDistance = 6.0;
-const float ParallaxFadeEndDistance = 10.0;
+// a frame on the steps of the chapel, before the opaque surfaces tested the depth first). Over 15 m, so the end of the
+// relief is not seen as a line on the floor; beyond 30 m the relief of a joint is a few pixels and is not missed.
+const float ParallaxFadeStartDistance = 15.0;
+const float ParallaxFadeEndDistance = 30.0;
 
 // Specular anti-aliasing (see WidenRoughness): how strongly the change of the normal widens the highlight, and the most
 // it may add, the numbers of Filament (the renderer of Google).
@@ -368,6 +433,104 @@ vec3 ReachLight(Light lamp, vec3 position, out vec3 towardsLight)
     return lamp.colorAndType.rgb * falloff;
 }
 
+// The reads of the soft edge of a shadow: 12 points spread over a disc of radius 1 (a Poisson disc: none too close to
+// another, so few reads cover it evenly), the same for every pixel, so the edge is calm, without the grain of points turned
+// at random.
+const vec2 ShadowDisc[12] = vec2[](
+    vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621),
+    vec2(0.962, -0.195), vec2(0.473, -0.480), vec2(0.519, 0.767), vec2(0.185, -0.893),
+    vec2(0.507, 0.064), vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
+
+// How much of the light of the shadowed lamp reaches the surface at position (coordinates of the camera) with the normal
+// faceNormal (of the face, not of the normal map), towards the lamp along towardsLight, distanceToLamp meters from it: 1 lit,
+// 0 in shadow, between on the soft edge.
+float CalculateShadow(vec3 position, vec3 faceNormal, vec3 towardsLight, float distanceToLamp)
+{
+    // Normal offset: the point is moved a little off its surface before it is looked up, more the farther it is from the
+    // lamp (a texel of the map covers more of the world there) and the more the surface turns away from it. The depth of
+    // the map is the depth of the texel's middle; without the offset a lit surface would be half behind its own depth
+    // and shade itself in stripes ("shadow acne"). With the slope offset of the shadow pass this keeps it clean.
+    float grazing = 1.0 - clamp(dot(faceNormal, towardsLight), 0.0, 1.0);
+    vec3 offsetPosition = position + faceNormal * (0.01 + 0.02 * grazing) * min(distanceToLamp + 1.0, 10.0);
+
+    // Into the map: the matrix includes the perspective of the lamp, so x, y and z are divided by w.
+    vec4 inMap = uniViewToShadow * vec4(offsetPosition, 1.0);
+    vec3 coordinates = inMap.xyz / inMap.w;
+    if (inMap.w <= 0.0 || coordinates.z >= 1.0)
+        return 1.0;
+
+    // PCF (percentage-closer filtering): the average of several compared reads around the point, so the edge of the
+    // shadow fades over a few texels instead of a staircase of texels. Each read is already a blend of 4 (see above).
+    // Most of the cone is all lit or all in shadow: four reads at the rim of the soft edge first, and if they agree, so
+    // does the rest (a shadow or a gap of light narrower than the rim would be missed; at a few texels it is not seen).
+    // Only the pixels at the edge of a shadow read all 13.
+    float radius = max(uniShadowSoftness, 1.0) / float(textureSize(uniShadowMap, 0).x);
+    float rim = texture(uniShadowMap, vec3(coordinates.xy + vec2(radius, radius), coordinates.z)) +
+                texture(uniShadowMap, vec3(coordinates.xy + vec2(-radius, radius), coordinates.z)) +
+                texture(uniShadowMap, vec3(coordinates.xy + vec2(radius, -radius), coordinates.z)) +
+                texture(uniShadowMap, vec3(coordinates.xy + vec2(-radius, -radius), coordinates.z));
+    if (rim >= 4.0 || rim <= 0.0)
+        return rim / 4.0;
+
+    float lit = texture(uniShadowMap, coordinates);
+    for (int index = 0; index < 12; ++index)
+        lit += texture(uniShadowMap, vec3(coordinates.xy + ShadowDisc[index] * radius, coordinates.z));
+    return lit / 13.0;
+}
+
+// How much of the sun is not blocked by a model that moves (see uniSunShadowMap) at position (coordinates of the camera),
+// on a surface with the normal faceNormal (of the face): 1 nothing in the way, 0 a dog stands between it and the sun.
+// How much of the light of the weapon's shadow (see uniWeaponShadowLight) reaches this pixel of the weapon or the hands,
+// coming from towardsLight: 1 lit, 0 in the shadow of the stock, between on the soft edge. The map is seen along the
+// light (an orthographic projection), so a point needs no division by w; its texels are about a millimeter. The point
+// is moved off its surface by 2 mm (more where the light grazes it) against shadow acne, and read at 12 points of a
+// disc of 3 texels (see ShadowDisc), the same for every pixel: an edge soft over a few millimeters, without grain.
+float CalculateWeaponShadow(vec3 towardsLight)
+{
+    vec3 faceNormal = normalize(ViewNormal);
+    float offset = 0.002 * (2.0 - max(dot(faceNormal, towardsLight), 0.0));
+    vec3 onMap = (uniViewToWeaponShadow * vec4(ViewPosition + faceNormal * offset, 1.0)).xyz * 0.5 + 0.5;
+    float texel = 1.0 / float(textureSize(uniWeaponShadowMap, 0).x);
+    float lit = 0.0;
+    for (int index = 0; index < 12; ++index)
+        lit += texture(uniWeaponShadowMap, vec3(onMap.xy + ShadowDisc[index] * 3.0 * texel, onMap.z - 0.0005));
+    return lit / 12.0;
+}
+
+// Outside the area of the map nothing is in the way, and the last tenth of it fades to that, so the end of the area is
+// not a line across the ground.
+float CalculateSunShadow(vec3 position, vec3 faceNormal)
+{
+    if (!uniHasSunShadow)
+        return 1.0;
+
+    // Normal offset (see CalculateShadow): a texel of this map is the same size everywhere (2 cm), so a fixed 3 cm off
+    // the surface keeps a dog from shading itself in stripes.
+    vec3 coordinates = (uniViewToSunShadow * vec4(position + faceNormal * 0.03, 1.0)).xyz;
+    vec2 fromMiddle = abs(coordinates.xy - 0.5) * 2.0;
+    float edge = max(fromMiddle.x, fromMiddle.y);
+    if (edge >= 1.0 || coordinates.z >= 1.0)
+        return 1.0;
+
+    // Most of the ground has no dog near it: four reads at the rim of the soft edge first, and if all four are lit, so is
+    // the rest (a shadow smaller than the rim would be missed: none is, the softness is 1.5 texels). Only the pixels at
+    // a shadow read all 13.
+    float texel = 1.0 / float(textureSize(uniSunShadowMap, 0).x);
+    float radius = max(uniShadowSoftness, 1.0) * texel;
+    float rim = texture(uniSunShadowMap, vec3(coordinates.xy + vec2(radius, radius), coordinates.z)) +
+                texture(uniSunShadowMap, vec3(coordinates.xy + vec2(-radius, radius), coordinates.z)) +
+                texture(uniSunShadowMap, vec3(coordinates.xy + vec2(radius, -radius), coordinates.z)) +
+                texture(uniSunShadowMap, vec3(coordinates.xy + vec2(-radius, -radius), coordinates.z));
+    if (rim >= 4.0)
+        return 1.0;
+
+    float lit = texture(uniSunShadowMap, coordinates);
+    for (int index = 0; index < 12; ++index)
+        lit += texture(uniSunShadowMap, vec3(coordinates.xy + ShadowDisc[index] * radius, coordinates.z));
+    lit /= 13.0;
+    return mix(lit, 1.0, smoothstep(0.9, 1.0, edge));
+}
+
 // How much of the surface is still seen through the fog: 1 all of it, 0 only fog. The light from the surface is weakened
 // by all the fog on its way to the eyes; the fog is densest at its base height and thins out upwards, so the way is
 // integrated: the density at the eyes, times the distance, times the average of exp(-falloff * rise) along the rise
@@ -406,6 +569,42 @@ vec3 CalculateFogColor(float depth)
     return uniFogColor * texture(uniFogVolume, at).rgb;
 }
 
+// How open the pixel is to the light from everywhere (see uniAmbientOcclusion): 1 open, less in a corner, to the power of
+// the strength. The occlusion may have half the pixels of the scene each way: then the 4 texels around the pixel are blended
+// as a texture would blend them, but each only as much as its depth matches the depth of the pixel. A texel of the wall
+// behind the edge of a crate belongs to other surroundings, and blending it in would put a dark or light rim on the crate.
+float ReadAmbientOcclusion(float depth)
+{
+    if (!uniHasAmbientOcclusion || IsSkipped(SkipAmbientOcclusion))
+        return 1.0;
+
+    // First the 4 texels around the pixel blended as a texture blends them, the openness and the depth alike: one read.
+    // Where all 4 lie on the surface of the pixel, the blended depth is the depth of the pixel (a flat surface changes its
+    // depth evenly, so the blend of the depths around a point is the depth at the point) and the blended openness is the
+    // answer. Only near the edge of a nearer surface is the blended depth something between the two, and the 4 texels are
+    // read apart and weighed below. Most pixels of a frame are not at an edge: they read once instead of twice.
+    vec2 blended = texture(uniAmbientOcclusion, gl_FragCoord.xy * uniInverseScreenSize).rg;
+    if (abs(blended.g - depth) < 0.02 * depth)
+        return pow(max(blended.r, 0.0), uniAmbientOcclusionStrength);
+
+    // Where the pixel lies among the texels: base the texel below and to the left of it, fraction how far past its center.
+    // textureGather reads one channel of the 4 texels around a point, in the order (0, 1), (1, 1), (1, 0), (0, 0).
+    vec2 size = vec2(textureSize(uniAmbientOcclusion, 0));
+    vec2 inTexels = gl_FragCoord.xy * uniInverseScreenSize * size - 0.5;
+    vec2 base = floor(inTexels);
+    vec2 fraction = inTexels - base;
+    vec2 between = (base + 1.0) / size;
+    vec4 openness = textureGather(uniAmbientOcclusion, between, 0);
+    vec4 depths = textureGather(uniAmbientOcclusion, between, 1);
+    vec4 weights = vec4((1.0 - fraction.x) * fraction.y, fraction.x * fraction.y, fraction.x * (1.0 - fraction.y),
+                        (1.0 - fraction.x) * (1.0 - fraction.y));
+
+    // 1 at the same depth, down to almost nothing 10% of it apart (never 0: when no texel matches, all count alike).
+    weights *= max(1.0 - abs(depths - depth) / (0.1 * depth), 1e-3);
+    float open = dot(openness, weights) / dot(weights, vec4(1.0));
+    return pow(max(open, 0.0), uniAmbientOcclusionStrength);
+}
+
 // A value 0..1 shown as gray on the screen as it is: Present turns linear values into sRGB, so data is turned the other
 // way first (the formula of Renderer::ConvertSRGBToLinear).
 vec3 ShowData(vec3 value)
@@ -440,11 +639,11 @@ void main()
     vec4 baseColor = Sample(uniAlbedoTexture, texCoord) * uniBaseColorFactor;
 
     // Green: roughness, blue: metalness (the layout of glTF).
-    vec4 metalRoughness = Sample(uniMetalRoughnessTexture, texCoord);
+    vec4 metalRoughness = IsSkipped(SkipSurfaceMaps) ? vec4(1.0) : Sample(uniMetalRoughnessTexture, texCoord);
     float roughness = clamp(metalRoughness.g * uniRoughnessFactor, MinimumRoughness, 1.0);
     float metalness = clamp(metalRoughness.b * uniMetalnessFactor, 0.0, 1.0);
 
-    vec3 normal = CalculateSurfaceNormal(textureAxes, texCoord);
+    vec3 normal = IsSkipped(SkipSurfaceMaps) ? textureAxes[2] : CalculateSurfaceNormal(textureAxes, texCoord);
 
     // Still before discard: WidenRoughness takes the derivatives of the normal, which need the neighbouring pixels.
     if (uniIsSpecularAntiAliasingEnabled)
@@ -452,8 +651,10 @@ void main()
 
     // Alpha testing: texels that are (almost) fully transparent are not drawn at all, as if there were no surface there.
     // Models cut shapes out of flat faces this way (glTF alphaMode "MASK"), the level its windows and grilles.
+#ifndef OPAQUE
     if (baseColor.a < AlphaCutoff)
         discard;
+#endif
 
     if (uniShadingView == ShadingViewBaseColor)
     {
@@ -496,6 +697,13 @@ void main()
         return;
     }
 
+    float occlusion = ReadAmbientOcclusion(-ViewPosition.z);
+    if (uniShadingView == ShadingViewAmbientOcclusion)
+    {
+        FragColor = vec4(ShowData(vec3(occlusion)), 1.0);
+        return;
+    }
+
     // The light alone: every surface white and matte, so dark textures do not hide how much light arrives. The normal map
     // stays, so the relief still catches the light.
     if (uniShadingView == ShadingViewLightOnly)
@@ -516,14 +724,14 @@ void main()
         // the distance, the angle and whatever stands in the way. The surface scatters it in its color, like the light of
         // a lamp (the diffuse part of LightSurface: color / pi); the baked light has no direction, so it gives no
         // highlights.
-        vec3 baked = texture(uniLightmap, LightmapTexCoord).rgb;
+        vec3 baked = IsSkipped(SkipLightmap) ? vec3(0.3) : texture(uniLightmap, LightmapTexCoord).rgb;
 
         // The fires flicker: the lightmap holds each at its steady light, and its layer is the light it gives here as a
         // white fire of intensity 1, its shadows included. So layer * (color * (intensity now - steady intensity)) is
         // what this bit of the face gains (or loses, when the fire is dimmer) this frame. The layer is stored as its
         // square root (finer for dim light), so it is squared back. A fire 20% brighter than its steady light adds a
         // fifth of what it gave here; its bounces stay steady (see Baking::BakedFires).
-        if (uniFireCount > 0)
+        if (uniFireCount > 0 && !IsSkipped(SkipFireFlicker))
         {
             vec4 layers = texture(uniFireLightmap, LightmapTexCoord);
             layers = layers * layers * LargestFireLight;
@@ -535,6 +743,35 @@ void main()
             }
             baked = max(baked, 0.0);
         }
+
+        // How much of the baked light is sun (needed twice below) is not stored: the probes say how much of the sun reaches
+        // this place (all of it in the courtyard, none in the hall, its edge blurred over a meter), and a surface facing
+        // it so gets the light of the sun times the cosine, as the baker counts it. Read once, only for a face turned to
+        // the sun.
+        vec3 faceNormal = normalize(ViewNormal);
+        float facing = dot(faceNormal, uniSunDirection);
+        vec3 bakedSun = vec3(0.0);
+        if (uniHasProbes && facing > 0.0)
+        {
+            vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
+            float sunSeen = texture(uniProbesSun, (worldPosition - uniProbeCorner) * uniProbeScale).r;
+            bakedSun = min(uniProbeSunColor * (facing * sunSeen), baked);
+        }
+
+        // The shadow of a dog in the sun: the lightmap holds the sun on this bit of the face, baked without the dog, so
+        // where a dog stands between it and the sun that part of the baked light is taken away again. Only where the sun
+        // reaches at all: in the hall the shadow map is not read (reading it everywhere cost 2 ms of a laptop there).
+        if (uniHasSunShadow && any(greaterThan(bakedSun, vec3(1e-3))) && !IsSkipped(SkipSunShadow))
+        {
+            vec3 taken = bakedSun * (1.0 - CalculateSunShadow(ViewPosition, faceNormal));
+            baked -= taken;
+            bakedSun -= taken;
+        }
+
+        // The ambient occlusion darkens the light from everywhere, not the sun: it comes from one direction, and the
+        // lightmap holds its shadows already. Only the rest of the baked light is darkened.
+        if (occlusion < 1.0)
+            baked = bakedSun + (baked - bakedSun) * occlusion;
 
         // A metal scatters nothing, it reflects its surroundings, which are about as bright as the baked light, in its
         // own color (as with the probes below). Without it the iron of a gate was black next to a torch, and only the
@@ -552,17 +789,21 @@ void main()
 
         // The sun, sharp from its direction like a lamp, as much as the probes see it: none in the hall, all of it in
         // the courtyard (no shadows of its own: a dog half in a shadow is lit as the probes around it say).
-        float sunSeen = texture(uniProbesSun, probeCoordinates).r;
+        // A dog in the way of the sun shades the model (another dog, the body of one, its own legs).
+        float sunSeen = texture(uniProbesSun, probeCoordinates).r * CalculateSunShadow(ViewPosition, normalize(ViewNormal));
+        if (uniWeaponShadowLight == WeaponShadowFromSun && sunSeen > 0.0)
+            sunSeen *= CalculateWeaponShadow(uniSunDirection);
         color += LightSurface(surface, uniSunDirection, uniProbeSunColor * sunSeen);
 
         // The light from everywhere else (the sky and the faces around): a + dot(b, normal) of every color (see
         // Baking::LightProbe), in the units of the lightmap, so the surface scatters it the same way as the faces do.
-        // A metal reflects its surroundings, which are about that bright.
+        // A metal reflects its surroundings, which are about that bright. The probes are a meter apart and see past the
+        // model itself: the ambient occlusion darkens the folds of its body and the ground under it.
         vec4 red = texture(uniProbesRed, probeCoordinates);
         vec4 green = texture(uniProbesGreen, probeCoordinates);
         vec4 blue = texture(uniProbesBlue, probeCoordinates);
         vec3 around = max(vec3(red.x + dot(red.yzw, worldNormal), green.x + dot(green.yzw, worldNormal),
-                               blue.x + dot(blue.yzw, worldNormal)), 0.0);
+                               blue.x + dot(blue.yzw, worldNormal)), 0.0) * occlusion;
         color += around / Pi * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
     }
     else
@@ -577,10 +818,15 @@ void main()
     // neighbouring pixels together, really saves the work.
     // The static lights are already in the lightmap of a face of the level; they come after the dynamic ones in the
     // buffer, so such a face stops at the dynamic ones and does not even read the others.
-    int lampCount = uniUsesLightmap ? uniDynamicLightCount : uniLightCount;
+    // A model goes only through the lights that reach it (see uniLampList).
+    bool hasLampList = uniLampListCount >= 0;
+    int lampCount = hasLampList ? uniLampListCount : uniUsesLightmap ? uniDynamicLightCount : uniLightCount;
+    if (IsSkipped(SkipLamps))
+        lampCount = 0;
     for (int index = 0; index < lampCount; ++index)
     {
-        Light lamp = uniLights[index];
+        int lampIndex = hasLampList ? uniLampList[index] : index;
+        Light lamp = uniLights[lampIndex];
 
         vec3 toLamp = lamp.positionAndRange.xyz - ViewPosition;
         float range = lamp.positionAndRange.w;
@@ -589,6 +835,20 @@ void main()
 
         vec3 towardsLight;
         vec3 light = ReachLight(lamp, ViewPosition, towardsLight);
+
+        // Outside the cone of a spot no light arrives: nothing to light, and no shadow to read (most of the screen is
+        // outside the cone of the flashlight; its 13 reads of the shadow map for every pixel cost a third of the frame).
+        if (light == vec3(0.0))
+            continue;
+
+        // The flashlight: what stands between it and the surface throws a shadow (see CalculateShadow).
+        if (lamp.innerCosine.y > 0.5)
+            light *= CalculateShadow(ViewPosition, normalize(ViewNormal), towardsLight, length(toLamp));
+
+        // The lamp that lights the weapon in the hands most: the weapon and the hands shade each other from it.
+        if (lampIndex == uniWeaponShadowLight)
+            light *= CalculateWeaponShadow(towardsLight);
+
         color += LightSurface(surface, towardsLight, light);
     }
 
@@ -597,7 +857,7 @@ void main()
     // A face of the level with a lightmap has the real light from everywhere baked into it (the sky it sees, the light
     // other faces reflect), so it takes none of this weak one; nor does a model lit by the probes, which hold it too.
     if (!uniUsesLightmap && !uniHasProbes)
-        color += uniAmbientColor * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+        color += uniAmbientColor * occlusion * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
 
     // The view of the light alone shows only what arrives: nothing the surface gives off, no fog in front of it.
     if (uniShadingView == ShadingViewLightOnly)
@@ -609,9 +869,44 @@ void main()
     // Light the surface gives off itself, added on top: no light makes it brighter or darker.
     color += Sample(uniEmissiveTexture, texCoord).rgb * uniEmissiveFactor;
 
+    // Stained glass glows with the light that falls on its back: the sun and the sky outside a window shine through it
+    // into the dark hall, so it is as bright as the patch of light it throws on the floor (the bake sends the same light
+    // through it, see Baking::BakeScene::faceTransmittances).
+    if (uniTransmission > 0.0 && uniHasProbes)
+    {
+        // The light on the back of the pane, as on a surface facing away from this side: measured by the probes a little
+        // behind it (GlassBackDistance) with the normal turned around. The face's own normal, not the one of the normal
+        // map: the light behind does not care about the relief of this side.
+        vec3 faceNormal = normalize(ViewNormal);
+        vec3 worldBack = -normalize(mat3(uniViewToWorld) * faceNormal);
+        vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
+        vec3 probeCoordinates = (worldPosition + worldBack * GlassBackDistance - uniProbeCorner) * uniProbeScale;
+
+        // The sun on the back (the units of the lightmap: the light arriving, already times how much the back faces it)
+        // and the light from everywhere else there (see the probes above).
+        float sunSeen = texture(uniProbesSun, probeCoordinates).r;
+        vec3 behind = uniProbeSunColor * sunSeen * max(dot(-faceNormal, uniSunDirection), 0.0);
+        vec4 red = texture(uniProbesRed, probeCoordinates);
+        vec4 green = texture(uniProbesGreen, probeCoordinates);
+        vec4 blue = texture(uniProbesBlue, probeCoordinates);
+        behind += max(vec3(red.x + dot(red.yzw, worldBack), green.x + dot(green.yzw, worldBack),
+                           blue.x + dot(blue.yzw, worldBack)), 0.0);
+
+        // What comes through: every texel lets through its own color, the whole picture made as bright as the
+        // transmission in the brightest color of its average (the smallest mipmap level, 1 x 1 texel, is the average
+        // of the texture), as the bake does. The glass scatters it to all sides like a matte surface: / pi.
+        vec3 average = textureLod(uniAlbedoTexture, vec2(0.5), 16.0).rgb;
+        float brightest = max(max(average.r, average.g), max(average.b, 0.001));
+        vec3 passed = baseColor.rgb * (uniTransmission / brightest);
+        color += passed * behind / Pi;
+    }
+
     // Last, the fog between the surface and the eyes: what is not seen of the surface is the color of the fog.
-    float seen = CalculateFogTransmittance(length(ViewPosition), WorldHeight);
-    color = mix(CalculateFogColor(-ViewPosition.z), color, seen);
+    if (!IsSkipped(SkipFog))
+    {
+        float seen = CalculateFogTransmittance(length(ViewPosition), WorldHeight);
+        color = mix(CalculateFogColor(-ViewPosition.z), color, seen);
+    }
 
     FragColor = vec4(color, baseColor.a);
 }

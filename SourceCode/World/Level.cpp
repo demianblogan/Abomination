@@ -9,6 +9,7 @@
 #include "Renderer/MeshRenderer.h"
 #include "Renderer/ModelRenderer.h"
 #include "Renderer/Sky.h"
+#include "Renderer/StainedGlass.h"
 #include "World/LevelGrass.h"
 #include "World/LightSources.h"
 #include "World/MapCoordinates.h"
@@ -218,13 +219,18 @@ namespace Abomination::World
                 continue;
             }
 
+            // Stained glass glows with the light behind it (see Renderer::StainedGlass.h).
+            Renderer::Material material = Renderer::LoadMaterialByFileNames(assets.textures, MakeTexturePath(part.textureName),
+                                                                            Core::AssetLifetime::Level);
+            if (Renderer::IsStainedGlass(part.textureName))
+                material.transmission = Renderer::GlassGlowClarity;
+
             const entt::entity entity = registry.create();
             registry.emplace<Core::Name>(entity, "World geometry: " + part.textureName);
             registry.emplace<Core::Transform>(entity);
             registry.emplace<Renderer::MeshRenderer>(entity, Renderer::MeshRenderer{
                 .mesh = assets.meshes.Add(mapPath + "#" + part.textureName, part.data, Core::AssetLifetime::Level),
-                .material = Renderer::LoadMaterialByFileNames(assets.textures, MakeTexturePath(part.textureName),
-                                                              Core::AssetLifetime::Level),
+                .material = material,
                 .shaderProgram = shaderProgram,
             });
             level.m_entities.push_back(entity);
@@ -304,6 +310,25 @@ namespace Abomination::World
                     level.m_entities.push_back(flame);
                 }
             }
+            else if (*className == "smoke")
+            {
+                // Smoke with no flame (the embers of a fire burnt down): rate puffs per second, size meters wide, height
+                // meters the puffs rise.
+                const std::string* origin = FindProperty(mapEntity, "origin");
+                const std::optional<glm::dvec3> position =
+                    origin != nullptr ? ParseVectorProperty(*origin) : std::optional<glm::dvec3>();
+                if (!position.has_value())
+                    continue;
+                const entt::entity smoke = registry.create();
+                registry.emplace<Core::Name>(smoke, "Smoke");
+                registry.emplace<Core::Transform>(smoke, Core::Transform{.position = ConvertMapPosition(*position)});
+                registry.emplace<Renderer::SmokeSource>(smoke, Renderer::SmokeSource{
+                    .puffsPerSecond = static_cast<float>(ReadNumberProperty(mapEntity, "rate", 1.5)),
+                    .size = static_cast<float>(ReadNumberProperty(mapEntity, "size", 0.6)),
+                    .height = static_cast<float>(ReadNumberProperty(mapEntity, "height", 0.8)),
+                });
+                level.m_entities.push_back(smoke);
+            }
             else if (*className == "misc_model")
             {
                 const std::string* modelPath = FindProperty(mapEntity, "model");
@@ -313,8 +338,10 @@ namespace Abomination::World
                     continue;
                 }
                 const Core::Transform transform = ReadMapModelTransform(mapEntity);
-                level.m_entities.push_back(
-                    CreateModelEntity(registry, assets, "Model: " + *modelPath, *modelPath, transform, shaderProgram));
+                const entt::entity model =
+                    CreateModelEntity(registry, assets, "Model: " + *modelPath, *modelPath, transform, shaderProgram);
+                registry.get<Renderer::ModelRenderer>(model).hasBakedShadow = true;
+                level.m_entities.push_back(model);
                 level.m_placedModels.push_back(PlacedModel{.modelPath = *modelPath, .transform = transform});
             }
             else if (className->starts_with("monster_"))

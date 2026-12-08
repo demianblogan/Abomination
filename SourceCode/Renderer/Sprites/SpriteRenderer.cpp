@@ -49,7 +49,8 @@ namespace Abomination::Renderer
     int SpriteRenderer::Draw(const SpriteBatch& batch, const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix,
                              const TextureStore& textures, const GLShaderProgram& program, const Fog& fog,
                              float cameraHeight, const GLTexture* fogVolume,
-                             const glm::vec2& inverseScreenSize)
+                             const glm::vec2& inverseScreenSize, const LightProbeVolume* probes,
+                             const glm::vec3& probeSunColor)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Sprites");
@@ -132,6 +133,19 @@ namespace Abomination::Renderer
             fogVolume->Bind(FogVolumeTextureUnit);
         program.SetUniform(SpriteInverseScreenSizeUniform, inverseScreenSize);
         program.SetUniform(SpriteFogVolumeDepthsUniform, glm::vec2(FogVolume::NearDepth, FogVolume::FarDepth));
+
+        // The light probes light the sprites that cover, like the surfaces around them.
+        program.SetUniform(SpriteHasProbesUniform, probes != nullptr);
+        program.SetUniform(SpriteProbeSunColorUniform, probeSunColor);
+        if (probes != nullptr)
+        {
+            probes->red.Bind(ProbeRedTextureUnit);
+            probes->green.Bind(ProbeGreenTextureUnit);
+            probes->blue.Bind(ProbeBlueTextureUnit);
+            probes->sun.Bind(ProbeSunTextureUnit);
+            program.SetUniform(SpriteProbeCornerUniform, probes->corner);
+            program.SetUniform(SpriteProbeScaleUniform, probes->scale);
+        }
         m_vertexArray.Bind();
 
         // See-through: tested against the depth of the world, but not written into it. Both sides visible. A small

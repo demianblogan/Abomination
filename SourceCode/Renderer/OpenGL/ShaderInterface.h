@@ -134,7 +134,56 @@ namespace Abomination::Renderer
     // mesh but the grass), and the seconds it has blown (float), which move its waves.
     inline constexpr std::uint32_t WindSwayUniform = 33;
     inline constexpr std::uint32_t WindTimeUniform = 34;
+
+    // Stained glass (see Material::transmission): how much of the light behind the surface comes through (float, 0 for
+    // everything opaque).
+    inline constexpr std::uint32_t TransmissionUniform = 35;
+
+    // The shadow map of the light that throws shadows this frame (see Renderer::ShadowMap; the light buffer marks the light,
+    // see ShaderLight::innerCosine), read as a sampler2DShadow; the matrix from the coordinates of the camera into its
+    // texture (mat4) and how far apart the reads of its soft edge are (float, texels).
+    inline constexpr std::uint32_t ShadowMapTextureUnit = 13;
+    inline constexpr std::uint32_t ViewToShadowUniform = 36;
+    inline constexpr std::uint32_t ShadowSoftnessUniform = 37;
+
+    // The shadow map of the sun, which holds only the models that move (see Renderer::ShadowCasters::MovingModels): read
+    // as a sampler2DShadow; whether there is one this frame (bool) and the matrix from the coordinates of the camera into
+    // its texture (mat4).
+    inline constexpr std::uint32_t SunShadowMapTextureUnit = 14;
+    inline constexpr std::uint32_t HasSunShadowUniform = 38;
+    inline constexpr std::uint32_t ViewToSunShadowUniform = 39;
+
+    // The shadow of the sun of the whole level (see Renderer::LevelSunShadow), read only by the compute shader of the fog
+    // volume: the depth of the level (a sampler2DShadow), the color the stained glass lets through (a sampler2D) and the
+    // depth of the glass (a sampler2DShadow).
+    inline constexpr std::uint32_t LevelSunDepthTextureUnit = 15;
+    inline constexpr std::uint32_t LevelGlassColorTextureUnit = 16;
+    inline constexpr std::uint32_t LevelGlassDepthTextureUnit = 17;
     inline constexpr std::uint32_t FireLightmapTextureUnit = 12;
+
+    // The ambient occlusion of the frame (see Renderer::AmbientOcclusion): a texture over the scene, r how open every pixel
+    // is (0..1), g its depth in front of the eyes (meters), to blend only the texels of the same surface when it is smaller
+    // than the scene; whether there is one (bool) and how deep it darkens the light from everywhere (float, the power of the
+    // openness).
+    inline constexpr std::uint32_t AmbientOcclusionTextureUnit = 18;
+    inline constexpr std::uint32_t HasAmbientOcclusionUniform = 40;
+    inline constexpr std::uint32_t AmbientOcclusionStrengthUniform = 41;
+
+    // The shadow the weapon in the hands throws on the hands and itself (see Renderer/WeaponShadow.h): its map
+    // (sampler2DShadow), which light it is the shadow of (int: -1 the sun, the place in the light buffer of a lamp, -2 none:
+    // everything but the weapon) and the matrix from the coordinates of the camera into the map (mat4, -1..1).
+    inline constexpr std::uint32_t WeaponShadowMapTextureUnit = 19;
+    inline constexpr std::uint32_t WeaponShadowLightUniform = 60;
+    inline constexpr std::uint32_t ViewToWeaponShadowUniform = 61;
+
+    // Parts of Lit.frag skipped (int, the bits of Renderer::LitShaderPart), for the render sweep; 0 in the game.
+    inline constexpr std::uint32_t SkippedPartsUniform = 42;
+
+    // The lights a model goes through (see GatherLampsReaching): how many (int; -1 without such a list, then the shader
+    // goes through all lights or the dynamic ones, as before), and their places in the light buffer (int[16], from
+    // location 44 to 59).
+    inline constexpr std::uint32_t LampListCountUniform = 43;
+    inline constexpr std::uint32_t LampListUniform = 44;
 
     // --- Every shader that places vertices in the world (all mesh shaders and DebugLines) ---
 
@@ -198,6 +247,13 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SpriteInverseScreenSizeUniform = 10;
     inline constexpr std::uint32_t SpriteFogVolumeDepthsUniform = 11;
 
+    // The light probes, which light the sprites that cover (ProbeRedTextureUnit and the next ones): whether there are
+    // any (bool), where the box of their textures begins and 1 / its size (vec3), the light of the sun (vec3).
+    inline constexpr std::uint32_t SpriteHasProbesUniform = 12;
+    inline constexpr std::uint32_t SpriteProbeCornerUniform = 13;
+    inline constexpr std::uint32_t SpriteProbeScaleUniform = 14;
+    inline constexpr std::uint32_t SpriteProbeSunColorUniform = 15;
+
     // --- GameUI (see RmlUiRendererBackend) ---
 
     // Vertex inputs: the corner in window pixels, its color (4 bytes, alpha premultiplied) and texture coordinates.
@@ -232,7 +288,8 @@ namespace Abomination::Renderer
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 
     // The box it fills: layout(binding = 0, rgba16f) uniform writeonly image3D. It reads the fog of the probes at
-    // ProbeFogTextureUnit.
+    // ProbeFogTextureUnit, how much of the sun they see at ProbeSunTextureUnit and the shadow of the sun of the level at
+    // LevelSunDepthTextureUnit and the two after it.
     inline constexpr std::uint32_t FogVolumeImageUnit = 0;
 
     // Uniforms: the box of the probes (vec3 corner, vec3 scale), the inverse of the projection and of the view (mat4), the
@@ -246,6 +303,47 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FogVolumeBaseHeightUniform = 6;
     inline constexpr std::uint32_t FogVolumeNearDepthUniform = 7;
     inline constexpr std::uint32_t FogVolumeFarDepthUniform = 8;
+
+    // The sun in the fog: whether there is a shadow of the sun of the level (bool; without it the probes say how much of the
+    // sun a point sees, ProbeSunTextureUnit), the matrix from the world into its texture (mat4), the way to the sun (vec3,
+    // length 1), the light of the sun in the fog (vec3, LightProbeVolume::fogSunLight) and how much more of it the fog
+    // sends on forwards than back (float, the g of the Henyey-Greenstein phase function, 0 the same every way) and how
+    // sharply its beams stand out (float, 0..1, see ShadowSettings::lightShaftStrength).
+    inline constexpr std::uint32_t FogVolumeHasLevelSunShadowUniform = 9;
+    inline constexpr std::uint32_t FogVolumeWorldToLevelSunUniform = 10;
+    inline constexpr std::uint32_t FogVolumeTowardsSunUniform = 11;
+    inline constexpr std::uint32_t FogVolumeSunLightUniform = 12;
+    inline constexpr std::uint32_t FogVolumeForwardScatteringUniform = 13;
+    inline constexpr std::uint32_t FogVolumeShaftStrengthUniform = 14;
+
+    // The light of the slices of the frames before (see FogVolume::HistoryWeight): the light of every slice of this frame
+    // goes to an image (FogVolumeHistoryImageUnit, rgba16f image3D), the last frame's is read from a texture
+    // (FogVolumeHistoryTextureUnit, sampler3D). Uniforms: the matrix from the world to the screen of the last frame (mat4),
+    // how far the points of this frame are moved (vec3: x and y across the cell in cells, z along the slice, 0..1) and how
+    // much of the last frames is kept (float, 0 when there are none yet).
+    inline constexpr std::uint32_t FogVolumeHistoryImageUnit = 1;
+    inline constexpr std::uint32_t FogVolumeHistoryTextureUnit = 0;
+    inline constexpr std::uint32_t FogVolumePreviousWorldToScreenUniform = 15;
+    inline constexpr std::uint32_t FogVolumeJitterUniform = 16;
+    inline constexpr std::uint32_t FogVolumeHistoryWeightUniform = 17;
+
+    // --- AmbientOcclusion.comp and AmbientOcclusionBlur.comp (see Renderer::AmbientOcclusion) ---
+
+    // The first reads the depth of the scene (a sampler2D at AmbientOcclusionDepthTextureUnit) and writes how open every
+    // pixel is and its depth in front of the eyes into layout(binding = 0, rg16f) uniform writeonly image2D; the second
+    // reads that (a sampler2D at AmbientOcclusionNoisyTextureUnit) and writes it blurred into the same kind of image.
+    inline constexpr std::uint32_t AmbientOcclusionImageUnit = 0;
+    inline constexpr std::uint32_t AmbientOcclusionDepthTextureUnit = 0;
+    inline constexpr std::uint32_t AmbientOcclusionNoisyTextureUnit = 1;
+
+    // Uniforms of AmbientOcclusion.comp: four numbers of the projection (vec4: p00, p11, p22, p32, from the depth back into
+    // the coordinates of the camera), pixels per meter at 1 m in front of the eyes (float), the radius (float, meters),
+    // the directions and the steps along each (int).
+    inline constexpr std::uint32_t OcclusionProjectionUniform = 0;
+    inline constexpr std::uint32_t OcclusionPixelsPerMeterUniform = 1;
+    inline constexpr std::uint32_t OcclusionRadiusUniform = 2;
+    inline constexpr std::uint32_t OcclusionDirectionCountUniform = 3;
+    inline constexpr std::uint32_t OcclusionStepCountUniform = 4;
 
     // --- LuminanceHistogram.comp (see Renderer::EyeAdaptation) ---
 

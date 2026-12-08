@@ -16,6 +16,11 @@ namespace Abomination::World
         // BuildCollisionBrushes).
         std::vector<Core::Plane> planes;
 
+        // Which of the first planes (the faces; the bevels come after them) are faces of the sky texture: a shot that
+        // hits one leaves no mark, it flew off into the sky (see TraceResult::hasHitSky). Empty when the brush has no
+        // face of the sky, as most have.
+        std::vector<bool> isSkyFace;
+
         // The axis-aligned box around the brush: a quick test before the planes. Objects far from the box cannot touch
         // the brush, so its planes are not even looked at.
         Core::BoundingBox bounds;

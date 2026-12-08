@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Application/LaunchOptions.h"
+#include "Application/RenderSweep.h"
 #include "Audio/AudioEngine.h"
 #include "Baking/LightmapBaker.h"
 #include "Core/Scene/Transform.h"
@@ -12,6 +13,7 @@
 #include "Input/InputDevices.h"
 #include "Platform/SDLLibrary.h"
 #include "Platform/Window.h"
+#include "Renderer/AmbientOcclusion.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Camera/View.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
@@ -20,11 +22,14 @@
 #include "Renderer/FireBuffer.h"
 #include "Renderer/LightBuffer.h"
 #include "Renderer/FogVolume.h"
+#include "Renderer/LevelSunShadow.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/OpenGL/GLTexture.h"
+#include "Renderer/OpenGL/GPUFrameTimer.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneFramebuffer.h"
+#include "Renderer/ShadowMap.h"
 #include "Renderer/SkinningBuffer.h"
 #include "Renderer/Sprites/SpriteBatch.h"
 #include "Renderer/Sprites/SpriteRenderer.h"
@@ -116,17 +121,36 @@ namespace Abomination
         void Render(const Core::FrameStatistics& frameStatistics, float deltaTime);
 
         // The steps of Render():
+        //   DrawShadowMap - the shadow map of the light that throws shadows (the flashlight), if one shines: returns that
+        //                   light (entt::null for none) and puts its map into lighting;
+        //   DrawSunShadowMap - the shadow map of the sun of what moves (the dogs, the bodies) in front of the eyes, into
+        //                      lighting;
+        //   UpdateLevelSunShadow - the shadow of the sun of the whole level for the beams in the fog, drawn again only when
+        //                          the probes or the sun change; returns it (nullptr: no beams);
         //   DrawEffects   - the marks on the walls, the flames and the particles, seen through the view, in the fog;
         //   AddDebugLines - the lines of the debug tools of this frame (collision, characters, pellets, world axes);
         //   DrawWeaponViewModel - the weapon in the hands with the hands and its muzzle flash, over everything (in the world
-        //                         when the free-fly camera looks at the player).
+        //                         when the free-fly camera looks at the player); drawsDepthOnly only the depth of the
+        //                         weapon and the hands, for their ambient occlusion, or seen through depthView (their
+        //                         shadow map);
+        //   FindWeaponProjection - the projection the weapon is drawn with in front of the eyes this frame; none when the
+        //                          weapon is not drawn there (lowered out of sight, the free-fly camera).
+        entt::entity DrawShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
+        void DrawSunShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
+        [[nodiscard]] const Renderer::LevelSunShadow* UpdateLevelSunShadow();
         void DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting);
         void AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
-                                 const Renderer::SceneLighting& lighting);
+                                 const Renderer::SceneLighting& lighting, bool drawsDepthOnly = false,
+                                 const Renderer::View* depthView = nullptr);
+        [[nodiscard]] std::optional<glm::mat4> FindWeaponProjection(float aspectRatio) const;
 
         // Saves the frame drawn so far (before the buffers are swapped) as BenchmarkScreenshotFileName next to the executable.
         void SaveBenchmarkScreenshot();
+
+        // After every frame of a sweep (--sweep): counts the frame, and once all steps are measured writes the report
+        // (RenderSweepFileName next to the executable) and closes the game.
+        void UpdateRenderSweep(float deltaTime);
 
         // Members are destroyed in reverse order of declaration: the overlay and the assets first (they use OpenGL),
         // then the window, then SDL, which the window needs.
@@ -159,6 +183,17 @@ namespace Abomination
 
         // The lights of the level seen by the camera of the frame, read by the Lit shader.
         Renderer::LightBuffer m_lightBuffer;
+
+        // The shadows of the flashlight, drawn every frame it shines (see Renderer/ShadowMap.h).
+        Renderer::ShadowMap m_shadowMap;
+
+        // The shadows of the sun of what moves, drawn every frame (see Renderer::CalculateSunShadowMatrix).
+        Renderer::ShadowMap m_sunShadowMap;
+
+        // The shadow of the sun of the whole level, for the beams in the fog (see Renderer::LevelSunShadow), and whether it
+        // must be drawn again: the probes, whose box it covers, were loaded or baked anew.
+        Renderer::LevelSunShadow m_levelSunShadow;
+        bool m_isLevelSunShadowStale = true;
 
         // How the fires of the level flicker this frame, read by the Lit shader on the faces with a lightmap.
         Renderer::FireBuffer m_fireBuffer;
@@ -193,6 +228,16 @@ namespace Abomination
         // The color of the fog in front of every pixel, lit by the probes (see Renderer::FogVolume); nothing if its shader
         // could not be compiled.
         std::optional<Renderer::FogVolume> m_fogVolume;
+
+        // The darkening of corners for the light from everywhere, computed every frame (see Renderer::AmbientOcclusion);
+        // nothing if its shaders could not be compiled.
+        std::optional<Renderer::AmbientOcclusion> m_ambientOcclusion;
+        // The ambient occlusion of the weapon in the hands and the hands (see Render).
+        std::optional<Renderer::AmbientOcclusion> m_weaponAmbientOcclusion;
+        // The shadow map of the weapon in the hands and the hands, and the light it was drawn for in the last frame
+        // (see Renderer/WeaponShadow.h).
+        Renderer::ShadowMap m_weaponShadowMap;
+        std::optional<int> m_weaponShadowLight;
 
         // The exposure that follows the brightness of the frame (see Renderer::EyeAdaptation); nothing if its shaders
         // could not be compiled.
@@ -256,5 +301,9 @@ namespace Abomination
 
         // Set halfway through the benchmark: the next frame is saved (see SaveBenchmarkScreenshot).
         bool m_isBenchmarkScreenshotDue = false;
+
+        // Started with --sweep: the steps of the render sweep, and the timer of the GPU it measures frames with.
+        std::optional<RenderSweep> m_renderSweep;
+        std::optional<Renderer::GPUFrameTimer> m_GPUFrameTimer;
     };
 }

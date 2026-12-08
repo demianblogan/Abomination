@@ -39,22 +39,29 @@
 #include "Renderer/OpenGL/RenderCommands.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Sky.h"
+#include "Renderer/StainedGlass.h"
 #include "World/CollisionTrace.h"
 #include "World/Level.h"
 #include "World/MapCoordinates.h"
 #include "World/MapParser.h"
 
+#include <glm/exponential.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/matrix.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <system_error>
 #include <unordered_map>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -143,7 +150,7 @@ namespace Abomination
                 green.insert(green.end(), {probe.green.x, probe.green.y, probe.green.z, probe.green.w});
                 blue.insert(blue.end(), {probe.blue.x, probe.blue.y, probe.blue.z, probe.blue.w});
                 sunSeen.push_back(probe.sunVisibility);
-                fogLights.push_back(Baking::CalculateProbeFogLight(probe, sunLight) / openAir);
+                fogLights.push_back(Baking::CalculateProbeFogLight(probe, glm::vec3(0.0f)) / openAir);
             }
             // No light of the courtyard through the walls (see SealProbeValuesAcrossWalls): a wall is where a line from probe
             // to probe hits a brush of the level (a box of no size: a ray), traced against the brushes of its chunk only.
@@ -172,6 +179,8 @@ namespace Abomination
                 .fog = create(fog, 4),
                 .corner = grid.origin - glm::vec3(grid.spacing * 0.5f),
                 .scale = 1.0f / (glm::vec3(size) * grid.spacing),
+                // The sun part of the fog light of a probe in full sun (see Baking::CalculateProbeFogLight).
+                .fogSunLight = Baking::CalculateProbeFogLight(Baking::LightProbe{.sunVisibility = 1.0f}, sunLight) / openAir,
             };
         }
 
@@ -198,6 +207,15 @@ namespace Abomination
             if (count == 0)
                 return glm::vec3(0.5f);
             return glm::min(glm::vec3(sum / static_cast<double>(count)), glm::vec3(0.9f));
+        }
+
+        // The light one face of a pane of stained glass lets through (see Renderer::StainedGlass.h), from the average color
+        // of its texture (albedo, linear): the hue of the picture made as bright as GlassClarity in its brightest color,
+        // then its square root, as a ray crosses the two faces of the pane.
+        glm::vec3 CalculateGlassTransmittance(const glm::vec3& albedo)
+        {
+            const float brightest = std::max({albedo.r, albedo.g, albedo.b, 0.001f});
+            return glm::sqrt(albedo * (Renderer::GlassClarity / brightest));
         }
     }
 
@@ -281,6 +299,21 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Fog volume not created: {}", fogVolume.error());
 
+        // The ambient occlusion. Without it (its shaders failed) the light from everywhere is not darkened in corners.
+        if (std::expected<Renderer::AmbientOcclusion, std::string> ambientOcclusion = Renderer::AmbientOcclusion::Create(
+                m_assetsDirectory / "Shaders" / "AmbientOcclusion.comp",
+                m_assetsDirectory / "Shaders" / "AmbientOcclusionBlur.comp");
+            ambientOcclusion.has_value())
+            m_ambientOcclusion = std::move(*ambientOcclusion);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Ambient occlusion not created: {}",
+                             ambientOcclusion.error());
+        if (std::expected<Renderer::AmbientOcclusion, std::string> weaponAmbientOcclusion =
+                Renderer::AmbientOcclusion::Create(m_assetsDirectory / "Shaders" / "AmbientOcclusion.comp",
+                                                   m_assetsDirectory / "Shaders" / "AmbientOcclusionBlur.comp");
+            weaponAmbientOcclusion.has_value())
+            m_weaponAmbientOcclusion = std::move(*weaponAmbientOcclusion);
+
         // Eye adaptation. Without it the exposure stays the one of the Renderer window.
         if (std::expected<Renderer::EyeAdaptation, std::string> eyeAdaptation =
                 Renderer::EyeAdaptation::Create(m_assetsDirectory / "Shaders" / "LuminanceHistogram.comp",
@@ -312,9 +345,15 @@ namespace Abomination
         }
 
         // The player appears where the map puts them. The free-fly camera waits at their eyes; F2 switches to it.
+        // The sweep measures a view that stays the same: no dogs running into it.
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
-        m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
+        if (!options.isSweep)
+            m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+
+        // --flashlight: the light is on from the start (UpdateFlashlight places it at the eyes in the first frame).
+        if (options.isFlashlightOn)
+            Gameplay::ToggleFlashlight(m_gameplay);
 
         // --bake: a final bake of the level from the first frame (see UpdateLightmapBake).
         if (options.isBake)
@@ -322,6 +361,15 @@ namespace Abomination
             m_isBakeRun = true;
             m_lightmapControls.isDraft = false;
             m_lightmapControls.isBakeRequested = true;
+        }
+
+        // The sweep: the player stands where they start, the renderer goes through the steps (see UpdateRenderSweep).
+        if (options.isSweep)
+        {
+            m_gameplay.isPlayerInvulnerable = true;
+            m_renderSweep.emplace(m_renderSettings, options.sweepSteps);
+            m_GPUFrameTimer.emplace();
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep started, input is ignored");
         }
 
         // The benchmark: the dogs attack a player who never dies, until the game closes itself (see FixedUpdate).
@@ -356,7 +404,7 @@ namespace Abomination
 
             // The benchmark plays with nobody at the controls: a touched key or mouse would make two runs differ. The
             // window still closes from its close button, which is not input of the game.
-            if (m_benchmarkTicksLeft.has_value())
+            if (m_benchmarkTicksLeft.has_value() || m_renderSweep.has_value())
                 m_inputDevices = {};
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
@@ -382,8 +430,12 @@ namespace Abomination
 
             frameStatistics.AddFrame(frameTimer.GetDeltaTime(), tickCount);
 
-            // 4. Drawing and showing the frame.
+            // 4. Drawing and showing the frame, in a sweep with the settings of its step.
+            if (m_renderSweep.has_value())
+                m_renderSettings = m_renderSweep->GetSettings();
             Render(frameStatistics, frameTimer.GetDeltaTime());
+            if (m_renderSweep.has_value())
+                UpdateRenderSweep(frameTimer.GetDeltaTime());
 
             // 5. With an FPS limit, the frame waits here until it has lasted 1 / limit seconds. The next frame then
             //    starts right on time, and its measured delta time includes this wait.
@@ -403,6 +455,23 @@ namespace Abomination
         Core::Log::Write(LogCategory::Core, LogLevel::Info, "Main loop finished after {:.1f} seconds", sessionSeconds);
 
         return 0;
+    }
+
+    void Application::UpdateRenderSweep(float deltaTime)
+    {
+        m_renderSweep->AddFrame(deltaTime, m_GPUFrameTimer->Collect());
+        if (!m_renderSweep->IsDone() || m_window.IsCloseRequested())
+            return;
+
+        // Done: the report goes to the log and next to the executable, and the game closes.
+        const std::string report = m_renderSweep->FormatReport();
+        Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep finished:\n{}", report);
+        const std::filesystem::path path = Platform::GetExecutableDirectory() / RenderSweepFileName;
+        std::ofstream file(path, std::ios::binary);
+        file << report;
+        if (!file)
+            Core::Log::Write(LogCategory::Core, LogLevel::Error, "Render sweep report not saved: {}", Core::ToUTF8String(path));
+        m_window.RequestClose();
     }
 
     void Application::Update()
@@ -449,6 +518,9 @@ namespace Abomination
 
         if (m_actionStates.WasActionStarted(Input::Action::ToggleFreeFlyCamera))
             Gameplay::ToggleFreeFlyCamera(m_gameplay, m_registry);
+
+        if (m_actionStates.WasActionStarted(Input::Action::ToggleFlashlight))
+            Gameplay::ToggleFlashlight(m_gameplay);
 
         // The mouse is captured (hidden, locked inside the window, reporting only movement) while it turns a view: always
         // while playing, unless the debug overlay or the console is open and needs the cursor; and while LookAroundMode
@@ -530,6 +602,7 @@ namespace Abomination
             Gameplay::CalculateViewTransform(m_gameplay, m_registry, m_fixedTimestep.GetInterpolationFactor());
         Gameplay::UpdateShells(m_gameplay, m_registry, eyes, m_level.GetShotBrushes(), m_audio, deltaTime);
         Gameplay::UpdateMuzzleLight(m_gameplay, m_registry, eyes, deltaTime);
+        Gameplay::UpdateFlashlight(m_gameplay, m_registry, eyes, deltaTime);
         Gameplay::UpdateGibs(m_gameplay, m_registry, m_level.GetShotBrushes(), deltaTime);
         Gameplay::UpdateDamageReaction(m_gameplay, m_registry, m_audio, deltaTime);
     }
@@ -577,6 +650,7 @@ namespace Abomination
         m_lightmapTexture.reset();
         m_fireLightmapTexture.reset();
         m_lightProbes.reset();
+        m_isLevelSunShadowStale = true;
         const std::filesystem::path mapPath = m_assetsDirectory / StartMapPath;
         // The bytes of the map are kept: a bake signs its lightmap with them and with the sun it was baked with.
         std::expected<std::vector<std::byte>, std::string> mapBytes = Core::ReadBinaryFile(mapPath);
@@ -642,6 +716,7 @@ namespace Abomination
             m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
             m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun(),
                                                    m_level.GetCollisionBrushes());
+            m_isLevelSunShadowStale = true;
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
 
             // Started with --bake: the work is done.
@@ -663,7 +738,8 @@ namespace Abomination
             .sun = m_level.GetSun(),
         };
 
-        // How much every face reflects: the average color of its texture, for the bounce. Every texture is read once.
+        // How much every face reflects: the average color of its texture, for the bounce. Every texture is read once. A
+        // face of stained glass also lets light through, in the hue of the same color.
         std::unordered_map<std::string, glm::vec3> albedos;
         for (const World::LightmapFace& face : scene.atlas.faces)
         {
@@ -671,6 +747,8 @@ namespace Abomination
             if (isNew)
                 place->second = CalculateTextureAlbedo(m_assetsDirectory / ("Textures/" + face.textureName + ".png"));
             scene.faceAlbedos.push_back(place->second);
+            const bool isGlass = Renderer::IsStainedGlass(face.textureName);
+            scene.faceTransmittances.push_back(isGlass ? CalculateGlassTransmittance(place->second) : glm::vec3(0.0f));
         }
 
         // Every static light where it stands. A fire is baked at its steady light: its flicker moves it and changes its
@@ -746,6 +824,10 @@ namespace Abomination
         // Nothing drawn, nothing counted: a minimized window shows zeros in the Renderer window.
         m_renderStatistics = {};
 
+        // The sweep measures the GPU over the whole frame, up to the swap.
+        if (m_GPUFrameTimer.has_value())
+            m_GPUFrameTimer->Begin();
+
         // A minimized window has a height of 0: there is nothing to draw, and the aspect ratio would divide by zero.
         if (widthInPixels > 0 && heightInPixels > 0)
         {
@@ -769,35 +851,116 @@ namespace Abomination
             const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
             const int sceneHeight =
                 std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
-            m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
-
-            // In the order things cover each other: the solid world, the see-through effects in it, the debug lines, the
-            // weapon in the hands; then the scene goes onto the screen, and the game interface is drawn over everything.
-            // Every pass is a named group of OpenGL commands, so a frame captured by RenderDoc reads as these passes.
             // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
-            // whatever space the weapon is drawn in.
+            // whatever space the weapon is drawn in. The wind first: the grass sways in the shadow map too.
             Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
                                                                                 m_level.GetFog());
-            const Renderer::LightCounts lightCounts = m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor);
-            lighting.lightCount = lightCounts.all;
-            lighting.dynamicLightCount = lightCounts.dynamic;
-            lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
-            lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
-            lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
             // Wrapped every hour: a float keeps its fractions of a second only while it is small, and the waves of the wind
             // jump once an hour, unnoticed.
             m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
             lighting.windTime = m_windTime;
+
+            // The shadow map has its own framebuffer, so it is drawn before the scene's.
+            const entt::entity shadowedLight = DrawShadowMap(view, interpolationFactor, lighting);
+            DrawSunShadowMap(view, interpolationFactor, lighting);
+            const Renderer::LevelSunShadow* levelSunShadow = UpdateLevelSunShadow();
+
+            // The ambient occlusion needs the depth of the scene before the scene is drawn: it has its own framebuffer too.
+            if (m_ambientOcclusion.has_value())
+            {
+                Renderer::GLDebugGroup group("Ambient occlusion");
+                if (m_ambientOcclusion->Update(m_registry, view, interpolationFactor, m_renderAssets, m_systemShaders,
+                                               m_renderSettings, lighting, m_skinningBuffer, sceneWidth, sceneHeight,
+                                               m_renderStatistics))
+                {
+                    lighting.ambientOcclusion = &*m_ambientOcclusion;
+                    lighting.ambientOcclusionStrength =
+                        std::clamp(m_renderSettings.ambientOcclusion.strength, 0.0f, 4.0f);
+                }
+            }
+
+            // The weapon in the hands has an occlusion of its own: it is not in the depth of the scene (it is drawn over
+            // the scene, with its own projection), and without it the stock lay on the hand without a shadow, a light gap
+            // between them. From the depth of the weapon and the hands alone, at the same time as the scene's, before the
+            // scene is drawn (the weapon is drawn last, into the scene's framebuffer).
+            bool isWeaponOccluded = false;
+            if (const std::optional<glm::mat4> weaponProjection = FindWeaponProjection(aspectRatio);
+                weaponProjection.has_value() && m_weaponAmbientOcclusion.has_value() &&
+                m_renderSettings.ambientOcclusion.isWeaponEnabled)
+            {
+                Renderer::GLDebugGroup group("Weapon ambient occlusion");
+                const auto drawWeaponDepth = [&] {
+                    DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting, true);
+                };
+                isWeaponOccluded = m_weaponAmbientOcclusion->Update(drawWeaponDepth, *weaponProjection,
+                                                                    m_renderSettings.ambientOcclusion.weaponRadius,
+                                                                    m_renderSettings, sceneWidth, sceneHeight);
+            }
+
+            // In the order things cover each other: the solid world, the see-through effects in it, the debug lines, the
+            // weapon in the hands; then the scene goes onto the screen, and the game interface is drawn over everything.
+            // Every pass is a named group of OpenGL commands, so a frame captured by RenderDoc reads as these passes.
+            const Renderer::LightCounts lightCounts =
+                m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor, shadowedLight);
+            lighting.lightCount = lightCounts.all;
+            lighting.lights = m_lightBuffer.GetLights();
+            lighting.dynamicLightCount = lightCounts.dynamic;
+            lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
+            lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
+            lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
             if (m_fogVolume.has_value() && lighting.probes != nullptr)
             {
-                m_fogVolume->Update(view, *lighting.probes, lighting.fog);
+                m_fogVolume->Update(view, *lighting.probes, lighting.fog, m_level.GetSun().towardsSun, levelSunShadow,
+                                    m_renderSettings.shadows.forwardScattering,
+                                    m_renderSettings.shadows.lightShaftStrength);
                 lighting.fogVolume = &m_fogVolume->GetTexture();
             }
+
+            // The shadow the weapon in the hands and the hands throw on each other (see Renderer/WeaponShadow.h), from the
+            // light that lights them most: the sun, where the way to it from the eyes is open, or a lamp. Its map holds
+            // the sphere around the weapon, seen along that light; drawn before the scene, which has its own framebuffer.
+            Renderer::SceneLighting weaponShadowing;
+            if (const std::optional<glm::mat4> weaponProjection = FindWeaponProjection(aspectRatio);
+                weaponProjection.has_value() && m_renderSettings.shadows.isWeaponEnabled)
+            {
+                const auto& weaponViewModel = m_registry.get<Gameplay::WeaponViewModel>(m_gameplay.player);
+                const glm::mat4 weaponMatrix = Gameplay::CalculateWeaponViewModelMatrix(weaponViewModel);
+                const glm::vec3 weaponCenter = glm::vec3(weaponMatrix[3]);
+                const float weaponRadius = glm::length(m_renderAssets.models.Get(weaponViewModel.model).size) * 0.5f *
+                                           glm::length(glm::vec3(weaponMatrix[0])) * Renderer::WeaponShadowMargin;
+
+                // A ray from the eyes to the sun: open if it reaches the sky (or nothing) before 500 m.
+                const glm::dvec3 eyes(view.position);
+                const World::TraceResult towardsSun = World::TraceBox(
+                    m_level.GetCollisionBrushes(), eyes, eyes + glm::dvec3(m_level.GetSun().towardsSun) * 500.0,
+                    glm::dvec3(0.0));
+                const bool seesSun = towardsSun.fraction >= 1.0 || towardsSun.hasHitSky;
+
+                const std::optional<Renderer::WeaponShadowLight> shadowLight = Renderer::ChooseWeaponShadowLight(
+                    lighting.lights, lighting.dynamicLightCount, weaponCenter,
+                    seesSun ? lighting.probeSunColor : glm::vec3(0.0f), lighting.sunDirection, m_weaponShadowLight);
+                m_weaponShadowLight.reset();
+                if (shadowLight.has_value())
+                {
+                    Renderer::GLDebugGroup group("Weapon shadow map");
+                    m_weaponShadowLight = shadowLight->lightIndex;
+                    const glm::mat4 shadowMatrix =
+                        Renderer::CalculateWeaponShadowMatrix(weaponCenter, weaponRadius, shadowLight->towardsLight);
+                    m_weaponShadowMap.Begin(Renderer::WeaponShadowMapSize);
+                    const Renderer::View shadowView{.projectionMatrix = shadowMatrix};
+                    DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting, true, &shadowView);
+                    weaponShadowing.weaponShadowMap = &m_weaponShadowMap;
+                    weaponShadowing.weaponShadowLight = shadowLight->lightIndex;
+                    weaponShadowing.viewToWeaponShadow = shadowMatrix;
+                }
+            }
+
+            m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
             lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
             {
                 Renderer::GLDebugGroup group("World");
-                m_renderStatistics = Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
+                m_renderStatistics += Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
                                                           m_systemShaders, m_renderSettings, lighting, m_skinningBuffer);
             }
             {
@@ -824,7 +987,13 @@ namespace Abomination
             }
             {
                 Renderer::GLDebugGroup group("Weapon");
-                DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting);
+                // The weapon reads its own occlusion (see above); the scene's is that of the wall behind it.
+                Renderer::SceneLighting weaponLighting = lighting;
+                weaponLighting.ambientOcclusion = isWeaponOccluded ? &*m_weaponAmbientOcclusion : nullptr;
+                weaponLighting.weaponShadowMap = weaponShadowing.weaponShadowMap;
+                weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
+                weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;
+                DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting);
             }
             // How bright the finished scene is, before it goes onto the screen.
             if (m_eyeAdaptation.has_value())
@@ -887,6 +1056,8 @@ namespace Abomination
 
         // With V-Sync the driver may wait here for the monitor: the wait gets its own zone, so it is not taken for a slow
         // Render.
+        if (m_GPUFrameTimer.has_value())
+            m_GPUFrameTimer->End();
         {
             PROFILE_ZONE_NAMED("Swap buffers");
             m_window.SwapBuffers();
@@ -910,6 +1081,106 @@ namespace Abomination
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark screenshot saved: {}", Core::ToUTF8String(path));
     }
 
+    entt::entity Application::DrawShadowMap(const Renderer::View& view, float interpolationFactor,
+                                            Renderer::SceneLighting& lighting)
+    {
+        if (!m_renderSettings.shadows.isEnabled)
+            return entt::null;
+
+        // The first spot that throws shadows (the flashlight; one at a time, see Renderer::Light::castsShadows).
+        entt::entity shadowedLight = entt::null;
+        const auto lights = m_registry.view<const Core::Transform, const Renderer::Light>();
+        for (const entt::entity entity : lights)
+        {
+            const Renderer::Light& light = lights.get<const Renderer::Light>(entity);
+            if (light.castsShadows && light.type == Renderer::LightType::Spot)
+            {
+                shadowedLight = entity;
+                break;
+            }
+        }
+        if (shadowedLight == entt::null)
+            return entt::null;
+
+        // The scene seen from the light, where it is drawn this frame (as the light buffer places it).
+        const Renderer::Light& light = lights.get<const Renderer::Light>(shadowedLight);
+        const Core::Transform transform = Core::CalculateDrawnTransform(m_registry, shadowedLight, interpolationFactor);
+        const glm::mat4 shadowMatrix =
+            Renderer::CalculateSpotShadowMatrix(transform.position, transform.rotation, light.outerConeAngle, light.range);
+        {
+            Renderer::GLDebugGroup group("Shadow map");
+            m_shadowMap.Begin(std::clamp(m_renderSettings.shadows.mapSize, 256, 8192));
+            m_renderStatistics += Renderer::DrawShadowCasters(m_registry, shadowMatrix, transform.position,
+                                                              interpolationFactor, m_renderAssets, m_systemShaders,
+                                                              m_renderSettings, lighting, m_skinningBuffer);
+        }
+
+        // A pixel is lit in the coordinates of the camera: back into the world (the inverse of the view), into the clip
+        // space of the light, then from -1..1 into the 0..1 of the texture (times a half, plus a half; applied from right
+        // to left).
+        const glm::mat4 toTexture =
+            glm::translate(glm::mat4(1.0f), glm::vec3(0.5f)) * glm::scale(glm::mat4(1.0f), glm::vec3(0.5f));
+        lighting.shadowMap = &m_shadowMap;
+        lighting.viewToShadow = toTexture * shadowMatrix * glm::inverse(view.viewMatrix);
+        lighting.shadowSoftness = m_renderSettings.shadows.softness;
+        return shadowedLight;
+    }
+
+    void Application::DrawSunShadowMap(const Renderer::View& view, float interpolationFactor,
+                                       Renderer::SceneLighting& lighting)
+    {
+        const Renderer::ShadowSettings& settings = m_renderSettings.shadows;
+        const Renderer::Sun& sun = m_level.GetSun();
+        if (!settings.isSunEnabled || sun.intensity <= 0.0f || sun.towardsSun.y <= 0.0f)
+            return;
+
+        // The middle of the area in front of the eyes, half its reach ahead along the ground: the area holds what is seen
+        // from a few meters behind the eyes (a dog that has run past still throws its shadow into the view) to well in
+        // front of them. The way the eyes look comes from the view matrix: its third row is the backward axis of the camera.
+        const glm::vec3 backward(view.viewMatrix[0][2], view.viewMatrix[1][2], view.viewMatrix[2][2]);
+        glm::vec3 ahead(-backward.x, 0.0f, -backward.z);
+        ahead = glm::dot(ahead, ahead) > 1e-6f ? glm::normalize(ahead) : glm::vec3(0.0f);
+        const float halfSize = std::clamp(settings.sunHalfSize, 1.0f, 200.0f);
+        const int mapSize = std::clamp(settings.sunMapSize, 256, 8192);
+        const glm::vec3 center = view.position + ahead * (halfSize * 0.5f);
+        const glm::mat4 shadowMatrix = Renderer::CalculateSunShadowMatrix(center, sun.towardsSun, halfSize, mapSize);
+        {
+            Renderer::GLDebugGroup group("Sun shadow map");
+            m_sunShadowMap.Begin(mapSize);
+            m_renderStatistics += Renderer::DrawShadowCasters(m_registry, shadowMatrix, center, interpolationFactor,
+                                                              m_renderAssets, m_systemShaders, m_renderSettings, lighting,
+                                                              m_skinningBuffer, Renderer::ShadowCasters::MovingModels);
+        }
+
+        // As for the flashlight (see DrawShadowMap): camera -> world -> the clip space of the sun -> the texture.
+        const glm::mat4 toTexture =
+            glm::translate(glm::mat4(1.0f), glm::vec3(0.5f)) * glm::scale(glm::mat4(1.0f), glm::vec3(0.5f));
+        lighting.sunShadowMap = &m_sunShadowMap;
+        lighting.viewToSunShadow = toTexture * shadowMatrix * glm::inverse(view.viewMatrix);
+    }
+
+    const Renderer::LevelSunShadow* Application::UpdateLevelSunShadow()
+    {
+        const Renderer::Sun& sun = m_level.GetSun();
+        if (!m_renderSettings.shadows.areLightShaftsEnabled || !m_lightProbes.has_value() || sun.intensity <= 0.0f ||
+            sun.towardsSun.y <= 0.0f)
+            return nullptr;
+
+        // The level never moves: drawn once, and again when the probes are new or the sun was moved (the Renderer window).
+        // The box is the box of the probes, so every point of the fog that has a probe has the shadow too (the corner plus
+        // 1 / scale: scale is 1 / its size on each axis, see LightProbeVolume).
+        if (m_isLevelSunShadowStale || !m_levelSunShadow.IsDrawn() || m_levelSunShadow.GetTowardsSun() != sun.towardsSun)
+        {
+            Renderer::GLDebugGroup group("Level sun shadow");
+            const glm::vec3 boxMinimum = m_lightProbes->corner;
+            const glm::vec3 boxMaximum = m_lightProbes->corner + 1.0f / m_lightProbes->scale;
+            m_levelSunShadow.Draw(m_registry, m_renderAssets, m_systemShaders, m_renderSettings, m_skinningBuffer,
+                                  sun.towardsSun, boxMinimum, boxMaximum);
+            m_isLevelSunShadowStale = false;
+        }
+        return &m_levelSunShadow;
+    }
+
     void Application::DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting)
     {
         PROFILE_ZONE();
@@ -923,7 +1194,8 @@ namespace Abomination
                                                                   m_renderAssets.textures,
                                                                   m_renderAssets.shaders.Get(m_systemShaders.sprites),
                                                                   lighting.fog, lighting.cameraHeight, lighting.fogVolume,
-                                                                  lighting.inverseScreenSize);
+                                                                  lighting.inverseScreenSize, lighting.probes,
+                                                                  lighting.probeSunColor);
     }
 
     void Application::AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor)
@@ -954,8 +1226,19 @@ namespace Abomination
         }
     }
 
+    std::optional<glm::mat4> Application::FindWeaponProjection(float aspectRatio) const
+    {
+        // As DrawWeaponViewModel decides: a weapon, not lowered out of sight, seen by the player (not the free-fly camera).
+        const auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player);
+        if (weaponViewModel == nullptr || Gameplay::CalculateWeaponLowering(m_gameplay.playerDeath) >= 1.0f ||
+            m_gameplay.controlMode != Gameplay::ControlMode::Player)
+            return std::nullopt;
+        return Renderer::CalculateWeaponViewModelProjection(weaponViewModel->verticalFOV, aspectRatio);
+    }
+
     void Application::DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
-                                          const Renderer::SceneLighting& lighting)
+                                          const Renderer::SceneLighting& lighting, bool drawsDepthOnly,
+                                          const Renderer::View* depthView)
     {
         PROFILE_ZONE();
 
@@ -978,6 +1261,11 @@ namespace Abomination
                 Gameplay::CalculatePlayerEyeTransform(body, m_registry.get<Gameplay::LookAngles>(m_gameplay.player)));
         }
         const Renderer::View* worldView = isSeenByPlayer ? nullptr : &view;
+        if (drawsDepthOnly && !isSeenByPlayer)
+            return;
+        // Seen through depthView (the shadow map of the weapon), the weapon stays where it is relative to the eyes.
+        if (depthView != nullptr)
+            worldView = depthView;
 
         // The parts that move with the pump go back along the barrel: the model points along -Z, so back is +Z.
         std::vector<Renderer::ModelPartOffset> partOffsets;
@@ -987,7 +1275,8 @@ namespace Abomination
         m_renderStatistics += Renderer::DrawWeaponViewModel(
             weaponViewModel->model, eyesInWorld * Gameplay::CalculateWeaponViewModelMatrix(*weaponViewModel),
             weaponViewModel->verticalFOV, aspectRatio, m_renderAssets, weaponViewModel->shaderProgram, m_systemShaders,
-            m_renderSettings, lighting, m_skinningBuffer, partOffsets, nullptr, isSeenByPlayer, worldView);
+            m_renderSettings, lighting, m_skinningBuffer, partOffsets, nullptr, isSeenByPlayer, worldView,
+            drawsDepthOnly);
 
         // The hands, posed for the weapon as it is now and drawn with it (its depth kept, so they hold it, not cover it).
         if (weaponViewModel->hands.isVisible)
@@ -998,10 +1287,11 @@ namespace Abomination
                 weaponViewModel->hands.model,
                 eyesInWorld * Gameplay::CalculateWeaponHandsMatrix(*weaponViewModel, handsModel),
                 weaponViewModel->verticalFOV, aspectRatio, m_renderAssets, weaponViewModel->shaderProgram, m_systemShaders,
-                m_renderSettings, lighting, m_skinningBuffer, {}, &weaponViewModel->hands.pose, false, worldView);
+                m_renderSettings, lighting, m_skinningBuffer, {}, &weaponViewModel->hands.pose, false, worldView,
+                drawsDepthOnly);
         }
 
-        if (!isSeenByPlayer || weaponViewModel->flashTimeLeft <= 0.0f)
+        if (drawsDepthOnly || !isSeenByPlayer || weaponViewModel->flashTimeLeft <= 0.0f)
             return;
 
         // The muzzle flash, drawn with the weapon: in the space of the eyes (no view matrix) with the projection of the

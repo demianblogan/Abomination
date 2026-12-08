@@ -1,5 +1,9 @@
 #pragma once
 
+#include "Core/Files/Image.h"
+
+#include "Core/Files/Image.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -101,6 +105,18 @@ namespace Abomination::Renderer
         // tested and used for estimates before a texture is created.
         [[nodiscard]] static std::size_t CalculateVideoMemorySize(int width, int height) noexcept;
 
+        // Whether the picture cuts shapes out of its surface: some texel is transparent enough that the shaders drop it
+        // (alpha below CutOutAlpha, as AlphaCutoff in Lit.frag and ShadowDepth.frag). Known since CreateFromImage looked
+        // at every texel. A shadow map draws a surface without cut-outs with a shader that reads no texture (see
+        // ShadowDepthOpaque.frag): without a discard the GPU can drop hidden pixels before it runs the shader at all.
+        [[nodiscard]] bool HasCutOuts() const noexcept { return m_hasCutOuts; }
+
+        // The alpha (0..255) below which a texel is cut out: 0.5 of the shaders, rounded up.
+        static constexpr std::uint8_t CutOutAlpha = 128;
+
+        // Whether some texel of the image has an alpha below CutOutAlpha. Needs no OpenGL, so it can be tested.
+        [[nodiscard]] static bool FindCutOuts(const Core::Image& image) noexcept;
+
     private:
         GLTexture(std::uint32_t textureID, int width, int height) noexcept;
 
@@ -108,5 +124,6 @@ namespace Abomination::Renderer
         std::uint32_t m_textureID = 0;
         int m_width = 0;
         int m_height = 0;
+        bool m_hasCutOuts = false;
     };
 }

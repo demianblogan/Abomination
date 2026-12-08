@@ -56,6 +56,13 @@ namespace Abomination::Baking
         // average color of its texture. A face without a value reflects half of every color.
         std::vector<glm::vec3> faceAlbedos;
 
+        // How much light passes through every face, in the order of the atlas (linear values, 0..1 for each color): 0 for
+        // a wall, a color for stained glass. A ray (to the sun, to the sky, to the faces around) that meets a face letting
+        // light through goes on behind it, its light times that color. A pane is a thin box, so a ray crosses two of its
+        // faces: each lets through the square root of the color of the whole pane. A face without a value lets nothing
+        // through.
+        std::vector<glm::vec3> faceTransmittances;
+
         // What casts shadows without a lightmap of its own (game meters): the models standing in the level and the grass.
         // Rays stop at them, so they shade the faces around, but they are not lit, and the light they would reflect is
         // left out (a ray that hits one brings nothing: under a bush the ground also gets less of the sky). Their ids are

@@ -1,6 +1,7 @@
 #include "Application/LaunchOptions.h"
 
 #include <charconv>
+#include <ranges>
 #include <system_error>
 
 namespace Abomination
@@ -39,6 +40,18 @@ namespace Abomination
                 options.isBenchmark = true;
             else if (argument == "--bake")
                 options.isBake = true;
+            else if (argument == "--flashlight")
+                options.isFlashlightOn = true;
+            else if (argument == "--sweep")
+                options.isSweep = true;
+            else if (constexpr std::string_view Sweep = "--sweep="; argument.starts_with(Sweep))
+            {
+                // The keys between the commas; empty ones (",," or a comma at the end) are left out.
+                options.isSweep = true;
+                for (const auto key : std::views::split(argument.substr(Sweep.size()), ','))
+                    if (!key.empty())
+                        options.sweepSteps.emplace_back(std::string_view(key));
+            }
             else if (constexpr std::string_view Start = "--start="; argument.starts_with(Start) &&
                                                                      ParseFourNumbers(argument.substr(Start.size())))
                 options.startPlace = ParseFourNumbers(argument.substr(Start.size()));

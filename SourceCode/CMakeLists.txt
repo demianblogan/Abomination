@@ -233,6 +233,8 @@ set(LIBRARY_SOURCES
     Renderer/SceneFramebuffer.cpp
     Renderer/Sky.h
     Renderer/Sky.cpp
+    Renderer/CloudNoise.h
+    Renderer/CloudNoise.cpp
     Renderer/ShadowMap.h
     Renderer/ShadowMap.cpp
     Renderer/LevelSunShadow.h

@@ -1026,7 +1026,7 @@ namespace Abomination
                 m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix, m_renderSettings.motionBlur);
             }
 
-            AddDebugLines(cameraTransform, interpolationFactor);
+            AddDebugLines(interpolationFactor);
             const glm::vec2 viewportSize(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
             const glm::vec2 sceneSize(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
 
@@ -1121,8 +1121,6 @@ namespace Abomination
                 .lightmap = m_lightmapControls,
                 .sun = m_level.GetSun(),
                 .collisionSettings = m_collisionSettings,
-                .cameraCast = m_cameraCast,
-                .collisionBrushCount = m_level.GetCollisionBrushes().size(),
                 .logHistory = *m_logHistory,
                 .audio = m_audio,
                 .gameplay = m_gameplay,
@@ -1279,12 +1277,11 @@ namespace Abomination
                                                                   lighting.probeSunColor);
     }
 
-    void Application::AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor)
+    void Application::AddDebugLines(float interpolationFactor)
     {
         PROFILE_ZONE();
 
-        m_cameraCast =
-            World::UpdateCollisionDebug(m_level.GetCollisionBrushes(), m_collisionSettings, cameraTransform, m_debugLines);
+        World::AddCollisionDebugLines(m_level.GetCollisionBrushes(), m_collisionSettings, m_debugLines);
 
         Gameplay::AddPlayerDebugBox(m_gameplay, m_registry, interpolationFactor, m_debugLines);
         if (m_collisionSettings.areColliderBoundsVisible)

@@ -1,10 +1,9 @@
-#include "UI/Windows/MovementWindow.h"
+#include "UI/Windows/MovementTab.h"
 
 #include "Core/Math/Units.h"
 #include "Gameplay/Player/LandingDip.h"
 #include "Physics/CharacterBody.h"
 #include "Physics/CharacterMovement.h"
-#include "UI/UIScale.h"
 #include "UI/Widgets.h"
 
 #include <glm/geometric.hpp>
@@ -13,23 +12,9 @@
 
 namespace Abomination::UI
 {
-    namespace
+    void DrawMovementTab(Physics::MovementSettings& movementSettings, const Physics::PhysicsSettings& physicsSettings,
+                         Gameplay::LandingDip& landingDip, const Physics::CharacterBody& playerBody)
     {
-        // The window opens for the first time at the left edge, below the Performance window.
-        constexpr ImVec2 InitialPosition(10.0f, 260.0f);
-    }
-
-    void DrawMovementWindow(bool* isOpen, Physics::PhysicsSettings& physicsSettings,
-                            Physics::MovementSettings& movementSettings, Gameplay::LandingDip& landingDip,
-                            const Physics::CharacterBody& playerBody)
-    {
-        ImGui::SetNextWindowPos(ScaleToUI(InitialPosition), ImGuiCond_FirstUseEver);
-        if (!ImGui::Begin("Movement", isOpen))
-        {
-            ImGui::End();
-            return;
-        }
-
         // The speedometer: the horizontal speed is what running feels like; falling and jumping are shown apart. It is
         // shown in the units of Quake too, to compare with it (320 units/s is running in Quake).
         const float horizontalSpeed = glm::length(glm::vec2(playerBody.velocity.x, playerBody.velocity.z));
@@ -40,10 +25,6 @@ namespace Abomination::UI
         ImGui::Text("In solid:   %s", playerBody.isInSolid ? "YES (see the log)" : "no");
         ImGui::SetItemTooltip("The box started the last tick inside a brush. It is pushed out, and a warning with the\n"
                               "details is written to the log (the console, ~).");
-
-        ImGui::SeparatorText("World");
-        DrawSlider("Gravity", physicsSettings.gravity, 0.0f, 50.0f, "%.1f m/s²",
-                   "Pulls everything down. Quake: 25 m/s² (800 units/s²); the real world: 9.81.");
 
         ImGui::SeparatorText("Walking");
         DrawSlider("Max speed", movementSettings.maxSpeed, 1.0f, 20.0f, "%.2f m/s",
@@ -83,15 +64,12 @@ namespace Abomination::UI
         ImGui::Separator();
         if (ImGui::Button("Reset"))
         {
-            physicsSettings = Physics::PhysicsSettings{};
             movementSettings = Physics::MovementSettings{};
 
             const Gameplay::LandingDip dipDefaults;
             landingDip.kickPerFallSpeed = dipDefaults.kickPerFallSpeed;
             landingDip.springStiffness = dipDefaults.springStiffness;
         }
-        ImGui::SetItemTooltip("Brings back the default values. The values are not saved between runs yet.");
-
-        ImGui::End();
+        ImGui::SetItemTooltip("Brings back the default values (not the gravity, see the World window).");
     }
 }

@@ -99,9 +99,6 @@ namespace Abomination::Renderer
         // The model of the handle. An invalid handle gives the fallback model (one magenta and black cube).
         [[nodiscard]] const Model& Get(ModelHandle handle) const;
 
-        // Calls visitor(path, model, isFallback, lifetime) for every loaded model. For the Assets window.
-        template <typename Visitor>
-        void VisitModels(Visitor&& visitor) const;
 
         // The path the model was loaded from, or nullptr for an invalid handle. For the entity inspector.
         [[nodiscard]] const std::string* GetPath(ModelHandle handle) const;
@@ -121,13 +118,4 @@ namespace Abomination::Renderer
         // Returned by Get() for invalid handles: one part with invalid handles.
         Model m_fallbackModel{.parts = {ModelPart{.name = "Fallback"}}};
     };
-
-    template <typename Visitor>
-    void ModelStore::VisitModels(Visitor&& visitor) const
-    {
-        m_cache.VisitAssets([&](const std::string& path, const Model& model, Core::AssetLifetime lifetime)
-        {
-            visitor(path, model, m_fallbackPaths.contains(path), lifetime);
-        });
-    }
 }

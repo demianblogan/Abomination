@@ -15,6 +15,6 @@ namespace Abomination::Core
 
     std::string_view GetGameVersionString() noexcept
     {
-        return "@PROJECT_VERSION@";
+        return "@PROJECT_VERSION@@ABOMINATION_VERSION_SUFFIX@";
     }
 }

@@ -43,10 +43,6 @@ namespace Abomination::Renderer
         // The program of the handle. An invalid handle gives the fallback program.
         [[nodiscard]] const GLShaderProgram& Get(ShaderHandle handle) const;
 
-        // Calls visitor(name, isFallback) for every loaded program; isFallback is true for a program replaced by the
-        // magenta fallback. For the Assets window of the debug overlay.
-        template <typename Visitor>
-        void VisitPrograms(Visitor&& visitor) const;
 
         // The name the program was loaded with, or nullptr for an invalid handle. For the entity inspector.
         [[nodiscard]] const std::string* GetName(ShaderHandle handle) const;
@@ -75,13 +71,4 @@ namespace Abomination::Renderer
         // The .vert and .frag of every loaded program, under the name of the program.
         Core::FileWatcher m_fileWatcher;
     };
-
-    template <typename Visitor>
-    void ShaderStore::VisitPrograms(Visitor&& visitor) const
-    {
-        m_cache.VisitAssets([&](const std::string& name, const GLShaderProgram&, Core::AssetLifetime)
-        {
-            visitor(name, m_fallbackNames.contains(name));
-        });
-    }
 }

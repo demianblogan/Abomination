@@ -142,7 +142,7 @@ namespace Abomination
         void DrawSunShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         [[nodiscard]] const Renderer::LevelSunShadow* UpdateLevelSunShadow();
         void DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting);
-        void AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor);
+        void AddDebugLines(float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
                                  const Renderer::SceneLighting& lighting, bool drawsDepthOnly = false,
                                  const Renderer::View* depthView = nullptr);
@@ -265,9 +265,8 @@ namespace Abomination
         Baking::BackgroundBake m_lightmapBake;
         UI::LightmapControls m_lightmapControls;
 
-        // The collision tools of the debug overlay (Collisions in the menu bar) and the camera cast of the last frame.
+        // The collision tools of the debug overlay (the Physics tab of the World window).
         World::CollisionDebugSettings m_collisionSettings;
-        World::CameraCast m_cameraCast;
 
         // All entities of the game and their components. Components hold only handles to assets, never pointers, so they
         // stay valid when Application (and with it m_renderAssets) is moved out of Create().

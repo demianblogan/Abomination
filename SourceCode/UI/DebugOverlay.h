@@ -5,7 +5,6 @@
 #include "UI/ImGuiLibrary.h"
 #include "UI/Windows/AudioWindow.h"
 #include "UI/Windows/ConsoleWindow.h"
-#include "UI/Windows/EntitiesWindow.h"
 #include "UI/Windows/RendererWindow.h"
 
 #include <entt/entt.hpp>
@@ -46,7 +45,6 @@ namespace Abomination::World
 {
     struct LevelMeshStatistics;
     struct CollisionDebugSettings;
-    struct CameraCast;
 }
 
 namespace Abomination::UI
@@ -71,8 +69,6 @@ namespace Abomination::UI
         LightmapControls& lightmap;
         Renderer::Sun& sun;
         World::CollisionDebugSettings& collisionSettings;
-        const World::CameraCast& cameraCast;
-        std::size_t collisionBrushCount;
         Core::LogHistory& logHistory;
         Audio::AudioEngine& audio;
 
@@ -112,12 +108,15 @@ namespace Abomination::UI
         DebugOverlay(ImGuiLibrary library, Platform::ImGuiPlatformBackend platformBackend,
                      Renderer::ImGuiRendererBackend rendererBackend, std::string GPUName) noexcept;
 
-        // The bar along the top edge of the game window: the Display menu, then one item per debug window that opens and
-        // closes it (each window is in a file of its own: PerformanceWindow, AssetsWindow, ...).
+        // The bar along the top edge of the game window: the Display menu, one item per debug window that opens and
+        // closes it (each window is in a file of its own: RendererWindow, PlayerWindow, ...), and the Tools menu.
         void DrawMainMenuBar(const DebugOverlayContext& context);
 
-        // The Display menu of the menu bar: screen mode, V-Sync, FPS limit and UI scale.
+        // The Display menu of the menu bar: screen mode, V-Sync, FPS limit, UI scale, and the Performance window.
         void DrawDisplayMenu(const DebugOverlayContext& context);
+
+        // The Tools menu of the menu bar: the console and the Animation window.
+        void DrawToolsMenu();
 
         // Members are destroyed in reverse order of declaration: both backends first, then the ImGui context they use.
         ImGuiLibrary m_library;
@@ -130,21 +129,15 @@ namespace Abomination::UI
         // Hidden at the start in every build, so the game starts playing at once; F1 shows it.
         bool m_isVisible = false;
 
-        // Which debug windows are open. Changed by the View menu and by the close button of each window.
+        // Which debug windows are open. Changed by the menu bar and by the close button of each window.
         bool m_isPerformanceWindowOpen = false;
-        bool m_isAssetsWindowOpen = false;
-        bool m_isEntitiesWindowOpen = false;
         bool m_isRendererWindowOpen = false;
-        bool m_isCollisionWindowOpen = false;
         bool m_isPlayerWindowOpen = false;
-        bool m_isMovementWindowOpen = false;
-        bool m_isAudioWindowOpen = false;
-        bool m_isWeaponWindowOpen = false;
-        bool m_isEffectsWindowOpen = false;
-        bool m_isAnimationWindowOpen = false;
         bool m_isEnemiesWindowOpen = false;
+        bool m_isWorldWindowOpen = false;
+        bool m_isAudioWindowOpen = false;
+        bool m_isAnimationWindowOpen = false;
 
-        EntitiesWindow m_entitiesWindow;
         AudioWindow m_audioWindow;
         ConsoleWindow m_consoleWindow;
 

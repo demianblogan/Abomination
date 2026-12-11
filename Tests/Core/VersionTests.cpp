@@ -7,13 +7,14 @@
 
 namespace Abomination::Core
 {
-    TEST(Version, StringMatchesComponents)
+    TEST(Version, StringStartsWithComponents)
     {
         const Version version = GetGameVersion();
 
+        // While the version is being made, a suffix follows ("0.5.0-dev", see the root CMakeLists.txt).
         const std::string expected = std::format("{}.{}.{}", version.major, version.minor, version.patch);
 
-        EXPECT_EQ(GetGameVersionString(), expected);
+        EXPECT_TRUE(GetGameVersionString().starts_with(expected));
     }
 
     TEST(Version, EqualWhenAllComponentsAreEqual)

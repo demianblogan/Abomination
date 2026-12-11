@@ -80,10 +80,6 @@ namespace Abomination::Renderer
         // The texture of the handle, or the built-in texture for an invalid handle (a map the material does not have).
         [[nodiscard]] const GLTexture& Get(TextureHandle handle, BuiltInTexture missing) const;
 
-        // Calls visitor(path, texture, isFallback, lifetime) for every loaded texture; isFallback is true for a missing or
-        // broken file replaced by the checkerboard. For the Assets window of the debug overlay.
-        template <typename Visitor>
-        void VisitTextures(Visitor&& visitor) const;
 
         // The path the texture was loaded from, or nullptr for an invalid handle. For the entity inspector.
         [[nodiscard]] const std::string* GetPath(TextureHandle handle) const;
@@ -100,17 +96,8 @@ namespace Abomination::Renderer
         // Returned by Get() for invalid handles.
         GLTexture m_fallbackTexture;
 
-        // The built-in textures, in the order of BuiltInTexture. Also in the cache ("Built-in/White", ...), so the Assets
-        // window lists them; kept here as well, so Get() needs no lookup.
+        // The built-in textures, in the order of BuiltInTexture. Also in the cache ("Built-in/White", ...), like every
+        // other texture; kept here as well, so Get() needs no lookup.
         std::array<TextureHandle, 3> m_builtInTextures;
     };
-
-    template <typename Visitor>
-    void TextureStore::VisitTextures(Visitor&& visitor) const
-    {
-        m_cache.VisitAssets([&](const std::string& path, const GLTexture& texture, Core::AssetLifetime lifetime)
-        {
-            visitor(path, texture, m_fallbackPaths.contains(path), lifetime);
-        });
-    }
 }

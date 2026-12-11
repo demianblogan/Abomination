@@ -3,24 +3,15 @@
 #include "Core/Profiling/ProfileZone.h"
 #include "Core/Time/FrameLimiter.h"
 #include "Gameplay/GameplayState.h"
-#include "Gameplay/Player/LandingDip.h"
-#include "Gameplay/Weapons/ViewRecoil.h"
-#include "Gameplay/Weapons/Weapon.h"
-#include "Gameplay/Weapons/WeaponViewModel.h"
-#include "Physics/CharacterBody.h"
 #include "Platform/Window.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/OpenGL/OpenGLLoader.h"
 #include "UI/Windows/AnimationWindow.h"
-#include "UI/Windows/AssetsWindow.h"
-#include "UI/Windows/CollisionWindow.h"
-#include "UI/Windows/EffectsWindow.h"
 #include "UI/Windows/EnemiesWindow.h"
-#include "UI/Windows/MovementWindow.h"
 #include "UI/Windows/PerformanceWindow.h"
 #include "UI/Windows/PlayerWindow.h"
 #include "UI/Windows/RendererWindow.h"
-#include "UI/Windows/WeaponWindow.h"
+#include "UI/Windows/WorldWindow.h"
 
 #include <imgui.h>
 
@@ -112,11 +103,8 @@ namespace Abomination::UI
         //    While the overlay is hidden the ImGui frame still runs, just without windows: ImGui keeps receiving the
         //    input and the time, so it is in a consistent state when the overlay is shown again. An empty frame costs
         //    practically nothing.
-        // The components of the player the gameplay windows change or show.
         entt::registry& registry = context.registry;
         Gameplay::GameplayState& gameplay = context.gameplay;
-        Gameplay::WeaponViewModel& weaponViewModel = registry.get<Gameplay::WeaponViewModel>(gameplay.player);
-        Gameplay::Weapon& weapon = registry.get<Gameplay::Weapon>(gameplay.player);
 
         if (m_isVisible)
         {
@@ -127,14 +115,8 @@ namespace Abomination::UI
                 DrawPerformanceWindow(&m_isPerformanceWindowOpen, context.frameStatistics, context.fixedTimestep,
                                       context.window, context.frameLimiter, m_GPUName);
 
-            if (m_isAssetsWindowOpen)
-                DrawAssetsWindow(&m_isAssetsWindowOpen, context.renderAssets);
-
             if (m_isAudioWindowOpen)
                 m_audioWindow.Draw(&m_isAudioWindowOpen, context.audio);
-
-            if (m_isEntitiesWindowOpen)
-                m_entitiesWindow.Draw(&m_isEntitiesWindowOpen, context.registry, context.renderAssets);
 
             if (m_isAnimationWindowOpen)
                 DrawAnimationWindow(&m_isAnimationWindowOpen, context.registry, context.renderAssets.models);
@@ -143,27 +125,15 @@ namespace Abomination::UI
                 DrawRendererWindow(&m_isRendererWindowOpen, context.renderSettings, context.renderStatistics,
                                    context.eyeAdaptation, context.levelStatistics, context.isLevelReloadRequested, context.lightmap, context.sun);
 
-            if (m_isCollisionWindowOpen)
-                DrawCollisionWindow(&m_isCollisionWindowOpen, context.collisionSettings, context.cameraCast,
-                                    context.collisionBrushCount);
-
             if (m_isPlayerWindowOpen)
                 DrawPlayerWindow(&m_isPlayerWindowOpen, gameplay, registry, context.audio);
-
-            if (m_isMovementWindowOpen)
-                DrawMovementWindow(&m_isMovementWindowOpen, gameplay.physicsSettings, gameplay.movementSettings,
-                                   registry.get<Gameplay::LandingDip>(gameplay.player),
-                                   registry.get<Physics::CharacterBody>(gameplay.player));
 
             if (m_isEnemiesWindowOpen)
                 DrawEnemiesWindow(&m_isEnemiesWindowOpen, gameplay, registry);
 
-            if (m_isEffectsWindowOpen)
-                DrawEffectsWindow(&m_isEffectsWindowOpen, gameplay.effects);
-
-            if (m_isWeaponWindowOpen)
-                DrawWeaponWindow(&m_isWeaponWindowOpen, weapon, registry.get<Gameplay::ViewRecoil>(gameplay.player),
-                                 weaponViewModel, gameplay.shells, registry);
+            if (m_isWorldWindowOpen)
+                DrawWorldWindow(&m_isWorldWindowOpen, gameplay.physicsSettings, context.collisionSettings, gameplay.effects,
+                                gameplay.shells, registry);
         }
 
         // The console is drawn even while the rest of the overlay is hidden: it has its own key.
@@ -205,31 +175,16 @@ namespace Abomination::UI
             return;
 
         DrawDisplayMenu(context);
-        ImGui::Separator();
 
         // MenuItem(label, shortcut, bool*) directly in the bar is a button that flips the bool when clicked and stays
-        // highlighted while it is true, so the bar shows which windows are open. The separators group the windows by the
-        // part of the engine they show.
-        ImGui::MenuItem("Performance", nullptr, &m_isPerformanceWindowOpen);
-        ImGui::MenuItem("Console", nullptr, m_consoleWindow.GetOpenFlag());
-        ImGui::SetItemTooltip("Also the ` key (left of 1), even while the overlay is hidden.");
-        ImGui::Separator();
-
-        ImGui::MenuItem("Entities", nullptr, &m_isEntitiesWindowOpen);
-        ImGui::MenuItem("Assets", nullptr, &m_isAssetsWindowOpen);
-        ImGui::MenuItem("Renderer", nullptr, &m_isRendererWindowOpen);
-        ImGui::MenuItem("Animation", nullptr, &m_isAnimationWindowOpen);
-        ImGui::MenuItem("Audio", nullptr, &m_isAudioWindowOpen);
-        ImGui::Separator();
-
-        ImGui::MenuItem("Collisions", nullptr, &m_isCollisionWindowOpen);
-        ImGui::MenuItem("Movement", nullptr, &m_isMovementWindowOpen);
-        ImGui::Separator();
-
+        // highlighted while it is true, so the bar shows which windows are open.
+        ImGui::MenuItem("Graphics", nullptr, &m_isRendererWindowOpen);
         ImGui::MenuItem("Player", nullptr, &m_isPlayerWindowOpen);
         ImGui::MenuItem("Enemies", nullptr, &m_isEnemiesWindowOpen);
-        ImGui::MenuItem("Weapon", nullptr, &m_isWeaponWindowOpen);
-        ImGui::MenuItem("Effects", nullptr, &m_isEffectsWindowOpen);
+        ImGui::MenuItem("World", nullptr, &m_isWorldWindowOpen);
+        ImGui::MenuItem("Audio", nullptr, &m_isAudioWindowOpen);
+
+        DrawToolsMenu();
 
         ImGui::EndMainMenuBar();
     }
@@ -295,6 +250,24 @@ namespace Abomination::UI
 
             ImGui::EndMenu();
         }
+
+        // The numbers of the frame, in a window of their own.
+        ImGui::Separator();
+        ImGui::MenuItem("Performance", nullptr, &m_isPerformanceWindowOpen);
+
+        ImGui::EndMenu();
+    }
+
+    void DebugOverlay::DrawToolsMenu()
+    {
+        if (!ImGui::BeginMenu("Tools"))
+            return;
+
+        // Inside a menu MenuItem(label, shortcut, bool*) flips the bool and shows a check mark while it is true.
+        ImGui::MenuItem("Console", "`", m_consoleWindow.GetOpenFlag());
+        ImGui::SetItemTooltip("Also the ` key (left of 1), even while the overlay is hidden.");
+        ImGui::MenuItem("Animation", nullptr, &m_isAnimationWindowOpen);
+        ImGui::SetItemTooltip("The animated models of the level: their clips, played, scrubbed and cut into segments.");
 
         ImGui::EndMenu();
     }

@@ -31,8 +31,8 @@ namespace Abomination::Gameplay
 
     [[nodiscard]] EffectTextures LoadEffectTextures(Renderer::TextureStore& textures);
 
-    // Values a designer tunes (in the Effects window of the debug overlay). Sizes are half sizes in meters, speeds in
-    // meters per second, times in seconds.
+    // Values a designer tunes (in the Effects tab of the World window of the debug overlay). Sizes are half sizes in
+    // meters, speeds in meters per second, times in seconds.
     struct EffectSettings
     {
         // Sparks at a wall: bright, fast, short, falling.

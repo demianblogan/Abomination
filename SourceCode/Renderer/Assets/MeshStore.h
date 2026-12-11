@@ -40,9 +40,6 @@ namespace Abomination::Renderer
         // The mesh of the handle. An invalid handle gives the fallback cube.
         [[nodiscard]] const Mesh& Get(MeshHandle handle) const;
 
-        // Calls visitor(name, mesh, lifetime) for every stored mesh. For the Assets window of the debug overlay.
-        template <typename Visitor>
-        void VisitMeshes(Visitor&& visitor) const;
 
         // The name the mesh was added with, or nullptr for an invalid handle. For the entity inspector.
         [[nodiscard]] const std::string* GetName(MeshHandle handle) const;
@@ -55,10 +52,4 @@ namespace Abomination::Renderer
         // Returned by Get() for invalid handles.
         Mesh m_fallbackMesh;
     };
-
-    template <typename Visitor>
-    void MeshStore::VisitMeshes(Visitor&& visitor) const
-    {
-        m_cache.VisitAssets(visitor);
-    }
 }

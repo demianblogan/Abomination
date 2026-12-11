@@ -337,30 +337,24 @@ set(LIBRARY_SOURCES
     UI/Widgets.cpp
     UI/Windows/AnimationWindow.h
     UI/Windows/AnimationWindow.cpp
-    UI/Windows/AssetsWindow.h
-    UI/Windows/AssetsWindow.cpp
     UI/Windows/AudioWindow.h
     UI/Windows/AudioWindow.cpp
-    UI/Windows/CollisionWindow.h
-    UI/Windows/CollisionWindow.cpp
     UI/Windows/ConsoleWindow.h
     UI/Windows/ConsoleWindow.cpp
-    UI/Windows/EffectsWindow.h
-    UI/Windows/EffectsWindow.cpp
     UI/Windows/EnemiesWindow.h
     UI/Windows/EnemiesWindow.cpp
-    UI/Windows/EntitiesWindow.h
-    UI/Windows/EntitiesWindow.cpp
-    UI/Windows/MovementWindow.h
-    UI/Windows/MovementWindow.cpp
+    UI/Windows/MovementTab.h
+    UI/Windows/MovementTab.cpp
     UI/Windows/PerformanceWindow.h
     UI/Windows/PerformanceWindow.cpp
     UI/Windows/PlayerWindow.h
     UI/Windows/PlayerWindow.cpp
     UI/Windows/RendererWindow.h
     UI/Windows/RendererWindow.cpp
-    UI/Windows/WeaponWindow.h
-    UI/Windows/WeaponWindow.cpp
+    UI/Windows/WeaponTabs.h
+    UI/Windows/WeaponTabs.cpp
+    UI/Windows/WorldWindow.h
+    UI/Windows/WorldWindow.cpp
 
     World/BrushGeometry.h
     World/BrushGeometry.cpp

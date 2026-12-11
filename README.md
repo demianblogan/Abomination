@@ -172,12 +172,15 @@ movement and a shotgun, against dogs that hunt you down; when you die, any key s
 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Run forward, left, back, right (relative to the view) |
 | <kbd>Space</kbd> | Jump |
 | Left mouse button | Fire (hold to keep firing) |
+| <kbd>F</kbd> | Flashlight on / off |
 | Mouse | Look around (while the debug overlay is open: hold the **right mouse button**) |
 | <kbd>F2</kbd> | Switch to the free-fly camera and back (fly through walls: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, <kbd>E</kbd> / <kbd>Q</kbd> up / down, <kbd>Shift</kbd> faster, right mouse button to look) |
 | <kbd>F1</kbd> | Show / hide the debug overlay |
 | <kbd>~</kbd> | Open / close the in-game console (the log) |
 | <kbd>Alt</kbd> + <kbd>Enter</kbd> | Switch between windowed and borderless |
 | <kbd>Esc</kbd> | Quit the game |
+
+The same list, always in step with the key bindings, is in the debug overlay: *Tools > Controls*.
 
 ## 🗺️ Roadmap
 

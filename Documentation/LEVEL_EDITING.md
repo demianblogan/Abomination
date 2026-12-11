@@ -74,7 +74,9 @@ can be placed. This is described by two files kept in the repository:
 ## Seeing the map in the game
 
 The game loads `Assets/Maps/Chapel.map` at startup (Test.map, the first test
-room, stays for experiments: change `StartMapPath` in `Application.cpp`): save the map in
+room, stays for experiments: open it from *Levels > Test rooms* in the debug
+overlay). A new level is listed in an episode file of `Assets/Episodes`
+(`levels = Maps/Chapel.map, Maps/Next.map`). Save the map in
 TrenchBroom and reload the level (a Debug build reads `Assets` of the
 repository; a Release build reads the copy made next to the executable on
 every build), or start the game. The player appears at `info_player_start`, looking in the
@@ -83,7 +85,7 @@ the floor; one placed higher lets the player fall at the start (like in
 Quake). F2 switches to the free-fly camera to look at the map from anywhere.
 
 - Faces are drawn with their materials, lit by the lights of the map and a
-  made-up sun (set *Sun* to 0 in the Renderer window to see only the lights).
+  made-up sun (set *Sun intensity* to 0 in the Lighting window to see only the lights).
   A texture that is missing shows as a magenta and black
   checkerboard, with a warning in the log.
 - **Material maps** lie next to a texture with suffixes
@@ -93,11 +95,12 @@ Quake). F2 switches to the free-fly camera to look at the map from anywhere.
   faces (the octagonal pillars) it looks like a picture behind glass. Use
   the copies without it there: `Pillar_MossyBlocks` and
   `Pillar_WetFlagstone`.
-- *Renderer* in the menu bar in the debug overlay (<kbd>F1</kbd>) switches to
+- *Graphics > Debug views* in the debug overlay (<kbd>F1</kbd>) switches to
   *Wireframe* to show how faces are split into triangles, and shows how many
   brushes, faces and triangles the level has.
 - **Without restarting the game:** save the map and press *Reload* in the
-  Renderer window (a Debug build reads the map straight from `Assets/`; for a
+  Debug views window, or *Levels > Restart level* to put the player back at
+  the start too (a Debug build reads the map straight from `Assets/`; for a
   Release build, build the `CopyAssets` target first, it works while the game
   runs).
 - **Sizes:** the player is 56 units tall (eyes at about 46). A usual crate is
@@ -140,7 +143,7 @@ lights in the world of the game: fire and the sky (see `DESIGN.md`).
 - Torches, braziers and lanterns are solid for the player and the dogs (shots
   pass through them); candles are lower than a step.
 - **Lights have no shadows yet** (feat/shadows): a light behind a wall
-  lights the room on the other side too. *Lights* in the Renderer window
+  lights the room on the other side too. *Lights* in the Debug views window
   shows every light with its range (or cone), to check how far they reach.
 - Every light costs: each pixel goes through all lights that reach it. A dozen
   in a room is fine.
@@ -167,7 +170,7 @@ lights in the world of the game: fire and the sky (see `DESIGN.md`).
   | `fog_base` | `0` | The height (units) of the ground where it is densest |
 
 - The sun lights the level through its lightmap (*Sun preview* in the
-  Renderer window shows its light without shadows, through roofs too).
+  Debug views window shows its light without shadows, through roofs too).
 
 ## Baking the light
 
@@ -175,7 +178,7 @@ A map is lit by its lightmap: the light of the sun, the sky, the lights and
 the fires, with shadows and light reflected by the walls, computed once and
 saved next to the map (`Maps/Chapel.lightmap`, not in git).
 
-- **Bake lightmap** in the Renderer window bakes it in the background; the
+- **Bake lightmap** in the Lighting window bakes it in the background; the
   game goes on and the level turns baked when it is done (the chapel: about
   40 s). Tick **Draft** for a rough bake in a few seconds while moving lights
   and walls, and bake without it before judging the light.
@@ -184,7 +187,7 @@ saved next to the map (`Maps/Chapel.lightmap`, not in git).
 - Lights and light sources are baked as static: their light is in the
   lightmap. The fires still flicker on the walls: their light is baked apart
   and moved with their flicker in the game.
-- *View* in the Renderer window: **Lightmap luxels** shows how finely the
+- *View* in the Debug views window: **Lightmap luxels** shows how finely the
   faces are lit, **Fire layers** which fires flicker on every face, **Light
   only** the light alone on white surfaces.
 

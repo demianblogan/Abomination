@@ -136,7 +136,7 @@ A module may depend only on modules **below** it in this diagram.
 | `Navigation`  | The navigation mesh of a level (Recast) and the paths on it (Detour); see section 13. The behaviour of the enemies is in `Gameplay/Enemies` | 0.4 |
 | `Audio`       | Sounds (miniaudio): sound store, voices, 2D and 3D sound; music later | 0.3 |
 | `Gameplay`    | Game rules: the player (entity, controller, view), free-fly camera, mouse look, spin (0.1–0.2); the shotgun in the hands, shooting, damage, recoil, effects, crosshair, target dummies (0.3); skeletal animation, the dog, bodies and gibs, the death of the player (0.4) | 0.1 |
-| `UI`          | Dear ImGui debug overlay: menu bar, performance, assets, entity inspector, renderer, collision, movement, in-game console (0.1–0.2); audio, view model, weapon, effects windows (0.3); the game interface on RmlUi (`GameUI`, 0.4): the HUD with the crosshair (`HUD`), the death screen, later the menus | 0.1 |
+| `UI`          | Dear ImGui debug overlay: the menu bar with the Display, Levels and Graphics menus, the Player, Enemies, World and Audio windows and the Tools (console, animation, controls); the FPS counter and the performance panel over the game (0.1–0.5); the game interface on RmlUi (`GameUI`, 0.4): the HUD with the crosshair (`HUD`), the death screen, later the menus | 0.1 |
 | `Save`        | Serialization of the game state                                 | Planned |
 | `Application` | Startup, shutdown, main loop, switching between game states, the command line (`LaunchOptions`) | 0.1     |
 
@@ -206,15 +206,34 @@ A module may depend only on modules **below** it in this diagram.
   into RCSS values (opacity, pixels, colors) for the HUD and the death
   screen alike.
 - **The debug overlay** is hidden at the start in every build, so the game
-  starts playing at once; it has a main menu bar (F1): the *Display* menu (screen
-  mode, V-Sync, FPS limit, UI scale), then one item per debug window that
-  opens and closes it with one click and stays highlighted while it is open,
-  grouped by part of the engine: *Performance*, *Console* | *Entities*,
-  *Assets*, *Renderer*, *Animation* (the animator of the selected entity: its
-  segments, playback, skeleton and axes), *Audio* | *Collisions*, *Movement* |
-  *Player* (health, armor, ammunition, test buttons, revive), *Enemies* (the
-  dogs: their states, all settings, senses, freeze, the navmesh), *Weapon* (tabs:
-  Shot, Crosshair, Recoil, In hands), *Effects*. One file per window; all
+  starts playing at once; it has a main menu bar (F1):
+  - *Display*: screen mode, V-Sync (off, on, adaptive), FPS limit, UI scale
+    and *Show performance*: nothing, an FPS counter, or a panel with the
+    frame time graph, the GPU, V-Sync and the FPS limit
+    (`UI/PerformanceOverlay`). The counter and the panel stay over the game
+    while the rest of the overlay is hidden.
+  - *Levels*: the episodes of `Assets/Episodes` with their levels (see
+    section 11), and *Restart level*.
+  - *Graphics*: six windows of the renderer (`UI/Windows/GraphicsWindows`):
+    *Lighting* (the sun and the sky, ambient occlusion, the bake of the
+    lightmap, parallax, specular anti-aliasing), *Shadows*, *Sky & Fog* (fog,
+    clouds), *Post effects* (tone mapping, eye adaptation, bloom, the color
+    grade, motion blur, the film), *Anti-aliasing & Scale* and *Debug views*
+    (wireframe, axes, lights, shading views, the counts of the last frame
+    and of the level, *Reload* of the map).
+  - *Player* (tabs: Character with health, armor, ammunition and the
+    reaction to damage; Movement; the Shot, Crosshair, Recoil and In hands
+    of the weapon), *Enemies* (the dogs: their states, all settings, senses,
+    freeze, the navmesh), *World* (tabs: Physics with the collision tools,
+    Effects, Shells), *Audio*: buttons in the bar that open and close their
+    window and stay highlighted while it is open.
+  - *Tools*: *Console*, *Animation* (the animated models of the level: their
+    clips, played, scrubbed and cut into segments), *Controls* (every key of
+    the game and of the tools, from the bindings themselves through
+    `Input/InputNames`, so the table never lists a key that is not bound).
+
+  The Graphics, Player, Enemies and World windows and the color grade have
+  *Save* buttons (see the settings files in section 9). One file per window; all
   closed at the first start; every window except the console can be resized;
   the tuning windows share the sliders of `UI/Widgets`. The font size is one
   constant next to the font file name in `DebugOverlay.cpp`. `Draw()` takes one `UI::DebugOverlayContext`
@@ -250,7 +269,7 @@ A module may depend only on modules **below** it in this diagram.
   size and position, so leaving fullscreen restores them. The mode is chosen
   in *Display > Screen mode*, or with Alt+Enter (windowed ↔
   borderless), and is not saved between runs until the Config module (0.8).
-- **In-game console** (`UI::ConsoleWindow`, the <kbd>~</kbd> key or *Console* in the menu bar): the
+- **In-game console** (`UI::ConsoleWindow`, the <kbd>~</kbd> key or *Tools > Console*): the
   log as a strip along the bottom of the screen, like the console of Quake;
   it stays open while the rest of the overlay is hidden. A third spdlog sink
   keeps every message in `Core::LogHistory` (the last 2000, in parts: time,
@@ -357,6 +376,12 @@ while the window is open:
    overlay is drawn and the buffers are swapped.
 5. **FPS limit:** `Core::FrameLimiter` calculates how long the frame still has
    to last, `Platform::SleepPrecisely` waits (sleep plus a short busy-wait).
+
+**V-Sync** (`Platform::VSyncMode`, *Display > V-Sync*): *Off*, *On* or
+*Adaptive* (swap interval −1): a frame that misses the refresh of the monitor
+is shown at once, with a tear, instead of waiting for the next one, so a frame
+rate that falls just below 60 does not drop to 30. Where the driver cannot,
+the window falls back to *On*.
 
 **Why a fixed timestep:** with a variable time step the result depends on the
 frame rate — the jump height changes because every step treats the speed as
@@ -472,7 +497,8 @@ Inside the renderer:
   `RenderStatistics` (draw calls and triangles of the frame). It only reads
   the registry. Every entity binds its program and texture; sorting draws by
   program and texture comes when there are hundreds of objects.
-- `RenderSettings` — how to draw, changed in the debug overlay: now only the
+- `RenderSettings` — how to draw, changed in the Graphics windows of the
+  debug overlay and kept in `Settings/Graphics.settings`; one of them is the
   wireframe (`glPolygonMode(GL_LINE)`, reset to `GL_FILL` after the scene so
   the overlay is not affected). In wireframe mode every mesh is drawn with the
   `Wireframe` shader of `SystemShaders` instead of its own: a line one pixel
@@ -503,27 +529,32 @@ Inside the renderer:
   held by a joint (a weapon in a hand) is moved by that joint. The posing and
   the uploads reuse their memory, so animating allocates nothing per frame.
   What plays which clip is `Gameplay::Animator` (see section 13).
-- **Renderer window** of the debug overlay (Renderer in the menu bar): Solid /
-  Wireframe, world axes (arrows along X, Y, Z from the origin, over
-  everything), shading (the view, a preview of the sun, ambient, fog and its
-  density, parallax, specular anti-aliasing), lights as debug lines, tone mapping (None, ACES,
-  ACES by Hill, AgX) and exposure, draw calls and
-  triangles of the last frame, brushes, faces and
+- **Debug views window** of the debug overlay (*Graphics > Debug views*):
+  Solid / Wireframe, world axes (arrows along X, Y, Z from the origin, over
+  everything), lights as debug lines, the shading view and a preview of the
+  sun, draw calls and triangles of the last frame, brushes, faces and
   triangles of the level, and *Reload*, which loads the map again (a Debug
   build reads it straight from `Assets/` of the repository, so a map saved
-  in TrenchBroom shows at once; the game does not have to be closed).
+  in TrenchBroom shows at once; the game does not have to be closed). The
+  other settings of the renderer are in the other Graphics windows (see
+  section 4).
 
 **The passes of a frame** (`Application::Render`; each one a `GLDebugGroup`):
 
 ```
-SceneFramebuffer::Begin   the HDR framebuffer of the size of the window, cleared
+SceneFramebuffer::Begin   the HDR framebuffer of the scene (the window times the render scale), cleared
   World                   DrawMeshes: the level and the models
   Sky                     DrawSky: the faces of sky brushes
   Effects                 sprites: marks, flames, particles
+  Motion blur             an option: the scene smeared along the motion of the camera
   Debug lines
   Weapon                  the weapon in the hands, after clearing the depth
 Eye adaptation            two compute shaders: the histogram of the frame, the exposure
-Present                   one triangle over the screen: exposure, tone mapping, sRGB
+Bloom                     compute shaders: the scene shrunk into up to 6 levels and added back up
+Present                   one triangle: bloom, exposure, tone mapping, grade, vignette, aberration
+  FXAA                    the edges smoothed in the finished picture
+  FSR                     below a render scale of 1: stretched over the screen and sharpened
+                          the film grain last, at the size of the screen, then sRGB
 Game interface            RmlUi, on the screen, in sRGB
 Debug overlay             ImGui, on the screen
 ```
@@ -543,7 +574,7 @@ Debug overlay             ImGui, on the screen
   screen (corners from `gl_VertexID`, no vertex buffer; an empty vertex array
   is bound because OpenGL Core requires one), and every pixel reads its pixel
   of the scene with `texelFetch`. It multiplies by the exposure (stops of the
-  Renderer window plus those of eye adaptation: 2 to their power), fits the
+  Post effects window plus those of eye adaptation: 2 to their power), fits the
   result into 0..1 with the
   **ACES** filmic curve (Narkowicz's approximation: an S-curve that lifts the
   middle, deepens the darkest shadows and presses bright values together
@@ -568,9 +599,56 @@ Debug overlay             ImGui, on the screen
   out by 2 stops. The exposure moves towards the target by
   `1 − e^(−speed × time)` of the way every frame (speed 3 into light, 1 into
   darkness, whatever the frame rate) and stays in a buffer on the GPU that
-  Present reads: nothing is read back, except by the Renderer window, which
+  Present reads: nothing is read back, except by the Post effects window, which
   shows the histogram and the numbers. Its cost: 0.5 ms of the Intel GPU.
-- **Cost** on the Intel GPU of the development laptop: about 1.3 ms per
+- **Post-processing** (switches and strengths in the *Post effects* and
+  *Anti-aliasing & Scale* windows; each effect is a step of the render sweep):
+  - **Bloom** (`Renderer/Bloom`, `BloomDownsample.comp`,
+    `BloomUpsample.comp`): the scene is shrunk into up to 6 levels, each half
+    the size of the one before (the 13-tap filter of Call of Duty: Advanced
+    Warfare; in the first step bright pixels are weighted down, so a lone
+    spark does not flicker), then every level is blurred into the next
+    larger one. Present mixes the glow into the scene before the exposure.
+    No threshold: all light blooms a little, so nothing starts to glow
+    suddenly.
+  - **Color grade** (`Renderer/ColorGrade`): white balance, contrast,
+    saturation, split toning of the darks and the lights and faded blacks,
+    turned on the CPU into a table of 32 × 32 × 32 colors (made again only
+    when the grade changes); Present looks every pixel up in it after the
+    tone mapping. A grade belongs to an episode (`ColorGrades/Episode1.grade`,
+    purgatory: colder, greener, less colorful; see section 11), not to a map,
+    whose every change asks for a new bake.
+  - **Vignette and film grain:** the corners darken in the light of the
+    scene, like at the edge of a lens; a fine grain, new every frame from a
+    PCG hash, the same for the three colors, strongest in the middle tones.
+    The grain comes last, at the size of the screen: FXAA would take it for
+    edges.
+  - **Chromatic aberration** after a blow: for half a second red is read
+    further out from the middle and blue further in, as strongly as the
+    blow hurts (`Gameplay::DamageReaction`).
+  - **FXAA** (`Fxaa.frag`, FXAA 3.11, the quality variant): Present writes
+    the picture with its brightness in alpha; FXAA finds the edges, walks to
+    the ends of their stairs and blends the pixels across. It barely blends
+    lone pixels, so the textures keep their hard texels. TAA was tried and
+    dropped: it smoothed the edges and the branches better, but blurred the
+    texels of the pixel textures, which it shifts a little every frame.
+  - **FSR 1** (`FsrUpscale.frag`, `FsrSharpen.frag`: AMD FidelityFX Super
+    Resolution 1.0, MIT, written out in GLSL): below a render scale of 1 the
+    picture is finished at the size of the scene, EASU stretches it over the
+    screen (12 texels through a Lanczos filter turned along the edge) and
+    RCAS sharpens it, as much as no channel leaves 0..1. Plain bilinear
+    stretching stays as a choice.
+  - **Camera motion blur** (`Renderer/MotionBlur`, `MotionBlur.comp`), an
+    option off by default: where every pixel was a frame ago comes from its
+    depth and the cameras of both frames, and the scene is read at 8 points
+    along the way (moved by a noise). Only the motion of the camera, and
+    before the weapon is drawn, so the weapon stays sharp.
+  - **Cost** at the player start of the chapel on the Intel GPU (the render
+    sweep): bloom 1.3 ms, FXAA 1.1, eye adaptation 0.5, vignette and grain
+    0.2, the grade 0.1; motion blur, when on, 2.3. FSR at a scale of 0.75
+    costs about 1.8 ms and saves 7.3. The whole frame: 33 ms.
+- **Cost** of the scene framebuffer and Present on the Intel GPU of the
+  development laptop, before the effects above: about 1.3 ms per
   frame (Present 0.55 ms, writing 8 bytes per pixel instead of 4 the rest).
   `GL_R11F_G11F_B10F` (4 bytes, HDR without alpha) is the option to measure
   if it matters.
@@ -632,7 +710,7 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   normal turns fast from pixel to pixel, a highlight is smaller than a pixel
   and flickers when the camera moves; there the squared roughness grows by
   the change of the normal (screen derivatives, at most by 0.18).
-- **Debug views** (`ShadingView`, the Renderer window): base color, normals,
+- **Debug views** (`ShadingView`, the Debug views window): base color, normals,
   roughness, metalness, height, without light; Present then shows them with
   exposure 1 and without tone mapping, so the numbers are seen as they are.
   The views of the lightmaps are described under Lightmaps below.
@@ -711,7 +789,7 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
     order of a Bayer matrix, its start jittered by interleaved gradient
     noise and the golden ratio, blended with the old value (0.75 kept): the
     steps average out into smooth edges, a whole new map in 16 frames.
-  - **Settings** (`CloudSettings`, the Renderer window, live): on/off,
+  - **Settings** (`CloudSettings`, the Sky & Fog window, live): on/off,
     coverage, density, wind speed (the offset is added up frame after
     frame, so a new speed does not make the clouds jump), the height and
     thickness of the layer. 6 ms of the Intel GPU in the courtyard (the
@@ -735,7 +813,7 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
 The light that never moves (the static lights, the fires, the sun and the
 sky) is computed once, with shadows and light reflected by the walls, and
 kept in a texture; the game only reads it. Our own baker, a CPU ray tracer,
-runs from the Renderer window in the background while the game goes on.
+runs from the Lighting window in the background while the game goes on.
 
 - **The atlas** (`BuildLightmapAtlas`): every drawn face of the level is
   covered by a grid of *luxels* (light texels), one every 4 map units
@@ -1014,7 +1092,7 @@ player entity                                free-fly camera entity
   kicked down by jumps and landings. The view itself **dips after landings**
   on the same kind of spring (`LandingDip`). While the player stands, the
   weapon **breathes** (slow rise and fall), fading out as the bob fades in.
-  Everything is tuned in the Weapon window (In hands tab).
+  Everything is tuned in the Player window (In hands tab).
 - **Shooting** (`Gameplay::Weapon`, `WeaponSystem`): Fire (left mouse
   button) shoots only while playing (no overlay or console open); a press is
   kept until the next tick, holding keeps shooting at the rhythm of the
@@ -1024,7 +1102,7 @@ player entity                                free-fly camera entity
   (`GeneratePelletDirections`), traced through the brushes. The recoil jerks
   the picture up (`ViewRecoil`, the aim stays) and kicks the weapon in the
   hands back and its muzzle up (springs of `WeaponViewModelMotion`). Tuned in the
-  Weapon window (Recoil tab), whose Shot tab also shows the pellet lines of the last shot.
+  Player window (Recoil tab), whose Shot tab also shows the pellet lines of the last shot.
 - **Damage**: every pellet hits the closest of the wall behind it and the
   boxes of the entities with `Health` and a `CharacterBody` in front of it
   (`Core::IntersectRay`, the slab method); it takes `damagePerPellet` and
@@ -1063,7 +1141,7 @@ player entity                                free-fly camera entity
   `PumpAction::partNames` (the pump and the slide) are moved along the barrel
   by code, through the part offsets of `Renderer::DrawWeaponViewModel`. The
   sound of the pump starts so that its first clack comes when the pump reaches
-  the back. Tuned in the Weapon window (Shot tab).
+  the back. Tuned in the Player window (Shot tab).
 - **Crosshair** (`Gameplay::CrosshairSettings`, one per weapon): a circle
   exactly as wide as the spread on the screen
   (`CalculateSpreadRadiusOnScreen`), a dot, and hit and kill markers — four
@@ -1101,7 +1179,7 @@ player entity                                free-fly camera entity
   with its projection; the muzzle is the front of the model) and smokes into
   the world; a wall hit throws sparks and dust and leaves a mark (the last 64
   stay); a character hit throws blood. Textures come from
-  `Tools/TextureGenerator`. Tuned in the Effects window. The crosshair
+  `Tools/TextureGenerator`. Tuned in the World window (Effects tab). The crosshair
   pulses with every shot. The flash also lights the world (`MuzzleLight`): a
   `Light` at the muzzle, seen from the eyes, whose intensity falls with the
   square of the time left (0.08 s); between shots its entity has no `Light`.
@@ -1270,9 +1348,19 @@ Renderer::RenderAssets                     all graphics stores, owned by Applica
   several steps, and a half-written file would not compile. A program that
   does not compile keeps the old one (the compiler log goes to the console);
   a magenta fallback becomes the real program when its files are fixed.
-- **Assets window** of the debug overlay (Assets in the menu bar): every loaded
-  texture with its size, video memory (all mipmap levels) and lifetime, every
-  mesh and shader program, fallbacks marked in magenta.
+- **Settings files** (`Core::SettingsFile`, `Assets/Settings/*.settings`):
+  lines of `name = value` (numbers, switches, colors, enum names in
+  lowercase, lists with commas) bound by name to the fields of the code
+  (`BindRenderSettings`, `BindPlayerSettings`, `BindEnemySettings`,
+  `BindWorldSettings`, `BindColorGrade`), so reading and writing are one
+  list. A name left out keeps the default of the code; a wrong line stops
+  the reading, with its line number in the log. They are read after the
+  level is loaded. The *Save* buttons of the debug overlay write the file
+  into the assets the game reads and, when that is the copy next to the
+  executable (a Release build), into `Assets/` of the repository too;
+  through a temporary file, so a crash never leaves half a file. The debug
+  views and the values of the grade are not in `Graphics.settings`: a grade
+  has its own file per episode.
 
 **Planned:**
 
@@ -1319,7 +1407,7 @@ Library: **EnTT 4.0.0** (`ThirdParty/EnTT`, see section 3).
 | `Spin` | Gameplay | axis, speed | `UpdateSpinningEntities` |
 | `LookAngles` | Gameplay | yaw, pitch of a view turned by the mouse (the player, the free-fly camera) | `PlayerController`, `FreeFlyCameraController`, the view |
 | `StepSmoothing` | Gameplay | eyes behind the body after a step, now and last tick | the view |
-| `CharacterBody` | Physics | box size, velocity, on ground, stepped up, in solid | `UpdateCharacter`, Movement window |
+| `CharacterBody` | Physics | box size, velocity, on ground, stepped up, in solid | `UpdateCharacter`, Player window (Movement tab) |
 
 **Where components live.** A component lives next to the system that
 processes it, in the module it belongs to (`Renderer/MeshRenderer.h` next to
@@ -1340,11 +1428,6 @@ is `Abomination::Core::Clock`. These modules are split already:
 
 A module is split when its folder no longer shows its parts at a glance
 (around 20 files); the tests in `Tests/` follow the same folders.
-
-**Tools.** The entity inspector of the debug overlay (Entities in the menu bar) lists
-all entities (`registry.view<entt::entity>()`) and shows and edits the
-components of the selected one; section headers are colored by module.
-A new component type gets a small drawing function there.
 
 The static geometry of a level is **one entity per texture**, not one entity
 per brush (see section 11). Its collision data is owned by `World::Level` in
@@ -1382,7 +1465,7 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   draw call draws with one texture, so the faces are split into one
   `LevelMeshPart` per texture, in the order the textures first appear in the
   map (the same map always gives the same parts). `LevelMeshStatistics`
-  counts brushes, faces and triangles for the Renderer window.
+  counts brushes, faces and triangles for the Debug views window.
 - **Texture coordinates** (`TextureCoordinates`): the Valve 220 format stores
   a U and a V axis, offsets and a scale for every face. For a corner:
   texels = dot(corner, axis) / scale + offset, divided by the size of the
@@ -1404,7 +1487,8 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   they play the part of entity 0, the world, in Quake. The level costs one
   draw call per texture. `info_player_start` does not become an entity: its
   origin (+4 units: the center of the player box, which reaches from 24 units
-  below the origin to 32 above it) and angle are kept as `PlayerStart`
+  below the origin to 32 above it; plus 1/16 unit, 2 mm, because a box that
+  touches the floor counts as inside it) and angle are kept as `PlayerStart`
   (`World/PlayerStart.h`), and the player is created there. Every
   `monster_*` entity is kept as a `MonsterStart` (class name, place, yaw) for
   `Gameplay::SpawnMonsters`. The level also keeps its collision brushes, its
@@ -1446,8 +1530,14 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   removes the Level asset group. It is called explicitly, not by the
   destructor: the registry and the stores belong to `Application`, and may be
   gone when the level is destroyed. `Application` reloads the level from the
-  Renderer window; the new map is read first, so a map with an error leaves
-  the current level in place.
+  Debug views window and the Levels menu; the new map is read first, so a map
+  with an error leaves the current level in place.
+- **Episodes** (`World/Episode`, `Assets/Episodes/*.episode`, settings files
+  as in section 9): the name of an episode, its color grade and its levels in
+  order (`Episode1.episode`: Purgatory, `ColorGrades/Episode1.grade`,
+  `Maps/Chapel.map`; `Tests.episode`: the test rooms, no grade). The Levels
+  menu lists them; another level is loaded with the grade of its episode,
+  the player at its start. Level 1-1 is still loaded at startup.
 - Map geometry is converted once, at loading. The level stays where the map
   puts it: the world entities have an identity transform.
 
@@ -1480,10 +1570,8 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   every dog copied all the brushes of the level every tick, a Debug build
   lost two thirds of its frame rate. A span or vector of brushes converts to
   a collision world without characters.
-- **Collision tools** (`CollisionDebug`, Collisions in the menu bar): collider
-  bounds, a cast from the camera straight ahead (ray, small box or player box;
-  the stopping box and the normal are drawn as debug lines, the numbers are
-  shown in the window) and a colliding free-fly camera (it slides along walls
+- **Collision tools** (`CollisionDebug`, the Physics tab of the World window):
+  collider bounds and a colliding free-fly camera (it slides along walls
   with `Physics::SlideMove`, like the player, see section 12; a camera that
   starts inside a brush moves freely to get out).
 

@@ -123,7 +123,8 @@ namespace Abomination::UI
                                  .levelStatistics = context.levelStatistics,
                                  .isLevelReloadRequested = context.isLevelReloadRequested,
                                  .lightmap = context.lightmap,
-                                 .sun = context.sun});
+                                 .sun = context.sun,
+                                 .saveRequests = context.saveRequests});
 
             if (m_isPlayerWindowOpen)
                 DrawPlayerWindow(&m_isPlayerWindowOpen, gameplay, registry, context.audio);

@@ -7,6 +7,11 @@
 #include <string_view>
 #include <vector>
 
+namespace Abomination::Core
+{
+    class SettingsFile;
+}
+
 namespace Abomination::Renderer
 {
     // A color grade: how the colors of the finished picture are changed, the way a film is graded to give it its mood
@@ -52,8 +57,12 @@ namespace Abomination::Renderer
     // green, then blue; the entry (r, g, b) holds the grade of the color (r, g, b) / (size - 1). For a 3D texture.
     [[nodiscard]] std::vector<float> BuildColorGradeTable(const ColorGrade& grade);
 
-    // Reads a grade from the text of a grade file (Assets/ColorGrades/*.grade): lines "name = value", a color as three
-    // numbers 0..1; blank lines and lines starting with # are skipped, names left out keep their neutral value. On an
-    // unknown name or a number that cannot be read, the line it is on.
+    // Binds the values of a grade to their names in a grade file (Assets/ColorGrades/*.grade, see Core::SettingsFile):
+    // "temperature = -0.3", a color as three numbers 0..1 ("shadows_color = 0.40 0.55 0.50"). Saving a grade writes
+    // them through it.
+    void BindColorGrade(Core::SettingsFile& file, ColorGrade& grade);
+
+    // Reads a grade from the text of a grade file; names left out keep their neutral value. On an unknown name or a
+    // number that cannot be read, the line it is on.
     [[nodiscard]] std::expected<ColorGrade, std::string> ParseColorGrade(std::string_view text);
 }

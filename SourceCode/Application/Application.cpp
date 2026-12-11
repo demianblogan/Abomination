@@ -3,6 +3,7 @@
 #include "Baking/LightmapFile.h"
 #include "Core/BuildConfiguration.h"
 #include "Core/Files/FileSystem.h"
+#include "Core/Files/SettingsFile.h"
 #include "Core/Files/Image.h"
 #include "Core/Logging/Log.h"
 #include "Core/Profiling/ProfileZone.h"
@@ -37,6 +38,7 @@
 #include "Renderer/OpenGL/GPUProfiling.h"
 #include "Renderer/OpenGL/OpenGLLoader.h"
 #include "Renderer/OpenGL/RenderCommands.h"
+#include "Renderer/RenderSettingsFile.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Sky.h"
 #include "Renderer/StainedGlass.h"
@@ -81,6 +83,9 @@ namespace Abomination
 
         // The color grade of the first episode (see Renderer::ColorGrade), relative to the assets.
         const std::string ColorGradePath = "ColorGrades/Episode1.grade";
+
+        // The graphics settings saved from the Graphics windows (see Renderer::BindRenderSettings), relative to the assets.
+        const std::string GraphicsSettingsPath = "Settings/Graphics.settings";
 
         // The width of debug lines in pixels at 100% display scale.
         constexpr float DebugLineWidth = 2.5f;
@@ -352,15 +357,7 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Motion blur not created: {}", motionBlur.error());
 
-        // The color grade of the episode. Without its file the colors stay as the tone mapping leaves them.
-        if (const std::expected<std::string, std::string> text = Core::ReadTextFile(m_assetsDirectory / ColorGradePath);
-            !text.has_value())
-            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Color grade not read: {}", text.error());
-        else if (const std::expected<Renderer::ColorGrade, std::string> grade = Renderer::ParseColorGrade(*text);
-                 !grade.has_value())
-            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Color grade {}: {}", ColorGradePath, grade.error());
-        else
-            m_renderSettings.colorGrade.grade = *grade;
+        LoadSettings();
 
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
@@ -523,6 +520,7 @@ namespace Abomination
         }
 
         UpdateLightmapBake();
+        SaveRequestedSettings();
 
         // Dead, with GAME OVER on the screen: any key or mouse button starts the level again (see PlayerDeath). Not
         // through the debug overlay or the console, which take the keys for themselves.
@@ -735,14 +733,7 @@ namespace Abomination
             const std::vector<std::uint32_t> texels = Baking::PackLightmap(m_level.GetLightmapAtlas(), baked->faces);
             const std::vector<std::uint32_t> fireTexels =
                 Baking::PackFireLightmap(m_level.GetLightmapAtlas(), baked->fires);
-            // Next to the map the game reads, and into the repository when a Release build (which reads its own copy of the
-            // assets) bakes on the computer it was built on.
-            std::vector<std::filesystem::path> folders = {m_assetsDirectory};
-            std::error_code error;
-            if (!m_projectAssetsDirectory.empty() &&
-                !std::filesystem::equivalent(m_projectAssetsDirectory, m_assetsDirectory, error))
-                folders.push_back(m_projectAssetsDirectory);
-            for (const std::filesystem::path& folder : folders)
+            for (const std::filesystem::path& folder : GetSaveFolders())
             {
                 const std::filesystem::path path = Baking::GetLightmapPath(folder / StartMapPath);
                 const std::expected<void, std::string> saved = Baking::SaveLightmap(
@@ -766,6 +757,82 @@ namespace Abomination
         m_lightmapControls.isBaking = m_lightmapBake.IsRunning();
         m_lightmapControls.progress = m_lightmapBake.GetProgress();
         m_lightmapControls.elapsedSeconds = m_lightmapBake.GetElapsedSeconds();
+    }
+
+    std::vector<std::filesystem::path> Application::GetSaveFolders() const
+    {
+        // The assets the game reads, and the repository when a Release build (which reads its own copy of the assets) runs
+        // on the computer it was built on.
+        std::vector<std::filesystem::path> folders = {m_assetsDirectory};
+        std::error_code error;
+        if (!m_projectAssetsDirectory.empty() &&
+            !std::filesystem::equivalent(m_projectAssetsDirectory, m_assetsDirectory, error))
+            folders.push_back(m_projectAssetsDirectory);
+        return folders;
+    }
+
+    void Application::LoadSettings()
+    {
+        // The graphics settings saved last; without the file the defaults of RenderSettings stay.
+        Core::SettingsFile graphics;
+        Renderer::BindRenderSettings(graphics, m_renderSettings);
+        ReadSettingsFile(graphics, GraphicsSettingsPath, false);
+
+        // The color grade of the episode. Without its file the colors stay as the tone mapping leaves them.
+        Core::SettingsFile grade;
+        Renderer::BindColorGrade(grade, m_renderSettings.colorGrade.grade);
+        ReadSettingsFile(grade, ColorGradePath, true);
+    }
+
+    void Application::ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const
+    {
+        const std::filesystem::path fullPath = m_assetsDirectory / path;
+        if (!isRequired && !std::filesystem::exists(fullPath))
+        {
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "No {}: the defaults are used", path);
+            return;
+        }
+
+        const std::expected<std::string, std::string> text = Core::ReadTextFile(fullPath);
+        if (!text.has_value())
+        {
+            Core::Log::Write(LogCategory::Core, LogLevel::Error, "{} not read: {}", path, text.error());
+            return;
+        }
+        if (const std::expected<void, std::string> read = file.Read(*text); !read.has_value())
+            Core::Log::Write(LogCategory::Core, LogLevel::Error, "{}, {}", path, read.error());
+    }
+
+    void Application::SaveSettingsFile(const Core::SettingsFile& file, const std::string& path) const
+    {
+        // The comment at the top of the file the game reads is kept (what the file is, who approved the grade).
+        const std::expected<std::string, std::string> oldText = Core::ReadTextFile(m_assetsDirectory / path);
+        const std::string text = file.Write(oldText.has_value() ? std::string_view(*oldText) : std::string_view());
+        for (const std::filesystem::path& folder : GetSaveFolders())
+        {
+            if (const std::expected<void, std::string> written = Core::WriteTextFile(folder / path, text);
+                !written.has_value())
+                Core::Log::Write(LogCategory::Core, LogLevel::Error, "Not saved: {}", written.error());
+            else
+                Core::Log::Write(LogCategory::Core, LogLevel::Info, "Saved {}", Core::ToUTF8String(folder / path));
+        }
+    }
+
+    void Application::SaveRequestedSettings()
+    {
+        if (std::exchange(m_saveRequests.graphics, false))
+        {
+            Core::SettingsFile file;
+            Renderer::BindRenderSettings(file, m_renderSettings);
+            SaveSettingsFile(file, GraphicsSettingsPath);
+        }
+
+        if (std::exchange(m_saveRequests.colorGrade, false))
+        {
+            Core::SettingsFile file;
+            Renderer::BindColorGrade(file, m_renderSettings.colorGrade.grade);
+            SaveSettingsFile(file, ColorGradePath);
+        }
     }
 
     Baking::BakeScene Application::CollectBakeScene() const
@@ -1119,6 +1186,7 @@ namespace Abomination
                 .isLevelReloadRequested = m_isLevelReloadRequested,
                 .lightmap = m_lightmapControls,
                 .sun = m_level.GetSun(),
+                .saveRequests = m_saveRequests,
                 .collisionSettings = m_collisionSettings,
                 .logHistory = *m_logHistory,
                 .audio = m_audio,

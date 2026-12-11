@@ -1,5 +1,7 @@
 #pragma once
 
+#include "UI/Windows/SaveRequests.h"
+
 #include <array>
 #include <cstddef>
 
@@ -50,6 +52,8 @@ namespace Abomination::UI
         bool& isLevelReloadRequested;
         LightmapControls& lightmap;
         Renderer::Sun& sun;
+        // Set by the Save buttons: "Save graphics" under every window but Debug views, "Save grade" in Post effects.
+        SaveRequests& saveRequests;
     };
 
     // The windows of the Graphics menu of the debug overlay, one per kind of setting, in the order of the menu:

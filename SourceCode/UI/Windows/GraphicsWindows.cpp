@@ -278,13 +278,12 @@ namespace Abomination::UI
             DrawSlider("Bloom strength", settings.bloom.strength, 0.0f, 0.3f, "%.3f",
                        "How much of the glow is mixed into the picture: more is a dreamy haze.");
 
-            // The color grade of the picture (see Renderer::ColorGrade). Changed here live, not saved: the numbers go
-            // into Assets/ColorGrades/*.grade by hand.
+            // The color grade of the picture (see Renderer::ColorGrade), changed live and saved into the grade file of the
+            // episode by its own button.
             ImGui::SeparatorText("Color grade");
             Renderer::ColorGrade& grade = settings.colorGrade.grade;
             ImGui::Checkbox("Color grade", &settings.colorGrade.isEnabled);
-            ImGui::SetItemTooltip("The mood of the picture: the grade of the episode (Assets/ColorGrades).\n"
-                                  "Changes here are not saved.");
+            ImGui::SetItemTooltip("The mood of the picture: the grade of the episode (Assets/ColorGrades).");
             DrawSlider("Temperature", grade.temperature, -1.0f, 1.0f, "%.2f", "-1 colder (blue), 1 warmer (orange).");
             DrawSlider("Tint", grade.tint, -1.0f, 1.0f, "%.2f", "-1 more magenta, 1 greener.");
             DrawSlider("Contrast", grade.contrast, 0.5f, 1.5f, "%.2f", "The darks and the lights pushed apart.");
@@ -298,6 +297,11 @@ namespace Abomination::UI
             DrawSlider("Fade", grade.fade, 0.0f, 0.3f, "%.2f", "The darkest black becomes this grey, like an old print.");
             if (ImGui::Button("Neutral grade"))
                 grade = Renderer::ColorGrade();
+            ImGui::SameLine();
+            if (ImGui::Button("Save grade"))
+                context.saveRequests.colorGrade = true;
+            ImGui::SetItemTooltip("Writes the grade into the grade file of the episode (Assets/ColorGrades), so the\n"
+                                  "episode starts with it.");
 
             // Camera motion blur (see Renderer::MotionBlur).
             ImGui::SeparatorText("Motion blur");
@@ -450,7 +454,19 @@ namespace Abomination::UI
                                     ImGuiCond_FirstUseEver);
             // Begin() returns false while the window is collapsed; End() is called either way.
             if (ImGui::Begin(WindowNames[index], &isOpen[index]))
+            {
                 DrawWindowFunctions[index](context);
+
+                // One file keeps the settings of all the windows, so every window but the debug views saves it.
+                if (static_cast<GraphicsWindow>(index) != GraphicsWindow::DebugViews)
+                {
+                    ImGui::Separator();
+                    if (ImGui::Button("Save graphics"))
+                        context.saveRequests.graphics = true;
+                    ImGui::SetItemTooltip("Writes the settings of all the Graphics windows (Assets/Settings), so the game\n"
+                                          "starts with them. Not the debug views; the color grade has its own button.");
+                }
+            }
             ImGui::End();
         }
     }

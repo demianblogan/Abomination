@@ -59,6 +59,8 @@ set(LIBRARY_SOURCES
     Core/Files/FileWatcher.cpp
     Core/Files/Image.h
     Core/Files/Image.cpp
+    Core/Files/SettingsFile.h
+    Core/Files/SettingsFile.cpp
     Core/Logging/Log.h
     Core/Logging/Log.cpp
     Core/Logging/LogHistory.h
@@ -226,6 +228,8 @@ set(LIBRARY_SOURCES
     Renderer/ModelPose.h
     Renderer/ModelRenderer.h
     Renderer/RenderSettings.h
+    Renderer/RenderSettingsFile.h
+    Renderer/RenderSettingsFile.cpp
     Renderer/RenderSystem.h
     Renderer/RenderSystem.cpp
     Renderer/RmlUiRendererBackend.h

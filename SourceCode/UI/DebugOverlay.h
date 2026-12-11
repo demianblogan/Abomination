@@ -67,6 +67,7 @@ namespace Abomination::UI
         bool& isLevelReloadRequested;
         LightmapControls& lightmap;
         Renderer::Sun& sun;
+        SaveRequests& saveRequests;
         World::CollisionDebugSettings& collisionSettings;
         Core::LogHistory& logHistory;
         Audio::AudioEngine& audio;

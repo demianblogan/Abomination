@@ -55,6 +55,7 @@ namespace Abomination::Core
 {
     class FrameStatistics;
     class LogHistory;
+    class SettingsFile;
 }
 
 namespace Abomination::World
@@ -118,6 +119,19 @@ namespace Abomination
         void LoadLevelLightmap();
         void UpdateLightmapBake();
         [[nodiscard]] Baking::BakeScene CollectBakeScene() const;
+
+        // The settings files (see Core::SettingsFile), relative paths in the assets folder:
+        //   LoadSettings          - in the constructor: the graphics settings saved last and the color grade of the episode;
+        //   ReadSettingsFile      - sets the bound variables from a file; a file that is not required may be missing;
+        //   SaveRequestedSettings - once per frame: writes the files the Save buttons of the overlay asked for;
+        //   SaveSettingsFile      - writes the bound variables into every save folder;
+        //   GetSaveFolders        - where saved files go (the lightmap too): the assets the game reads, and the Assets
+        //                           folder of the repository when the game runs from a copy of them.
+        void LoadSettings();
+        void ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const;
+        void SaveRequestedSettings();
+        void SaveSettingsFile(const Core::SettingsFile& file, const std::string& path) const;
+        [[nodiscard]] std::vector<std::filesystem::path> GetSaveFolders() const;
 
         // Draws the frame (the game, then the debug overlay on top) and shows it on the screen.
         // frameStatistics: the numbers for the overlay; deltaTime: the length of the frame (seconds), for the HUD.
@@ -220,6 +234,9 @@ namespace Abomination
         // Set by the Reload button of the Debug views window; the level is reloaded at the start of the next frame, not in the
         // middle of drawing the overlay.
         bool m_isLevelReloadRequested = false;
+
+        // Set by the Save buttons of the overlay; the files are written at the start of the next frame.
+        UI::SaveRequests m_saveRequests;
 
         // The baked light of the level, the light of its fires and its probes in video memory (nothing until they are
         // loaded or baked), the bytes of its map and the signature of the running bake (see

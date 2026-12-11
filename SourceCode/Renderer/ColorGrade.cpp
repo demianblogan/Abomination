@@ -1,11 +1,11 @@
 #include "Renderer/ColorGrade.h"
 
+#include "Core/Files/SettingsFile.h"
+
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
-#include <charconv>
 #include <cstddef>
-#include <format>
 
 namespace Abomination::Renderer
 {
@@ -15,35 +15,6 @@ namespace Abomination::Renderer
         float CalculateLuminance(const glm::vec3& color)
         {
             return glm::dot(color, glm::vec3(0.2126f, 0.7152f, 0.0722f));
-        }
-
-        // The text without the spaces and tabs at its ends.
-        std::string_view Trim(std::string_view text)
-        {
-            const std::size_t first = text.find_first_not_of(" \t\r");
-            if (first == std::string_view::npos)
-                return {};
-            const std::size_t last = text.find_last_not_of(" \t\r");
-            return text.substr(first, last - first + 1);
-        }
-
-        // Reads count numbers apart by spaces into values; false if there are not exactly so many.
-        bool ReadNumbers(std::string_view text, float* values, int count)
-        {
-            const char* position = text.data();
-            const char* end = text.data() + text.size();
-            for (int index = 0; index < count; ++index)
-            {
-                while (position < end && (*position == ' ' || *position == '\t'))
-                    ++position;
-                const auto [next, error] = std::from_chars(position, end, values[index]);
-                if (error != std::errc())
-                    return false;
-                position = next;
-            }
-            while (position < end && (*position == ' ' || *position == '\t'))
-                ++position;
-            return position == end;
         }
     }
 
@@ -92,55 +63,26 @@ namespace Abomination::Renderer
         return table;
     }
 
+    void BindColorGrade(Core::SettingsFile& file, ColorGrade& grade)
+    {
+        file.Bind("temperature", grade.temperature);
+        file.Bind("tint", grade.tint);
+        file.Bind("contrast", grade.contrast);
+        file.Bind("saturation", grade.saturation);
+        file.Bind("shadows_color", grade.shadowsColor);
+        file.Bind("shadows_strength", grade.shadowsStrength);
+        file.Bind("highlights_color", grade.highlightsColor);
+        file.Bind("highlights_strength", grade.highlightsStrength);
+        file.Bind("fade", grade.fade);
+    }
+
     std::expected<ColorGrade, std::string> ParseColorGrade(std::string_view text)
     {
         ColorGrade grade;
-        int lineNumber = 0;
-        while (!text.empty())
-        {
-            const std::size_t lineEnd = text.find('\n');
-            const std::string_view line = Trim(text.substr(0, lineEnd));
-            text = lineEnd == std::string_view::npos ? std::string_view() : text.substr(lineEnd + 1);
-            ++lineNumber;
-            if (line.empty() || line.front() == '#')
-                continue;
-
-            const std::size_t equals = line.find('=');
-            if (equals == std::string_view::npos)
-                return std::unexpected(std::format("line {}: no '=' in \"{}\"", lineNumber, line));
-            const std::string_view name = Trim(line.substr(0, equals));
-            const std::string_view value = Trim(line.substr(equals + 1));
-
-            // Every name and where its value goes: one number or a color of three.
-            struct Field
-            {
-                std::string_view name;
-                float* values;
-                int count;
-            };
-            const Field fields[] = {
-                {"temperature", &grade.temperature, 1},
-                {"tint", &grade.tint, 1},
-                {"contrast", &grade.contrast, 1},
-                {"saturation", &grade.saturation, 1},
-                {"shadows_color", &grade.shadowsColor.x, 3},
-                {"shadows_strength", &grade.shadowsStrength, 1},
-                {"highlights_color", &grade.highlightsColor.x, 3},
-                {"highlights_strength", &grade.highlightsStrength, 1},
-                {"fade", &grade.fade, 1},
-            };
-            bool isKnown = false;
-            for (const Field& field : fields)
-                if (field.name == name)
-                {
-                    if (!ReadNumbers(value, field.values, field.count))
-                        return std::unexpected(std::format("line {}: \"{}\" needs {} number(s), not \"{}\"", lineNumber,
-                                                           name, field.count, value));
-                    isKnown = true;
-                }
-            if (!isKnown)
-                return std::unexpected(std::format("line {}: unknown name \"{}\"", lineNumber, name));
-        }
+        Core::SettingsFile file;
+        BindColorGrade(file, grade);
+        if (const std::expected<void, std::string> read = file.Read(text); !read.has_value())
+            return std::unexpected(read.error());
         return grade;
     }
 }

@@ -17,6 +17,7 @@ set(TEST_SOURCES
     Core/Files/FileSystemTests.cpp
     Core/Files/FileWatcherTests.cpp
     Core/Files/ImageTests.cpp
+    Core/Files/SettingsFileTests.cpp
     Core/Logging/LogHistoryTests.cpp
     Core/Logging/LogTests.cpp
     Core/Math/BoundingBoxTests.cpp
@@ -84,6 +85,7 @@ set(TEST_SOURCES
     Renderer/CloudNoiseTests.cpp
     Renderer/BloomTests.cpp
     Renderer/ColorGradeTests.cpp
+    Renderer/RenderSettingsFileTests.cpp
     Renderer/MotionBlurTests.cpp
     Renderer/FireBufferTests.cpp
     Renderer/FogTests.cpp

@@ -28,7 +28,7 @@ namespace Abomination::UI
 {
     namespace
     {
-        // The window opens for the first time at the left edge, below the Performance window.
+        // The window opens for the first time at the left edge, below the performance panel.
         constexpr ImVec2 InitialPosition(10.0f, 260.0f);
 
         // What the test buttons do. The blow comes from a point this far from the player, on a random side.

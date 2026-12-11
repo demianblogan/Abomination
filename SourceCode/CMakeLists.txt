@@ -329,6 +329,8 @@ set(LIBRARY_SOURCES
     UI/HUD.cpp
     UI/ImGuiLibrary.h
     UI/ImGuiLibrary.cpp
+    UI/PerformanceOverlay.h
+    UI/PerformanceOverlay.cpp
     UI/StyleValues.h
     UI/StyleValues.cpp
     UI/UIScale.h
@@ -347,8 +349,6 @@ set(LIBRARY_SOURCES
     UI/Windows/GraphicsWindows.cpp
     UI/Windows/MovementTab.h
     UI/Windows/MovementTab.cpp
-    UI/Windows/PerformanceWindow.h
-    UI/Windows/PerformanceWindow.cpp
     UI/Windows/PlayerWindow.h
     UI/Windows/PlayerWindow.cpp
     UI/Windows/WeaponTabs.h

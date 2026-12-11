@@ -8,7 +8,6 @@
 #include "Renderer/OpenGL/OpenGLLoader.h"
 #include "UI/Windows/AnimationWindow.h"
 #include "UI/Windows/EnemiesWindow.h"
-#include "UI/Windows/PerformanceWindow.h"
 #include "UI/Windows/PlayerWindow.h"
 #include "UI/Windows/GraphicsWindows.h"
 #include "UI/Windows/WorldWindow.h"
@@ -111,10 +110,6 @@ namespace Abomination::UI
             DrawMainMenuBar(context);
 
             // Every window is in a file of its own and gets only what it shows from the context.
-            if (m_isPerformanceWindowOpen)
-                DrawPerformanceWindow(&m_isPerformanceWindowOpen, context.frameStatistics, context.fixedTimestep,
-                                      context.window, context.frameLimiter, m_GPUName);
-
             if (m_isAudioWindowOpen)
                 m_audioWindow.Draw(&m_isAudioWindowOpen, context.audio);
 
@@ -140,6 +135,11 @@ namespace Abomination::UI
                 DrawWorldWindow(&m_isWorldWindowOpen, gameplay.physicsSettings, context.collisionSettings, gameplay.effects,
                                 gameplay.shells, registry);
         }
+
+        // The FPS counter or the performance panel stays while the rest of the overlay is hidden (see Display > Show
+        // performance); it is drawn before the console, so the console covers it.
+        DrawPerformanceOverlay(m_performanceDisplay, m_isVisible, context.frameStatistics, context.window,
+                               context.frameLimiter, m_GPUName);
 
         // The console is drawn even while the rest of the overlay is hidden: it has its own key.
         m_consoleWindow.Draw(context.logHistory);
@@ -269,9 +269,21 @@ namespace Abomination::UI
             ImGui::EndMenu();
         }
 
-        // The numbers of the frame, in a window of their own.
+        // The numbers of the frame in the top-left corner, one item per choice, the current one checked.
         ImGui::Separator();
-        ImGui::MenuItem("Performance", nullptr, &m_isPerformanceWindowOpen);
+        const bool isPerformanceMenuOpen = ImGui::BeginMenu("Show performance");
+        ImGui::SetItemTooltip("Stays on the screen after the overlay is hidden (F1); the mouse goes through it.");
+        if (isPerformanceMenuOpen)
+        {
+            for (std::size_t index = 0; index < PerformanceDisplayNames.size(); ++index)
+            {
+                const auto display = static_cast<PerformanceDisplay>(index);
+                if (ImGui::MenuItem(PerformanceDisplayNames[index].data(), nullptr, m_performanceDisplay == display))
+                    m_performanceDisplay = display;
+            }
+
+            ImGui::EndMenu();
+        }
 
         ImGui::EndMenu();
     }

@@ -1108,7 +1108,6 @@ namespace Abomination
             Renderer::GLDebugGroup group("Debug overlay");
             m_debugOverlay.Draw({
                 .frameStatistics = frameStatistics,
-                .fixedTimestep = m_fixedTimestep,
                 .window = m_window,
                 .frameLimiter = m_frameLimiter,
                 .renderAssets = m_renderAssets,

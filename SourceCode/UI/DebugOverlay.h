@@ -3,6 +3,7 @@
 #include "Platform/ImGuiPlatformBackend.h"
 #include "Renderer/ImGuiRendererBackend.h"
 #include "UI/ImGuiLibrary.h"
+#include "UI/PerformanceOverlay.h"
 #include "UI/Windows/AudioWindow.h"
 #include "UI/Windows/ConsoleWindow.h"
 #include "UI/Windows/GraphicsWindows.h"
@@ -16,7 +17,6 @@
 
 namespace Abomination::Core
 {
-    class FixedTimestep;
     class FrameLimiter;
     class FrameStatistics;
     class LogHistory;
@@ -55,7 +55,6 @@ namespace Abomination::UI
     struct DebugOverlayContext
     {
         const Core::FrameStatistics& frameStatistics;
-        const Core::FixedTimestep& fixedTimestep;
         Platform::Window& window;
         Core::FrameLimiter& frameLimiter;
         const Renderer::RenderAssets& renderAssets;
@@ -113,7 +112,7 @@ namespace Abomination::UI
         // Tools menu.
         void DrawMainMenuBar(const DebugOverlayContext& context);
 
-        // The Display menu of the menu bar: screen mode, V-Sync, FPS limit, UI scale, and the Performance window.
+        // The Display menu of the menu bar: screen mode, V-Sync, FPS limit, UI scale, and what of the performance to show.
         void DrawDisplayMenu(const DebugOverlayContext& context);
 
         // The Graphics menu of the menu bar: one item per Graphics window (Lighting, Shadows, ...).
@@ -134,13 +133,15 @@ namespace Abomination::UI
         bool m_isVisible = false;
 
         // Which debug windows are open. Changed by the menu bar and by the close button of each window.
-        bool m_isPerformanceWindowOpen = false;
         GraphicsWindowFlags m_isGraphicsWindowOpen{};
         bool m_isPlayerWindowOpen = false;
         bool m_isEnemiesWindowOpen = false;
         bool m_isWorldWindowOpen = false;
         bool m_isAudioWindowOpen = false;
         bool m_isAnimationWindowOpen = false;
+
+        // Display > Show performance: the FPS counter or the panel in the corner, also while the overlay is hidden.
+        PerformanceDisplay m_performanceDisplay = PerformanceDisplay::Off;
 
         AudioWindow m_audioWindow;
         ConsoleWindow m_consoleWindow;

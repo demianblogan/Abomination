@@ -3,6 +3,7 @@
 #include "Renderer/Light.h"
 #include "Renderer/OpenGL/GLShaderProgram.h"
 #include "Renderer/OpenGL/GLTexture.h"
+#include "Renderer/RenderSettings.h"
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -44,23 +45,30 @@ namespace Abomination::Renderer
 
         // The shadow of the clouds on the ground: a square map of ShadowMapSize x ShadowMapSize texels of ShadowTexelSize
         // meters (2 km) around the eyes, every texel how much of the sun gets through the layer of cloud above that point
-        // of the ground. The clouds drift a few meters a frame, and the whole map is computed every frame (a walk of
-        // ShadowSteps points for every texel, 65 thousand of them: far less work than the sky).
+        // of the ground. A quarter of it is computed a frame, one texel of every 2 x 2: the whole map every frame cost as
+        // much as the sky, and the clouds drift less than a texel in 4 frames.
         static constexpr int ShadowMapSize = 256;
         static constexpr float ShadowTexelSize = 8.0f;
+        static constexpr int ShadowBlockSize = 2;
 
         // Loads the compute shader from its file, creates the map and starts making the noise in the background (0.4 s on
         // 8 cores). Until the noise is made the sky has no clouds. On failure the compiler log.
         [[nodiscard]] static std::expected<Clouds, std::string> Create(const std::filesystem::path& computeShaderPath);
 
-        // Computes this frame's part of the map and the whole shadow on the ground: the clouds carried by the wind for time
-        // seconds (since the game started), seen from eyes (the world), lit by sun, between the sky colors horizonColor
-        // and topColor (linear). The first frame after the noise is made computes the whole map at once.
+        // Computes this frame's part of the map and the whole shadow on the ground: the clouds as settings say, carried by
+        // the wind since the last Update (time: seconds since the game started), seen from eyes (the world), lit by sun,
+        // between the sky colors horizonColor and topColor (linear). The first frame after the noise is made computes the
+        // whole map at once.
         //
         // The clouds stand still in the world, not around the eyes: walking under them, their shadows stay where they
         // are. The sky barely changes with the eyes (a few hundred meters of a level against clouds kilometers away).
-        void Update(float time, const glm::vec3& eyes, const Sun& sun, const glm::vec3& horizonColor,
-                    const glm::vec3& topColor);
+        void Update(float time, const CloudSettings& settings, const glm::vec3& eyes, const Sun& sun,
+                    const glm::vec3& horizonColor, const glm::vec3& topColor);
+
+        // Where the wind blows (along x and z of the world), and how the small forms at the edges drift against the large
+        // ones (times the speed of the wind): slower and another way, so the edges boil slowly.
+        static constexpr glm::vec3 WindDirection{1.0f, 0.0f, 0.3f};
+        static constexpr glm::vec3 DetailDrift{0.4f, -0.2f, 0.2f};
 
         // Whether the map holds clouds (the noise is made and the whole map computed once), and the map, as Sky.frag reads
         // it (rgb: the light of the clouds; a: how much of the sky behind them shows through).
@@ -74,11 +82,12 @@ namespace Abomination::Renderer
         [[nodiscard]] glm::vec2 GetShadowCorner() const noexcept;
 
     private:
-        // The texels of the two noise textures (see GenerateCloudShapeNoise and GenerateCloudDetailNoise).
+        // The texels of the noise textures and of the weather map (see CloudNoise.h).
         struct Noise
         {
             std::vector<float> shape;
             std::vector<float> detail;
+            std::vector<float> weather;
         };
 
         Clouds(GLShaderProgram program, GLTexture map, GLTexture shadowMap, std::future<Noise> noise) noexcept;
@@ -92,10 +101,18 @@ namespace Abomination::Renderer
         std::future<Noise> m_noise;
         std::optional<GLTexture> m_shapeTexture;
         std::optional<GLTexture> m_detailTexture;
+        std::optional<GLTexture> m_weatherTexture;
 
         // Which part of the map is computed (see Update) and whether the whole map has been.
         std::uint32_t m_frameIndex = 0;
         bool m_isReady = false;
+
+        // How far the wind has carried the clouds and their small forms, added up frame after frame (meters), and the time
+        // of the last Update. Added up, not the speed times the time: a new speed from the Renderer window would make the
+        // clouds jump by all the time since the game started.
+        glm::vec3 m_windOffset{0.0f};
+        glm::vec3 m_detailOffset{0.0f};
+        float m_lastTime = 0.0f;
     };
 
     // Gives a shader the shadow of the clouds on the ground: binds its map to CloudShadowTextureUnit and sets whether there

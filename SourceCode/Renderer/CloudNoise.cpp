@@ -191,4 +191,34 @@ namespace Abomination::Renderer
             channels[3] = channels[2];
         });
     }
+
+    std::vector<float> GenerateCloudWeather(int size)
+    {
+        constexpr int Period = 8;
+        constexpr std::uint32_t Seed = 300;
+        constexpr int OctaveCount = 4;
+
+        // 65 thousand texels of 4 octaves, a few milliseconds: one thread is enough.
+        const std::size_t side = static_cast<std::size_t>(size);
+        std::vector<float> texels(side * side);
+        for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x)
+            {
+                // A slice through the middle of the 3D noise (z 0.5, between the lattice planes, where it is not 0).
+                const glm::vec3 point((static_cast<float>(x) + 0.5f) / static_cast<float>(size),
+                                      (static_cast<float>(y) + 0.5f) / static_cast<float>(size), 0.5f);
+                float sum = 0.0f;
+                float amplitude = 0.5f;
+                for (int octave = 0; octave < OctaveCount; ++octave)
+                {
+                    sum += amplitude * CalculateTiledPerlin(point, Period << octave, Seed + static_cast<std::uint32_t>(octave));
+                    amplitude *= 0.5f;
+                }
+
+                // About -0.8..0.8 around 0, made 0..1 around 0.5.
+                texels[static_cast<std::size_t>(y) * side + static_cast<std::size_t>(x)] =
+                    std::clamp(0.5f + sum * 0.6f, 0.0f, 1.0f);
+            }
+        return texels;
+    }
 }

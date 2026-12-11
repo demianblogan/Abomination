@@ -38,4 +38,12 @@ namespace Abomination::Renderer
     // The small details of the edges: size^3 texels of 4 channels, Worley noise of 3 octaves at 3 growing frequencies
     // (r, g, b; a repeats b).
     [[nodiscard]] std::vector<float> GenerateCloudDetailNoise(int size);
+
+    // The size of the weather map (texels on a side).
+    inline constexpr int CloudWeatherTextureSize = 256;
+
+    // The weather map: how much of the sky is covered over every point of the ground, size x size texels of 1 channel
+    // (0..1, x fastest, then y), repeating without a seam. 4 octaves of Perlin noise from 8 lattice cells across on, each
+    // twice as fine and half as strong: large covered and clear areas with ragged borders.
+    [[nodiscard]] std::vector<float> GenerateCloudWeather(int size);
 }

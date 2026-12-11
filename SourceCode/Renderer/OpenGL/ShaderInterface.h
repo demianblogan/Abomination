@@ -346,17 +346,19 @@ namespace Abomination::Renderer
     // --- Clouds.comp (see Renderer::Clouds) ---
 
     // The map of the clouds it updates: layout(binding = 0, rgba16f) uniform image2D, read and written. The noise the
-    // clouds are cut from: the shape at CloudShapeTextureUnit, the detail at CloudDetailTextureUnit (sampler3D, tiled).
+    // clouds are cut from: the shape at CloudShapeTextureUnit, the detail at CloudDetailTextureUnit, the weather map at
+    // CloudWeatherTextureUnit (sampler3D, tiled).
     inline constexpr std::uint32_t CloudMapImageUnit = 0;
     inline constexpr std::uint32_t CloudShapeTextureUnit = 0;
     inline constexpr std::uint32_t CloudDetailTextureUnit = 1;
+    inline constexpr std::uint32_t CloudWeatherTextureUnit = 2;
 
-    // Uniforms: the seconds since the game started (float, the wind carries the clouds with it), towards the sun (vec3,
+    // Uniforms: how far the wind has carried the clouds (vec3, meters, see Clouds::Update), towards the sun (vec3,
     // length 1) and its light (vec3, color times intensity), the colors of the horizon and of the top of the sky (vec3,
     // linear), which texel of every block of texels is computed this frame and the size of the block (int, see
     // Clouds::Update), how much of the old value of a texel is kept and where along its first step the walk begins
     // (float).
-    inline constexpr std::uint32_t CloudsTimeUniform = 0;
+    inline constexpr std::uint32_t CloudsWindOffsetUniform = 0;
     inline constexpr std::uint32_t CloudsTowardsSunUniform = 1;
     inline constexpr std::uint32_t CloudsSunLightUniform = 2;
     inline constexpr std::uint32_t CloudsHorizonColorUniform = 3;
@@ -373,6 +375,16 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t CloudsIsShadowUniform = 10;
     inline constexpr std::uint32_t CloudsShadowCornerUniform = 11;
     inline constexpr std::uint32_t CloudsShadowTexelSizeUniform = 12;
+
+    // How far the small forms at the edges have drifted against the large ones (vec3, meters), and the look of the clouds
+    // (float each, see CloudSettings): the coverage, the density, the bottom and the top of the layer (meters), how deep
+    // the shadow on the ground is.
+    inline constexpr std::uint32_t CloudsDetailOffsetUniform = 13;
+    inline constexpr std::uint32_t CloudsCoverageUniform = 14;
+    inline constexpr std::uint32_t CloudsDensityUniform = 15;
+    inline constexpr std::uint32_t CloudsBottomUniform = 16;
+    inline constexpr std::uint32_t CloudsTopUniform = 17;
+    inline constexpr std::uint32_t CloudsShadowStrengthUniform = 18;
 
     // --- AmbientOcclusion.comp and AmbientOcclusionBlur.comp (see Renderer::AmbientOcclusion) ---
 

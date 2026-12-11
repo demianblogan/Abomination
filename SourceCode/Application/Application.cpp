@@ -920,10 +920,10 @@ namespace Abomination
 
             // This frame's part of the map of the clouds and their shadow on the ground, before the fog and the scene:
             // the sky reads the map, the fog and the surfaces in the sun the shadow.
-            if (m_clouds.has_value())
+            if (m_clouds.has_value() && m_renderSettings.clouds.isEnabled)
             {
-                m_clouds->Update(m_gameplay.effects.time, view.position, m_level.GetSun(), lighting.fog.color,
-                                 Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
+                m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, view.position, m_level.GetSun(),
+                                 lighting.fog.color, Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
                 lighting.clouds = &*m_clouds;
             }
 
@@ -985,7 +985,7 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Sky");
                 m_renderStatistics +=
                     Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
-                                      m_clouds.has_value() ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
+                                      lighting.clouds, m_level.GetSun(), lighting.fog);
             }
             {
                 Renderer::GLDebugGroup group("Effects");

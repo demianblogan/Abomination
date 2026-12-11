@@ -110,6 +110,28 @@ namespace Abomination::Renderer
         ExpectSeamless(detail, Size);
     }
 
+    TEST(CloudNoise, WeatherMapIsSeamlessAndInRangeAndVaries)
+    {
+        constexpr int Size = 64;
+        const std::vector<float> weather = GenerateCloudWeather(Size);
+        ASSERT_EQ(weather.size(), static_cast<std::size_t>(Size * Size));
+        EXPECT_TRUE(std::ranges::all_of(weather, [](float value) { return value >= 0.0f && value <= 1.0f; }));
+
+        // Covered and clear areas, not one gray.
+        const auto [lowest, highest] = std::ranges::minmax(weather);
+        EXPECT_GT(highest - lowest, 0.3f);
+
+        // The last column goes on into the first, the last row into the first: neighbours differ little across the seam,
+        // as much as anywhere inside.
+        for (int index = 0; index < Size; ++index)
+        {
+            EXPECT_NEAR(weather[static_cast<std::size_t>(index * Size + Size - 1)],
+                        weather[static_cast<std::size_t>(index * Size)], 0.15f);
+            EXPECT_NEAR(weather[static_cast<std::size_t>((Size - 1) * Size + index)],
+                        weather[static_cast<std::size_t>(index)], 0.15f);
+        }
+    }
+
     // How long the textures of the game take (run in Release with --gtest_also_run_disabled_tests): they are made when it
     // starts.
     TEST(CloudNoise, DISABLED_BenchmarkGameTextures)

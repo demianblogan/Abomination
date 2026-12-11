@@ -32,7 +32,8 @@ namespace Abomination::Renderer
     }
 
     void FogVolume::Update(const View& view, const LightProbeVolume& probes, const Fog& fog, const glm::vec3& towardsSun,
-                           const LevelSunShadow* levelSunShadow, float forwardScattering, float shaftStrength)
+                           const LevelSunShadow* levelSunShadow, float forwardScattering, float shaftStrength,
+                           const Clouds* clouds)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Fog volume");
@@ -64,6 +65,8 @@ namespace Abomination::Renderer
         m_program.SetUniform(FogVolumeSunLightUniform, probes.fogSunLight);
         m_program.SetUniform(FogVolumeForwardScatteringUniform, forwardScattering);
         m_program.SetUniform(FogVolumeShaftStrengthUniform, shaftStrength);
+        BindCloudShadow(m_program, clouds, FogVolumeHasCloudShadowUniform, FogVolumeCloudShadowCornerUniform,
+                        FogVolumeCloudShadowInverseSizeUniform);
 
         // The light of the frames before (see HistoryWeight): this frame writes one history and reads the other.
         const GLTexture& written = m_histories[m_frameIndex % 2];

@@ -6,6 +6,7 @@
 #include "Renderer/OpenGL/ShaderInterface.h"
 
 #include <glad/gl.h>
+#include <glm/common.hpp>
 
 #include <array>
 #include <chrono>
@@ -29,6 +30,7 @@ namespace Abomination::Renderer
         static_assert(Clouds::MapWidth % (Clouds::BlockSize * WorkGroupSize) == 0 &&
                           Clouds::MapHeight % (Clouds::BlockSize * WorkGroupSize) == 0,
                       "the work groups must cover the map exactly");
+        static_assert(Clouds::ShadowMapSize % WorkGroupSize == 0, "the work groups must cover the shadow exactly");
     }
 
     std::expected<Clouds, std::string> Clouds::Create(const std::filesystem::path& computeShaderPath)
@@ -43,10 +45,12 @@ namespace Abomination::Renderer
             return Noise{.shape = GenerateCloudShapeNoise(CloudShapeTextureSize),
                          .detail = GenerateCloudDetailNoise(CloudDetailTextureSize)};
         });
-        return Clouds(std::move(*program), GLTexture::CreatePanorama(MapWidth, MapHeight), std::move(noise));
+        return Clouds(std::move(*program), GLTexture::CreatePanorama(MapWidth, MapHeight),
+                      GLTexture::CreateFloatImage(ShadowMapSize, ShadowMapSize), std::move(noise));
     }
 
-    void Clouds::Update(float time, const Sun& sun, const glm::vec3& horizonColor, const glm::vec3& topColor)
+    void Clouds::Update(float time, const glm::vec3& eyes, const Sun& sun, const glm::vec3& horizonColor,
+                        const glm::vec3& topColor)
     {
         PROFILE_ZONE();
 
@@ -69,6 +73,7 @@ namespace Abomination::Renderer
         m_shapeTexture->Bind(CloudShapeTextureUnit);
         m_detailTexture->Bind(CloudDetailTextureUnit);
         m_program.SetUniform(CloudsTimeUniform, time);
+        m_program.SetUniform(CloudsEyesUniform, glm::vec3(eyes.x, 0.0f, eyes.z));
         m_program.SetUniform(CloudsTowardsSunUniform, sun.towardsSun);
         m_program.SetUniform(CloudsSunLightUniform, sun.color * sun.intensity);
         m_program.SetUniform(CloudsHorizonColorUniform, horizonColor);
@@ -83,7 +88,20 @@ namespace Abomination::Renderer
         m_program.SetUniform(CloudsBlockSizeUniform, blockSize);
         m_program.SetUniform(CloudsBlockTexelUniform, m_isReady ? BlockOrder[m_frameIndex % BlockOrder.size()] : 0);
         m_program.SetUniform(CloudsHistoryWeightUniform, m_isReady ? HistoryWeight : 0.0f);
+        m_program.SetUniform(CloudsIsShadowUniform, false);
         glDispatchCompute(MapWidth / blockSize / WorkGroupSize, MapHeight / blockSize / WorkGroupSize, 1);
+
+        // The shadow on the ground, the same program in its other mode, into the other image. The corner of the map moves
+        // with the eyes a whole texel at a time: moved by less, the texels would fall on other points of the ground every
+        // frame, and the edges of the shadows would crawl.
+        const glm::vec2 eyesOnGround(eyes.x, eyes.z);
+        constexpr float HalfSize = 0.5f * ShadowMapSize * ShadowTexelSize;
+        m_shadowCorner = glm::floor((eyesOnGround - HalfSize) / ShadowTexelSize) * ShadowTexelSize;
+        m_shadowMap.BindAsReadWriteImage(CloudMapImageUnit);
+        m_program.SetUniform(CloudsIsShadowUniform, true);
+        m_program.SetUniform(CloudsShadowCornerUniform, m_shadowCorner - eyesOnGround);
+        m_program.SetUniform(CloudsShadowTexelSizeUniform, ShadowTexelSize);
+        glDispatchCompute(ShadowMapSize / WorkGroupSize, ShadowMapSize / WorkGroupSize, 1);
 
         // Sky.frag reads the map later in the frame: it must see what was written. And the next frame's shader reads the
         // old values back from the image.
@@ -103,9 +121,32 @@ namespace Abomination::Renderer
         return m_map;
     }
 
-    Clouds::Clouds(GLShaderProgram program, GLTexture map, std::future<Noise> noise) noexcept
+    const GLTexture& Clouds::GetShadowMap() const noexcept
+    {
+        return m_shadowMap;
+    }
+
+    glm::vec2 Clouds::GetShadowCorner() const noexcept
+    {
+        return m_shadowCorner;
+    }
+
+    void BindCloudShadow(const GLShaderProgram& program, const Clouds* clouds, std::uint32_t hasUniform,
+                         std::uint32_t cornerUniform, std::uint32_t inverseSizeUniform)
+    {
+        const bool hasShadow = clouds != nullptr && clouds->IsReady();
+        program.SetUniform(hasUniform, hasShadow);
+        if (!hasShadow)
+            return;
+        clouds->GetShadowMap().Bind(CloudShadowTextureUnit);
+        program.SetUniform(cornerUniform, clouds->GetShadowCorner());
+        program.SetUniform(inverseSizeUniform, 1.0f / (Clouds::ShadowMapSize * Clouds::ShadowTexelSize));
+    }
+
+    Clouds::Clouds(GLShaderProgram program, GLTexture map, GLTexture shadowMap, std::future<Noise> noise) noexcept
         : m_program(std::move(program))
         , m_map(std::move(map))
+        , m_shadowMap(std::move(shadowMap))
         , m_noise(std::move(noise))
     {}
 }

@@ -917,18 +917,23 @@ namespace Abomination
             lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
             lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
+
+            // This frame's part of the map of the clouds and their shadow on the ground, before the fog and the scene:
+            // the sky reads the map, the fog and the surfaces in the sun the shadow.
+            if (m_clouds.has_value())
+            {
+                m_clouds->Update(m_gameplay.effects.time, view.position, m_level.GetSun(), lighting.fog.color,
+                                 Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
+                lighting.clouds = &*m_clouds;
+            }
+
             if (m_fogVolume.has_value() && lighting.probes != nullptr)
             {
                 m_fogVolume->Update(view, *lighting.probes, lighting.fog, m_level.GetSun().towardsSun, levelSunShadow,
                                     m_renderSettings.shadows.forwardScattering,
-                                    m_renderSettings.shadows.lightShaftStrength);
+                                    m_renderSettings.shadows.lightShaftStrength, lighting.clouds);
                 lighting.fogVolume = &m_fogVolume->GetTexture();
             }
-
-            // This frame's part of the map of the clouds, before the scene: the sky reads it.
-            if (m_clouds.has_value())
-                m_clouds->Update(m_gameplay.effects.time, m_level.GetSun(), lighting.fog.color,
-                                 Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
 
             // The shadow the weapon in the hands and the hands throw on each other (see Renderer/WeaponShadow.h), from the
             // light that lights them most: the sun, where the way to it from the eyes is open, or a lamp. Its map holds

@@ -190,6 +190,13 @@ namespace Abomination::Renderer
         return GLTexture(textureID, width, height);
     }
 
+    GLTexture GLTexture::CreateFloatImage(int width, int height)
+    {
+        GLTexture texture = CreatePanorama(width, height);
+        glTextureParameteri(texture.m_textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        return texture;
+    }
+
     GLTexture::GLTexture(std::uint32_t textureID, int width, int height) noexcept
         : m_textureID(textureID)
         , m_width(width)

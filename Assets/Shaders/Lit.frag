@@ -101,6 +101,14 @@ layout(binding = 18) uniform sampler2D uniAmbientOcclusion;
 layout(binding = 19) uniform sampler2DShadow uniWeaponShadowMap;
 layout(location = 60) uniform int uniWeaponShadowLight;
 layout(location = 61) uniform mat4 uniViewToWeaponShadow;
+
+// The shadow of the clouds on the ground (see Renderer::Clouds): a map over 2 km around the eyes of how much of the sun
+// gets through the clouds above every point (r, 1 clear sky), whether there is one, the corner of the map in the world
+// (x and z, meters) and 1 / its size (1 / meters).
+layout(binding = 20) uniform sampler2D uniCloudShadow;
+layout(location = 65) uniform bool uniHasCloudShadow;
+layout(location = 66) uniform vec2 uniCloudShadowCorner;
+layout(location = 67) uniform float uniCloudShadowInverseSize;
 const int WeaponShadowFromSun = -1;
 layout(location = 40) uniform bool uniHasAmbientOcclusion;
 layout(location = 41) uniform float uniAmbientOcclusionStrength;
@@ -478,6 +486,20 @@ float CalculateShadow(vec3 position, vec3 faceNormal, vec3 towardsLight, float d
     return lit / 13.0;
 }
 
+// How much of the sun gets through the clouds to worldPosition (1 clear sky, 0 under a thick cloud). The map holds it for
+// the points at the height of the eyes (see Renderer::Clouds); a point higher or lower sees the clouds along the same
+// way to the sun, which crosses the height of the eyes (height / towardsSun.y) * towardsSun.xz away: a roof 20 m above
+// the eyes under a sun 30 degrees high reads the map 35 m off its own place. The sun is no lower than 0.1, as in the map.
+float CalculateCloudShadow(vec3 worldPosition)
+{
+    if (!uniHasCloudShadow)
+        return 1.0;
+    vec3 towardsSun = mat3(uniViewToWorld) * uniSunDirection;
+    float aboveEyes = worldPosition.y - uniViewToWorld[3].y;
+    vec2 atEyes = worldPosition.xz - towardsSun.xz * (aboveEyes / max(towardsSun.y, 0.1));
+    return texture(uniCloudShadow, (atEyes - uniCloudShadowCorner) * uniCloudShadowInverseSize).r;
+}
+
 // How much of the sun is not blocked by a model that moves (see uniSunShadowMap) at position (coordinates of the camera),
 // on a surface with the normal faceNormal (of the face): 1 nothing in the way, 0 a dog stands between it and the sun.
 // How much of the light of the weapon's shadow (see uniWeaponShadowLight) reaches this pixel of the weapon or the hands,
@@ -756,6 +778,11 @@ void main()
             vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
             float sunSeen = texture(uniProbesSun, (worldPosition - uniProbeCorner) * uniProbeScale).r;
             bakedSun = min(uniProbeSunColor * (facing * sunSeen), baked);
+
+            // A cloud between the face and the sun takes its part of the baked sun away, as the dog below does.
+            vec3 taken = bakedSun * (1.0 - CalculateCloudShadow(worldPosition));
+            baked -= taken;
+            bakedSun -= taken;
         }
 
         // The shadow of a dog in the sun: the lightmap holds the sun on this bit of the face, baked without the dog, so
@@ -793,6 +820,7 @@ void main()
         float sunSeen = texture(uniProbesSun, probeCoordinates).r * CalculateSunShadow(ViewPosition, normalize(ViewNormal));
         if (uniWeaponShadowLight == WeaponShadowFromSun && sunSeen > 0.0)
             sunSeen *= CalculateWeaponShadow(uniSunDirection);
+        sunSeen *= CalculateCloudShadow(worldPosition);
         color += LightSurface(surface, uniSunDirection, uniProbeSunColor * sunSeen);
 
         // The light from everywhere else (the sky and the faces around): a + dot(b, normal) of every color (see
@@ -808,8 +836,9 @@ void main()
     }
     else
     {
-        // The sun: the same light everywhere, from one direction.
-        color += LightSurface(surface, uniSunDirection, uniSunColor);
+        // The sun: the same light everywhere, from one direction, under the clouds.
+        vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
+        color += LightSurface(surface, uniSunDirection, uniSunColor * CalculateCloudShadow(worldPosition));
     }
 
     // The lamps of the level, every one for every pixel (forward rendering). A lamp whose light does not reach the pixel
@@ -884,7 +913,7 @@ void main()
 
         // The sun on the back (the units of the lightmap: the light arriving, already times how much the back faces it)
         // and the light from everywhere else there (see the probes above).
-        float sunSeen = texture(uniProbesSun, probeCoordinates).r;
+        float sunSeen = texture(uniProbesSun, probeCoordinates).r * CalculateCloudShadow(worldPosition);
         vec3 behind = uniProbeSunColor * sunSeen * max(dot(-faceNormal, uniSunDirection), 0.0);
         vec4 red = texture(uniProbesRed, probeCoordinates);
         vec4 green = texture(uniProbesGreen, probeCoordinates);

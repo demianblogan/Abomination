@@ -40,6 +40,21 @@ layout(location = 6) uniform int uniBlockSize;
 layout(location = 7) uniform float uniHistoryWeight;
 layout(location = 8) uniform float uniJitter;
 
+// Where the eyes are in the world (y 0): the points of the walk are meters from the eyes, and the clouds stand still in
+// the world, so a point p is the point p + uniEyes of the clouds.
+layout(location = 9) uniform vec3 uniEyes;
+
+// The other mode: the shadow of the clouds on the ground (see Renderer::Clouds::ShadowMapSize), written into the image
+// instead of the map. The corner of the map (meters from the eyes along x and z) and the size of its texel (meters).
+layout(location = 10) uniform bool uniIsShadow;
+layout(location = 11) uniform vec2 uniShadowCorner;
+layout(location = 12) uniform float uniShadowTexelSize;
+
+// The walk of the shadow from the ground towards the sun through the layer: so many points, and the lowest height of the
+// sun it walks at (its y; a lower sun would make the way through the layer endless).
+const int ShadowSteps = 16;
+const float LowestSunHeight = 0.1;
+
 const float Pi = 3.14159265;
 
 // The layer of cloud: its bottom and top above the ground (meters), on an Earth of this radius: far away the layer
@@ -155,7 +170,7 @@ float CalculateDensity(vec3 point, bool withDetail, float footprint)
     float height = (CalculateHeight(point) - CloudBottom) / (CloudTop - CloudBottom);
     if (height < 0.0 || height > 1.0)
         return 0.0;
-    vec3 moved = point + vec3(1.0, 0.0, 0.3) * WindSpeed * uniTime;
+    vec3 moved = point + uniEyes + vec3(1.0, 0.0, 0.3) * WindSpeed * uniTime;
 
     float weather = CalculateWeather(moved.xz / 12000.0);
     float coverage = clamp(Coverage + (weather - 0.5) * 0.8, 0.0, 1.0);
@@ -208,8 +223,43 @@ float FindShellDistance(vec3 direction, float height)
     return -b + sqrt(b * b - c);
 }
 
+// The shadow of the clouds on one texel of the ground: a walk from that point of the ground towards the sun, from where
+// the way enters the layer of cloud to where it leaves it, adding up the cloud it goes through; Beer-Lambert turns that
+// into how much of the sun gets through (1 clear sky, 0 under a thick cloud). With the detail of the edges, read as sharp
+// as a texel of the map: read as blurred as a step (250 m), the edge of a shadow was hundreds of meters wide, and a
+// shadow only dimmed the whole courtyard slowly instead of crossing it.
+void WriteShadow()
+{
+    ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    vec2 ground = uniShadowCorner + (vec2(texel) + 0.5) * uniShadowTexelSize;
+    vec3 point = vec3(ground.x, 0.0, ground.y);
+
+    // Along the way to the sun the height grows by towardsSun.y a meter, so the layer is from CloudBottom / y to
+    // CloudTop / y meters away (the curve of the Earth is nothing over these few kilometers).
+    vec3 towardsSun = uniTowardsSun;
+    towardsSun.y = max(towardsSun.y, LowestSunHeight);
+    towardsSun = normalize(towardsSun);
+    float start = CloudBottom / towardsSun.y;
+    float stepLength = (CloudTop - CloudBottom) / towardsSun.y / float(ShadowSteps);
+
+    float cloud = 0.0;
+    for (int i = 0; i < ShadowSteps; ++i)
+    {
+        float along = start + (float(i) + 0.5) * stepLength;
+        cloud += CalculateDensity(point + towardsSun * along, true, uniShadowTexelSize);
+    }
+    float sunGetsThrough = exp(-cloud * stepLength * Extinction * Absorption);
+    imageStore(uniCloudMap, texel, vec4(sunGetsThrough));
+}
+
 void main()
 {
+    if (uniIsShadow)
+    {
+        WriteShadow();
+        return;
+    }
+
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy) * uniBlockSize +
                   ivec2(uniBlockTexel % uniBlockSize, uniBlockTexel / uniBlockSize);
 

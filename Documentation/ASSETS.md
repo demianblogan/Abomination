@@ -96,4 +96,3 @@ the license check before a commercial release.
 | `Textures/Effects/Blood.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | Drop of blood of a pellet hitting a character |
 | `Textures/Effects/Fire.png` | Alone Bull | `Tools/TextureGenerator` (16 frames of 32×32 in a 128×128 sheet) | Own work | — | The torn flame of torches and braziers, played in a loop |
 | `Textures/Effects/CandleFire.png` | Alone Bull | `Tools/TextureGenerator` (16 frames of 32×32 in a 128×128 sheet) | Own work | — | The calm flame of candles: a drop that sways and breathes |
-| `Sky/Episode1/CloudsBack.png`, `CloudsFront.png` | Alone Bull | `Tools/TextureGenerator` (128×128, tileable) | Own work | — | The two layers of clouds of the sky of Episode 1: a dense sickly green overcast and lighter torn clouds over it |

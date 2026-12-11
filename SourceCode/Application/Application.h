@@ -16,6 +16,7 @@
 #include "Renderer/AmbientOcclusion.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Camera/View.h"
+#include "Renderer/Clouds.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
 #include "Renderer/EyeAdaptation.h"
@@ -228,6 +229,10 @@ namespace Abomination
         // The color of the fog in front of every pixel, lit by the probes (see Renderer::FogVolume); nothing if its shader
         // could not be compiled.
         std::optional<Renderer::FogVolume> m_fogVolume;
+
+        // The volumetric clouds of the sky, a part of their map computed every frame (see Renderer::Clouds); nothing if
+        // their shader could not be compiled (a clear sky).
+        std::optional<Renderer::Clouds> m_clouds;
 
         // The darkening of corners for the light from everywhere, computed every frame (see Renderer::AmbientOcclusion);
         // nothing if its shaders could not be compiled.

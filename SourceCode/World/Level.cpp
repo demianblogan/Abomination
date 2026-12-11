@@ -201,19 +201,14 @@ namespace Abomination::World
         const Renderer::ShaderHandle shaderProgram = assets.shaders.Load("Shaders/Lit");
         for (const LevelMeshPart& part : levelMesh.parts)
         {
-            // The faces of sky brushes are the sky: no material, drawn by Renderer::DrawSky with the clouds of the sky the
-            // world names ("sky": a folder in Assets/Sky, Episode1 if it names none).
+            // The faces of sky brushes are the sky: no material, drawn by Renderer::DrawSky with the clouds of the sky.
             if (part.textureName == SkyTextureName)
             {
-                const std::string* skyName = FindProperty(*world, "sky");
-                const std::string skyFolder = "Sky/" + (skyName != nullptr ? *skyName : std::string(DefaultSkyName)) + "/";
                 const entt::entity sky = registry.create();
                 registry.emplace<Core::Name>(sky, "Sky");
                 registry.emplace<Core::Transform>(sky);
                 registry.emplace<Renderer::SkySurface>(sky, Renderer::SkySurface{
                     .mesh = assets.meshes.Add(mapPath + "#" + part.textureName, part.data, Core::AssetLifetime::Level),
-                    .cloudsBack = assets.textures.Load(skyFolder + "CloudsBack.png", Core::AssetLifetime::Level),
-                    .cloudsFront = assets.textures.Load(skyFolder + "CloudsFront.png", Core::AssetLifetime::Level),
                 });
                 level.m_entities.push_back(sky);
                 continue;

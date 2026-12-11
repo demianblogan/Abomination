@@ -299,6 +299,14 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Fog volume not created: {}", fogVolume.error());
 
+        // The clouds of the sky; their noise is made in the background while the game starts.
+        if (std::expected<Renderer::Clouds, std::string> clouds =
+                Renderer::Clouds::Create(m_assetsDirectory / "Shaders" / "Clouds.comp");
+            clouds.has_value())
+            m_clouds = std::move(*clouds);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Clouds not created: {}", clouds.error());
+
         // The ambient occlusion. Without it (its shaders failed) the light from everywhere is not darkened in corners.
         if (std::expected<Renderer::AmbientOcclusion, std::string> ambientOcclusion = Renderer::AmbientOcclusion::Create(
                 m_assetsDirectory / "Shaders" / "AmbientOcclusion.comp",
@@ -917,6 +925,11 @@ namespace Abomination
                 lighting.fogVolume = &m_fogVolume->GetTexture();
             }
 
+            // This frame's part of the map of the clouds, before the scene: the sky reads it.
+            if (m_clouds.has_value())
+                m_clouds->Update(m_gameplay.effects.time, m_level.GetSun(), lighting.fog.color,
+                                 Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
+
             // The shadow the weapon in the hands and the hands throw on each other (see Renderer/WeaponShadow.h), from the
             // light that lights them most: the sun, where the way to it from the eyes is open, or a lamp. Its map holds
             // the sphere around the weapon, seen along that light; drawn before the scene, which has its own framebuffer.
@@ -967,7 +980,7 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Sky");
                 m_renderStatistics +=
                     Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
-                                      m_gameplay.effects.time, m_level.GetSun(), lighting.fog);
+                                      m_clouds.has_value() ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
             }
             {
                 Renderer::GLDebugGroup group("Effects");

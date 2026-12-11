@@ -211,17 +211,18 @@ namespace Abomination::Renderer
     // the eyes are, in the world (vec3), so every pixel knows the direction it is seen in.
     inline constexpr std::uint32_t SkyCameraPositionUniform = 3;
 
-    // The seconds since the game started (float), and the texture units of the two layers of clouds.
-    inline constexpr std::uint32_t SkyTimeUniform = 4;
-    inline constexpr std::uint32_t SkyCloudsBackTextureUnit = 0;
-    inline constexpr std::uint32_t SkyCloudsFrontTextureUnit = 1;
+    // The clouds of the sky (see Renderer::Clouds): whether they are made yet (bool), and their map (a sampler2D).
+    inline constexpr std::uint32_t SkyHasCloudsUniform = 4;
+    inline constexpr std::uint32_t SkyCloudMapTextureUnit = 0;
 
     // The sun shown on the sky: the direction towards it in the world (vec3) and its light (vec3, color times intensity).
     inline constexpr std::uint32_t SkySunDirectionUniform = 5;
     inline constexpr std::uint32_t SkySunColorUniform = 6;
 
-    // The haze of the horizon (vec3, linear): the color of the fog of the level.
+    // The haze of the horizon (vec3, linear): the color of the fog of the level; and the color of the top of the sky
+    // (vec3, linear, see Renderer::SkyTopColor).
     inline constexpr std::uint32_t SkyHorizonColorUniform = 7;
+    inline constexpr std::uint32_t SkyTopColorUniform = 8;
 
     // --- Sprite (see SpriteRenderer) ---
 
@@ -326,6 +327,29 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FogVolumePreviousWorldToScreenUniform = 15;
     inline constexpr std::uint32_t FogVolumeJitterUniform = 16;
     inline constexpr std::uint32_t FogVolumeHistoryWeightUniform = 17;
+
+    // --- Clouds.comp (see Renderer::Clouds) ---
+
+    // The map of the clouds it updates: layout(binding = 0, rgba16f) uniform image2D, read and written. The noise the
+    // clouds are cut from: the shape at CloudShapeTextureUnit, the detail at CloudDetailTextureUnit (sampler3D, tiled).
+    inline constexpr std::uint32_t CloudMapImageUnit = 0;
+    inline constexpr std::uint32_t CloudShapeTextureUnit = 0;
+    inline constexpr std::uint32_t CloudDetailTextureUnit = 1;
+
+    // Uniforms: the seconds since the game started (float, the wind carries the clouds with it), towards the sun (vec3,
+    // length 1) and its light (vec3, color times intensity), the colors of the horizon and of the top of the sky (vec3,
+    // linear), which texel of every block of texels is computed this frame and the size of the block (int, see
+    // Clouds::Update), how much of the old value of a texel is kept and where along its first step the walk begins
+    // (float).
+    inline constexpr std::uint32_t CloudsTimeUniform = 0;
+    inline constexpr std::uint32_t CloudsTowardsSunUniform = 1;
+    inline constexpr std::uint32_t CloudsSunLightUniform = 2;
+    inline constexpr std::uint32_t CloudsHorizonColorUniform = 3;
+    inline constexpr std::uint32_t CloudsTopColorUniform = 4;
+    inline constexpr std::uint32_t CloudsBlockTexelUniform = 5;
+    inline constexpr std::uint32_t CloudsBlockSizeUniform = 6;
+    inline constexpr std::uint32_t CloudsHistoryWeightUniform = 7;
+    inline constexpr std::uint32_t CloudsJitterUniform = 8;
 
     // --- AmbientOcclusion.comp and AmbientOcclusionBlur.comp (see Renderer::AmbientOcclusion) ---
 

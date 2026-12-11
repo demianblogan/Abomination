@@ -332,6 +332,15 @@ namespace Abomination
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Eye adaptation not created: {}",
                              eyeAdaptation.error());
 
+        // Bloom. Without it bright light has no glow.
+        if (std::expected<Renderer::Bloom, std::string> bloom =
+                Renderer::Bloom::Create(m_assetsDirectory / "Shaders" / "BloomDownsample.comp",
+                                        m_assetsDirectory / "Shaders" / "BloomUpsample.comp");
+            bloom.has_value())
+            m_bloom = std::move(*bloom);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Bloom not created: {}", bloom.error());
+
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
 
@@ -1016,11 +1025,17 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Eye adaptation");
                 m_eyeAdaptation->Update(m_sceneFramebuffer, m_renderSettings.eyeAdaptation, deltaTime);
             }
+            // The glow around bright light, from the finished scene.
+            if (m_bloom.has_value())
+            {
+                Renderer::GLDebugGroup group("Bloom");
+                m_bloom->Update(m_sceneFramebuffer, m_renderSettings.bloom);
+            }
             {
                 Renderer::GLDebugGroup group("Present");
                 m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present), m_renderSettings,
-                                           m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr, widthInPixels,
-                                           heightInPixels);
+                                           m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr,
+                                           m_bloom.has_value() ? &*m_bloom : nullptr, widthInPixels, heightInPixels);
             }
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay

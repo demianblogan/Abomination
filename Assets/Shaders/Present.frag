@@ -25,6 +25,11 @@ layout(std430, binding = 4) readonly buffer Exposure
     float unused;
 } uniEyeAdaptation;
 
+// The glow of bloom (see Renderer::Bloom): the first level of its chain, half the size of the scene, and how much of it is
+// mixed into the scene (0: none, the texture is then not bound and not read).
+layout(binding = 1) uniform sampler2D uniBloom;
+layout(location = 4) uniform float uniBloomStrength;
+
 const int ToneMappingNone = 0;
 const int ToneMappingACES = 1;
 const int ToneMappingHillACES = 2;
@@ -112,7 +117,13 @@ void main()
     // The scene under this pixel of the screen, at the same place of both (0..1). The scene may be drawn smaller than the
     // screen (see Renderer::RenderSettings::renderScale): its texels are blended then, a smooth stretch. At the same size
     // the middle of a pixel is the middle of its texel, and it is read exactly, nothing blended.
-    vec3 color = texture(uniSceneColor, gl_FragCoord.xy * uniInverseScreenSize).rgb;
+    vec2 coordinates = gl_FragCoord.xy * uniInverseScreenSize;
+    vec3 color = texture(uniSceneColor, coordinates).rgb;
+
+    // The glow, mixed in, not added: the light stays as much as it was, a part of it only spread around. Before the
+    // exposure, in the light of the scene itself, so a flame glows as much in the dark hall as in the courtyard.
+    if (uniBloomStrength > 0.0)
+        color = mix(color, textureLod(uniBloom, coordinates, 0.0).rgb, uniBloomStrength);
 
     // Exposure first, like the shutter of a camera, then the scene is fitted into the 0..1 the screen shows. The stops of
     // the eye become a multiplier the same way as those of the window: +1 stop = x2.

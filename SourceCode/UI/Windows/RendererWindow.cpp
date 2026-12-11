@@ -149,6 +149,13 @@ namespace Abomination::UI
             DrawSlider("Occlusion strength", settings.ambientOcclusion.strength, 0.0f, 4.0f, "%.2f",
                        "How deep the darkening is: 0 none, 1 as measured, more deepens the half-hidden places.");
 
+            // The glow around bright light (see Renderer::Bloom).
+            ImGui::SeparatorText("Bloom");
+            ImGui::Checkbox("Bloom", &settings.bloom.isEnabled);
+            ImGui::SetItemTooltip("A glow around bright light: flames, the sun in the windows.");
+            DrawSlider("Bloom strength", settings.bloom.strength, 0.0f, 0.3f, "%.3f",
+                       "How much of the glow is mixed into the picture: more is a dreamy haze.");
+
             // The volumetric clouds of the sky (see Renderer::Clouds).
             ImGui::SeparatorText("Clouds");
             Renderer::CloudSettings& clouds = settings.clouds;

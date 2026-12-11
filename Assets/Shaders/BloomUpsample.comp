@@ -1,0 +1,40 @@
+#version 460 core
+
+// One step up the chain of bloom (see Renderer::Bloom): the smaller level below is stretched over this one, blurred by a
+// 3 x 3 tent, and added to it. From the smallest level up, every level gathers all the smaller ones: the first level
+// ends as a sum of blurs of growing width, a narrow bright halo around a torch with a wide soft glow around it.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+// The smaller level (read smoothly at its level uniSourceLevel) and this one, read and written.
+layout(binding = 0) uniform sampler2D uniSource;
+layout(binding = 0, r11f_g11f_b10f) uniform image2D uniTarget;
+
+// The level read and 1 / its size in texels.
+layout(location = 0) uniform int uniSourceLevel;
+layout(location = 1) uniform vec2 uniInverseSourceSize;
+
+vec3 Read(vec2 coordinates, vec2 offset)
+{
+    return textureLod(uniSource, coordinates + offset * uniInverseSourceSize, float(uniSourceLevel)).rgb;
+}
+
+void main()
+{
+    ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 targetSize = imageSize(uniTarget);
+    if (texel.x >= targetSize.x || texel.y >= targetSize.y)
+        return;
+
+    vec2 coordinates = (vec2(texel) + 0.5) / vec2(targetSize);
+
+    // The tent: the middle counts 4, the sides 2, the corners 1 (of 16), a smooth bump with no hard edge.
+    vec3 blurred = Read(coordinates, vec2(0.0, 0.0)) * 4.0;
+    blurred += (Read(coordinates, vec2(-1.0, 0.0)) + Read(coordinates, vec2(1.0, 0.0)) + Read(coordinates, vec2(0.0, -1.0)) +
+                Read(coordinates, vec2(0.0, 1.0))) * 2.0;
+    blurred += Read(coordinates, vec2(-1.0, -1.0)) + Read(coordinates, vec2(1.0, -1.0)) + Read(coordinates, vec2(-1.0, 1.0)) +
+               Read(coordinates, vec2(1.0, 1.0));
+    blurred /= 16.0;
+
+    imageStore(uniTarget, texel, vec4(imageLoad(uniTarget, texel).rgb + blurred, 1.0));
+}

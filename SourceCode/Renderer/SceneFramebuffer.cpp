@@ -1,6 +1,7 @@
 #include "Renderer/SceneFramebuffer.h"
 
 #include "Core/Profiling/ProfileZone.h"
+#include "Renderer/Bloom.h"
 #include "Renderer/EyeAdaptation.h"
 #include "Renderer/OpenGL/GLShaderProgram.h"
 #include "Renderer/OpenGL/GPUProfileZone.h"
@@ -30,7 +31,7 @@ namespace Abomination::Renderer
     }
 
     void SceneFramebuffer::Present(const GLShaderProgram& program, const RenderSettings& settings,
-                                   const EyeAdaptation* eyeAdaptation, int screenWidthInPixels,
+                                   const EyeAdaptation* eyeAdaptation, const Bloom* bloom, int screenWidthInPixels,
                                    int screenHeightInPixels) const
     {
         PROFILE_ZONE();
@@ -64,6 +65,12 @@ namespace Abomination::Renderer
         if (usesEyeAdaptation)
             eyeAdaptation->BindState();
         program.SetUniform(PresentUsesEyeAdaptationUniform, usesEyeAdaptation);
+
+        // The glow belongs to light as well: none over the views of properties.
+        const bool usesBloom = bloom != nullptr && bloom->HasGlow() && !isPropertyShown;
+        if (usesBloom)
+            bloom->BindGlow(PresentBloomTextureUnit);
+        program.SetUniform(PresentBloomStrengthUniform, usesBloom ? settings.bloom.strength : 0.0f);
         program.SetUniform(PresentInverseScreenSizeUniform,
                            1.0f / glm::vec2(static_cast<float>(screenWidthInPixels), static_cast<float>(screenHeightInPixels)));
 

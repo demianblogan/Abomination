@@ -286,6 +286,24 @@ namespace Abomination::Renderer
     // Whether the exposure of eye adaptation is added (bool); it is read from EyeAdaptationStateStorageBinding.
     inline constexpr std::uint32_t PresentUsesEyeAdaptationUniform = 3;
 
+    // The bloom (see Renderer::Bloom): the first level of its chain (sampler2D) and how much of it is mixed into the scene
+    // (float, 0 without bloom).
+    inline constexpr std::uint32_t PresentBloomTextureUnit = 1;
+    inline constexpr std::uint32_t PresentBloomStrengthUniform = 4;
+
+    // --- BloomDownsample.comp and BloomUpsample.comp (see Renderer::Bloom) ---
+
+    // Both read a picture at BloomSourceTextureUnit (sampler2D: the scene, or the chain of bloom at a level) and write a
+    // level of the chain at BloomTargetImageUnit (layout(binding = 0, r11f_g11f_b10f) image2D).
+    inline constexpr std::uint32_t BloomSourceTextureUnit = 0;
+    inline constexpr std::uint32_t BloomTargetImageUnit = 0;
+
+    // Uniforms: the level read (int), 1 / its size in texels (vec2), and, the first only, whether it reads the scene
+    // (bool).
+    inline constexpr std::uint32_t BloomSourceLevelUniform = 0;
+    inline constexpr std::uint32_t BloomInverseSourceSizeUniform = 1;
+    inline constexpr std::uint32_t BloomIsFirstUniform = 2;
+
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 
     // The box it fills: layout(binding = 0, rgba16f) uniform writeonly image3D. It reads the fog of the probes at

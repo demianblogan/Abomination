@@ -237,6 +237,8 @@ set(LIBRARY_SOURCES
     Renderer/CloudNoise.cpp
     Renderer/Clouds.h
     Renderer/Clouds.cpp
+    Renderer/Bloom.h
+    Renderer/Bloom.cpp
     Renderer/ShadowMap.h
     Renderer/ShadowMap.cpp
     Renderer/LevelSunShadow.h

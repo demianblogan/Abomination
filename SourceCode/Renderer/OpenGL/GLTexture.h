@@ -85,6 +85,12 @@ namespace Abomination::Renderer
         // (see Renderer::Clouds).
         [[nodiscard]] static GLTexture CreatePanorama(int width, int height);
 
+        // A chain of levelCount pictures, the first width x height texels, each next one half as large (a mipmap chain
+        // whose levels a compute shader fills one by one, see BindLevelAsImage): colors brighter than 1 (three small
+        // floats, red and green of 11 bits, blue of 10, no alpha: half the memory of four half floats), read smoothly
+        // within a level, the texels of the edge beyond it. The bloom (see Renderer::Bloom).
+        [[nodiscard]] static GLTexture CreateColorChain(int width, int height, int levelCount);
+
         GLTexture(const GLTexture&) = delete;
         GLTexture& operator=(const GLTexture&) = delete;
 
@@ -104,6 +110,10 @@ namespace Abomination::Renderer
         // Connects a picture of four half floats (see CreatePanorama) to an image unit for a compute shader to read and
         // write: unit must match layout(binding = N, rgba16f) of the image2D in the shader.
         void BindAsReadWriteImage(std::uint32_t unit) const;
+
+        // Connects one level of a chain (see CreateColorChain) to an image unit for a compute shader to read and write:
+        // unit must match layout(binding = N, r11f_g11f_b10f) of the image2D in the shader.
+        void BindLevelAsImage(std::uint32_t unit, int level) const;
 
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;

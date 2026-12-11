@@ -152,6 +152,17 @@ namespace Abomination::Renderer
         float lightShaftStrength = 0.5f;
     };
 
+    // The glow around bright light (see Renderer::Bloom).
+    struct BloomSettings
+    {
+        // Off: a torch is a bright spot with a hard edge.
+        bool isEnabled = true;
+
+        // How much of the blurred picture is mixed into the scene: everything gets a little of it, and only light far
+        // brighter than its surroundings (a flame, the sun in a window) has enough to show a glow. More: a dreamy haze.
+        float strength = 0.04f;
+    };
+
     // How the exposure follows the brightness of the frame (see Renderer::EyeAdaptation).
     struct EyeAdaptationSettings
     {
@@ -205,6 +216,8 @@ namespace Abomination::Renderer
         AmbientOcclusionSettings ambientOcclusion;
 
         CloudSettings clouds;
+
+        BloomSettings bloom;
 
         ToneMapping toneMapping = ToneMapping::ACES;
 

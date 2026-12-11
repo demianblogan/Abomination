@@ -16,6 +16,7 @@
 #include "Renderer/AmbientOcclusion.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Camera/View.h"
+#include "Renderer/Bloom.h"
 #include "Renderer/Clouds.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
@@ -247,6 +248,9 @@ namespace Abomination
         // The exposure that follows the brightness of the frame (see Renderer::EyeAdaptation); nothing if its shaders
         // could not be compiled.
         std::optional<Renderer::EyeAdaptation> m_eyeAdaptation;
+
+        // The glow around bright light (see Renderer::Bloom); none if its shaders failed.
+        std::optional<Renderer::Bloom> m_bloom;
         std::vector<std::byte> m_mapFileBytes;
         std::uint64_t m_lightmapSignature = 0;
         Baking::BackgroundBake m_lightmapBake;

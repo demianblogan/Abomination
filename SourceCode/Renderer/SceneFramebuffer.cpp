@@ -32,9 +32,10 @@ namespace Abomination::Renderer
         ClearFrame(clearColor);
     }
 
-    void SceneFramebuffer::Present(const GLShaderProgram& program, const RenderSettings& settings,
-                                   const EyeAdaptation* eyeAdaptation, const Bloom* bloom, const GLTexture* colorGrade,
-                                   float blowAberration, int screenWidthInPixels, int screenHeightInPixels) const
+    void SceneFramebuffer::Present(const GLShaderProgram& program, const GLShaderProgram& fxaaProgram,
+                                   const RenderSettings& settings, const EyeAdaptation* eyeAdaptation, const Bloom* bloom,
+                                   const GLTexture* colorGrade, float blowAberration, int screenWidthInPixels,
+                                   int screenHeightInPixels) const
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Present");
@@ -42,7 +43,17 @@ namespace Abomination::Renderer
         assert(m_framebuffer.has_value());
 
         // Framebuffer 0 is the screen (the back buffer of the window). Every pixel of it is written, so it is not cleared.
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        // With FXAA the picture goes into a framebuffer of the size of the screen first.
+        const bool usesFxaa = settings.antiAliasing == AntiAliasing::FXAA;
+        if (usesFxaa)
+        {
+            if (!m_displayFramebuffer.has_value() || m_displayFramebuffer->GetWidth() != screenWidthInPixels ||
+                m_displayFramebuffer->GetHeight() != screenHeightInPixels)
+                m_displayFramebuffer = GLFramebuffer::CreateDisplay(screenWidthInPixels, screenHeightInPixels, "Display");
+            m_displayFramebuffer->Bind();
+        }
+        else
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
         // The whole screen, whatever the size of the scene (see RenderSettings::renderScale): the shader stretches it.
         SetViewport(screenWidthInPixels, screenHeightInPixels);
 
@@ -84,8 +95,11 @@ namespace Abomination::Renderer
         const FilmSettings& film = settings.film;
         program.SetUniform(PresentVignetteStrengthUniform,
                            film.isVignetteEnabled && !isPropertyShown ? film.vignetteStrength : 0.0f);
-        program.SetUniform(PresentGrainStrengthUniform, film.isGrainEnabled && !isPropertyShown ? film.grainStrength : 0.0f);
-        program.SetUniform(PresentFrameUniform, static_cast<int>(m_frameIndex++ % 1000000u));
+        const float grainStrength = film.isGrainEnabled && !isPropertyShown ? film.grainStrength : 0.0f;
+        const int frame = static_cast<int>(m_frameIndex++ % 1000000u);
+        program.SetUniform(PresentGrainStrengthUniform, usesFxaa ? 0.0f : grainStrength);
+        program.SetUniform(PresentFrameUniform, frame);
+        program.SetUniform(PresentIsForFxaaUniform, usesFxaa);
         const float aberration = std::max(blowAberration, film.chromaticAberrationTest);
         program.SetUniform(PresentChromaticAberrationUniform, film.isChromaticAberrationEnabled && !isPropertyShown
                                                                   ? film.chromaticAberrationStrength * aberration
@@ -96,6 +110,21 @@ namespace Abomination::Renderer
         m_framebuffer->BindColorTexture(SceneColorTextureUnit);
         m_emptyVertexArray.Bind();
         glDrawArrays(GL_TRIANGLES, 0, 3);
+
+        // FXAA: the picture smoothed onto the screen, with the grain.
+        if (usesFxaa)
+        {
+            PROFILE_GPU_ZONE("FXAA");
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            SetViewport(screenWidthInPixels, screenHeightInPixels);
+            fxaaProgram.Use();
+            fxaaProgram.SetUniform(FxaaInverseSizeUniform, 1.0f / glm::vec2(static_cast<float>(screenWidthInPixels),
+                                                                            static_cast<float>(screenHeightInPixels)));
+            fxaaProgram.SetUniform(FxaaGrainStrengthUniform, grainStrength);
+            fxaaProgram.SetUniform(FxaaFrameUniform, frame);
+            m_displayFramebuffer->BindColorTexture(FxaaPictureTextureUnit);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
 
         // The other passes expect the depth test on (the game interface switches it off for itself).
         glEnable(GL_DEPTH_TEST);

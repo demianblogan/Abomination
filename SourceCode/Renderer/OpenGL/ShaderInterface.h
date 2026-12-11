@@ -304,6 +304,18 @@ namespace Abomination::Renderer
     // How far apart red and blue are moved at the corners (float, of the size of the screen; 0 none).
     inline constexpr std::uint32_t PresentChromaticAberrationUniform = 9;
 
+    // Whether FXAA follows (bool): then the brightness of the picture goes into alpha, and the grain is left to FXAA.
+    inline constexpr std::uint32_t PresentIsForFxaaUniform = 10;
+
+    // --- Fxaa (see SceneFramebuffer and RenderSettings::antiAliasing) ---
+
+    // The picture Present wrote (sampler2D, rgb sRGB numbers, a the brightness), and the uniforms: 1 / its size in pixels
+    // (vec2), the strength of the film grain (float) and the number of the frame (int).
+    inline constexpr std::uint32_t FxaaPictureTextureUnit = 0;
+    inline constexpr std::uint32_t FxaaInverseSizeUniform = 0;
+    inline constexpr std::uint32_t FxaaGrainStrengthUniform = 1;
+    inline constexpr std::uint32_t FxaaFrameUniform = 2;
+
     // --- BloomDownsample.comp and BloomUpsample.comp (see Renderer::Bloom) ---
 
     // Both read a picture at BloomSourceTextureUnit (sampler2D: the scene, or the chain of bloom at a level) and write a

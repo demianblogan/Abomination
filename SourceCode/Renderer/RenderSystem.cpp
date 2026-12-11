@@ -367,6 +367,7 @@ namespace Abomination::Renderer
             .sprites = shaders.Load("Shaders/Sprite"),
             .gameUI = shaders.Load("Shaders/GameUI"),
             .present = shaders.Load("Shaders/Present"),
+            .fxaa = shaders.Load("Shaders/Fxaa"),
             .sky = shaders.Load("Shaders/Sky"),
             .shadowDepth = shaders.Load("Shaders/ShadowDepth"),
             .shadowDepthOpaque = shaders.Load("Shaders/ShadowDepth#OPAQUE"),

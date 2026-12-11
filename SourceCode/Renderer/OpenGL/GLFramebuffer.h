@@ -19,6 +19,10 @@ namespace Abomination::Renderer
         // A framebuffer of width x height pixels (both greater than 0). debugName is shown by RenderDoc.
         [[nodiscard]] static GLFramebuffer Create(int width, int height, std::string_view debugName);
 
+        // A framebuffer of the picture as the screen shows it: one color texture of four 8-bit numbers 0..1 per pixel
+        // (like the screen itself), read smoothly, and no depth. What Present writes for FXAA (see SceneFramebuffer).
+        [[nodiscard]] static GLFramebuffer CreateDisplay(int width, int height, std::string_view debugName);
+
         GLFramebuffer(const GLFramebuffer&) = delete;
         GLFramebuffer& operator=(const GLFramebuffer&) = delete;
 

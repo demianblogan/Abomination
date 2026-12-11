@@ -46,6 +46,10 @@ layout(location = 8) uniform int uniFrame;
 // none).
 layout(location = 9) uniform float uniChromaticAberration;
 
+// Whether FXAA follows (see Fxaa.frag): then the brightness of the shown color goes into alpha, where FXAA reads it, and
+// the grain (uniGrainStrength 0 here) is added by FXAA after the smoothing.
+layout(location = 10) uniform bool uniIsForFxaa;
+
 const int ToneMappingNone = 0;
 const int ToneMappingACES = 1;
 const int ToneMappingHillACES = 2;
@@ -218,5 +222,6 @@ void main()
         shown += (CalculateGrainNoise(uvec2(gl_FragCoord.xy), uint(uniFrame)) - 0.5) * 2.0 * amount;
     }
 
-    FragColor = vec4(shown + noise * StepSize, 1.0);
+    shown += noise * StepSize;
+    FragColor = vec4(shown, uniIsForFxaa ? dot(clamp(shown, 0.0, 1.0), vec3(0.299, 0.587, 0.114)) : 1.0);
 }

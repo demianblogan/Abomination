@@ -210,6 +210,16 @@ namespace Abomination::UI
             DrawSlider("Cloud thickness", clouds.thickness, 200.0f, 5000.0f, "%.0f m",
                        "How thick the layer of cloud is: thick layers make towering clouds.");
 
+            // How the stairs of the edges are smoothed (see Renderer::AntiAliasing).
+            ImGui::SeparatorText("Anti-aliasing");
+            if (ImGui::RadioButton("Off", settings.antiAliasing == Renderer::AntiAliasing::None))
+                settings.antiAliasing = Renderer::AntiAliasing::None;
+            ImGui::SetItemTooltip("Every edge a stair of pixels.");
+            ImGui::SameLine();
+            if (ImGui::RadioButton("FXAA", settings.antiAliasing == Renderer::AntiAliasing::FXAA))
+                settings.antiAliasing = Renderer::AntiAliasing::FXAA;
+            ImGui::SetItemTooltip("Edges found in the finished picture and blended across: one cheap pass.");
+
             // How the HDR scene is fitted into what the screen shows (see Renderer::ToneMapping and Present.frag).
             ImGui::SeparatorText("Tone mapping");
             if (ImGui::RadioButton("None", settings.toneMapping == Renderer::ToneMapping::None))

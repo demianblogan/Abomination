@@ -154,6 +154,17 @@ namespace Abomination::Renderer
         float lightShaftStrength = 0.5f;
     };
 
+    // How the stairs of the edges are smoothed (anti-aliasing), after Present.
+    enum class AntiAliasing
+    {
+        // Not at all: every edge a stair of pixels.
+        None = 0,
+
+        // FXAA (Fxaa.frag): the finished picture is searched for edges, and the pixels along them are blended across.
+        // One cheap pass; a stair thinner than a pixel can still flicker.
+        FXAA = 1,
+    };
+
     // The look of a film camera over the finished picture (Present.frag).
     struct FilmSettings
     {
@@ -259,6 +270,8 @@ namespace Abomination::Renderer
         FilmSettings film;
 
         ToneMapping toneMapping = ToneMapping::ACES;
+
+        AntiAliasing antiAliasing = AntiAliasing::FXAA;
 
         ShadingView shadingView = ShadingView::Final;
 

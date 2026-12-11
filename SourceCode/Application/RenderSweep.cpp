@@ -38,6 +38,7 @@ namespace Abomination
             RenderSweepStep{"grade", "Color grade off", [](Settings& s) { s.colorGrade.isEnabled = false; }},
             RenderSweepStep{"film", "Vignette and grain off",
                             [](Settings& s) { s.film.isVignetteEnabled = s.film.isGrainEnabled = false; }},
+            RenderSweepStep{"fxaa", "FXAA off", [](Settings& s) { s.antiAliasing = Renderer::AntiAliasing::None; }},
             RenderSweepStep{"aberration", "Chromatic aberration at full",
                             [](Settings& s) { s.film.chromaticAberrationTest = 1.0f; }},
             // The color of the materials without any light: what the lighting of the Lit shader costs altogether.

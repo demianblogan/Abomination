@@ -1061,7 +1061,8 @@ namespace Abomination
                     blowAberration = reaction->aberration;
             {
                 Renderer::GLDebugGroup group("Present");
-                m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present), m_renderSettings,
+                m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present),
+                                           m_renderAssets.shaders.Get(m_systemShaders.fxaa), m_renderSettings,
                                            m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr,
                                            m_bloom.has_value() ? &*m_bloom : nullptr,
                                            m_renderSettings.colorGrade.isEnabled ? &*m_colorGradeTable : nullptr,

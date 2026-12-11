@@ -1,5 +1,6 @@
 #include "World/CollisionTrace.h"
 #include "World/MapParser.h"
+#include "World/PlayerStart.h"
 
 #include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
@@ -180,6 +181,17 @@ namespace Abomination::World
         EXPECT_TRUE(result.startsInSolid);
         EXPECT_TRUE(result.isStuck);
         EXPECT_EQ(result.fraction, 0.0);
+    }
+
+    // A box that only touches a brush counts as inside it; a character start is lifted by StartAboveFloor for that.
+    TEST(CollisionTrace, BoxTouchingTheFloorStartsInsideAndOneLiftedBySpawnHeightDoesNot)
+    {
+        const std::vector<CollisionBrush> brushes = BuildFromMap(CubeMap);
+        const glm::dvec3 standing(1.0, 2.0 + HalfExtents.y, -1.0); // the bottom of the box on the top of the cube (y = 2)
+        const glm::dvec3 lifted = standing + glm::dvec3(0.0, Core::MapUnitsToMeters(StartAboveFloor), 0.0);
+
+        EXPECT_TRUE(TraceBox(brushes, standing, standing, HalfExtents).startsInSolid);
+        EXPECT_FALSE(TraceBox(brushes, lifted, lifted, HalfExtents).startsInSolid);
     }
 
     TEST(CollisionTrace, BoxStartingInsideIsNotStuckIfItsWayLeavesTheBrush)

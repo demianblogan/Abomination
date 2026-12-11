@@ -70,9 +70,11 @@ namespace Abomination::World
             if (const std::string* origin = FindProperty(entity, "origin"); origin != nullptr)
             {
                 // The map stores the origin of the entity; the character is placed by the center of its box, which is a
-                // little higher (see PlayerStart.h). Z is up in the map, so the offset goes along map Z.
+                // little higher, and a hair above the floor (see PlayerStart.h). Z is up in the map, so the offset goes
+                // along map Z.
                 if (const std::optional<glm::dvec3> position = ParseVectorProperty(*origin); position.has_value())
-                    start.boxCenter = ConvertMapPosition(*position + glm::dvec3(0.0, 0.0, PlayerBoxCenterAboveOrigin));
+                    start.boxCenter = ConvertMapPosition(
+                        *position + glm::dvec3(0.0, 0.0, PlayerBoxCenterAboveOrigin + StartAboveFloor));
             }
 
             start.yaw = ReadEntityYaw(entity);

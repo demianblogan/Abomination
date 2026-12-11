@@ -384,7 +384,8 @@ namespace Abomination
         {
             const auto [x, y, z, angle] = *options.startPlace;
             m_level.SetPlayerStart(World::PlayerStart{
-                .boxCenter = World::ConvertMapPosition({x, y, z + World::PlayerBoxCenterAboveOrigin}),
+                .boxCenter = World::ConvertMapPosition(
+                    {x, y, z + World::PlayerBoxCenterAboveOrigin + World::StartAboveFloor}),
                 .yaw = World::ConvertMapAngleToYaw(angle),
             });
         }

@@ -295,6 +295,12 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t PresentColorGradeTextureUnit = 2;
     inline constexpr std::uint32_t PresentHasColorGradeUniform = 5;
 
+    // The look of film (see RenderSettings::film): how much darker the corners are and how strong the grain is (float, 0
+    // none), and the number of the frame (int), which the grain changes with.
+    inline constexpr std::uint32_t PresentVignetteStrengthUniform = 6;
+    inline constexpr std::uint32_t PresentGrainStrengthUniform = 7;
+    inline constexpr std::uint32_t PresentFrameUniform = 8;
+
     // --- BloomDownsample.comp and BloomUpsample.comp (see Renderer::Bloom) ---
 
     // Both read a picture at BloomSourceTextureUnit (sampler2D: the scene, or the chain of bloom at a level) and write a

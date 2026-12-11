@@ -36,6 +36,12 @@ layout(binding = 2) uniform sampler3D uniColorGrade;
 layout(location = 5) uniform bool uniHasColorGrade;
 const float ColorGradeTableSize = 32.0;
 
+// The look of film (see Renderer::FilmSettings): how much darker the corners are, how strong the grain is (0: none), and
+// the number of the frame, so the grain is new every frame.
+layout(location = 6) uniform float uniVignetteStrength;
+layout(location = 7) uniform float uniGrainStrength;
+layout(location = 8) uniform int uniFrame;
+
 const int ToneMappingNone = 0;
 const int ToneMappingACES = 1;
 const int ToneMappingHillACES = 2;
@@ -110,6 +116,21 @@ vec3 ApplyAgX(vec3 color)
     return pow(clamp(OutsetMatrix * v, 0.0, 1.0), vec3(2.2));
 }
 
+// A number from 0 to 1 for a pixel and a frame that looks random, with no pattern to see even when it changes every
+// frame: the bits of the numbers stirred by a PCG hash (Jarzynski and Olano, "Hash Functions for GPU Rendering", 2020),
+// three times, every time with the result of the one before.
+float CalculateGrainNoise(uvec2 pixel, uint frame)
+{
+    uint state = pixel.x + 4096u * pixel.y;
+    for (int round = 0; round < 3; ++round)
+    {
+        state = state * 747796405u + 2891336453u + (round == 0 ? frame * 1013u : 0u);
+        uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+        state = (word >> 22u) ^ word;
+    }
+    return float(state) / 4294967295.0;
+}
+
 // A number from 0 to 1 for every pixel, as if random, but a fixed pattern: interleaved gradient noise (Jorge Jimenez,
 // "Next Generation Post Processing in Call of Duty: Advanced Warfare", 2014). Neighboring pixels get very different
 // numbers, so the pattern is too fine for the eye to see.
@@ -130,6 +151,18 @@ void main()
     // exposure, in the light of the scene itself, so a flame glows as much in the dark hall as in the courtyard.
     if (uniBloomStrength > 0.0)
         color = mix(color, textureLod(uniBloom, coordinates, 0.0).rgb, uniBloomStrength);
+
+    // The vignette: darker towards the corners, the distance from the middle measured in the same units across and up
+    // (so the dark falls off in a circle, not in an ellipse stretched by the wide screen), 1 at a corner. Squared, it
+    // stays light over most of the screen and darkens near the edges, like the lens of a camera. In the light of the scene,
+    // before the exposure: a lens lets less light through at its edge.
+    if (uniVignetteStrength > 0.0)
+    {
+        vec2 fromMiddle = (coordinates - 0.5) * vec2(uniInverseScreenSize.y / uniInverseScreenSize.x, 1.0);
+        float corner = length(vec2(0.5 * uniInverseScreenSize.y / uniInverseScreenSize.x, 0.5));
+        float distance = length(fromMiddle) / corner;
+        color *= 1.0 - uniVignetteStrength * distance * distance;
+    }
 
     // Exposure first, like the shutter of a camera, then the scene is fitted into the 0..1 the screen shows. The stops of
     // the eye become a multiplier the same way as those of the window: +1 stop = x2.
@@ -160,6 +193,16 @@ void main()
     if (uniHasColorGrade)
         shown = texture(uniColorGrade, shown * ((ColorGradeTableSize - 1.0) / ColorGradeTableSize) +
                                            0.5 / ColorGradeTableSize).rgb;
+
+    // Film grain, after everything else, as a film is grained whatever was filmed: the same for red, green and blue (the
+    // grain changes the brightness, not the color), strongest in the middle tones and less towards white, where a film
+    // is saturated with silver, and towards black (the darkest corners stay calm).
+    if (uniGrainStrength > 0.0)
+    {
+        float brightness = dot(shown, vec3(0.2126, 0.7152, 0.0722));
+        float amount = uniGrainStrength * (0.4 + 2.4 * brightness * (1.0 - brightness));
+        shown += (CalculateGrainNoise(uvec2(gl_FragCoord.xy), uint(uniFrame)) - 0.5) * 2.0 * amount;
+    }
 
     FragColor = vec4(shown + noise * StepSize, 1.0);
 }

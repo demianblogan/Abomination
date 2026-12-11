@@ -78,6 +78,13 @@ namespace Abomination::Renderer
         if (usesColorGrade)
             colorGrade->Bind(PresentColorGradeTextureUnit);
         program.SetUniform(PresentHasColorGradeUniform, usesColorGrade);
+
+        // The film over the picture, not over a property of the surfaces.
+        const FilmSettings& film = settings.film;
+        program.SetUniform(PresentVignetteStrengthUniform,
+                           film.isVignetteEnabled && !isPropertyShown ? film.vignetteStrength : 0.0f);
+        program.SetUniform(PresentGrainStrengthUniform, film.isGrainEnabled && !isPropertyShown ? film.grainStrength : 0.0f);
+        program.SetUniform(PresentFrameUniform, static_cast<int>(m_frameIndex++ % 1000000u));
         program.SetUniform(PresentInverseScreenSizeUniform,
                            1.0f / glm::vec2(static_cast<float>(screenWidthInPixels), static_cast<float>(screenHeightInPixels)));
 

@@ -154,6 +154,20 @@ namespace Abomination::Renderer
         float lightShaftStrength = 0.5f;
     };
 
+    // The look of a film camera over the finished picture (Present.frag).
+    struct FilmSettings
+    {
+        // The vignette: the picture darkens towards its corners, as through the lens of a camera, which lets less light
+        // reach the edges of the film. Strength: how much darker the corners are (0.3: 30%), the middle never.
+        bool isVignetteEnabled = true;
+        float vignetteStrength = 0.3f;
+
+        // Film grain: a fine noise, new every frame, most in the middle tones and the darks, as the grains of silver of
+        // a film. Strength: how far a pixel may move up or down, of the whole range of the screen.
+        bool isGrainEnabled = true;
+        float grainStrength = 0.04f;
+    };
+
     // The color grade of the picture (see Renderer::ColorGrade).
     struct ColorGradeSettings
     {
@@ -233,6 +247,8 @@ namespace Abomination::Renderer
         BloomSettings bloom;
 
         ColorGradeSettings colorGrade;
+
+        FilmSettings film;
 
         ToneMapping toneMapping = ToneMapping::ACES;
 

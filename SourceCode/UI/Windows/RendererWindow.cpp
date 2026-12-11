@@ -177,6 +177,17 @@ namespace Abomination::UI
             if (ImGui::Button("Neutral grade"))
                 grade = Renderer::ColorGrade();
 
+            // The look of a film camera (see Renderer::FilmSettings).
+            ImGui::SeparatorText("Film");
+            ImGui::Checkbox("Vignette", &settings.film.isVignetteEnabled);
+            ImGui::SetItemTooltip("The picture darkens towards its corners, as through a camera lens.");
+            DrawSlider("Vignette strength", settings.film.vignetteStrength, 0.0f, 1.0f, "%.2f",
+                       "How much darker the corners are: 0.3 is 30%.");
+            ImGui::Checkbox("Film grain", &settings.film.isGrainEnabled);
+            ImGui::SetItemTooltip("A fine noise, new every frame, as the grain of a film.");
+            DrawSlider("Grain strength", settings.film.grainStrength, 0.0f, 0.2f, "%.3f",
+                       "How far a pixel moves up or down, of the whole range of the screen.");
+
             // The volumetric clouds of the sky (see Renderer::Clouds).
             ImGui::SeparatorText("Clouds");
             Renderer::CloudSettings& clouds = settings.clouds;

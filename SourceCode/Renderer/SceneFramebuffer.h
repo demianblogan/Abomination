@@ -53,5 +53,9 @@ namespace Abomination::Renderer
         // The Present triangle needs no vertex data (its corners come from gl_VertexID), but OpenGL Core draws nothing
         // without a vertex array bound, so an empty one is kept for it.
         GLVertexArray m_emptyVertexArray;
+
+        // How many frames were presented: the grain of film is new every frame. Counted by Present, which changes nothing
+        // else of the framebuffer.
+        mutable std::uint32_t m_frameIndex = 0;
     };
 }

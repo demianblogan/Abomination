@@ -241,6 +241,8 @@ set(LIBRARY_SOURCES
     Renderer/Bloom.cpp
     Renderer/ColorGrade.h
     Renderer/ColorGrade.cpp
+    Renderer/MotionBlur.h
+    Renderer/MotionBlur.cpp
     Renderer/ShadowMap.h
     Renderer/ShadowMap.cpp
     Renderer/LevelSunShadow.h

@@ -208,6 +208,21 @@ namespace Abomination::Renderer
         return GLTexture(textureID, width, height);
     }
 
+    GLTexture GLTexture::CreateColorImage(int width, int height)
+    {
+        assert(width > 0 && height > 0);
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
+        glTextureStorage2D(textureID, 1, GL_RGBA16F, width, height);
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, width, height);
+    }
+
     GLTexture::GLTexture(std::uint32_t textureID, int width, int height) noexcept
         : m_textureID(textureID)
         , m_width(width)

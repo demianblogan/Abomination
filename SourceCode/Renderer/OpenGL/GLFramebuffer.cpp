@@ -135,6 +135,18 @@ namespace Abomination::Renderer
         glDeleteTextures(1, &m_depthTextureID);
     }
 
+    void GLFramebuffer::BindDepthTexture(std::uint32_t unit) const
+    {
+        assert(m_depthTextureID != 0);
+        glBindTextureUnit(unit, m_depthTextureID);
+    }
+
+    void GLFramebuffer::CopyColorFrom(std::uint32_t textureID) const
+    {
+        glCopyImageSubData(textureID, GL_TEXTURE_2D, 0, 0, 0, 0, m_colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, m_width,
+                           m_height, 1);
+    }
+
     void GLFramebuffer::Bind() const
     {
         glBindFramebuffer(GL_FRAMEBUFFER, m_framebufferID);

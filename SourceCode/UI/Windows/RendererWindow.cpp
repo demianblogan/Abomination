@@ -188,6 +188,20 @@ namespace Abomination::UI
             if (ImGui::Button("Neutral grade"))
                 grade = Renderer::ColorGrade();
 
+            // Camera motion blur (see Renderer::MotionBlur).
+            ImGui::SeparatorText("Motion blur");
+            Renderer::MotionBlurSettings& motionBlur = settings.motionBlur;
+            ImGui::Checkbox("Motion blur", &motionBlur.isEnabled);
+            ImGui::SetItemTooltip("What turning and running move across the screen, smeared along its way.\n"
+                                  "Only the motion of the camera; not the weapon in the hands.");
+            if (motionBlur.isEnabled)
+            {
+                DrawSlider("Blur strength", motionBlur.strength, 0.1f, 1.0f, "%.2f",
+                           "How much of the motion of a frame is smeared (0.5: a shutter open half the frame).");
+                DrawSlider("Longest blur", motionBlur.maxLengthInPixels, 4.0f, 64.0f, "%.0f px",
+                           "The longest smear in pixels of the scene: a fast turn smears no further.");
+            }
+
             // The look of a film camera (see Renderer::FilmSettings).
             ImGui::SeparatorText("Film");
             ImGui::Checkbox("Vignette", &settings.film.isVignetteEnabled);

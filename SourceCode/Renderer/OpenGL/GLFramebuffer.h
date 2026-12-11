@@ -37,6 +37,12 @@ namespace Abomination::Renderer
         // Connects the color texture to a texture unit, for a shader that reads the picture (see layout(binding = N)).
         void BindColorTexture(std::uint32_t unit) const;
 
+        // The same for the depth texture (only a framebuffer made by Create has one).
+        void BindDepthTexture(std::uint32_t unit) const;
+
+        // Overwrites the color texture with a picture of the same size and format (GL_RGBA16F), texel for texel.
+        void CopyColorFrom(std::uint32_t textureID) const;
+
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;
 

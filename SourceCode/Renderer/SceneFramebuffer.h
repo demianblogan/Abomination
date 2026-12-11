@@ -56,6 +56,11 @@ namespace Abomination::Renderer
         // The picture of the scene for a shader that reads it (eye adaptation counts its pixels), and its size in pixels.
         // Only after Begin().
         void BindColorTexture(std::uint32_t unit) const;
+
+        // The depth of the scene for a shader that reads it (the motion blur), and a picture of the size of the scene
+        // (four half floats) that replaces its colors (the blurred scene). Only after Begin().
+        void BindDepthTexture(std::uint32_t unit) const;
+        void CopyColorFrom(const GLTexture& picture);
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;
 

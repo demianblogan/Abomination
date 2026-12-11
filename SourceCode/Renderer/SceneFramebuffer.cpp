@@ -179,6 +179,19 @@ namespace Abomination::Renderer
         m_framebuffer->BindColorTexture(unit);
     }
 
+    void SceneFramebuffer::BindDepthTexture(std::uint32_t unit) const
+    {
+        assert(m_framebuffer.has_value());
+        m_framebuffer->BindDepthTexture(unit);
+    }
+
+    void SceneFramebuffer::CopyColorFrom(const GLTexture& picture)
+    {
+        assert(m_framebuffer.has_value() && picture.GetWidth() == m_framebuffer->GetWidth() &&
+               picture.GetHeight() == m_framebuffer->GetHeight());
+        m_framebuffer->CopyColorFrom(picture.GetID());
+    }
+
     int SceneFramebuffer::GetWidth() const noexcept
     {
         return m_framebuffer.has_value() ? m_framebuffer->GetWidth() : 0;

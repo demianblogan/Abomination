@@ -41,6 +41,7 @@ namespace Abomination
             RenderSweepStep{"fxaa", "FXAA off", [](Settings& s) { s.antiAliasing = Renderer::AntiAliasing::None; }},
             RenderSweepStep{"aberration", "Chromatic aberration at full",
                             [](Settings& s) { s.film.chromaticAberrationTest = 1.0f; }},
+            RenderSweepStep{"motionblur", "Motion blur on", [](Settings& s) { s.motionBlur.isEnabled = true; }},
             // The color of the materials without any light: what the lighting of the Lit shader costs altogether.
             RenderSweepStep{"nolight", "No lighting (base color)",
                             [](Settings& s) { s.shadingView = Renderer::ShadingView::BaseColor; }},

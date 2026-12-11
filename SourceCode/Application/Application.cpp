@@ -344,6 +344,14 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Bloom not created: {}", bloom.error());
 
+        // Motion blur. Without it turning it on smears nothing.
+        if (std::expected<Renderer::MotionBlur, std::string> motionBlur =
+                Renderer::MotionBlur::Create(m_assetsDirectory / "Shaders" / "MotionBlur.comp");
+            motionBlur.has_value())
+            m_motionBlur = std::move(*motionBlur);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Motion blur not created: {}", motionBlur.error());
+
         // The color grade of the episode. Without its file the colors stay as the tone mapping leaves them.
         if (const std::expected<std::string, std::string> text = Core::ReadTextFile(m_assetsDirectory / ColorGradePath);
             !text.has_value())
@@ -1009,6 +1017,13 @@ namespace Abomination
             {
                 Renderer::GLDebugGroup group("Effects");
                 DrawEffects(view, lighting);
+            }
+
+            // The world smeared along the motion of the camera, before what moves with the eyes: the weapon in the hands.
+            if (m_motionBlur.has_value())
+            {
+                Renderer::GLDebugGroup group("Motion blur");
+                m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix, m_renderSettings.motionBlur);
             }
 
             AddDebugLines(cameraTransform, interpolationFactor);

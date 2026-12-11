@@ -176,6 +176,20 @@ namespace Abomination::Renderer
         FXAA = 1,
     };
 
+    // Camera motion blur (see Renderer::MotionBlur): what the turning and running of the player move across the screen,
+    // smeared along its way.
+    struct MotionBlurSettings
+    {
+        // Off by default: many players do not like it in a shooter.
+        bool isEnabled = false;
+
+        // How much of the motion of a frame is smeared: the part of the frame a camera's shutter is open (0.5: half).
+        float strength = 0.5f;
+
+        // The longest smear, in pixels of the scene: a fast turn smears no further.
+        float maxLengthInPixels = 32.0f;
+    };
+
     // The look of a film camera over the finished picture (Present.frag).
     struct FilmSettings
     {
@@ -279,6 +293,8 @@ namespace Abomination::Renderer
         ColorGradeSettings colorGrade;
 
         FilmSettings film;
+
+        MotionBlurSettings motionBlur;
 
         ToneMapping toneMapping = ToneMapping::ACES;
 

@@ -83,6 +83,7 @@ set(TEST_SOURCES
     Renderer/CloudNoiseTests.cpp
     Renderer/BloomTests.cpp
     Renderer/ColorGradeTests.cpp
+    Renderer/MotionBlurTests.cpp
     Renderer/FireBufferTests.cpp
     Renderer/FogTests.cpp
     Renderer/LightBufferTests.cpp

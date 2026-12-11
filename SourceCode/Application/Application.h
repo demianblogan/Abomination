@@ -17,6 +17,7 @@
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Camera/View.h"
 #include "Renderer/Bloom.h"
+#include "Renderer/MotionBlur.h"
 #include "Renderer/Clouds.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
@@ -251,6 +252,9 @@ namespace Abomination
 
         // The glow around bright light (see Renderer::Bloom); none if its shaders failed.
         std::optional<Renderer::Bloom> m_bloom;
+
+        // Camera motion blur (see Renderer::MotionBlur); none if its shader failed.
+        std::optional<Renderer::MotionBlur> m_motionBlur;
 
         // The color table of the grade of the Renderer settings (see Renderer::BuildColorGradeTable), and the grade it was
         // made from: made again when they differ.

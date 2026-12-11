@@ -91,6 +91,11 @@ namespace Abomination::Renderer
         // within a level, the texels of the edge beyond it. The bloom (see Renderer::Bloom).
         [[nodiscard]] static GLTexture CreateColorChain(int width, int height, int levelCount);
 
+        // A picture of width x height texels of four half floats (colors brighter than 1) for a compute shader to fill
+        // (see BindAsReadWriteImage), the format of the picture of the scene: the motion blur writes into it, and it is
+        // copied back into the scene (see Renderer::MotionBlur).
+        [[nodiscard]] static GLTexture CreateColorImage(int width, int height);
+
         GLTexture(const GLTexture&) = delete;
         GLTexture& operator=(const GLTexture&) = delete;
 
@@ -114,6 +119,9 @@ namespace Abomination::Renderer
         // Connects one level of a chain (see CreateColorChain) to an image unit for a compute shader to read and write:
         // unit must match layout(binding = N, r11f_g11f_b10f) of the image2D in the shader.
         void BindLevelAsImage(std::uint32_t unit, int level) const;
+
+        // The name OpenGL knows the texture by, for a call that takes it directly (glCopyImageSubData).
+        [[nodiscard]] std::uint32_t GetID() const noexcept { return m_textureID; }
 
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;

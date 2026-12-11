@@ -342,6 +342,18 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t BloomInverseSourceSizeUniform = 1;
     inline constexpr std::uint32_t BloomIsFirstUniform = 2;
 
+    // --- MotionBlur.comp (see Renderer::MotionBlur) ---
+
+    // It reads the scene and its depth (sampler2D each) and writes the blurred scene (layout(binding = 0, rgba16f)
+    // image2D). Uniforms: from a point of this frame to the screen of the last one (mat4), how much of the motion is
+    // smeared (float) and the longest smear in pixels (float).
+    inline constexpr std::uint32_t MotionBlurSceneTextureUnit = 0;
+    inline constexpr std::uint32_t MotionBlurDepthTextureUnit = 1;
+    inline constexpr std::uint32_t MotionBlurTargetImageUnit = 0;
+    inline constexpr std::uint32_t MotionBlurCurrentToPreviousUniform = 0;
+    inline constexpr std::uint32_t MotionBlurStrengthUniform = 1;
+    inline constexpr std::uint32_t MotionBlurMaxLengthUniform = 2;
+
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 
     // The box it fills: layout(binding = 0, rgba16f) uniform writeonly image3D. It reads the fog of the probes at

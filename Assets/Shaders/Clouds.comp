@@ -1,0 +1,292 @@
+#version 460 core
+
+// Computes a part of the map of the clouds of the sky (see Renderer::Clouds): for every texel a direction of the upper
+// half of the sky, and a walk along it through the layer of cloud, 1.5 to 3.5 km above the ground ("raymarching"). At
+// every step of the walk the density of the cloud there, and how much of the sun reaches that point through the cloud
+// between it and the sun (a shorter walk towards the sun). What the walk keeps:
+//   - the light the cloud sends towards the eyes, each step counted as much as it is still seen through the cloud in
+//     front of it;
+//   - how much of the sky behind the cloud shows through it (the transmittance: 1 clear sky, 0 thick cloud).
+// The forms of the clouds follow Schneider, "The Real-time Volumetric Cloudscapes of Horizon Zero Dawn" (2015): a map of
+// where the sky is covered, large forms from Perlin-Worley noise, their edges eaten by Worley noise.
+
+// 8 x 8 texels a work group.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+// The map: rgb the light of the clouds, a how much of the sky shows through them. Read (the old value) and written.
+layout(binding = 0, rgba16f) uniform image2D uniCloudMap;
+
+// The noise (see Renderer/CloudNoise.h), both repeating without a seam. Shape: r Perlin-Worley, g, b, a Worley ever
+// smaller. Detail: r, g, b Worley ever smaller.
+layout(binding = 0) uniform sampler3D uniShape;
+layout(binding = 1) uniform sampler3D uniDetail;
+
+// The weather map (see GenerateCloudWeather of CloudNoise.h): how much the sky is covered over every point of the ground,
+// 0..1, one texture tile over WeatherScale meters, repeating; a 3D texture one texel deep (read at its middle, z 0.5).
+// Made once on the processor: computed here, its noise took 16 sines for every point of every walk.
+layout(binding = 2) uniform sampler3D uniWeather;
+const float WeatherScale = 96000.0;
+
+// How far the wind has carried the clouds (meters, see Renderer::Clouds::Update): a point p shows the point p + this of
+// the clouds. And how far the small forms at their edges have drifted against the large ones: the edges boil slowly.
+layout(location = 0) uniform vec3 uniWindOffset;
+layout(location = 13) uniform vec3 uniDetailOffset;
+
+// The look of the clouds (see Renderer::CloudSettings): how much of the sky is covered (0 none, 1 all), how dense they
+// are, the bottom and the top of their layer above the ground (meters).
+layout(location = 14) uniform float uniCoverage;
+layout(location = 15) uniform float uniDensity;
+layout(location = 16) uniform float uniCloudBottom;
+layout(location = 17) uniform float uniCloudTop;
+
+// The sun of the level: towards it (length 1) and its light (color times intensity).
+layout(location = 1) uniform vec3 uniTowardsSun;
+layout(location = 2) uniform vec3 uniSunLight;
+
+// The sky around the clouds (linear): the haze of the horizon (the fog of the level) and the top of the sky.
+layout(location = 3) uniform vec3 uniHorizonColor;
+layout(location = 4) uniform vec3 uniTopColor;
+
+// Which texel of every block of uniBlockSize x uniBlockSize texels this frame computes (x + y * uniBlockSize).
+layout(location = 5) uniform int uniBlockTexel;
+layout(location = 6) uniform int uniBlockSize;
+
+// How much of the old value of the texel stays, and where along its first step the walk begins (0..1).
+layout(location = 7) uniform float uniHistoryWeight;
+layout(location = 8) uniform float uniJitter;
+
+const float Pi = 3.14159265;
+
+// The radius of the Earth the layer of cloud lies on: far away the layer curves down to the horizon, so the clouds there
+// are seen at a slant, not flat.
+const float PlanetRadius = 6360000.0;
+
+// How long a step of the walk through the layer should be (meters), and how many steps it may take: straight up the
+// layer is 2 km thick (MinViewSteps), towards the horizon the ray goes through 70 km of it, there in MaxViewSteps steps of
+// 1.1 km (there the haze hides most of the clouds, and every step costs as much as overhead). And the steps of the walk
+// from every point towards the sun.
+const float ViewStepLength = 60.0;
+const int MinViewSteps = 32;
+const int MaxViewSteps = 64;
+const int SunSteps = 6;
+
+// The noise is laid over the sky at these sizes: one repeat of the shape texture spans ShapeScale meters, of the detail
+// DetailScale. So a texel of the shape is 140 m wide and of the detail 50 m.
+const float ShapeScale = 9000.0;
+const float DetailScale = 1600.0;
+const float ShapeTexelSize = ShapeScale / 64.0;
+const float DetailTexelSize = DetailScale / 32.0;
+
+// The angle a texel of the map spans around (radians): far away it covers a wide piece of the layer.
+const float MapTexelAngle = 2.0 * Pi / 1024.0;
+
+// How much of the sun a cloud swallows on its way to a point inside it. Picked in Build/Plans/VolumetricClouds.html.
+const float Absorption = 1.4;
+
+// The sun in the clouds, times its light: a cloud scatters so much of it that the light of a surface facing the sun
+// would look dull.
+const float SunScale = 2.0;
+
+// How much light a density of 1 takes away over a meter (the extinction coefficient).
+const float Extinction = 0.004;
+
+// The far look towards the sun: after the walk of SunSteps (1.5 km) one more point at this distance, standing for this
+// much of the way. A cloud far between the point and the sun (a big tower, 3 km away) still throws its shadow.
+const float FarShadowDistance = 3000.0;
+const float FarShadowLength = 1500.0;
+
+// Light bounced many times inside a cloud (Wrenninge, "Oz: The Great and Volumetric", 2013): ScatteringOctaves more
+// passes of the sun's light, each through a cloud half as dense, half as strong, scattered half as much forwards. Without
+// them the inside of a thick cloud, where the sun reaches only by bouncing, is black and the cloud looks flat.
+const int ScatteringOctaves = 3;
+
+// The silver lining: a narrow lobe straight ahead, so the thin edges of a cloud in front of the sun glow brightly.
+const float SilverLiningStrength = 0.1;
+const float SilverLiningSharpness = 0.9;
+
+// How far away the haze of the horizon hides 63% of the clouds (1 - 1 / e, meters), and from how much haze on the clouds
+// are not walked through at all (the last degree above the horizon): they would change the pixel by less than 5%.
+const float HazeDistance = 28000.0;
+const float HiddenByHaze = 0.95;
+
+// Moves a value from the range low..high to the range newLow..newHigh (not clamped).
+float Remap(float value, float low, float high, float newLow, float newHigh)
+{
+    return newLow + (value - low) / (high - low) * (newHigh - newLow);
+}
+
+// The height of a point above the ground on the curved Earth: the eyes are at height 0 above the origin.
+float CalculateHeight(vec3 point)
+{
+    return length(point + vec3(0.0, PlanetRadius, 0.0)) - PlanetRadius;
+}
+
+// How dense the cloud is at a point (meters from the eyes). The weather map says how much of the sky is covered there;
+// the shape noise gives the cloud its forms, and only the parts of them above 1 - coverage remain; the detail noise eats
+// into their edges (not needed on the way to the sun, whose light is blurred anyway). Round at the bottom, thinning
+// towards the top.
+//
+// footprint: how wide a piece of the layer the step stands for (meters). The noise is read as blurred as that, from a
+// smaller mipmap level of its texture: read sharp, a step of 600 m would land on whatever lump of 50 m it hits, and
+// neighbouring texels of the map would get unrelated values (grain), the slices of the noise between the steps would
+// show as stripes.
+float CalculateDensity(vec3 point, bool withDetail, float footprint)
+{
+    float height = (CalculateHeight(point) - uniCloudBottom) / (uniCloudTop - uniCloudBottom);
+    if (height < 0.0 || height > 1.0)
+        return 0.0;
+    vec3 moved = point + uniWindOffset;
+
+    float weather = textureLod(uniWeather, vec3(moved.xz / WeatherScale, 0.5), 0.0).r;
+    float coverage = clamp(uniCoverage + (weather - 0.5) * 0.8, 0.0, 1.0);
+    float profile = smoothstep(0.0, 0.08, height) * smoothstep(1.0, 0.45, height);
+
+    // The Perlin-Worley forms, cut by the Worley octaves: lumps of lumps, like the billows of a cumulus cloud.
+    // The level of the mipmap: log2 of how many texels the footprint covers (0: the full texture, each level up half as
+    // sharp).
+    vec4 shape = textureLod(uniShape, moved / ShapeScale, log2(max(footprint / ShapeTexelSize, 1.0)));
+    float worley = shape.g * 0.625 + shape.b * 0.25 + shape.a * 0.125;
+    float forms = Remap(shape.r, 1.0 - worley, 1.0, 0.0, 1.0);
+    float base = clamp(Remap(forms, 1.0 - coverage, 1.0, 0.0, 1.0), 0.0, 1.0) * profile;
+    if (base <= 0.0 || !withDetail)
+        return base * uniDensity;
+
+    // The edges are eaten away into wisps at the bottom and into billows at the top (the noise turned inside out). The
+    // detail drifts against the shape a little, so the edges boil slowly.
+    vec3 detailMoved = moved + uniDetailOffset;
+    vec3 detail = textureLod(uniDetail, detailMoved / DetailScale, log2(max(footprint / DetailTexelSize, 1.0))).rgb;
+    float bites = detail.r * 0.625 + detail.g * 0.25 + detail.b * 0.125;
+    bites = mix(bites, 1.0 - bites, clamp(height * 4.0, 0.0, 1.0));
+    return clamp(Remap(base, bites * 0.35, 1.0, 0.0, 1.0), 0.0, 1.0) * uniDensity;
+}
+
+// Henyey-Greenstein: how much of the light a droplet sends on at an angle to where it came from (cosAngle 1: straight
+// on). g > 0 sends more forwards: a cloud between the eyes and the sun glows at its edges.
+float CalculatePhase(float cosAngle, float g)
+{
+    float g2 = g * g;
+    return (1.0 - g2) / (4.0 * Pi * pow(1.0 + g2 - 2.0 * g * cosAngle, 1.5));
+}
+
+// How much of the sun a droplet sends towards the eyes (cosAngle: of the angle between the eyes and the sun seen from
+// the droplet), for the octave of the scattering whose forward lobes are eccentricity times as sharp: mostly forwards, a
+// little back (the side of a cloud facing away from the sun is not black), and the silver lining.
+float CalculateCloudPhase(float cosAngle, float eccentricity)
+{
+    float phase = mix(CalculatePhase(cosAngle, 0.6 * eccentricity), CalculatePhase(cosAngle, -0.25 * eccentricity), 0.35);
+    return phase + SilverLiningStrength * CalculatePhase(cosAngle, SilverLiningSharpness * eccentricity);
+}
+
+// How far from the eyes a ray along direction leaves the sphere of radius Earth + height around the center of the Earth:
+// the eyes are inside it, so the far crossing of the ray and the sphere (the larger root of the quadratic equation).
+float FindShellDistance(vec3 direction, float height)
+{
+    vec3 center = vec3(0.0, -PlanetRadius, 0.0);
+    float radius = PlanetRadius + height;
+    float b = dot(-center, direction);
+    float c = dot(center, center) - radius * radius;
+    return -b + sqrt(b * b - c);
+}
+
+void main()
+{
+    ivec2 texel = ivec2(gl_GlobalInvocationID.xy) * uniBlockSize +
+                  ivec2(uniBlockTexel % uniBlockSize, uniBlockTexel / uniBlockSize);
+
+    // The direction of the texel: u around the circle, v the square root of the height above the horizon (see
+    // Renderer::Clouds), both at the middle of the texel.
+    vec2 uv = (vec2(texel) + 0.5) / vec2(imageSize(uniCloudMap));
+    float azimuth = uv.x * 2.0 * Pi;
+    float elevation = uv.y * uv.y * 0.5 * Pi;
+    vec3 direction = vec3(cos(elevation) * cos(azimuth), sin(elevation), cos(elevation) * sin(azimuth));
+
+    // The part of the ray inside the layer, cut into equal steps.
+    float start = FindShellDistance(direction, uniCloudBottom);
+    float end = FindShellDistance(direction, uniCloudTop);
+    int stepCount = clamp(int((end - start) / ViewStepLength), MinViewSteps, MaxViewSteps);
+
+    // Far clouds sink into the haze of the horizon (the air in front of them), and those almost all hidden are not walked.
+    float haze = 1.0 - exp(-start / HazeDistance);
+    if (haze > HiddenByHaze)
+        stepCount = 0;
+    float stepLength = (end - start) / float(stepCount);
+
+    // Where along its first step the walk begins: different in neighbouring texels (interleaved gradient noise, Jimenez
+    // 2014: a pattern of the texel that looks random but changes smoothly), and moved every walk (uniJitter). The values
+    // averaged over the texels around and over the walks of a texel turn the steps into a smooth whole.
+    float jitter = fract(52.9829189 * fract(dot(vec2(texel), vec2(0.06711056, 0.00583715))) + uniJitter);
+    float along = start + stepLength * jitter;
+
+    vec3 sunLight = uniSunLight * SunScale;
+    float toSun = dot(direction, uniTowardsSun);
+
+    float sunStep = (uniCloudTop - uniCloudBottom) / float(SunSteps) * 0.5;
+
+    // The phase of every octave of the scattering is the same for the whole walk (the angle to the sun does not change).
+    float phases[ScatteringOctaves];
+    for (int octave = 0; octave < ScatteringOctaves; ++octave)
+        phases[octave] = CalculateCloudPhase(toSun, pow(0.5, float(octave)));
+
+    // The dark edges of "powder" (below) show looking away from the sun; looking into it the edges are lit through.
+    float powderAmount = 0.5 * (1.0 - max(toSun, 0.0));
+
+    vec3 light = vec3(0.0);
+    float transmittance = 1.0;
+    for (int i = 0; i < stepCount && transmittance > 0.01; ++i)
+    {
+        // The step stands for a piece of the layer as long as the step, and as wide as the texel is there.
+        vec3 point = direction * along;
+        float density = CalculateDensity(point, true, max(stepLength, along * MapTexelAngle));
+        if (density > 0.0)
+        {
+            // How much cloud lies between the point and the sun, and so how much of the sun reaches it (Beer-Lambert:
+            // light falls off exponentially with the cloud it goes through).
+            float towardsSunDensity = 0.0;
+            for (int j = 1; j <= SunSteps; ++j)
+                towardsSunDensity += CalculateDensity(point + uniTowardsSun * sunStep * float(j), j < 2, sunStep);
+            float sunDepth = towardsSunDensity * sunStep * Extinction * Absorption;
+            sunDepth += CalculateDensity(point + uniTowardsSun * FarShadowDistance, false, FarShadowLength) *
+                        FarShadowLength * Extinction * Absorption;
+
+            // The sun's light at the point, every octave of the scattering through the same cloud made thinner.
+            float sunScattered = 0.0;
+            float strength = 1.0;
+            float thinning = 1.0;
+            for (int octave = 0; octave < ScatteringOctaves; ++octave)
+            {
+                sunScattered += strength * phases[octave] * exp(-sunDepth * thinning);
+                strength *= 0.5;
+                thinning *= 0.5;
+            }
+
+            // "Powder": deep inside a cloud the light scattered there adds up, so it is brighter than its thin edge facing
+            // the sun (the dark edges of real cumulus clouds). Over a fixed length, not the step: the steps are longer
+            // towards the horizon, and the edges would grow lighter there.
+            float powder = 1.0 - exp(-density * 0.02 * ViewStepLength);
+
+            // The light of the sky around: from below the haze of the horizon (the sky low around and the ground),
+            // from above the top of the sky.
+            float height = (CalculateHeight(point) - uniCloudBottom) / (uniCloudTop - uniCloudBottom);
+            vec3 ambient = mix(uniHorizonColor * 0.4, uniTopColor * 1.4 + uniHorizonColor * 0.35, height * height);
+
+            vec3 scattered = sunLight * sunScattered * mix(1.0, powder * 2.0, powderAmount) * 2.5 + ambient;
+
+            // How much of what lies behind this step it hides, and the light of the step itself: integrated over the step
+            // (Hillaire, "Physically Based Sky, Atmosphere and Cloud Rendering in Frostbite", 2015), so that the light
+            // does not grow with the length of the step.
+            float hidden = exp(-density * Extinction * stepLength);
+            light += transmittance * scattered * (1.0 - hidden);
+            transmittance *= hidden;
+        }
+        along += stepLength;
+    }
+
+    // The haze takes the part of the pixel the clouds held. Sky.frag adds the sky times the transmittance, so a fully
+    // hazed cloud becomes the sky itself there.
+    light *= 1.0 - haze;
+    transmittance = mix(transmittance, 1.0, haze);
+
+    vec4 computed = vec4(light, transmittance);
+    vec4 old = imageLoad(uniCloudMap, texel);
+    imageStore(uniCloudMap, texel, mix(computed, old, uniHistoryWeight));
+}

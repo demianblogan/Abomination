@@ -675,7 +675,7 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   through all 55 lamps of the level for every pixel. Of the moving lights
   only the flashlight has shadows (below).
 
-**Sky and fog** (`Renderer/Sky`, `Renderer/Fog`):
+**Sky and fog** (`Renderer/Sky`, `Renderer/Clouds`, `Renderer/Fog`):
 
 - **Sky brushes**, like in Quake: the faces with `Common/Sky` are not walls
   but windows onto the sky. The level gathers them into one mesh of a
@@ -685,11 +685,39 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   player walks. The brushes are solid for characters and shots; they also
   close the level, so nothing leads into the void.
 - **The sky:** a gradient from the haze of the horizon (the color of the fog)
-  to a dark top, and two layers of clouds (`Assets/Sky/<sky>/CloudsBack.png`
-  and `CloudsFront.png`, 128 × 128, from the texture generator) drifting on a
-  flattened dome at their own speeds; near the horizon they fade into the
-  haze, which hides their repeating. No cubemap: what it would hold is
-  computed, and the sun on the sky always matches the sun of the map.
+  to a dark top, the sun, and the volumetric clouds over them. No cubemap:
+  what it would hold is computed, and the sun on the sky always matches the
+  sun of the map.
+- **Volumetric clouds** (`Renderer::Clouds`, `Clouds.comp`): a layer of
+  cloud 1.5–3.5 km above the ground of a curved Earth, cut from tiling 3D
+  noise made on the CPU in the background when the game starts
+  (`CloudNoise`: Perlin-Worley shapes eroded by Worley octaves, a finer
+  Worley detail for the edges, a weather map of covered and clear areas).
+  A compute shader walks a ray through the layer for every texel of a map of
+  the upper half of the sky (1024 × 384, angle around × the square root of
+  the height above the horizon, rgb the light of the clouds, a how much of
+  the sky shows through); `Sky.frag` only reads it. The noise is read from
+  mipmaps as blurred as a step of the walk is long, so the far clouds do not
+  shimmer; 32 steps straight up, at most 64 towards the horizon, and none
+  where the haze hides the clouds.
+  - **Light:** at every step the cloud towards the sun (6 short steps and
+    one far sample: a tower 3 km away still shades), turned into light by
+    Beer-Lambert in three octaves of multiple scattering (Wrenninge), a
+    phase mostly forwards with a sharp lobe for the silver lining, the dark
+    "powder" edges looking away from the sun, and the light of the sky
+    around (the horizon from below, the top from above). The light of a
+    step is integrated over its length (Hillaire 2015).
+  - **A part every frame:** one texel of every 4 × 4 block a frame, in the
+    order of a Bayer matrix, its start jittered by interleaved gradient
+    noise and the golden ratio, blended with the old value (0.75 kept): the
+    steps average out into smooth edges, a whole new map in 16 frames.
+  - **Settings** (`CloudSettings`, the Renderer window, live): on/off,
+    coverage, density, wind speed (the offset is added up frame after
+    frame, so a new speed does not make the clouds jump), the height and
+    thickness of the layer. 6 ms of the Intel GPU in the courtyard (the
+    `clouds` step of the render sweep). Shadows of the clouds on the ground
+    were tried and dropped: the levels are small yards with no weather to
+    change, and they only darkened the game.
 - **The sun** (`Renderer::Sun`): the world sets its direction, color and
   intensity (`World::ReadMapSun`). The sky shows it as a glow with a bright
   core, dimmed by thick clouds. Its light on surfaces is baked into the

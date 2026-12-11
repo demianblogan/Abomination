@@ -158,7 +158,6 @@ lights in the world of the game: fire and the sky (see `DESIGN.md`).
 
   | Property | Default | What it does |
   |----------|---------|--------------|
-  | `sky` | `Episode1` | The clouds of the sky: a folder in `Assets/Sky` |
   | `sun_angles` | `50 30 0` | Where the sunlight shines, like the `angles` of a spot (pitch 90 straight down) |
   | `sun_color` | `255 228 190` | The color of the sun |
   | `sun_intensity` | `3` | Its light on a surface facing it |

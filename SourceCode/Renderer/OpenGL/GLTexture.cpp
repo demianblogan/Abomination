@@ -135,7 +135,8 @@ namespace Abomination::Renderer
         return GLTexture(textureID, size, size);
     }
 
-    GLTexture GLTexture::CreateVolume(std::span<const float> values, int width, int height, int depth, int channelCount)
+    GLTexture GLTexture::CreateVolume(std::span<const float> values, int width, int height, int depth, int channelCount,
+                                      bool isTiled)
     {
         assert(width > 0 && height > 0 && depth > 0 && (channelCount == 1 || channelCount == 4));
         assert(values.empty() || values.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height) *
@@ -146,19 +147,45 @@ namespace Abomination::Renderer
 
         // Half floats (2 bytes a number): the light of a probe may be above 1 and its direction part negative, which
         // 8 bits cannot hold. The floats given are turned into half floats by OpenGL.
+        // A tiled box gets all its mipmap levels, down to one texel: a size of 64 has 7 (64, 32, ..., 1).
+        int levelCount = 1;
+        if (isTiled)
+            for (int size = std::max({width, height, depth}); size > 1; size /= 2)
+                ++levelCount;
         const bool isOneChannel = channelCount == 1;
-        glTextureStorage3D(textureID, 1, isOneChannel ? GL_R16F : GL_RGBA16F, width, height, depth);
+        glTextureStorage3D(textureID, levelCount, isOneChannel ? GL_R16F : GL_RGBA16F, width, height, depth);
         if (!values.empty())
             glTextureSubImage3D(textureID, 0, 0, 0, 0, width, height, depth, isOneChannel ? GL_RED : GL_RGBA, GL_FLOAT,
                                 values.data());
+        if (isTiled && !values.empty())
+            glGenerateTextureMipmap(textureID);
 
         // Blended between the 8 probes around a point (trilinear filtering in the box), so the light changes smoothly
-        // as a model walks from probe to probe. Beyond the box the probes of its edge are used.
+        // as a model walks from probe to probe. Beyond the box the probes of its edge are used (or the box repeats).
+        const GLint wrap = isTiled ? GL_REPEAT : GL_CLAMP_TO_EDGE;
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, isTiled ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, wrap);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, wrap);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_R, wrap);
+
+        return GLTexture(textureID, width, height);
+    }
+
+    GLTexture GLTexture::CreatePanorama(int width, int height)
+    {
+        assert(width > 0 && height > 0);
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
+        glTextureStorage2D(textureID, 1, GL_RGBA16F, width, height);
+
+        // GL_REPEAT along x: the texel left of the first one is the last one, so the seam where the circle closes is
+        // blended like any other place.
         glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTextureParameteri(textureID, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
 
         return GLTexture(textureID, width, height);
     }
@@ -206,6 +233,12 @@ namespace Abomination::Renderer
     {
         // Level 0, layered (GL_TRUE: every layer of the volume, not one of them), write only, as four half floats.
         glBindImageTexture(unit, m_textureID, 0, GL_TRUE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+    }
+
+    void GLTexture::BindAsReadWriteImage(std::uint32_t unit) const
+    {
+        // Level 0, not layered (a 2D picture has one layer), read and write, as four half floats.
+        glBindImageTexture(unit, m_textureID, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA16F);
     }
 
     int GLTexture::GetWidth() const noexcept

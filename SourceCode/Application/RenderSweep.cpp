@@ -33,6 +33,7 @@ namespace Abomination
             RenderSweepStep{"specaa", "Specular anti-aliasing off",
                             [](Settings& s) { s.isSpecularAntiAliasingEnabled = false; }},
             RenderSweepStep{"eye", "Eye adaptation off", [](Settings& s) { s.eyeAdaptation.isEnabled = false; }},
+            RenderSweepStep{"clouds", "Clouds off", [](Settings& s) { s.clouds.isEnabled = false; }},
             // The color of the materials without any light: what the lighting of the Lit shader costs altogether.
             RenderSweepStep{"nolight", "No lighting (base color)",
                             [](Settings& s) { s.shadingView = Renderer::ShadingView::BaseColor; }},

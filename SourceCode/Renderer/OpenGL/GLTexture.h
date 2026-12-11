@@ -73,9 +73,17 @@ namespace Abomination::Renderer
         // A 3D texture (a box of texels, read by a sampler3D) of width x height x depth texels of channelCount floats
         // (1 or 4), x changing fastest, then y, then z: the light probes of a level (see Renderer/LightProbeVolume.h).
         // Kept as half floats, read smoothly between the 8 nearest texels, without mipmap levels. No values (an empty span):
-        // only the memory, for a compute shader to fill (see BindAsImage).
+        // only the memory, for a compute shader to fill (see BindAsImage). Beyond the box the texels of its edge are read;
+        // isTiled: the box repeats instead, for noise that is laid over the sky again and again (see CloudNoise.h), and
+        // it has mipmap levels, each half the size of the one before, so noise seen from far away can be read blurred.
         [[nodiscard]] static GLTexture CreateVolume(std::span<const float> values, int width, int height, int depth,
-                                                    int channelCount);
+                                                    int channelCount, bool isTiled = false);
+
+        // A picture of everything around, for a compute shader to fill (see BindAsReadWriteImage): width x height texels
+        // of four half floats, read smoothly, without mipmap levels. Along x it goes once around, so its right edge is
+        // blended with its left one; beyond its top and bottom the texels of the edge are read. The clouds of the sky
+        // (see Renderer::Clouds).
+        [[nodiscard]] static GLTexture CreatePanorama(int width, int height);
 
         GLTexture(const GLTexture&) = delete;
         GLTexture& operator=(const GLTexture&) = delete;
@@ -92,6 +100,10 @@ namespace Abomination::Renderer
         // Connects a volume of four half floats (see CreateVolume) to an image unit for a compute shader to write into:
         // unit must match layout(binding = N, rgba16f) of the image3D in the shader. All its layers, write only.
         void BindAsImage(std::uint32_t unit) const;
+
+        // Connects a picture of four half floats (see CreatePanorama) to an image unit for a compute shader to read and
+        // write: unit must match layout(binding = N, rgba16f) of the image2D in the shader.
+        void BindAsReadWriteImage(std::uint32_t unit) const;
 
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;

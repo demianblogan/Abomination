@@ -90,6 +90,17 @@ namespace Abomination::UI
             DrawSlider("Render scale", settings.renderScale, 0.5f, 1.0f, "x %.2f",
                        "The scene is drawn this much smaller along each side and stretched over the screen:\n"
                        "fewer pixels to light (0.75: 56%), a little softer picture. Not the game interface.");
+            if (ImGui::RadioButton("Bilinear", settings.upscaling == Renderer::Upscaling::Bilinear))
+                settings.upscaling = Renderer::Upscaling::Bilinear;
+            ImGui::SetItemTooltip("The smaller scene stretched smoothly: soft, the stairs of the edges larger.");
+            ImGui::SameLine();
+            if (ImGui::RadioButton("FSR", settings.upscaling == Renderer::Upscaling::FSR))
+                settings.upscaling = Renderer::Upscaling::FSR;
+            ImGui::SetItemTooltip("AMD FidelityFX Super Resolution 1: stretched along the edges, then sharpened.\n"
+                                  "Only below the render scale of 1.");
+            if (settings.upscaling == Renderer::Upscaling::FSR)
+                DrawSlider("FSR sharpness", settings.fsrSharpnessStops, 0.0f, 2.0f, "%.1f stops",
+                           "Stops below the sharpest (0): every stop half as sharp.");
             ImGui::Checkbox("Parallax", &settings.isParallaxEnabled);
             ImGui::SetItemTooltip("Parallax occlusion mapping of the materials with a height map (masonry):\n"
                                   "stones hide the joints behind them when seen from the side.");

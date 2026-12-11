@@ -46,6 +46,13 @@ namespace Abomination
                             [](Settings& s) { s.shadingView = Renderer::ShadingView::BaseColor; }},
             // A quarter of the pixels: if the frame gets much faster, the pixels are what costs, not the geometry.
             RenderSweepStep{"half", "Half resolution", [](Settings& s) { s.renderScale = 0.5f; }},
+            RenderSweepStep{"scale", "Scale 0.75 through FSR", [](Settings& s) { s.renderScale = 0.75f; }},
+            RenderSweepStep{"bilinear", "Scale 0.75 stretched bilinearly",
+                            [](Settings& s)
+                            {
+                                s.renderScale = 0.75f;
+                                s.upscaling = Renderer::Upscaling::Bilinear;
+                            }},
             // The parts of the Lit shader, each skipped alone (the picture is wrong meanwhile).
             RenderSweepStep{"lamps", "Shader: no lamps", SkipLitPart<Part::Lamps>},
             RenderSweepStep{"fires", "Shader: no fire flicker", SkipLitPart<Part::FireFlicker>},

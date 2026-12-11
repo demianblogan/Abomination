@@ -154,6 +154,17 @@ namespace Abomination::Renderer
         float lightShaftStrength = 0.5f;
     };
 
+    // How a scene drawn smaller than the screen (RenderSettings::renderScale) is stretched over it.
+    enum class Upscaling
+    {
+        // Every pixel of the screen a smooth blend of the 4 nearest of the scene: soft, the stairs of the edges larger.
+        Bilinear = 0,
+
+        // AMD FidelityFX Super Resolution 1 (FsrUpscale.frag, FsrSharpen.frag): stretched along the edges, so they stay
+        // sharp across, then sharpened. Close to the full size at 0.75.
+        FSR = 1,
+    };
+
     // How the stairs of the edges are smoothed (anti-aliasing), after Present.
     enum class AntiAliasing
     {
@@ -292,6 +303,11 @@ namespace Abomination::Renderer
         // (see SceneFramebuffer::Present). Lit.frag costs the same for every pixel, and an integrated video card spends
         // most of a frame on it: 0.75 draws 56% of the pixels. The game interface is drawn at the full size.
         float renderScale = 1.0f;
+
+        // How the smaller scene is stretched over the screen, and how sharp FSR leaves it: stops below the sharpest (0),
+        // every stop half as sharp.
+        Upscaling upscaling = Upscaling::FSR;
+        float fsrSharpnessStops = 0.2f;
 
         // Parallax occlusion mapping of the materials that have a height map (see Renderer::Material::height), and a
         // factor for their depth, to see how deep looks right.

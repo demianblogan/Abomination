@@ -49,6 +49,12 @@ namespace Abomination::Core
         // Four numbers: a color with its opacity (RGBA).
         void Bind(std::string_view name, glm::vec4& value);
 
+        // Text: the whole value, without the spaces at its ends ("Purgatory", "Maps/Chapel.map").
+        void Bind(std::string_view name, std::string& value);
+
+        // Texts separated by commas ("Maps/Chapel.map, Maps/Crypt.map"), each without the spaces at its ends.
+        void Bind(std::string_view name, std::vector<std::string>& values);
+
         // An angle kept in radians, written in degrees, which a person reads more easily: "spread = 4.5" is 4.5 degrees.
         void BindDegrees(std::string_view name, float& radians);
 

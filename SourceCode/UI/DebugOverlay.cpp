@@ -10,6 +10,7 @@
 #include "UI/Windows/EnemiesWindow.h"
 #include "UI/Windows/PlayerWindow.h"
 #include "UI/Windows/GraphicsWindows.h"
+#include "World/Episode.h"
 #include "UI/Windows/WorldWindow.h"
 
 #include <imgui.h>
@@ -181,6 +182,7 @@ namespace Abomination::UI
             return;
 
         DrawDisplayMenu(context);
+        DrawLevelsMenu(context);
         DrawGraphicsMenu();
 
         // MenuItem(label, shortcut, bool*) directly in the bar is a button that flips the bool when clicked and stays
@@ -193,6 +195,39 @@ namespace Abomination::UI
         DrawToolsMenu();
 
         ImGui::EndMainMenuBar();
+    }
+
+    void DebugOverlay::DrawLevelsMenu(const DebugOverlayContext& context)
+    {
+        if (!ImGui::BeginMenu("Levels"))
+            return;
+
+        // A submenu per episode, a level per item, the level now checked. A click only asks for the level: it is loaded
+        // at the start of the next frame (see Application::ChangeLevel).
+        for (const World::Episode& episode : context.episodes)
+        {
+            if (!ImGui::BeginMenu(episode.name.c_str()))
+                continue;
+
+            for (const std::string& levelPath : episode.levelPaths)
+            {
+                const std::string name = World::GetLevelName(levelPath);
+                const bool isCurrentLevel = levelPath == context.levelPath;
+                if (ImGui::MenuItem(name.c_str(), nullptr, isCurrentLevel) && !isCurrentLevel)
+                    context.requestedLevelPath = levelPath;
+                ImGui::SetItemTooltip("%s", levelPath.c_str());
+            }
+
+            ImGui::EndMenu();
+        }
+
+        ImGui::Separator();
+        if (ImGui::MenuItem("Restart level"))
+            context.isLevelRestartRequested = true;
+        ImGui::SetItemTooltip("The level from the start: the map loaded again, the dogs back, the player at the start\n"
+                              "with full health. The settings stay as they are.");
+
+        ImGui::EndMenu();
     }
 
     void DebugOverlay::DrawGraphicsMenu()

@@ -14,6 +14,7 @@
 #include <expected>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace Abomination::Core
 {
@@ -45,6 +46,7 @@ namespace Abomination::World
 {
     struct LevelMeshStatistics;
     struct CollisionDebugSettings;
+    struct Episode;
 }
 
 namespace Abomination::UI
@@ -68,6 +70,13 @@ namespace Abomination::UI
         LightmapControls& lightmap;
         Renderer::Sun& sun;
         SaveRequests& saveRequests;
+
+        // The Levels menu: the episodes and their levels, the map of the level now (both relative to the assets), and
+        // what the menu asks for: a map to load (set to its path) or a restart of this level.
+        const std::vector<World::Episode>& episodes;
+        const std::string& levelPath;
+        std::string& requestedLevelPath;
+        bool& isLevelRestartRequested;
         World::CollisionDebugSettings& collisionSettings;
         Core::LogHistory& logHistory;
         Audio::AudioEngine& audio;
@@ -118,6 +127,9 @@ namespace Abomination::UI
 
         // The Graphics menu of the menu bar: one item per Graphics window (Lighting, Shadows, ...).
         void DrawGraphicsMenu();
+
+        // The Levels menu of the menu bar: a submenu per episode with its levels, and Restart level.
+        void DrawLevelsMenu(const DebugOverlayContext& context);
 
         // The Tools menu of the menu bar: the console and the Animation window.
         void DrawToolsMenu();

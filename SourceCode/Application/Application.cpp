@@ -44,6 +44,7 @@
 #include "Renderer/Sky.h"
 #include "Renderer/StainedGlass.h"
 #include "World/CollisionTrace.h"
+#include "World/Episode.h"
 #include "World/Level.h"
 #include "World/MapCoordinates.h"
 #include "World/MapParser.h"
@@ -82,8 +83,9 @@ namespace Abomination
         // ("Maps/Chapel.map#Episode1/Wall_MossyBlocks"). Test.map, the first test room, stays for experiments.
         const std::string StartMapPath = "Maps/Chapel.map";
 
-        // The color grade of the first episode (see Renderer::ColorGrade), relative to the assets.
-        const std::string ColorGradePath = "ColorGrades/Episode1.grade";
+        // The descriptions of the episodes (see World::Episode), relative to the assets: the Levels menu and the color
+        // grade of a level come from them.
+        const std::string EpisodesFolder = "Episodes";
 
         // The settings saved from the windows of the debug overlay, relative to the assets: the Graphics windows (see
         // Renderer::BindRenderSettings), the Player, Enemies and World windows (see Gameplay::BindPlayerSettings, ...).
@@ -373,7 +375,8 @@ namespace Abomination
         // m_renderAssets stay valid because they are numbers, not pointers. The level may show gameplay models (the shotgun
         // lying on the floor), so the store learns how they are split first.
         Gameplay::PrepareGameplayModels(m_renderAssets);
-        m_level = World::Level::Create(m_registry, m_renderAssets, map, StartMapPath);
+        m_levelPath = StartMapPath;
+        m_level = World::Level::Create(m_registry, m_renderAssets, map, m_levelPath);
         LoadLevelLightmap();
 
         // --start: somewhere else than the map says, placed like an info_player_start there.
@@ -392,6 +395,12 @@ namespace Abomination
         if (!options.isSweep)
             m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+
+        // The episodes, for the Levels menu and the grade of the level.
+        std::vector<std::string> episodeErrors;
+        m_episodes = World::LoadEpisodes(m_assetsDirectory / EpisodesFolder, episodeErrors);
+        for (const std::string& error : episodeErrors)
+            Core::Log::Write(LogCategory::World, LogLevel::Error, "Episode not read: {}", error);
 
         // The saved settings, now that the player and their weapon are there to take theirs.
         LoadSettings();
@@ -528,6 +537,13 @@ namespace Abomination
             m_isLevelReloadRequested = false;
             ReloadLevel();
         }
+
+        // The Levels menu: another level, or this one from the start (the level as the map is, the player at its start
+        // with full health).
+        if (!m_requestedLevelPath.empty())
+            ChangeLevel(std::exchange(m_requestedLevelPath, std::string()));
+        if (std::exchange(m_isLevelRestartRequested, false) && ReloadLevel())
+            Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
 
         UpdateLightmapBake();
         SaveRequestedSettings();
@@ -666,16 +682,16 @@ namespace Abomination
         m_renderAssets.shaders.ReloadChangedPrograms();
     }
 
-    void Application::ReloadLevel()
+    bool Application::ReloadLevel()
     {
         // The new map is read before anything is removed: a map with an error (for example saved in the middle of editing)
         // leaves the current level as it is.
-        std::expected<World::MapData, std::string> map = World::LoadMapFile(m_assetsDirectory / StartMapPath);
+        std::expected<World::MapData, std::string> map = World::LoadMapFile(m_assetsDirectory / m_levelPath);
         if (!map.has_value())
         {
-            Core::Log::Write(LogCategory::World, LogLevel::Error, "Level not reloaded: {}", map.error());
+            Core::Log::Write(LogCategory::World, LogLevel::Error, "Level not loaded: {}", map.error());
 
-            return;
+            return false;
         }
 
         // The monsters first: their models belong to the level and are removed with it.
@@ -685,10 +701,11 @@ namespace Abomination
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
         m_lightmapBake.Cancel();
-        m_level = World::Level::Create(m_registry, m_renderAssets, *map, StartMapPath);
+        m_level = World::Level::Create(m_registry, m_renderAssets, *map, m_levelPath);
         LoadLevelLightmap();
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+        return true;
     }
 
     void Application::LoadLevelLightmap()
@@ -697,7 +714,7 @@ namespace Abomination
         m_fireLightmapTexture.reset();
         m_lightProbes.reset();
         m_isLevelSunShadowStale = true;
-        const std::filesystem::path mapPath = m_assetsDirectory / StartMapPath;
+        const std::filesystem::path mapPath = m_assetsDirectory / m_levelPath;
         // The bytes of the map are kept: a bake signs its lightmap with them and with the sun it was baked with.
         std::expected<std::vector<std::byte>, std::string> mapBytes = Core::ReadBinaryFile(mapPath);
         m_mapFileBytes = mapBytes.has_value() ? std::move(*mapBytes) : std::vector<std::byte>{};
@@ -708,14 +725,14 @@ namespace Abomination
         if (!loaded.has_value())
         {
             Core::Log::Write(LogCategory::World, LogLevel::Info,
-                             "No lightmap baked for {} as it is now: lit without baked shadows", StartMapPath);
+                             "No lightmap baked for {} as it is now: lit without baked shadows", m_levelPath);
             return;
         }
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
         m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
         m_lightProbes = CreateLightProbeVolume(loaded->probes, m_level.GetSun(),
                                                m_level.GetCollisionBrushes());
-        Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", StartMapPath);
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", m_levelPath);
     }
 
     void Application::UpdateLightmapBake()
@@ -731,7 +748,7 @@ namespace Abomination
             const bool isDraft = m_lightmapControls.isDraft;
             m_lightmapBake.Start(CollectBakeScene(),
                                  Baking::GetBakeSettings(isDraft ? Baking::BakeQuality::Draft : Baking::BakeQuality::Final));
-            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap bake of {} started ({})", StartMapPath,
+            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap bake of {} started ({})", m_levelPath,
                              isDraft ? "draft" : "final");
         }
 
@@ -745,7 +762,7 @@ namespace Abomination
                 Baking::PackFireLightmap(m_level.GetLightmapAtlas(), baked->fires);
             for (const std::filesystem::path& folder : GetSaveFolders())
             {
-                const std::filesystem::path path = Baking::GetLightmapPath(folder / StartMapPath);
+                const std::filesystem::path path = Baking::GetLightmapPath(folder / m_levelPath);
                 const std::expected<void, std::string> saved = Baking::SaveLightmap(
                     path, m_level.GetLightmapAtlas(), texels, baked->probes, fireTexels, m_lightmapSignature);
                 if (!saved.has_value())
@@ -756,7 +773,7 @@ namespace Abomination
             m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun(),
                                                    m_level.GetCollisionBrushes());
             m_isLevelSunShadowStale = true;
-            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", StartMapPath, seconds);
+            Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", m_levelPath, seconds);
 
             // Started with --bake: the work is done.
             if (m_isBakeRun)
@@ -788,10 +805,7 @@ namespace Abomination
         Renderer::BindRenderSettings(graphics, m_renderSettings);
         ReadSettingsFile(graphics, GraphicsSettingsPath, false);
 
-        // The color grade of the episode. Without its file the colors stay as the tone mapping leaves them.
-        Core::SettingsFile grade;
-        Renderer::BindColorGrade(grade, m_renderSettings.colorGrade.grade);
-        ReadSettingsFile(grade, ColorGradePath, true);
+        LoadColorGrade();
 
         // The tuning of the player, the enemies and the world.
         Core::SettingsFile player;
@@ -803,6 +817,43 @@ namespace Abomination
         Core::SettingsFile world;
         Gameplay::BindWorldSettings(world, m_gameplay);
         ReadSettingsFile(world, WorldSettingsPath, false);
+    }
+
+    const World::Episode* Application::FindEpisode(std::string_view levelPath) const
+    {
+        for (const World::Episode& episode : m_episodes)
+            if (std::ranges::contains(episode.levelPaths, levelPath))
+                return &episode;
+        return nullptr;
+    }
+
+    void Application::LoadColorGrade()
+    {
+        // Neutral first: a level of an episode without a grade (the test rooms) shows the colors as the tone mapping
+        // leaves them, whatever the episode before had.
+        m_renderSettings.colorGrade.grade = Renderer::ColorGrade();
+        const World::Episode* episode = FindEpisode(m_levelPath);
+        if (episode == nullptr || episode->colorGradePath.empty())
+            return;
+
+        Core::SettingsFile file;
+        Renderer::BindColorGrade(file, m_renderSettings.colorGrade.grade);
+        ReadSettingsFile(file, episode->colorGradePath, true);
+    }
+
+    void Application::ChangeLevel(const std::string& levelPath)
+    {
+        // Back to the old path if the new map cannot be read: the old level stays, and so does its grade.
+        const std::string oldLevelPath = std::exchange(m_levelPath, levelPath);
+        if (!ReloadLevel())
+        {
+            m_levelPath = oldLevelPath;
+            return;
+        }
+
+        Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
+        LoadColorGrade();
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} loaded", m_levelPath);
     }
 
     void Application::ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const
@@ -850,9 +901,16 @@ namespace Abomination
 
         if (std::exchange(m_saveRequests.colorGrade, false))
         {
-            Core::SettingsFile file;
-            Renderer::BindColorGrade(file, m_renderSettings.colorGrade.grade);
-            SaveSettingsFile(file, ColorGradePath);
+            const World::Episode* episode = FindEpisode(m_levelPath);
+            if (episode == nullptr || episode->colorGradePath.empty())
+                Core::Log::Write(LogCategory::Renderer, LogLevel::Warning,
+                                 "Grade not saved: the episode of {} has no grade file", m_levelPath);
+            else
+            {
+                Core::SettingsFile file;
+                Renderer::BindColorGrade(file, m_renderSettings.colorGrade.grade);
+                SaveSettingsFile(file, episode->colorGradePath);
+            }
         }
 
         if (std::exchange(m_saveRequests.player, false))
@@ -1229,6 +1287,10 @@ namespace Abomination
                 .lightmap = m_lightmapControls,
                 .sun = m_level.GetSun(),
                 .saveRequests = m_saveRequests,
+                .episodes = m_episodes,
+                .levelPath = m_levelPath,
+                .requestedLevelPath = m_requestedLevelPath,
+                .isLevelRestartRequested = m_isLevelRestartRequested,
                 .collisionSettings = m_collisionSettings,
                 .logHistory = *m_logHistory,
                 .audio = m_audio,

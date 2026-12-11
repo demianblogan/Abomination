@@ -371,6 +371,8 @@ set(LIBRARY_SOURCES
     World/CollisionDebug.cpp
     World/CollisionTrace.h
     World/CollisionTrace.cpp
+    World/Episode.h
+    World/Episode.cpp
     World/Level.h
     World/Level.cpp
     World/LevelMesh.h

@@ -39,6 +39,7 @@
 #include "UI/DebugOverlay.h"
 #include "UI/GameUI.h"
 #include "World/CollisionDebug.h"
+#include "World/Episode.h"
 #include "World/Level.h"
 
 #include <entt/entt.hpp>
@@ -49,6 +50,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Abomination::Core
@@ -106,9 +108,18 @@ namespace Abomination
         // compiled again (see Renderer::ShaderStore::ReloadChangedPrograms). deltaTime: the length of the frame (seconds).
         void ReloadChangedShaders(float deltaTime);
 
-        // Reads the start map again and replaces the loaded level with it: the old entities and Level assets are removed,
-        // the new ones created. The camera stays where it is. If the map cannot be read, the old level stays.
-        void ReloadLevel();
+        // Reads the map of the level (m_levelPath) again and replaces the loaded level with it: the old entities and Level
+        // assets are removed, the new ones created. The camera stays where it is. If the map cannot be read, the old level
+        // stays and the result is false.
+        bool ReloadLevel();
+
+        // The levels of the episodes (see World::Episode):
+        //   ChangeLevel    - loads another map, puts the player at its start and takes the grade of its episode;
+        //   FindEpisode    - the episode a level belongs to; nullptr for a map of no episode;
+        //   LoadColorGrade - the grade of the episode of the level, neutral without one.
+        void ChangeLevel(const std::string& levelPath);
+        [[nodiscard]] const World::Episode* FindEpisode(std::string_view levelPath) const;
+        void LoadColorGrade();
 
         // The lightmap of the level (see Documentation/ARCHITECTURE.md, section 6, lightmaps):
         //   LoadLevelLightmap   - after a level is created: reads the lightmap saved next to its map, if it was baked from
@@ -231,6 +242,14 @@ namespace Abomination
 
         // The loaded level (its statistics are shown in the Debug views window).
         World::Level m_level;
+
+        // The map of the level, relative to the assets (the start map first), and the episodes it is chosen from.
+        std::string m_levelPath;
+        std::vector<World::Episode> m_episodes;
+
+        // Set by the Levels menu: the map to load, empty for none, and a restart of this level.
+        std::string m_requestedLevelPath;
+        bool m_isLevelRestartRequested = false;
 
         // Set by the Reload button of the Debug views window; the level is reloaded at the start of the next frame, not in the
         // middle of drawing the overlay.

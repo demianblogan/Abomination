@@ -82,6 +82,41 @@ namespace Abomination::Core
                              [&value](std::string_view text) { return ReadNumbers(text, &value.x, 4); }});
     }
 
+    void SettingsFile::Bind(std::string_view name, std::string& value)
+    {
+        m_entries.push_back({std::string(name), [&value] { return value; },
+                             [&value](std::string_view text)
+                             {
+                                 value = text;
+                                 return true;
+                             }});
+    }
+
+    void SettingsFile::Bind(std::string_view name, std::vector<std::string>& values)
+    {
+        m_entries.push_back({std::string(name),
+                             [&values]
+                             {
+                                 std::string text;
+                                 for (const std::string& value : values)
+                                     text += (text.empty() ? "" : ", ") + value;
+                                 return text;
+                             },
+                             [&values](std::string_view text)
+                             {
+                                 values.clear();
+                                 while (!text.empty())
+                                 {
+                                     const std::size_t comma = text.find(',');
+                                     const std::string_view item = Trim(text.substr(0, comma));
+                                     if (!item.empty())
+                                         values.emplace_back(item);
+                                     text = comma == std::string_view::npos ? std::string_view() : text.substr(comma + 1);
+                                 }
+                                 return true;
+                             }});
+    }
+
     void SettingsFile::BindDegrees(std::string_view name, float& radians)
     {
         // Converted with glm, like the degree sliders of the overlay (a saved angle may come back a last digit off).

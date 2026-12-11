@@ -96,7 +96,7 @@ namespace Abomination::UI
     }
 
     void DrawPlayerWindow(bool* isOpen, Gameplay::GameplayState& gameplay, entt::registry& registry,
-                          Audio::AudioEngine& audio)
+                          Audio::AudioEngine& audio, bool& isSaveRequested)
     {
         ImGui::SetNextWindowPos(ScaleToUI(InitialPosition), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Player", isOpen))
@@ -128,6 +128,10 @@ namespace Abomination::UI
 
             ImGui::EndTabBar();
         }
+
+        DrawSaveButton("Save player", isSaveRequested,
+                       "Writes the tuning of every tab (Assets/Settings/Player.settings), so the game starts with it.\n"
+                       "Not the health, armor and ammunition, nor the debug switches.");
 
         ImGui::End();
     }

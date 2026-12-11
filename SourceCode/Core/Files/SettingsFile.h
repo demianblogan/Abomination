@@ -1,6 +1,7 @@
 #pragma once
 
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
 #include <array>
 #include <cstddef>
@@ -44,6 +45,12 @@ namespace Abomination::Core
 
         // Three numbers separated by spaces: a color or a direction.
         void Bind(std::string_view name, glm::vec3& value);
+
+        // Four numbers: a color with its opacity (RGBA).
+        void Bind(std::string_view name, glm::vec4& value);
+
+        // An angle kept in radians, written in degrees, which a person reads more easily: "spread = 4.5" is 4.5 degrees.
+        void BindDegrees(std::string_view name, float& radians);
 
         // One of the names, in the order of the values of the enum (its first name is the value 0): "AgX".
         template <typename Enum, std::size_t Count>

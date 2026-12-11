@@ -459,13 +459,9 @@ namespace Abomination::UI
 
                 // One file keeps the settings of all the windows, so every window but the debug views saves it.
                 if (static_cast<GraphicsWindow>(index) != GraphicsWindow::DebugViews)
-                {
-                    ImGui::Separator();
-                    if (ImGui::Button("Save graphics"))
-                        context.saveRequests.graphics = true;
-                    ImGui::SetItemTooltip("Writes the settings of all the Graphics windows (Assets/Settings), so the game\n"
-                                          "starts with them. Not the debug views; the color grade has its own button.");
-                }
+                    DrawSaveButton("Save graphics", context.saveRequests.graphics,
+                                   "Writes the settings of all the Graphics windows (Assets/Settings/Graphics.settings), so\n"
+                                   "the game starts with them. Not the debug views; the color grade has its own button.");
             }
             ImGui::End();
         }

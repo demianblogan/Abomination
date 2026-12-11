@@ -17,6 +17,7 @@
 #include "Gameplay/Effects/Fires.h"
 #include "Gameplay/Enemies/MonsterDebug.h"
 #include "Gameplay/Enemies/Monsters.h"
+#include "Gameplay/GameplaySettingsFiles.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/Player.h"
 #include "Gameplay/Player/PlayerSystem.h"
@@ -84,8 +85,16 @@ namespace Abomination
         // The color grade of the first episode (see Renderer::ColorGrade), relative to the assets.
         const std::string ColorGradePath = "ColorGrades/Episode1.grade";
 
-        // The graphics settings saved from the Graphics windows (see Renderer::BindRenderSettings), relative to the assets.
+        // The settings saved from the windows of the debug overlay, relative to the assets: the Graphics windows (see
+        // Renderer::BindRenderSettings), the Player, Enemies and World windows (see Gameplay::BindPlayerSettings, ...).
         const std::string GraphicsSettingsPath = "Settings/Graphics.settings";
+        const std::string PlayerSettingsPath = "Settings/Player.settings";
+        const std::string EnemySettingsPath = "Settings/Enemies.settings";
+        const std::string WorldSettingsPath = "Settings/World.settings";
+
+        // The comment a settings file gets when it is saved for the first time; later saves keep the one in the file.
+        constexpr std::string_view SettingsFileComment =
+            "# Saved from the debug overlay (F1); names left out keep the defaults of the code. See Core::SettingsFile.\r\n";
 
         // The width of debug lines in pixels at 100% display scale.
         constexpr float DebugLineWidth = 2.5f;
@@ -357,8 +366,6 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Motion blur not created: {}", motionBlur.error());
 
-        LoadSettings();
-
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
 
@@ -385,6 +392,9 @@ namespace Abomination
         if (!options.isSweep)
             m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+
+        // The saved settings, now that the player and their weapon are there to take theirs.
+        LoadSettings();
 
         // --flashlight: the light is on from the start (UpdateFlashlight places it at the eyes in the first frame).
         if (options.isFlashlightOn)
@@ -782,6 +792,17 @@ namespace Abomination
         Core::SettingsFile grade;
         Renderer::BindColorGrade(grade, m_renderSettings.colorGrade.grade);
         ReadSettingsFile(grade, ColorGradePath, true);
+
+        // The tuning of the player, the enemies and the world.
+        Core::SettingsFile player;
+        Gameplay::BindPlayerSettings(player, m_gameplay, m_registry);
+        ReadSettingsFile(player, PlayerSettingsPath, false);
+        Core::SettingsFile enemies;
+        Gameplay::BindEnemySettings(enemies, m_gameplay);
+        ReadSettingsFile(enemies, EnemySettingsPath, false);
+        Core::SettingsFile world;
+        Gameplay::BindWorldSettings(world, m_gameplay);
+        ReadSettingsFile(world, WorldSettingsPath, false);
     }
 
     void Application::ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const
@@ -807,7 +828,7 @@ namespace Abomination
     {
         // The comment at the top of the file the game reads is kept (what the file is, who approved the grade).
         const std::expected<std::string, std::string> oldText = Core::ReadTextFile(m_assetsDirectory / path);
-        const std::string text = file.Write(oldText.has_value() ? std::string_view(*oldText) : std::string_view());
+        const std::string text = file.Write(oldText.has_value() ? std::string_view(*oldText) : SettingsFileComment);
         for (const std::filesystem::path& folder : GetSaveFolders())
         {
             if (const std::expected<void, std::string> written = Core::WriteTextFile(folder / path, text);
@@ -832,6 +853,27 @@ namespace Abomination
             Core::SettingsFile file;
             Renderer::BindColorGrade(file, m_renderSettings.colorGrade.grade);
             SaveSettingsFile(file, ColorGradePath);
+        }
+
+        if (std::exchange(m_saveRequests.player, false))
+        {
+            Core::SettingsFile file;
+            Gameplay::BindPlayerSettings(file, m_gameplay, m_registry);
+            SaveSettingsFile(file, PlayerSettingsPath);
+        }
+
+        if (std::exchange(m_saveRequests.enemies, false))
+        {
+            Core::SettingsFile file;
+            Gameplay::BindEnemySettings(file, m_gameplay);
+            SaveSettingsFile(file, EnemySettingsPath);
+        }
+
+        if (std::exchange(m_saveRequests.world, false))
+        {
+            Core::SettingsFile file;
+            Gameplay::BindWorldSettings(file, m_gameplay);
+            SaveSettingsFile(file, WorldSettingsPath);
         }
     }
 

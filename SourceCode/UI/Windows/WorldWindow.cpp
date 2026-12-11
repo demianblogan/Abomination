@@ -137,7 +137,7 @@ namespace Abomination::UI
 
     void DrawWorldWindow(bool* isOpen, Physics::PhysicsSettings& physicsSettings,
                          World::CollisionDebugSettings& collisionSettings, Gameplay::Effects& effects, Gameplay::Shells& shells,
-                         entt::registry& registry)
+                         entt::registry& registry, bool& isSaveRequested)
     {
         ImGui::SetNextWindowPos(ScaleToUI(InitialPosition), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("World", isOpen))
@@ -168,6 +168,10 @@ namespace Abomination::UI
 
             ImGui::EndTabBar();
         }
+
+        DrawSaveButton("Save world", isSaveRequested,
+                       "Writes the gravity, the effects and the shells (Assets/Settings/World.settings), so the game\n"
+                       "starts with them. Not the debug switches.");
 
         ImGui::End();
     }

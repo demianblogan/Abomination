@@ -121,7 +121,8 @@ namespace Abomination
         [[nodiscard]] Baking::BakeScene CollectBakeScene() const;
 
         // The settings files (see Core::SettingsFile), relative paths in the assets folder:
-        //   LoadSettings          - in the constructor: the graphics settings saved last and the color grade of the episode;
+        //   LoadSettings          - in the constructor, once the player is there: the graphics, the color grade of the
+        //                           episode, the player, the enemies and the world;
         //   ReadSettingsFile      - sets the bound variables from a file; a file that is not required may be missing;
         //   SaveRequestedSettings - once per frame: writes the files the Save buttons of the overlay asked for;
         //   SaveSettingsFile      - writes the bound variables into every save folder;

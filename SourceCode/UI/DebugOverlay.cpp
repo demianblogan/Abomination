@@ -127,14 +127,14 @@ namespace Abomination::UI
                                  .saveRequests = context.saveRequests});
 
             if (m_isPlayerWindowOpen)
-                DrawPlayerWindow(&m_isPlayerWindowOpen, gameplay, registry, context.audio);
+                DrawPlayerWindow(&m_isPlayerWindowOpen, gameplay, registry, context.audio, context.saveRequests.player);
 
             if (m_isEnemiesWindowOpen)
-                DrawEnemiesWindow(&m_isEnemiesWindowOpen, gameplay, registry);
+                DrawEnemiesWindow(&m_isEnemiesWindowOpen, gameplay, registry, context.saveRequests.enemies);
 
             if (m_isWorldWindowOpen)
                 DrawWorldWindow(&m_isWorldWindowOpen, gameplay.physicsSettings, context.collisionSettings, gameplay.effects,
-                                gameplay.shells, registry);
+                                gameplay.shells, registry, context.saveRequests.world);
         }
 
         // The FPS counter or the performance panel stays while the rest of the overlay is hidden (see Display > Show

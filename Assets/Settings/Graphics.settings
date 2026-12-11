@@ -1,3 +1,4 @@
+# Saved from the debug overlay (F1); names left out keep the defaults of the code. See Core::SettingsFile.
 ambient_intensity = 0.35
 ambient_occlusion.enabled = true
 ambient_occlusion.radius = 1

@@ -1,5 +1,7 @@
 #include "Core/Files/SettingsFile.h"
 
+#include <glm/trigonometric.hpp>
+
 #include <algorithm>
 #include <charconv>
 #include <format>
@@ -71,6 +73,27 @@ namespace Abomination::Core
     {
         m_entries.push_back({std::string(name), [&value] { return std::format("{} {} {}", value.x, value.y, value.z); },
                              [&value](std::string_view text) { return ReadNumbers(text, &value.x, 3); }});
+    }
+
+    void SettingsFile::Bind(std::string_view name, glm::vec4& value)
+    {
+        m_entries.push_back({std::string(name),
+                             [&value] { return std::format("{} {} {} {}", value.x, value.y, value.z, value.w); },
+                             [&value](std::string_view text) { return ReadNumbers(text, &value.x, 4); }});
+    }
+
+    void SettingsFile::BindDegrees(std::string_view name, float& radians)
+    {
+        // Converted with glm, like the degree sliders of the overlay (a saved angle may come back a last digit off).
+        m_entries.push_back({std::string(name), [&radians] { return std::format("{}", glm::degrees(radians)); },
+                             [&radians](std::string_view text)
+                             {
+                                 float degrees = 0.0f;
+                                 if (!ReadNumbers(text, &degrees, 1))
+                                     return false;
+                                 radians = glm::radians(degrees);
+                                 return true;
+                             }});
     }
 
     void SettingsFile::BindChoice(std::string_view name, std::function<std::size_t()> get,

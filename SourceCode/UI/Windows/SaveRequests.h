@@ -11,5 +11,10 @@ namespace Abomination::UI
 
         // The color grade of the episode, from the Post effects window (see Renderer::BindColorGrade).
         bool colorGrade = false;
+
+        // The tuning of the Player, Enemies and World windows (see Gameplay::BindPlayerSettings and the others).
+        bool player = false;
+        bool enemies = false;
+        bool world = false;
     };
 }

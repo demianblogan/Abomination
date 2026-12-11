@@ -34,6 +34,7 @@ set(TEST_SOURCES
     Core/Time/FrameTimerTests.cpp
 
     Gameplay/SpinTests.cpp
+    Gameplay/GameplaySettingsFilesTests.cpp
     Gameplay/Animation/AnimatorTests.cpp
     Gameplay/Camera/FreeFlyCameraControllerTests.cpp
     Gameplay/Characters/ArmorTests.cpp

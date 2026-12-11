@@ -14,6 +14,10 @@ namespace Abomination::UI
 
     bool DrawIntSlider(const char* label, int& value, int minimum, int maximum, const char* tooltip = nullptr);
 
+    // A line and a Save button under the contents of a window; a click sets isSaveRequested (see SaveRequests). tooltip
+    // says which file it writes.
+    void DrawSaveButton(const char* label, bool& isSaveRequested, const char* tooltip);
+
     // A distance stored in meters, shown in centimeters: easier to read and to set exactly for small distances.
     bool DrawCentimeterSlider(const char* label, float& meters, float minimumCentimeters, float maximumCentimeters,
                               const char* tooltip = nullptr);

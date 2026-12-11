@@ -20,7 +20,9 @@ namespace Abomination::UI
     //   Movement  - the speedometer and the movement settings (see DrawMovementTab);
     //   Shot, Crosshair, Recoil, In hands - the shotgun (see DrawWeaponTabs).
     //
+    // "Save player" under the tabs sets isSaveRequested: the tuning goes into Assets/Settings/Player.settings.
+    //
     // Draws the window while *isOpen is true; its close button sets *isOpen to false.
     void DrawPlayerWindow(bool* isOpen, Gameplay::GameplayState& gameplay, entt::registry& registry,
-                          Audio::AudioEngine& audio);
+                          Audio::AudioEngine& audio, bool& isSaveRequested);
 }

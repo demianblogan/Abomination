@@ -96,6 +96,8 @@ set(LIBRARY_SOURCES
 
     Gameplay/GameplayState.h
     Gameplay/GameplayState.cpp
+    Gameplay/GameplaySettingsFiles.h
+    Gameplay/GameplaySettingsFiles.cpp
     Gameplay/Spin.h
     Gameplay/Spin.cpp
     Gameplay/Animation/Animator.h

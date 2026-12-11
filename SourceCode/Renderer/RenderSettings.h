@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Renderer/ColorGrade.h"
+
 namespace Abomination::Renderer
 {
     // How the HDR scene (linear values from 0 to far above 1) is fitted into the 0..1 the screen can show, in the Present
@@ -152,6 +154,17 @@ namespace Abomination::Renderer
         float lightShaftStrength = 0.5f;
     };
 
+    // The color grade of the picture (see Renderer::ColorGrade).
+    struct ColorGradeSettings
+    {
+        // Off: the colors as the tone mapping leaves them.
+        bool isEnabled = true;
+
+        // The grade, read from the grade file of the episode when the game starts; the Renderer window changes it live
+        // (not saved: the file keeps the grade of the game).
+        ColorGrade grade;
+    };
+
     // The glow around bright light (see Renderer::Bloom).
     struct BloomSettings
     {
@@ -218,6 +231,8 @@ namespace Abomination::Renderer
         CloudSettings clouds;
 
         BloomSettings bloom;
+
+        ColorGradeSettings colorGrade;
 
         ToneMapping toneMapping = ToneMapping::ACES;
 

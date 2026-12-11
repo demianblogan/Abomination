@@ -79,6 +79,9 @@ namespace Abomination
         // ("Maps/Chapel.map#Episode1/Wall_MossyBlocks"). Test.map, the first test room, stays for experiments.
         const std::string StartMapPath = "Maps/Chapel.map";
 
+        // The color grade of the first episode (see Renderer::ColorGrade), relative to the assets.
+        const std::string ColorGradePath = "ColorGrades/Episode1.grade";
+
         // The width of debug lines in pixels at 100% display scale.
         constexpr float DebugLineWidth = 2.5f;
 
@@ -340,6 +343,16 @@ namespace Abomination
             m_bloom = std::move(*bloom);
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Bloom not created: {}", bloom.error());
+
+        // The color grade of the episode. Without its file the colors stay as the tone mapping leaves them.
+        if (const std::expected<std::string, std::string> text = Core::ReadTextFile(m_assetsDirectory / ColorGradePath);
+            !text.has_value())
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Color grade not read: {}", text.error());
+        else if (const std::expected<Renderer::ColorGrade, std::string> grade = Renderer::ParseColorGrade(*text);
+                 !grade.has_value())
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Color grade {}: {}", ColorGradePath, grade.error());
+        else
+            m_renderSettings.colorGrade.grade = *grade;
 
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
@@ -1031,11 +1044,23 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Bloom");
                 m_bloom->Update(m_sceneFramebuffer, m_renderSettings.bloom);
             }
+            // The color table of the grade, made again only when the grade has changed (the Renderer window): 32 thousand
+            // colors graded on the CPU, a fraction of a millisecond.
+            if (!m_colorGradeTable.has_value() || m_colorGradeOfTable != m_renderSettings.colorGrade.grade)
+            {
+                PROFILE_ZONE_NAMED("Build color grade table");
+                m_colorGradeOfTable = m_renderSettings.colorGrade.grade;
+                m_colorGradeTable = Renderer::GLTexture::CreateVolume(
+                    Renderer::BuildColorGradeTable(m_colorGradeOfTable), Renderer::ColorGradeTableSize,
+                    Renderer::ColorGradeTableSize, Renderer::ColorGradeTableSize, 4);
+            }
             {
                 Renderer::GLDebugGroup group("Present");
                 m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present), m_renderSettings,
                                            m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr,
-                                           m_bloom.has_value() ? &*m_bloom : nullptr, widthInPixels, heightInPixels);
+                                           m_bloom.has_value() ? &*m_bloom : nullptr,
+                                           m_renderSettings.colorGrade.isEnabled ? &*m_colorGradeTable : nullptr,
+                                           widthInPixels, heightInPixels);
             }
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay

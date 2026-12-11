@@ -291,6 +291,10 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t PresentBloomTextureUnit = 1;
     inline constexpr std::uint32_t PresentBloomStrengthUniform = 4;
 
+    // The color grade (see Renderer::ColorGrade): its color table (sampler3D) and whether there is one (bool).
+    inline constexpr std::uint32_t PresentColorGradeTextureUnit = 2;
+    inline constexpr std::uint32_t PresentHasColorGradeUniform = 5;
+
     // --- BloomDownsample.comp and BloomUpsample.comp (see Renderer::Bloom) ---
 
     // Both read a picture at BloomSourceTextureUnit (sampler2D: the scene, or the chain of bloom at a level) and write a

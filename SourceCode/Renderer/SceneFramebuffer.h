@@ -14,6 +14,7 @@ namespace Abomination::Renderer
     class Bloom;
     class EyeAdaptation;
     class GLShaderProgram;
+    class GLTexture;
 
     // Where the 3D scene is drawn before it reaches the screen: an HDR framebuffer of the size of the window (see
     // GLFramebuffer), holding linear values that may be brighter than 1. A frame:
@@ -33,10 +34,12 @@ namespace Abomination::Renderer
 
         // Writes the scene onto the screen through program (Present): the glow of bloom mixed in (when it is given and
         // has one), multiplied by the exposure (the stops of settings, plus those of eyeAdaptation when it is given and
-        // switched on), fitted into 0..1 by the tone mapping of settings, converted into sRGB. Leaves the screen bound for
-        // what is drawn over the scene. Only after Begin() in the same frame.
+        // switched on), fitted into 0..1 by the tone mapping of settings, converted into sRGB, graded by the color table
+        // colorGrade (see BuildColorGradeTable; none: as it is). Leaves the screen bound for what is drawn over the scene.
+        // Only after Begin() in the same frame.
         void Present(const GLShaderProgram& program, const RenderSettings& settings, const EyeAdaptation* eyeAdaptation,
-                     const Bloom* bloom, int screenWidthInPixels, int screenHeightInPixels) const;
+                     const Bloom* bloom, const GLTexture* colorGrade, int screenWidthInPixels,
+                     int screenHeightInPixels) const;
 
         // The picture of the scene for a shader that reads it (eye adaptation counts its pixels), and its size in pixels.
         // Only after Begin().

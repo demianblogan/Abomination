@@ -35,6 +35,7 @@ namespace Abomination
             RenderSweepStep{"eye", "Eye adaptation off", [](Settings& s) { s.eyeAdaptation.isEnabled = false; }},
             RenderSweepStep{"clouds", "Clouds off", [](Settings& s) { s.clouds.isEnabled = false; }},
             RenderSweepStep{"bloom", "Bloom off", [](Settings& s) { s.bloom.isEnabled = false; }},
+            RenderSweepStep{"grade", "Color grade off", [](Settings& s) { s.colorGrade.isEnabled = false; }},
             // The color of the materials without any light: what the lighting of the Lit shader costs altogether.
             RenderSweepStep{"nolight", "No lighting (base color)",
                             [](Settings& s) { s.shadingView = Renderer::ShadingView::BaseColor; }},

@@ -156,6 +156,27 @@ namespace Abomination::UI
             DrawSlider("Bloom strength", settings.bloom.strength, 0.0f, 0.3f, "%.3f",
                        "How much of the glow is mixed into the picture: more is a dreamy haze.");
 
+            // The color grade of the picture (see Renderer::ColorGrade). Changed here live, not saved: the numbers go
+            // into Assets/ColorGrades/*.grade by hand.
+            ImGui::SeparatorText("Color grade");
+            Renderer::ColorGrade& grade = settings.colorGrade.grade;
+            ImGui::Checkbox("Color grade", &settings.colorGrade.isEnabled);
+            ImGui::SetItemTooltip("The mood of the picture: the grade of the episode (Assets/ColorGrades).\n"
+                                  "Changes here are not saved.");
+            DrawSlider("Temperature", grade.temperature, -1.0f, 1.0f, "%.2f", "-1 colder (blue), 1 warmer (orange).");
+            DrawSlider("Tint", grade.tint, -1.0f, 1.0f, "%.2f", "-1 more magenta, 1 greener.");
+            DrawSlider("Contrast", grade.contrast, 0.5f, 1.5f, "%.2f", "The darks and the lights pushed apart.");
+            DrawSlider("Saturation", grade.saturation, 0.0f, 1.5f, "%.2f", "0 grey, 1 as it is, more colorful.");
+            ImGui::ColorEdit3("Shadows color", &grade.shadowsColor.x);
+            DrawSlider("Shadows strength", grade.shadowsStrength, 0.0f, 1.0f, "%.2f",
+                       "How far the darks are moved towards their color (grey moves nothing).");
+            ImGui::ColorEdit3("Highlights color", &grade.highlightsColor.x);
+            DrawSlider("Highlights strength", grade.highlightsStrength, 0.0f, 1.0f, "%.2f",
+                       "How far the lights are moved towards their color (grey moves nothing).");
+            DrawSlider("Fade", grade.fade, 0.0f, 0.3f, "%.2f", "The darkest black becomes this grey, like an old print.");
+            if (ImGui::Button("Neutral grade"))
+                grade = Renderer::ColorGrade();
+
             // The volumetric clouds of the sky (see Renderer::Clouds).
             ImGui::SeparatorText("Clouds");
             Renderer::CloudSettings& clouds = settings.clouds;

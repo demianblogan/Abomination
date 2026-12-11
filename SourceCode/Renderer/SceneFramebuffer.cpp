@@ -4,6 +4,7 @@
 #include "Renderer/Bloom.h"
 #include "Renderer/EyeAdaptation.h"
 #include "Renderer/OpenGL/GLShaderProgram.h"
+#include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/OpenGL/GPUProfileZone.h"
 #include "Renderer/OpenGL/RenderCommands.h"
 #include "Renderer/OpenGL/ShaderInterface.h"
@@ -31,8 +32,8 @@ namespace Abomination::Renderer
     }
 
     void SceneFramebuffer::Present(const GLShaderProgram& program, const RenderSettings& settings,
-                                   const EyeAdaptation* eyeAdaptation, const Bloom* bloom, int screenWidthInPixels,
-                                   int screenHeightInPixels) const
+                                   const EyeAdaptation* eyeAdaptation, const Bloom* bloom, const GLTexture* colorGrade,
+                                   int screenWidthInPixels, int screenHeightInPixels) const
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Present");
@@ -71,6 +72,12 @@ namespace Abomination::Renderer
         if (usesBloom)
             bloom->BindGlow(PresentBloomTextureUnit);
         program.SetUniform(PresentBloomStrengthUniform, usesBloom ? settings.bloom.strength : 0.0f);
+
+        // The grade is of the picture, not of a property of the surfaces.
+        const bool usesColorGrade = colorGrade != nullptr && !isPropertyShown;
+        if (usesColorGrade)
+            colorGrade->Bind(PresentColorGradeTextureUnit);
+        program.SetUniform(PresentHasColorGradeUniform, usesColorGrade);
         program.SetUniform(PresentInverseScreenSizeUniform,
                            1.0f / glm::vec2(static_cast<float>(screenWidthInPixels), static_cast<float>(screenHeightInPixels)));
 

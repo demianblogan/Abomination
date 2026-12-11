@@ -30,6 +30,12 @@ layout(std430, binding = 4) readonly buffer Exposure
 layout(binding = 1) uniform sampler2D uniBloom;
 layout(location = 4) uniform float uniBloomStrength;
 
+// The color grade (see Renderer::ColorGrade): a table of 32 x 32 x 32 graded colors, the sRGB color itself the place to
+// read (red along x, green along y, blue along z), and whether there is one.
+layout(binding = 2) uniform sampler3D uniColorGrade;
+layout(location = 5) uniform bool uniHasColorGrade;
+const float ColorGradeTableSize = 32.0;
+
 const int ToneMappingNone = 0;
 const int ToneMappingACES = 1;
 const int ToneMappingHillACES = 2;
@@ -146,5 +152,14 @@ void main()
     // which hides the stripes best for the least noise.
     const float StepSize = 1.0 / 255.0;
     float noise = CalculatePixelNoise(gl_FragCoord.xy) + CalculatePixelNoise(gl_FragCoord.xy + vec2(59.0, 83.0)) - 1.0;
-    FragColor = vec4(ConvertLinearToSRGB(color) + noise * StepSize, 1.0);
+    vec3 shown = ConvertLinearToSRGB(color);
+
+    // The grade, looked up: the entries of the table lie in the middles of its texels, 0 in the middle of the first and 1
+    // in the middle of the last, so 0..1 is squeezed into those middles (without it the colors near 0 and 1 would be
+    // blended with the edge and the darks would come out wrong).
+    if (uniHasColorGrade)
+        shown = texture(uniColorGrade, shown * ((ColorGradeTableSize - 1.0) / ColorGradeTableSize) +
+                                           0.5 / ColorGradeTableSize).rgb;
+
+    FragColor = vec4(shown + noise * StepSize, 1.0);
 }

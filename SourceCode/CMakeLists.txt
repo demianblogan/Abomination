@@ -239,6 +239,8 @@ set(LIBRARY_SOURCES
     Renderer/Clouds.cpp
     Renderer/Bloom.h
     Renderer/Bloom.cpp
+    Renderer/ColorGrade.h
+    Renderer/ColorGrade.cpp
     Renderer/ShadowMap.h
     Renderer/ShadowMap.cpp
     Renderer/LevelSunShadow.h

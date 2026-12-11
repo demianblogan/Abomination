@@ -251,6 +251,11 @@ namespace Abomination
 
         // The glow around bright light (see Renderer::Bloom); none if its shaders failed.
         std::optional<Renderer::Bloom> m_bloom;
+
+        // The color table of the grade of the Renderer settings (see Renderer::BuildColorGradeTable), and the grade it was
+        // made from: made again when they differ.
+        std::optional<Renderer::GLTexture> m_colorGradeTable;
+        Renderer::ColorGrade m_colorGradeOfTable;
         std::vector<std::byte> m_mapFileBytes;
         std::uint64_t m_lightmapSignature = 0;
         Baking::BackgroundBake m_lightmapBake;

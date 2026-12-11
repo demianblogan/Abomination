@@ -1,0 +1,11 @@
+# The color grade of episode 1, purgatory (see Renderer::ColorGrade): colder and greener than the light of the level,
+# less colorful, green-teal darks and pale warm lights, slightly faded blacks. Approved in Build/Plans/ColorGrade.html.
+temperature = -0.30
+tint = 0.25
+contrast = 1.05
+saturation = 0.75
+shadows_color = 0.40 0.55 0.50
+shadows_strength = 0.35
+highlights_color = 0.58 0.54 0.44
+highlights_strength = 0.20
+fade = 0.03

@@ -134,7 +134,7 @@ namespace Abomination::UI
                 std::format("Frame time: {:.2f} ms (longest {:.2f} ms)",
                             frameStatistics.GetAverageFrameTime() * MillisecondsPerSecond,
                             frameStatistics.GetLongestFrameTime() * MillisecondsPerSecond);
-            const std::string vSyncText = std::format("V-Sync: {}", window.IsVSyncEnabled() ? "on" : "off");
+            const std::string vSyncText = std::format("V-Sync: {}", Platform::GetVSyncModeName(window.GetVSyncMode()));
             const std::string limitText = std::format("FPS limit: {}", FormatFPSLimit(frameLimiter.GetMaxFPS()));
             ImGui::TextUnformatted(FPSText.c_str());
             ImGui::TextUnformatted(frameTimeText.c_str());

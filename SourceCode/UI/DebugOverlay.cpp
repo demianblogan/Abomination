@@ -234,10 +234,21 @@ namespace Abomination::UI
 
         // Here MenuItem(label, shortcut, bool) only shows the check mark and returns true when clicked, because the state
         // belongs to the window, not to the overlay.
-        const bool isVSyncEnabled = context.window.IsVSyncEnabled();
-        if (ImGui::MenuItem("V-Sync", nullptr, isVSyncEnabled))
-            context.window.SetVSyncEnabled(!isVSyncEnabled);
-        ImGui::SetItemTooltip("Waits for the monitor refresh: no tearing, but FPS never exceeds the refresh rate.");
+        const bool isVSyncMenuOpen = ImGui::BeginMenu("V-Sync");
+        ImGui::SetItemTooltip("Waits for the monitor refresh: no tearing, but FPS never exceeds the refresh rate.\n"
+                              "Adaptive: a late frame is shown at once (a short tear) instead of halving the FPS.");
+        if (isVSyncMenuOpen)
+        {
+            for (std::size_t index = 0; index < Platform::VSyncModeNames.size(); ++index)
+            {
+                const auto mode = static_cast<Platform::VSyncMode>(index);
+                const bool isCurrentMode = context.window.GetVSyncMode() == mode;
+                if (ImGui::MenuItem(Platform::VSyncModeNames[index].data(), nullptr, isCurrentMode) && !isCurrentMode)
+                    context.window.SetVSyncMode(mode);
+            }
+
+            ImGui::EndMenu();
+        }
 
         // One item per limit, the current one checked (like radio buttons).
         if (ImGui::BeginMenu("FPS limit"))

@@ -194,6 +194,7 @@ set(LIBRARY_SOURCES
     Platform/SDLLibrary.cpp
     Platform/SystemServices.h
     Platform/SystemServices.cpp
+    Platform/VSyncMode.h
     Platform/Window.h
     Platform/Window.cpp
     Platform/WindowSizing.h

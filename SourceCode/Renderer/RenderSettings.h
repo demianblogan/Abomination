@@ -166,6 +166,14 @@ namespace Abomination::Renderer
         // a film. Strength: how far a pixel may move up or down, of the whole range of the screen.
         bool isGrainEnabled = true;
         float grainStrength = 0.04f;
+
+        // Chromatic aberration after a blow (see Gameplay::DamageReaction): red is moved outwards from the middle of the
+        // picture and blue inwards, as by a lens that bends the colors differently. Strength: how far apart they are at
+        // the corners after the strongest blow, of the size of the screen (0.02: 2%). Test: split as after a blow of this
+        // much (0..1) all the time, to see it without being hit.
+        bool isChromaticAberrationEnabled = true;
+        float chromaticAberrationStrength = 0.02f;
+        float chromaticAberrationTest = 0.0f;
     };
 
     // The color grade of the picture (see Renderer::ColorGrade).

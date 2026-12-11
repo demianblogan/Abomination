@@ -32,6 +32,8 @@ namespace Abomination::Gameplay
     //     the picture moves, the aim stays, like the recoil of a shot (see ViewRecoil).
     //   - The muffle: after a strong blow the world sounds muffled for a moment, as if the ears were ringing (see
     //     Audio::AudioEngine::SetMuffle).
+    //   - The split colors: after a blow the colors of the picture come apart towards its edges for a moment (chromatic
+    //     aberration, see Renderer::FilmSettings), as if the eyes could not focus.
     //   - The heartbeat: at low health the heart beats audibly, and the HUD pulses with it.
     //   - The counts and the direction of the last blow, for the HUD (the shake, the vignette, the direction indicator).
     struct DamageReaction
@@ -53,6 +55,12 @@ namespace Abomination::Gameplay
         float muffleFullDamage = 30.0f;
         float muffleDuration = 0.6f;
         float muffle = 0.0f;
+
+        // A blow of aberrationFullDamage or more splits the colors fully (1); they come together over aberrationDuration
+        // seconds.
+        float aberrationFullDamage = 30.0f;
+        float aberrationDuration = 0.5f;
+        float aberration = 0.0f;
 
         // At lowHealth or less the heart is heard once a second: one recording of two beats ("lub-dub",
         // Sounds/Player/Heartbeat1.ogg). The seconds until the next sound, and since the last one started (negative: none).

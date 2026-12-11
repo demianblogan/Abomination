@@ -35,10 +35,11 @@ namespace Abomination::Renderer
         // Writes the scene onto the screen through program (Present): the glow of bloom mixed in (when it is given and
         // has one), multiplied by the exposure (the stops of settings, plus those of eyeAdaptation when it is given and
         // switched on), fitted into 0..1 by the tone mapping of settings, converted into sRGB, graded by the color table
-        // colorGrade (see BuildColorGradeTable; none: as it is). Leaves the screen bound for what is drawn over the scene.
-        // Only after Begin() in the same frame.
+        // colorGrade (see BuildColorGradeTable; none: as it is), its colors split by blowAberration (0..1, how strong the
+        // last blow still is, see FilmSettings). Leaves the screen bound for what is drawn over the scene. Only after
+        // Begin() in the same frame.
         void Present(const GLShaderProgram& program, const RenderSettings& settings, const EyeAdaptation* eyeAdaptation,
-                     const Bloom* bloom, const GLTexture* colorGrade, int screenWidthInPixels,
+                     const Bloom* bloom, const GLTexture* colorGrade, float blowAberration, int screenWidthInPixels,
                      int screenHeightInPixels) const;
 
         // The picture of the scene for a shader that reads it (eye adaptation counts its pixels), and its size in pixels.

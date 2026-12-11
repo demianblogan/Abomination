@@ -187,6 +187,12 @@ namespace Abomination::UI
             ImGui::SetItemTooltip("A fine noise, new every frame, as the grain of a film.");
             DrawSlider("Grain strength", settings.film.grainStrength, 0.0f, 0.2f, "%.3f",
                        "How far a pixel moves up or down, of the whole range of the screen.");
+            ImGui::Checkbox("Chromatic aberration", &settings.film.isChromaticAberrationEnabled);
+            ImGui::SetItemTooltip("After a blow the colors come apart towards the edges for a moment.");
+            DrawSlider("Aberration strength", settings.film.chromaticAberrationStrength, 0.0f, 0.06f, "%.3f",
+                       "How far red and blue are apart at the corners after the strongest blow, of the screen.");
+            DrawSlider("Aberration test", settings.film.chromaticAberrationTest, 0.0f, 1.0f, "%.2f",
+                       "Split the colors all the time, as after a blow this strong: to see it without being hit.");
 
             // The volumetric clouds of the sky (see Renderer::Clouds).
             ImGui::SeparatorText("Clouds");

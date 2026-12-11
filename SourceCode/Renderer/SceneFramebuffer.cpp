@@ -12,6 +12,7 @@
 #include <glad/gl.h>
 #include <glm/vec2.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 
@@ -33,7 +34,7 @@ namespace Abomination::Renderer
 
     void SceneFramebuffer::Present(const GLShaderProgram& program, const RenderSettings& settings,
                                    const EyeAdaptation* eyeAdaptation, const Bloom* bloom, const GLTexture* colorGrade,
-                                   int screenWidthInPixels, int screenHeightInPixels) const
+                                   float blowAberration, int screenWidthInPixels, int screenHeightInPixels) const
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Present");
@@ -85,6 +86,10 @@ namespace Abomination::Renderer
                            film.isVignetteEnabled && !isPropertyShown ? film.vignetteStrength : 0.0f);
         program.SetUniform(PresentGrainStrengthUniform, film.isGrainEnabled && !isPropertyShown ? film.grainStrength : 0.0f);
         program.SetUniform(PresentFrameUniform, static_cast<int>(m_frameIndex++ % 1000000u));
+        const float aberration = std::max(blowAberration, film.chromaticAberrationTest);
+        program.SetUniform(PresentChromaticAberrationUniform, film.isChromaticAberrationEnabled && !isPropertyShown
+                                                                  ? film.chromaticAberrationStrength * aberration
+                                                                  : 0.0f);
         program.SetUniform(PresentInverseScreenSizeUniform,
                            1.0f / glm::vec2(static_cast<float>(screenWidthInPixels), static_cast<float>(screenHeightInPixels)));
 

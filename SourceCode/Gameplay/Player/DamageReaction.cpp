@@ -78,6 +78,10 @@ namespace Abomination::Gameplay
         // A strong blow muffles the world; a weaker one a little.
         reaction->muffle = std::max(reaction->muffle, std::min(1.0f, damage.amount / reaction->muffleFullDamage));
 
+        // And splits the colors of the picture, as strongly.
+        reaction->aberration =
+            std::max(reaction->aberration, std::min(1.0f, damage.amount / reaction->aberrationFullDamage));
+
         return isKilled;
     }
 
@@ -110,6 +114,12 @@ namespace Abomination::Gameplay
         else
             reaction->muffle = 0.0f;
         audio.SetMuffle(reaction->muffle);
+
+        // The colors come together evenly.
+        if (reaction->aberrationDuration > 0.0f)
+            reaction->aberration = std::max(0.0f, reaction->aberration - deltaTime / reaction->aberrationDuration);
+        else
+            reaction->aberration = 0.0f;
 
         // The heartbeat: only while alive and low. The first sound comes at once, the next ones every interval; when the
         // health is restored, the next time it drops low the heart starts at once again.

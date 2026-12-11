@@ -1054,13 +1054,18 @@ namespace Abomination
                     Renderer::BuildColorGradeTable(m_colorGradeOfTable), Renderer::ColorGradeTableSize,
                     Renderer::ColorGradeTableSize, Renderer::ColorGradeTableSize, 4);
             }
+            // How strongly the last blow to the player still splits the colors (see Gameplay::DamageReaction).
+            float blowAberration = 0.0f;
+            if (m_registry.valid(m_gameplay.player))
+                if (const auto* reaction = m_registry.try_get<Gameplay::DamageReaction>(m_gameplay.player))
+                    blowAberration = reaction->aberration;
             {
                 Renderer::GLDebugGroup group("Present");
                 m_sceneFramebuffer.Present(m_renderAssets.shaders.Get(m_systemShaders.present), m_renderSettings,
                                            m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr,
                                            m_bloom.has_value() ? &*m_bloom : nullptr,
                                            m_renderSettings.colorGrade.isEnabled ? &*m_colorGradeTable : nullptr,
-                                           widthInPixels, heightInPixels);
+                                           blowAberration, widthInPixels, heightInPixels);
             }
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay

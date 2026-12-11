@@ -301,6 +301,9 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t PresentGrainStrengthUniform = 7;
     inline constexpr std::uint32_t PresentFrameUniform = 8;
 
+    // How far apart red and blue are moved at the corners (float, of the size of the screen; 0 none).
+    inline constexpr std::uint32_t PresentChromaticAberrationUniform = 9;
+
     // --- BloomDownsample.comp and BloomUpsample.comp (see Renderer::Bloom) ---
 
     // Both read a picture at BloomSourceTextureUnit (sampler2D: the scene, or the chain of bloom at a level) and write a

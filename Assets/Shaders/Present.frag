@@ -42,6 +42,10 @@ layout(location = 6) uniform float uniVignetteStrength;
 layout(location = 7) uniform float uniGrainStrength;
 layout(location = 8) uniform int uniFrame;
 
+// Chromatic aberration after a blow: how far apart red and blue are moved at the corners, of the size of the screen (0:
+// none).
+layout(location = 9) uniform float uniChromaticAberration;
+
 const int ToneMappingNone = 0;
 const int ToneMappingACES = 1;
 const int ToneMappingHillACES = 2;
@@ -146,6 +150,16 @@ void main()
     // the middle of a pixel is the middle of its texel, and it is read exactly, nothing blended.
     vec2 coordinates = gl_FragCoord.xy * uniInverseScreenSize;
     vec3 color = texture(uniSceneColor, coordinates).rgb;
+
+    // Chromatic aberration: red is read from a little further out from the middle, blue from a little further in, green
+    // where it is. In the middle nothing moves; towards the edges the colors of every edge come apart into a red and a
+    // blue fringe. The way from the middle is half the screen at the corners, so the shift there is the whole strength.
+    if (uniChromaticAberration > 0.0)
+    {
+        vec2 shift = (coordinates - 0.5) * 2.0 * uniChromaticAberration;
+        color.r = texture(uniSceneColor, coordinates - shift).r;
+        color.b = texture(uniSceneColor, coordinates + shift).b;
+    }
 
     // The glow, mixed in, not added: the light stays as much as it was, a part of it only spread around. Before the
     // exposure, in the light of the scene itself, so a flame glows as much in the dark hall as in the courtyard.

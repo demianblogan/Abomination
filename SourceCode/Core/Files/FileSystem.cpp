@@ -3,6 +3,7 @@
 #include <format>
 #include <fstream>
 #include <ios>
+#include <system_error>
 
 namespace Abomination::Core
 {
@@ -42,6 +43,34 @@ namespace Abomination::Core
     std::expected<std::vector<std::byte>, std::string> ReadBinaryFile(const std::filesystem::path& path)
     {
         return ReadWholeFile<std::vector<std::byte>>(path);
+    }
+
+    std::expected<void, std::string> WriteTextFile(const std::filesystem::path& path, std::string_view text)
+    {
+        // error_code instead of exceptions: a folder that cannot be made or a file that cannot be renamed is an error
+        // message, like every other failure here.
+        std::error_code error;
+        if (path.has_parent_path())
+            std::filesystem::create_directories(path.parent_path(), error);
+
+        std::filesystem::path temporaryPath = path;
+        temporaryPath += ".new";
+        {
+            // std::ios::binary: the bytes are written exactly as they are, "\r\n" not doubled into "\r\r\n".
+            std::ofstream file(temporaryPath, std::ios::binary | std::ios::trunc);
+            if (!file.is_open())
+                return std::unexpected(std::format("Failed to create the file \"{}\"", ToUTF8String(temporaryPath)));
+            if (!file.write(text.data(), static_cast<std::streamsize>(text.size())))
+                return std::unexpected(std::format("Failed to write the file \"{}\"", ToUTF8String(temporaryPath)));
+        }
+
+        // rename replaces a file that is already there.
+        std::filesystem::rename(temporaryPath, path, error);
+        if (error)
+            return std::unexpected(std::format("Failed to replace the file \"{}\": {}", ToUTF8String(path),
+                                               error.message()));
+
+        return {};
     }
 
     std::string ToUTF8String(const std::filesystem::path& path)

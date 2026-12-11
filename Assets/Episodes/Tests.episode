@@ -1,0 +1,3 @@
+# The test rooms: not a part of the game, for trying things out. No color grade.
+name = Test rooms
+levels = Maps/Test.map

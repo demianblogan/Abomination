@@ -34,11 +34,26 @@ namespace Abomination
                             [](Settings& s) { s.isSpecularAntiAliasingEnabled = false; }},
             RenderSweepStep{"eye", "Eye adaptation off", [](Settings& s) { s.eyeAdaptation.isEnabled = false; }},
             RenderSweepStep{"clouds", "Clouds off", [](Settings& s) { s.clouds.isEnabled = false; }},
+            RenderSweepStep{"bloom", "Bloom off", [](Settings& s) { s.bloom.isEnabled = false; }},
+            RenderSweepStep{"grade", "Color grade off", [](Settings& s) { s.colorGrade.isEnabled = false; }},
+            RenderSweepStep{"film", "Vignette and grain off",
+                            [](Settings& s) { s.film.isVignetteEnabled = s.film.isGrainEnabled = false; }},
+            RenderSweepStep{"fxaa", "FXAA off", [](Settings& s) { s.antiAliasing = Renderer::AntiAliasing::None; }},
+            RenderSweepStep{"aberration", "Chromatic aberration at full",
+                            [](Settings& s) { s.film.chromaticAberrationTest = 1.0f; }},
+            RenderSweepStep{"motionblur", "Motion blur on", [](Settings& s) { s.motionBlur.isEnabled = true; }},
             // The color of the materials without any light: what the lighting of the Lit shader costs altogether.
             RenderSweepStep{"nolight", "No lighting (base color)",
                             [](Settings& s) { s.shadingView = Renderer::ShadingView::BaseColor; }},
             // A quarter of the pixels: if the frame gets much faster, the pixels are what costs, not the geometry.
             RenderSweepStep{"half", "Half resolution", [](Settings& s) { s.renderScale = 0.5f; }},
+            RenderSweepStep{"scale", "Scale 0.75 through FSR", [](Settings& s) { s.renderScale = 0.75f; }},
+            RenderSweepStep{"bilinear", "Scale 0.75 stretched bilinearly",
+                            [](Settings& s)
+                            {
+                                s.renderScale = 0.75f;
+                                s.upscaling = Renderer::Upscaling::Bilinear;
+                            }},
             // The parts of the Lit shader, each skipped alone (the picture is wrong meanwhile).
             RenderSweepStep{"lamps", "Shader: no lamps", SkipLitPart<Part::Lamps>},
             RenderSweepStep{"fires", "Shader: no fire flicker", SkipLitPart<Part::FireFlicker>},

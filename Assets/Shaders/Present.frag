@@ -25,6 +25,31 @@ layout(std430, binding = 4) readonly buffer Exposure
     float unused;
 } uniEyeAdaptation;
 
+// The glow of bloom (see Renderer::Bloom): the first level of its chain, half the size of the scene, and how much of it is
+// mixed into the scene (0: none, the texture is then not bound and not read).
+layout(binding = 1) uniform sampler2D uniBloom;
+layout(location = 4) uniform float uniBloomStrength;
+
+// The color grade (see Renderer::ColorGrade): a table of 32 x 32 x 32 graded colors, the sRGB color itself the place to
+// read (red along x, green along y, blue along z), and whether there is one.
+layout(binding = 2) uniform sampler3D uniColorGrade;
+layout(location = 5) uniform bool uniHasColorGrade;
+const float ColorGradeTableSize = 32.0;
+
+// The look of film (see Renderer::FilmSettings): how much darker the corners are, how strong the grain is (0: none), and
+// the number of the frame, so the grain is new every frame.
+layout(location = 6) uniform float uniVignetteStrength;
+layout(location = 7) uniform float uniGrainStrength;
+layout(location = 8) uniform int uniFrame;
+
+// Chromatic aberration after a blow: how far apart red and blue are moved at the corners, of the size of the screen (0:
+// none).
+layout(location = 9) uniform float uniChromaticAberration;
+
+// Whether FXAA follows (see Fxaa.frag): then the brightness of the shown color goes into alpha, where FXAA reads it, and
+// the grain (uniGrainStrength 0 here) is added by FXAA after the smoothing.
+layout(location = 10) uniform bool uniIsForFxaa;
+
 const int ToneMappingNone = 0;
 const int ToneMappingACES = 1;
 const int ToneMappingHillACES = 2;
@@ -99,6 +124,21 @@ vec3 ApplyAgX(vec3 color)
     return pow(clamp(OutsetMatrix * v, 0.0, 1.0), vec3(2.2));
 }
 
+// A number from 0 to 1 for a pixel and a frame that looks random, with no pattern to see even when it changes every
+// frame: the bits of the numbers stirred by a PCG hash (Jarzynski and Olano, "Hash Functions for GPU Rendering", 2020),
+// three times, every time with the result of the one before.
+float CalculateGrainNoise(uvec2 pixel, uint frame)
+{
+    uint state = pixel.x + 4096u * pixel.y;
+    for (int round = 0; round < 3; ++round)
+    {
+        state = state * 747796405u + 2891336453u + (round == 0 ? frame * 1013u : 0u);
+        uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+        state = (word >> 22u) ^ word;
+    }
+    return float(state) / 4294967295.0;
+}
+
 // A number from 0 to 1 for every pixel, as if random, but a fixed pattern: interleaved gradient noise (Jorge Jimenez,
 // "Next Generation Post Processing in Call of Duty: Advanced Warfare", 2014). Neighboring pixels get very different
 // numbers, so the pattern is too fine for the eye to see.
@@ -112,7 +152,35 @@ void main()
     // The scene under this pixel of the screen, at the same place of both (0..1). The scene may be drawn smaller than the
     // screen (see Renderer::RenderSettings::renderScale): its texels are blended then, a smooth stretch. At the same size
     // the middle of a pixel is the middle of its texel, and it is read exactly, nothing blended.
-    vec3 color = texture(uniSceneColor, gl_FragCoord.xy * uniInverseScreenSize).rgb;
+    vec2 coordinates = gl_FragCoord.xy * uniInverseScreenSize;
+    vec3 color = texture(uniSceneColor, coordinates).rgb;
+
+    // Chromatic aberration: red is read from a little further out from the middle, blue from a little further in, green
+    // where it is. In the middle nothing moves; towards the edges the colors of every edge come apart into a red and a
+    // blue fringe. The way from the middle is half the screen at the corners, so the shift there is the whole strength.
+    if (uniChromaticAberration > 0.0)
+    {
+        vec2 shift = (coordinates - 0.5) * 2.0 * uniChromaticAberration;
+        color.r = texture(uniSceneColor, coordinates - shift).r;
+        color.b = texture(uniSceneColor, coordinates + shift).b;
+    }
+
+    // The glow, mixed in, not added: the light stays as much as it was, a part of it only spread around. Before the
+    // exposure, in the light of the scene itself, so a flame glows as much in the dark hall as in the courtyard.
+    if (uniBloomStrength > 0.0)
+        color = mix(color, textureLod(uniBloom, coordinates, 0.0).rgb, uniBloomStrength);
+
+    // The vignette: darker towards the corners, the distance from the middle measured in the same units across and up
+    // (so the dark falls off in a circle, not in an ellipse stretched by the wide screen), 1 at a corner. Squared, it
+    // stays light over most of the screen and darkens near the edges, like the lens of a camera. In the light of the scene,
+    // before the exposure: a lens lets less light through at its edge.
+    if (uniVignetteStrength > 0.0)
+    {
+        vec2 fromMiddle = (coordinates - 0.5) * vec2(uniInverseScreenSize.y / uniInverseScreenSize.x, 1.0);
+        float corner = length(vec2(0.5 * uniInverseScreenSize.y / uniInverseScreenSize.x, 0.5));
+        float distance = length(fromMiddle) / corner;
+        color *= 1.0 - uniVignetteStrength * distance * distance;
+    }
 
     // Exposure first, like the shutter of a camera, then the scene is fitted into the 0..1 the screen shows. The stops of
     // the eye become a multiplier the same way as those of the window: +1 stop = x2.
@@ -135,5 +203,25 @@ void main()
     // which hides the stripes best for the least noise.
     const float StepSize = 1.0 / 255.0;
     float noise = CalculatePixelNoise(gl_FragCoord.xy) + CalculatePixelNoise(gl_FragCoord.xy + vec2(59.0, 83.0)) - 1.0;
-    FragColor = vec4(ConvertLinearToSRGB(color) + noise * StepSize, 1.0);
+    vec3 shown = ConvertLinearToSRGB(color);
+
+    // The grade, looked up: the entries of the table lie in the middles of its texels, 0 in the middle of the first and 1
+    // in the middle of the last, so 0..1 is squeezed into those middles (without it the colors near 0 and 1 would be
+    // blended with the edge and the darks would come out wrong).
+    if (uniHasColorGrade)
+        shown = texture(uniColorGrade, shown * ((ColorGradeTableSize - 1.0) / ColorGradeTableSize) +
+                                           0.5 / ColorGradeTableSize).rgb;
+
+    // Film grain, after everything else, as a film is grained whatever was filmed: the same for red, green and blue (the
+    // grain changes the brightness, not the color), strongest in the middle tones and less towards white, where a film
+    // is saturated with silver, and towards black (the darkest corners stay calm).
+    if (uniGrainStrength > 0.0)
+    {
+        float brightness = dot(shown, vec3(0.2126, 0.7152, 0.0722));
+        float amount = uniGrainStrength * (0.4 + 2.4 * brightness * (1.0 - brightness));
+        shown += (CalculateGrainNoise(uvec2(gl_FragCoord.xy), uint(uniFrame)) - 0.5) * 2.0 * amount;
+    }
+
+    shown += noise * StepSize;
+    FragColor = vec4(shown, uniIsForFxaa ? dot(clamp(shown, 0.0, 1.0), vec3(0.299, 0.587, 0.114)) : 1.0);
 }

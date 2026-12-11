@@ -120,6 +120,23 @@ namespace Abomination::Gameplay
         EXPECT_FLOAT_EQ(reaction.muffle, 0.0f);
     }
 
+    TEST(DamageReaction, BlowSplitsTheColorsForAMoment)
+    {
+        TestPlayer player;
+        DamagePlayer(player.state, player.registry, player.audio, {.amount = 15.0f});
+        const DamageReaction& reaction = player.GetReaction();
+
+        // Half of aberrationFullDamage: half split; a weaker blow after it does not weaken it.
+        EXPECT_FLOAT_EQ(reaction.aberration, 0.5f);
+        DamagePlayer(player.state, player.registry, player.audio, {.amount = 3.0f});
+        EXPECT_FLOAT_EQ(reaction.aberration, 0.5f);
+
+        // Gone in half of aberrationDuration: 0.25 s.
+        for (int frame = 0; frame < 16; ++frame)
+            UpdateDamageReaction(player.state, player.registry, player.audio, 1.0f / 60.0f);
+        EXPECT_FLOAT_EQ(reaction.aberration, 0.0f);
+    }
+
     TEST(DamageReaction, HeartBeatsOnlyAtLowHealth)
     {
         TestPlayer player;

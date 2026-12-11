@@ -23,7 +23,7 @@ namespace Abomination::UI
         using Core::LogCategory;
         using Core::LogLevel;
 
-        // The window opens for the first time below the Effects window.
+        // The window opens for the first time next to the World window.
         constexpr ImVec2 InitialPosition(560.0f, 360.0f);
 
         // What the window remembers between frames: the chosen model and how long a cross-fade takes.

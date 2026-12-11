@@ -19,6 +19,10 @@ namespace Abomination::Renderer
         // A framebuffer of width x height pixels (both greater than 0). debugName is shown by RenderDoc.
         [[nodiscard]] static GLFramebuffer Create(int width, int height, std::string_view debugName);
 
+        // A framebuffer of the picture as the screen shows it: one color texture of four 8-bit numbers 0..1 per pixel
+        // (like the screen itself), read smoothly, and no depth. What Present writes for FXAA (see SceneFramebuffer).
+        [[nodiscard]] static GLFramebuffer CreateDisplay(int width, int height, std::string_view debugName);
+
         GLFramebuffer(const GLFramebuffer&) = delete;
         GLFramebuffer& operator=(const GLFramebuffer&) = delete;
 
@@ -32,6 +36,12 @@ namespace Abomination::Renderer
 
         // Connects the color texture to a texture unit, for a shader that reads the picture (see layout(binding = N)).
         void BindColorTexture(std::uint32_t unit) const;
+
+        // The same for the depth texture (only a framebuffer made by Create has one).
+        void BindDepthTexture(std::uint32_t unit) const;
+
+        // Overwrites the color texture with a picture of the same size and format (GL_RGBA16F), texel for texel.
+        void CopyColorFrom(std::uint32_t textureID) const;
 
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;

@@ -37,7 +37,7 @@ namespace Abomination::Renderer
         // Called after the context is drawn: back to the states the rest of the renderer expects.
         void EndFrame();
 
-        // How many draw calls the interface made in the last frame (for the Renderer window).
+        // How many draw calls the interface made in the last frame (for the Debug views window).
         [[nodiscard]] int GetDrawCallCount() const noexcept;
 
         // Rml::RenderInterface.

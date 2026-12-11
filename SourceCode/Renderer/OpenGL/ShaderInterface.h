@@ -64,7 +64,7 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t ShadingViewUniform = 11;
 
     // How deep the relief of parallax occlusion mapping goes (float, texture coordinates; 0 none): the depth of the
-    // material times the scale of the Renderer window.
+    // material times the scale of the Lighting window.
     inline constexpr std::uint32_t ParallaxDepthUniform = 12;
 
     // Whether highlights are widened where the normal changes fast from pixel to pixel (bool, see Lit.frag), and how many
@@ -285,6 +285,74 @@ namespace Abomination::Renderer
 
     // Whether the exposure of eye adaptation is added (bool); it is read from EyeAdaptationStateStorageBinding.
     inline constexpr std::uint32_t PresentUsesEyeAdaptationUniform = 3;
+
+    // The bloom (see Renderer::Bloom): the first level of its chain (sampler2D) and how much of it is mixed into the scene
+    // (float, 0 without bloom).
+    inline constexpr std::uint32_t PresentBloomTextureUnit = 1;
+    inline constexpr std::uint32_t PresentBloomStrengthUniform = 4;
+
+    // The color grade (see Renderer::ColorGrade): its color table (sampler3D) and whether there is one (bool).
+    inline constexpr std::uint32_t PresentColorGradeTextureUnit = 2;
+    inline constexpr std::uint32_t PresentHasColorGradeUniform = 5;
+
+    // The look of film (see RenderSettings::film): how much darker the corners are and how strong the grain is (float, 0
+    // none), and the number of the frame (int), which the grain changes with.
+    inline constexpr std::uint32_t PresentVignetteStrengthUniform = 6;
+    inline constexpr std::uint32_t PresentGrainStrengthUniform = 7;
+    inline constexpr std::uint32_t PresentFrameUniform = 8;
+
+    // How far apart red and blue are moved at the corners (float, of the size of the screen; 0 none).
+    inline constexpr std::uint32_t PresentChromaticAberrationUniform = 9;
+
+    // Whether FXAA follows (bool): then the brightness of the picture goes into alpha, and the grain is left to FXAA.
+    inline constexpr std::uint32_t PresentIsForFxaaUniform = 10;
+
+    // --- Fxaa (see SceneFramebuffer and RenderSettings::antiAliasing) ---
+
+    // The picture Present wrote (sampler2D, rgb sRGB numbers, a the brightness), and the uniforms: 1 / its size in pixels
+    // (vec2), the strength of the film grain (float) and the number of the frame (int).
+    inline constexpr std::uint32_t FxaaPictureTextureUnit = 0;
+    inline constexpr std::uint32_t FxaaInverseSizeUniform = 0;
+    inline constexpr std::uint32_t FxaaGrainStrengthUniform = 1;
+    inline constexpr std::uint32_t FxaaFrameUniform = 2;
+
+    // --- FsrUpscale and FsrSharpen (see SceneFramebuffer and RenderSettings::upscaling) ---
+
+    // FsrUpscale reads the picture (sampler2D) with the size of the picture / the size of the screen (vec2).
+    inline constexpr std::uint32_t FsrUpscalePictureTextureUnit = 0;
+    inline constexpr std::uint32_t FsrUpscaleScaleUniform = 0;
+
+    // FsrSharpen reads the stretched picture (sampler2D), with how sharp (float, 1 the most), the strength of the film
+    // grain (float) and the number of the frame (int).
+    inline constexpr std::uint32_t FsrSharpenPictureTextureUnit = 0;
+    inline constexpr std::uint32_t FsrSharpenSharpnessUniform = 0;
+    inline constexpr std::uint32_t FsrSharpenGrainStrengthUniform = 1;
+    inline constexpr std::uint32_t FsrSharpenFrameUniform = 2;
+
+    // --- BloomDownsample.comp and BloomUpsample.comp (see Renderer::Bloom) ---
+
+    // Both read a picture at BloomSourceTextureUnit (sampler2D: the scene, or the chain of bloom at a level) and write a
+    // level of the chain at BloomTargetImageUnit (layout(binding = 0, r11f_g11f_b10f) image2D).
+    inline constexpr std::uint32_t BloomSourceTextureUnit = 0;
+    inline constexpr std::uint32_t BloomTargetImageUnit = 0;
+
+    // Uniforms: the level read (int), 1 / its size in texels (vec2), and, the first only, whether it reads the scene
+    // (bool).
+    inline constexpr std::uint32_t BloomSourceLevelUniform = 0;
+    inline constexpr std::uint32_t BloomInverseSourceSizeUniform = 1;
+    inline constexpr std::uint32_t BloomIsFirstUniform = 2;
+
+    // --- MotionBlur.comp (see Renderer::MotionBlur) ---
+
+    // It reads the scene and its depth (sampler2D each) and writes the blurred scene (layout(binding = 0, rgba16f)
+    // image2D). Uniforms: from a point of this frame to the screen of the last one (mat4), how much of the motion is
+    // smeared (float) and the longest smear in pixels (float).
+    inline constexpr std::uint32_t MotionBlurSceneTextureUnit = 0;
+    inline constexpr std::uint32_t MotionBlurDepthTextureUnit = 1;
+    inline constexpr std::uint32_t MotionBlurTargetImageUnit = 0;
+    inline constexpr std::uint32_t MotionBlurCurrentToPreviousUniform = 0;
+    inline constexpr std::uint32_t MotionBlurStrengthUniform = 1;
+    inline constexpr std::uint32_t MotionBlurMaxLengthUniform = 2;
 
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 

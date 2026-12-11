@@ -14,12 +14,15 @@ namespace Abomination::Gameplay
 
 namespace Abomination::UI
 {
-    // The Player window of the debug overlay (Player in the menu bar): the health, armor and ammunition of the player,
-    // with buttons to hurt them (a blow from a random side) and to heal and fill them up, to try the HUD and the reaction
-    // to damage before there are enemies and pickups; and the values of that reaction (the punch of the view, the muffle,
-    // the heartbeat) to tune it while playing.
+    // The Player window of the debug overlay (Player in the menu bar): everything about the player, a tab per topic:
+    //   Character - the health, armor and ammunition, with buttons to hurt (a blow from a random side), heal and fill
+    //               them up, and the values of the reaction to damage (the punch of the view, the muffle, the heartbeat);
+    //   Movement  - the speedometer and the movement settings (see DrawMovementTab);
+    //   Shot, Crosshair, Recoil, In hands - the shotgun (see DrawWeaponTabs).
+    //
+    // "Save player" under the tabs sets isSaveRequested: the tuning goes into Assets/Settings/Player.settings.
     //
     // Draws the window while *isOpen is true; its close button sets *isOpen to false.
     void DrawPlayerWindow(bool* isOpen, Gameplay::GameplayState& gameplay, entt::registry& registry,
-                          Audio::AudioEngine& audio);
+                          Audio::AudioEngine& audio, bool& isSaveRequested);
 }

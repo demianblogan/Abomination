@@ -20,7 +20,7 @@ namespace Abomination::Gameplay
     {
         Renderer::ModelHandle model;
 
-        // Debug: the hands can be hidden (the Weapon window, In hands tab).
+        // Debug: the hands can be hidden (the Player window, In hands tab).
         bool isVisible = true;
 
         // The pose of now, drawn with the hands (see CalculateWeaponHandsPose).

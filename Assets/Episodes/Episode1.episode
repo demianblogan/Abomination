@@ -1,0 +1,5 @@
+# Episode 1: purgatory, the stone town where the story begins (see World::Episode). Its levels are played in this order,
+# all under its color grade.
+name = Purgatory
+color_grade = ColorGrades/Episode1.grade
+levels = Maps/Chapel.map

@@ -65,6 +65,31 @@ namespace Abomination::Renderer
         return GLFramebuffer(framebufferID, colorTextureID, depthTextureID, width, height);
     }
 
+    GLFramebuffer GLFramebuffer::CreateDisplay(int width, int height, std::string_view debugName)
+    {
+        assert(width > 0 && height > 0);
+
+        const GLuint colorTextureID = CreateAttachmentTexture(GL_RGBA8, width, height, GL_LINEAR);
+        GLuint framebufferID = 0;
+        glCreateFramebuffers(1, &framebufferID);
+        glNamedFramebufferTexture(framebufferID, GL_COLOR_ATTACHMENT0, colorTextureID, 0);
+
+        const std::string colorName = std::string(debugName) + " color";
+        glObjectLabel(GL_FRAMEBUFFER, framebufferID, static_cast<GLsizei>(debugName.size()), debugName.data());
+        glObjectLabel(GL_TEXTURE, colorTextureID, static_cast<GLsizei>(colorName.size()), colorName.data());
+
+        const GLenum status = glCheckNamedFramebufferStatus(framebufferID, GL_FRAMEBUFFER);
+        if (status != GL_FRAMEBUFFER_COMPLETE)
+        {
+            Core::Log::Write(Core::LogCategory::Renderer, Core::LogLevel::Error,
+                             "Framebuffer {} is incomplete (status 0x{:x})", debugName, status);
+            assert(false && "The framebuffer is incomplete");
+        }
+
+        // No depth texture: 0, which Release skips.
+        return GLFramebuffer(framebufferID, colorTextureID, 0, width, height);
+    }
+
     GLFramebuffer::GLFramebuffer(std::uint32_t framebufferID, std::uint32_t colorTextureID, std::uint32_t depthTextureID,
                                  int width, int height) noexcept
         : m_framebufferID(framebufferID)
@@ -108,6 +133,18 @@ namespace Abomination::Renderer
         glDeleteFramebuffers(1, &m_framebufferID);
         glDeleteTextures(1, &m_colorTextureID);
         glDeleteTextures(1, &m_depthTextureID);
+    }
+
+    void GLFramebuffer::BindDepthTexture(std::uint32_t unit) const
+    {
+        assert(m_depthTextureID != 0);
+        glBindTextureUnit(unit, m_depthTextureID);
+    }
+
+    void GLFramebuffer::CopyColorFrom(std::uint32_t textureID) const
+    {
+        glCopyImageSubData(textureID, GL_TEXTURE_2D, 0, 0, 0, 0, m_colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, m_width,
+                           m_height, 1);
     }
 
     void GLFramebuffer::Bind() const

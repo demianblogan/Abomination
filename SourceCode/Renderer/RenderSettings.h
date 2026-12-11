@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Renderer/ColorGrade.h"
+
 namespace Abomination::Renderer
 {
     // How the HDR scene (linear values from 0 to far above 1) is fitted into the 0..1 the screen can show, in the Present
@@ -152,10 +154,90 @@ namespace Abomination::Renderer
         float lightShaftStrength = 0.5f;
     };
 
+    // How a scene drawn smaller than the screen (RenderSettings::renderScale) is stretched over it.
+    enum class Upscaling
+    {
+        // Every pixel of the screen a smooth blend of the 4 nearest of the scene: soft, the stairs of the edges larger.
+        Bilinear = 0,
+
+        // AMD FidelityFX Super Resolution 1 (FsrUpscale.frag, FsrSharpen.frag): stretched along the edges, so they stay
+        // sharp across, then sharpened. Close to the full size at 0.75.
+        FSR = 1,
+    };
+
+    // How the stairs of the edges are smoothed (anti-aliasing), after Present.
+    enum class AntiAliasing
+    {
+        // Not at all: every edge a stair of pixels.
+        None = 0,
+
+        // FXAA (Fxaa.frag): the finished picture is searched for edges, and the pixels along them are blended across.
+        // One cheap pass; a stair thinner than a pixel can still flicker.
+        FXAA = 1,
+    };
+
+    // Camera motion blur (see Renderer::MotionBlur): what the turning and running of the player move across the screen,
+    // smeared along its way.
+    struct MotionBlurSettings
+    {
+        // Off by default: many players do not like it in a shooter.
+        bool isEnabled = false;
+
+        // How much of the motion of a frame is smeared: the part of the frame a camera's shutter is open (0.5: half).
+        float strength = 0.5f;
+
+        // The longest smear, in pixels of the scene: a fast turn smears no further.
+        float maxLengthInPixels = 32.0f;
+    };
+
+    // The look of a film camera over the finished picture (Present.frag).
+    struct FilmSettings
+    {
+        // The vignette: the picture darkens towards its corners, as through the lens of a camera, which lets less light
+        // reach the edges of the film. Strength: how much darker the corners are (0.3: 30%), the middle never.
+        bool isVignetteEnabled = true;
+        float vignetteStrength = 0.3f;
+
+        // Film grain: a fine noise, new every frame, most in the middle tones and the darks, as the grains of silver of
+        // a film. Strength: how far a pixel may move up or down, of the whole range of the screen.
+        bool isGrainEnabled = true;
+        float grainStrength = 0.04f;
+
+        // Chromatic aberration after a blow (see Gameplay::DamageReaction): red is moved outwards from the middle of the
+        // picture and blue inwards, as by a lens that bends the colors differently. Strength: how far apart they are at
+        // the corners after the strongest blow, of the size of the screen (0.02: 2%). Test: split as after a blow of this
+        // much (0..1) all the time, to see it without being hit.
+        bool isChromaticAberrationEnabled = true;
+        float chromaticAberrationStrength = 0.02f;
+        float chromaticAberrationTest = 0.0f;
+    };
+
+    // The color grade of the picture (see Renderer::ColorGrade).
+    struct ColorGradeSettings
+    {
+        // Off: the colors as the tone mapping leaves them.
+        bool isEnabled = true;
+
+        // The grade, read from the grade file of the episode when the game starts; the Post effects window changes it live
+        // (not saved: the file keeps the grade of the game).
+        ColorGrade grade;
+    };
+
+    // The glow around bright light (see Renderer::Bloom).
+    struct BloomSettings
+    {
+        // Off: a torch is a bright spot with a hard edge.
+        bool isEnabled = true;
+
+        // How much of the blurred picture is mixed into the scene: everything gets a little of it, and only light far
+        // brighter than its surroundings (a flame, the sun in a window) has enough to show a glow. More: a dreamy haze.
+        float strength = 0.04f;
+    };
+
     // How the exposure follows the brightness of the frame (see Renderer::EyeAdaptation).
     struct EyeAdaptationSettings
     {
-        // Off: the exposure is only the stops of the Renderer window, as before.
+        // Off: the exposure is only the stops of the Post effects window, as before.
         bool isEnabled = true;
 
         // The share of the darkest and of the brightest pixels left out of the average brightness: a torch, a bright
@@ -206,7 +288,17 @@ namespace Abomination::Renderer
 
         CloudSettings clouds;
 
+        BloomSettings bloom;
+
+        ColorGradeSettings colorGrade;
+
+        FilmSettings film;
+
+        MotionBlurSettings motionBlur;
+
         ToneMapping toneMapping = ToneMapping::ACES;
+
+        AntiAliasing antiAliasing = AntiAliasing::FXAA;
 
         ShadingView shadingView = ShadingView::Final;
 
@@ -227,6 +319,11 @@ namespace Abomination::Renderer
         // (see SceneFramebuffer::Present). Lit.frag costs the same for every pixel, and an integrated video card spends
         // most of a frame on it: 0.75 draws 56% of the pixels. The game interface is drawn at the full size.
         float renderScale = 1.0f;
+
+        // How the smaller scene is stretched over the screen, and how sharp FSR leaves it: stops below the sharpest (0),
+        // every stop half as sharp.
+        Upscaling upscaling = Upscaling::FSR;
+        float fsrSharpnessStops = 0.2f;
 
         // Parallax occlusion mapping of the materials that have a height map (see Renderer::Material::height), and a
         // factor for their depth, to see how deep looks right.

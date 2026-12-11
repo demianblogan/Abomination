@@ -132,7 +132,8 @@ namespace Abomination::UI
         }
     }
 
-    void DrawEnemiesWindow(bool* isOpen, Gameplay::GameplayState& gameplay, entt::registry& registry)
+    void DrawEnemiesWindow(bool* isOpen, Gameplay::GameplayState& gameplay, entt::registry& registry,
+                           bool& isSaveRequested)
     {
         ImGui::SetNextWindowPos(ScaleToUI(InitialPosition), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Enemies", isOpen))
@@ -150,6 +151,10 @@ namespace Abomination::UI
             }
             ImGui::EndTabBar();
         }
+
+        DrawSaveButton("Save enemies", isSaveRequested,
+                       "Writes the tuning of the dogs, the bodies and the gibs (Assets/Settings/Enemies.settings),\n"
+                       "so the game starts with it. Not the debug switches.");
 
         ImGui::End();
     }

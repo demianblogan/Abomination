@@ -16,6 +16,8 @@
 #include "Renderer/AmbientOcclusion.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Camera/View.h"
+#include "Renderer/Bloom.h"
+#include "Renderer/MotionBlur.h"
 #include "Renderer/Clouds.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
@@ -37,6 +39,7 @@
 #include "UI/DebugOverlay.h"
 #include "UI/GameUI.h"
 #include "World/CollisionDebug.h"
+#include "World/Episode.h"
 #include "World/Level.h"
 
 #include <entt/entt.hpp>
@@ -47,12 +50,14 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Abomination::Core
 {
     class FrameStatistics;
     class LogHistory;
+    class SettingsFile;
 }
 
 namespace Abomination::World
@@ -103,19 +108,42 @@ namespace Abomination
         // compiled again (see Renderer::ShaderStore::ReloadChangedPrograms). deltaTime: the length of the frame (seconds).
         void ReloadChangedShaders(float deltaTime);
 
-        // Reads the start map again and replaces the loaded level with it: the old entities and Level assets are removed,
-        // the new ones created. The camera stays where it is. If the map cannot be read, the old level stays.
-        void ReloadLevel();
+        // Reads the map of the level (m_levelPath) again and replaces the loaded level with it: the old entities and Level
+        // assets are removed, the new ones created. The camera stays where it is. If the map cannot be read, the old level
+        // stays and the result is false.
+        bool ReloadLevel();
+
+        // The levels of the episodes (see World::Episode):
+        //   ChangeLevel    - loads another map, puts the player at its start and takes the grade of its episode;
+        //   FindEpisode    - the episode a level belongs to; nullptr for a map of no episode;
+        //   LoadColorGrade - the grade of the episode of the level, neutral without one.
+        void ChangeLevel(const std::string& levelPath);
+        [[nodiscard]] const World::Episode* FindEpisode(std::string_view levelPath) const;
+        void LoadColorGrade();
 
         // The lightmap of the level (see Documentation/ARCHITECTURE.md, section 6, lightmaps):
         //   LoadLevelLightmap   - after a level is created: reads the lightmap saved next to its map, if it was baked from
         //                         this very map (see Baking::LoadLightmap), or leaves the level without one;
-        //   UpdateLightmapBake  - once per frame: starts or cancels a bake the Renderer window asked for, and when a bake is
+        //   UpdateLightmapBake  - once per frame: starts or cancels a bake the Lighting window asked for, and when a bake is
         //                       done, saves it and lights the level with it;
         //   CollectBakeScene    - what a bake needs, from the level and its static lights.
         void LoadLevelLightmap();
         void UpdateLightmapBake();
         [[nodiscard]] Baking::BakeScene CollectBakeScene() const;
+
+        // The settings files (see Core::SettingsFile), relative paths in the assets folder:
+        //   LoadSettings          - in the constructor, once the player is there: the graphics, the color grade of the
+        //                           episode, the player, the enemies and the world;
+        //   ReadSettingsFile      - sets the bound variables from a file; a file that is not required may be missing;
+        //   SaveRequestedSettings - once per frame: writes the files the Save buttons of the overlay asked for;
+        //   SaveSettingsFile      - writes the bound variables into every save folder;
+        //   GetSaveFolders        - where saved files go (the lightmap too): the assets the game reads, and the Assets
+        //                           folder of the repository when the game runs from a copy of them.
+        void LoadSettings();
+        void ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const;
+        void SaveRequestedSettings();
+        void SaveSettingsFile(const Core::SettingsFile& file, const std::string& path) const;
+        [[nodiscard]] std::vector<std::filesystem::path> GetSaveFolders() const;
 
         // Draws the frame (the game, then the debug overlay on top) and shows it on the screen.
         // frameStatistics: the numbers for the overlay; deltaTime: the length of the frame (seconds), for the HUD.
@@ -140,7 +168,7 @@ namespace Abomination
         void DrawSunShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         [[nodiscard]] const Renderer::LevelSunShadow* UpdateLevelSunShadow();
         void DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting);
-        void AddDebugLines(const Core::Transform& cameraTransform, float interpolationFactor);
+        void AddDebugLines(float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
                                  const Renderer::SceneLighting& lighting, bool drawsDepthOnly = false,
                                  const Renderer::View* depthView = nullptr);
@@ -167,7 +195,7 @@ namespace Abomination
         // Shaders the renderer uses on its own (the wireframe, the debug lines), loaded once in the constructor.
         Renderer::SystemShaders m_systemShaders;
 
-        // How the scene is drawn (changed in the Renderer window of the overlay) and what the last frame cost (shown there).
+        // How the scene is drawn (changed in the Graphics windows of the overlay) and what the last frame cost (shown there).
         Renderer::RenderSettings m_renderSettings;
         Renderer::RenderStatistics m_renderStatistics;
 
@@ -212,16 +240,27 @@ namespace Abomination
         // so Application stays movable.
         Core::LogHistory* m_logHistory = nullptr;
 
-        // The loaded level (its statistics are shown in the Renderer window).
+        // The loaded level (its statistics are shown in the Debug views window).
         World::Level m_level;
 
-        // Set by the Reload button of the Renderer window; the level is reloaded at the start of the next frame, not in the
+        // The map of the level, relative to the assets (the start map first), and the episodes it is chosen from.
+        std::string m_levelPath;
+        std::vector<World::Episode> m_episodes;
+
+        // Set by the Levels menu: the map to load, empty for none, and a restart of this level.
+        std::string m_requestedLevelPath;
+        bool m_isLevelRestartRequested = false;
+
+        // Set by the Reload button of the Debug views window; the level is reloaded at the start of the next frame, not in the
         // middle of drawing the overlay.
         bool m_isLevelReloadRequested = false;
 
+        // Set by the Save buttons of the overlay; the files are written at the start of the next frame.
+        UI::SaveRequests m_saveRequests;
+
         // The baked light of the level, the light of its fires and its probes in video memory (nothing until they are
         // loaded or baked), the bytes of its map and the signature of the running bake (see
-        // Baking::CalculateLightmapSignature), the bake running in the background and what the Renderer window shows.
+        // Baking::CalculateLightmapSignature), the bake running in the background and what the Lighting window shows.
         std::optional<Renderer::GLTexture> m_lightmapTexture;
         std::optional<Renderer::GLTexture> m_fireLightmapTexture;
         std::optional<Renderer::LightProbeVolume> m_lightProbes;
@@ -247,14 +286,24 @@ namespace Abomination
         // The exposure that follows the brightness of the frame (see Renderer::EyeAdaptation); nothing if its shaders
         // could not be compiled.
         std::optional<Renderer::EyeAdaptation> m_eyeAdaptation;
+
+        // The glow around bright light (see Renderer::Bloom); none if its shaders failed.
+        std::optional<Renderer::Bloom> m_bloom;
+
+        // Camera motion blur (see Renderer::MotionBlur); none if its shader failed.
+        std::optional<Renderer::MotionBlur> m_motionBlur;
+
+        // The color table of the grade of the Renderer settings (see Renderer::BuildColorGradeTable), and the grade it was
+        // made from: made again when they differ.
+        std::optional<Renderer::GLTexture> m_colorGradeTable;
+        Renderer::ColorGrade m_colorGradeOfTable;
         std::vector<std::byte> m_mapFileBytes;
         std::uint64_t m_lightmapSignature = 0;
         Baking::BackgroundBake m_lightmapBake;
         UI::LightmapControls m_lightmapControls;
 
-        // The collision tools of the debug overlay (Collisions in the menu bar) and the camera cast of the last frame.
+        // The collision tools of the debug overlay (the Physics tab of the World window).
         World::CollisionDebugSettings m_collisionSettings;
-        World::CameraCast m_cameraCast;
 
         // All entities of the game and their components. Components hold only handles to assets, never pointers, so they
         // stay valid when Application (and with it m_renderAssets) is moved out of Create().

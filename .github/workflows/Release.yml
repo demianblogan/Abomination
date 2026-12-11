@@ -56,6 +56,12 @@ jobs:
               Write-Error "Tag ${{ github.ref_name }} does not match the project version $env:VERSION (CMakeLists.txt)."
               exit 1
           }
+          # A release shows its version alone: "0.5.0", not "0.5.0-dev".
+          if (Select-String -Path CMakeLists.txt -Pattern 'set\(ABOMINATION_VERSION_SUFFIX "[^"]+"\)')
+          {
+              Write-Error "ABOMINATION_VERSION_SUFFIX in CMakeLists.txt is not empty: empty it for the release."
+              exit 1
+          }
 
       # cmake --install runs the rules from CMake/Packaging.cmake. The package is installed into a folder with the
       # version in its name, so the archive unpacks into Abomination-0.1.0/ instead of scattering files.

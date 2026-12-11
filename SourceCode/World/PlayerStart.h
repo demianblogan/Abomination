@@ -24,6 +24,12 @@ namespace Abomination::World
     // How far the center of the player box is above the origin of info_player_start, in map units (see above).
     inline constexpr double PlayerBoxCenterAboveOrigin = 4.0;
 
+    // How far a character appears above where its map entity puts it, in map units (1/16, 2 mm). A start placed on the
+    // floor puts the bottom of the box exactly on the floor, and the collision trace counts a box that touches a brush
+    // as inside it (see World::TraceBox): the character then started inside the floor, the log warned and it was pushed
+    // out. 2 mm above the floor it falls that bit in the first tick and stands as everywhere else.
+    inline constexpr double StartAboveFloor = 1.0 / 16.0;
+
     // Where the player appears and where they look, in game coordinates (from the info_player_start entity).
     struct PlayerStart
     {

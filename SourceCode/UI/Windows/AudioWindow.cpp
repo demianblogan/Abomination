@@ -18,7 +18,7 @@ namespace Abomination::UI
 {
     namespace
     {
-        // The window opens for the first time at the left edge, below the Movement window.
+        // The window opens for the first time at the left edge, below the Player window.
         constexpr ImVec2 InitialPosition(10.0f, 560.0f);
 
         // The test sound is placed this far in front of the camera (meters).

@@ -1,8 +1,10 @@
 #include "Renderer/SceneFramebuffer.h"
 
 #include "Core/Profiling/ProfileZone.h"
+#include "Renderer/Bloom.h"
 #include "Renderer/EyeAdaptation.h"
 #include "Renderer/OpenGL/GLShaderProgram.h"
+#include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/OpenGL/GPUProfileZone.h"
 #include "Renderer/OpenGL/RenderCommands.h"
 #include "Renderer/OpenGL/ShaderInterface.h"
@@ -10,6 +12,7 @@
 #include <glad/gl.h>
 #include <glm/vec2.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 
@@ -29,19 +32,44 @@ namespace Abomination::Renderer
         ClearFrame(clearColor);
     }
 
-    void SceneFramebuffer::Present(const GLShaderProgram& program, const RenderSettings& settings,
-                                   const EyeAdaptation* eyeAdaptation, int screenWidthInPixels,
-                                   int screenHeightInPixels) const
+    namespace
+    {
+        // Binds framebuffer, made first (again) when it is missing or of another size: a picture as the screen shows it
+        // (see GLFramebuffer::CreateDisplay).
+        void BindDisplayFramebuffer(std::optional<GLFramebuffer>& framebuffer, int width, int height, std::string_view name)
+        {
+            if (!framebuffer.has_value() || framebuffer->GetWidth() != width || framebuffer->GetHeight() != height)
+                framebuffer = GLFramebuffer::CreateDisplay(width, height, name);
+            framebuffer->Bind();
+        }
+    }
+
+    void SceneFramebuffer::Present(const PresentShaders& shaders, const RenderSettings& settings,
+                                   const EyeAdaptation* eyeAdaptation, const Bloom* bloom, const GLTexture* colorGrade,
+                                   float blowAberration, int screenWidthInPixels, int screenHeightInPixels) const
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Present");
 
         assert(m_framebuffer.has_value());
 
-        // Framebuffer 0 is the screen (the back buffer of the window). Every pixel of it is written, so it is not cleared.
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        // The whole screen, whatever the size of the scene (see RenderSettings::renderScale): the shader stretches it.
-        SetViewport(screenWidthInPixels, screenHeightInPixels);
+        // The picture is written at the size of the scene when FSR stretches it over the screen afterwards (see
+        // RenderSettings::upscaling), else at the size of the screen (the shader stretches the scene smoothly then).
+        // Straight onto the screen when nothing follows: framebuffer 0, the back buffer of the window, every pixel of it
+        // written, so not cleared. Else into a framebuffer of its own, for FXAA and FSR to read.
+        const int sceneWidth = m_framebuffer->GetWidth();
+        const int sceneHeight = m_framebuffer->GetHeight();
+        const bool usesFsr = settings.upscaling == Upscaling::FSR &&
+                             (sceneWidth < screenWidthInPixels || sceneHeight < screenHeightInPixels);
+        const bool usesFxaa = settings.antiAliasing == AntiAliasing::FXAA;
+        const int pictureWidth = usesFsr ? sceneWidth : screenWidthInPixels;
+        const int pictureHeight = usesFsr ? sceneHeight : screenHeightInPixels;
+        if (usesFxaa || usesFsr)
+            BindDisplayFramebuffer(m_displayFramebuffer, pictureWidth, pictureHeight, "Display");
+        else
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        SetViewport(pictureWidth, pictureHeight);
+        const GLShaderProgram& program = shaders.present;
 
         // Every pixel is written as it is: nothing in front to test against, nothing to blend with.
         glDisable(GL_DEPTH_TEST);
@@ -64,12 +92,82 @@ namespace Abomination::Renderer
         if (usesEyeAdaptation)
             eyeAdaptation->BindState();
         program.SetUniform(PresentUsesEyeAdaptationUniform, usesEyeAdaptation);
-        program.SetUniform(PresentInverseScreenSizeUniform,
-                           1.0f / glm::vec2(static_cast<float>(screenWidthInPixels), static_cast<float>(screenHeightInPixels)));
+
+        // The glow belongs to light as well: none over the views of properties.
+        const bool usesBloom = bloom != nullptr && bloom->HasGlow() && !isPropertyShown;
+        if (usesBloom)
+            bloom->BindGlow(PresentBloomTextureUnit);
+        program.SetUniform(PresentBloomStrengthUniform, usesBloom ? settings.bloom.strength : 0.0f);
+
+        // The grade is of the picture, not of a property of the surfaces.
+        const bool usesColorGrade = colorGrade != nullptr && !isPropertyShown;
+        if (usesColorGrade)
+            colorGrade->Bind(PresentColorGradeTextureUnit);
+        program.SetUniform(PresentHasColorGradeUniform, usesColorGrade);
+
+        // The film over the picture, not over a property of the surfaces.
+        const FilmSettings& film = settings.film;
+        program.SetUniform(PresentVignetteStrengthUniform,
+                           film.isVignetteEnabled && !isPropertyShown ? film.vignetteStrength : 0.0f);
+        const float grainStrength = film.isGrainEnabled && !isPropertyShown ? film.grainStrength : 0.0f;
+        const int frame = static_cast<int>(m_frameIndex++ % 1000000u);
+        // The grain comes with the last pass, after the smoothing and the stretching.
+        program.SetUniform(PresentGrainStrengthUniform, usesFxaa || usesFsr ? 0.0f : grainStrength);
+        program.SetUniform(PresentFrameUniform, frame);
+        program.SetUniform(PresentIsForFxaaUniform, usesFxaa);
+        const float aberration = std::max(blowAberration, film.chromaticAberrationTest);
+        program.SetUniform(PresentChromaticAberrationUniform, film.isChromaticAberrationEnabled && !isPropertyShown
+                                                                  ? film.chromaticAberrationStrength * aberration
+                                                                  : 0.0f);
+        const glm::vec2 pictureSize(static_cast<float>(pictureWidth), static_cast<float>(pictureHeight));
+        const glm::vec2 screenSize(static_cast<float>(screenWidthInPixels), static_cast<float>(screenHeightInPixels));
+        program.SetUniform(PresentInverseScreenSizeUniform, 1.0f / pictureSize);
 
         m_framebuffer->BindColorTexture(SceneColorTextureUnit);
         m_emptyVertexArray.Bind();
         glDrawArrays(GL_TRIANGLES, 0, 3);
+
+        // FXAA: the picture smoothed, at its own size (before FSR stretches it: the stairs are a pixel of the scene
+        // high there). Onto the screen with the grain when FSR does not follow.
+        const GLFramebuffer* picture = m_displayFramebuffer.has_value() ? &*m_displayFramebuffer : nullptr;
+        if (usesFxaa)
+        {
+            PROFILE_GPU_ZONE("FXAA");
+            if (usesFsr)
+                BindDisplayFramebuffer(m_smoothedFramebuffer, pictureWidth, pictureHeight, "Smoothed");
+            else
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            shaders.fxaa.Use();
+            shaders.fxaa.SetUniform(FxaaInverseSizeUniform, 1.0f / pictureSize);
+            shaders.fxaa.SetUniform(FxaaGrainStrengthUniform, usesFsr ? 0.0f : grainStrength);
+            shaders.fxaa.SetUniform(FxaaFrameUniform, frame);
+            picture->BindColorTexture(FxaaPictureTextureUnit);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            if (usesFsr)
+                picture = &*m_smoothedFramebuffer;
+        }
+
+        // FSR: the picture stretched over the screen along its edges (EASU), then sharpened onto the screen with the
+        // grain (RCAS).
+        if (usesFsr)
+        {
+            PROFILE_GPU_ZONE("FSR");
+            BindDisplayFramebuffer(m_upscaledFramebuffer, screenWidthInPixels, screenHeightInPixels, "Upscaled");
+            SetViewport(screenWidthInPixels, screenHeightInPixels);
+            shaders.fsrUpscale.Use();
+            shaders.fsrUpscale.SetUniform(FsrUpscaleScaleUniform, pictureSize / screenSize);
+            picture->BindColorTexture(FsrUpscalePictureTextureUnit);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            shaders.fsrSharpen.Use();
+            // Stops become a factor: 0 stops the sharpest (1), every stop half as sharp.
+            shaders.fsrSharpen.SetUniform(FsrSharpenSharpnessUniform, std::exp2(-settings.fsrSharpnessStops));
+            shaders.fsrSharpen.SetUniform(FsrSharpenGrainStrengthUniform, grainStrength);
+            shaders.fsrSharpen.SetUniform(FsrSharpenFrameUniform, frame);
+            m_upscaledFramebuffer->BindColorTexture(FsrSharpenPictureTextureUnit);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
 
         // The other passes expect the depth test on (the game interface switches it off for itself).
         glEnable(GL_DEPTH_TEST);
@@ -79,6 +177,19 @@ namespace Abomination::Renderer
     {
         assert(m_framebuffer.has_value());
         m_framebuffer->BindColorTexture(unit);
+    }
+
+    void SceneFramebuffer::BindDepthTexture(std::uint32_t unit) const
+    {
+        assert(m_framebuffer.has_value());
+        m_framebuffer->BindDepthTexture(unit);
+    }
+
+    void SceneFramebuffer::CopyColorFrom(const GLTexture& picture)
+    {
+        assert(m_framebuffer.has_value() && picture.GetWidth() == m_framebuffer->GetWidth() &&
+               picture.GetHeight() == m_framebuffer->GetHeight());
+        m_framebuffer->CopyColorFrom(picture.GetID());
     }
 
     int SceneFramebuffer::GetWidth() const noexcept

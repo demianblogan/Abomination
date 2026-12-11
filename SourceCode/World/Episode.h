@@ -1,0 +1,39 @@
+#pragma once
+
+#include <expected>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace Abomination::World
+{
+    // An episode: levels in the order they are played, under one mood. Described by a file in Assets/Episodes (see
+    // Core::SettingsFile), so the map files know nothing of the episode they belong to:
+    //
+    //     name = Purgatory
+    //     color_grade = ColorGrades/Episode1.grade
+    //     levels = Maps/Chapel.map, Maps/Crypt.map
+    struct Episode
+    {
+        // As the Levels menu shows it.
+        std::string name;
+
+        // The color grade of every level of the episode, relative to the assets; empty for none (the colors as the tone
+        // mapping leaves them).
+        std::string colorGradePath;
+
+        // The maps, relative to the assets, in the order they are played.
+        std::vector<std::string> levelPaths;
+    };
+
+    // Reads an episode from the text of its file. An episode without a name or without levels is an error.
+    [[nodiscard]] std::expected<Episode, std::string> ParseEpisode(std::string_view text);
+
+    // Every episode in the folder (Assets/Episodes/*.episode), in the order of the file names: Episode1, Episode2, ...
+    // A file that cannot be read is left out; what is wrong with it goes into errors, one line per file.
+    [[nodiscard]] std::vector<Episode> LoadEpisodes(const std::filesystem::path& folder, std::vector<std::string>& errors);
+
+    // The name of a level as the Levels menu shows it: the name of its map file ("Maps/Chapel.map" -> "Chapel").
+    [[nodiscard]] std::string GetLevelName(std::string_view levelPath);
+}

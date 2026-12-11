@@ -87,7 +87,7 @@ namespace Abomination::Renderer
         bool m_isReady = false;
 
         // How far the wind has carried the clouds and their small forms, added up frame after frame (meters), and the time
-        // of the last Update. Added up, not the speed times the time: a new speed from the Renderer window would make the
+        // of the last Update. Added up, not the speed times the time: a new speed from the Sky & Fog window would make the
         // clouds jump by all the time since the game started.
         glm::vec3 m_windOffset{0.0f};
         glm::vec3 m_detailOffset{0.0f};

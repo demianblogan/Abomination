@@ -50,7 +50,7 @@ namespace Abomination::Baking
                                                               std::span<const std::vector<glm::vec4>> faceFires);
 
     // A number that changes whenever the bytes of a file change (FNV-1a, 64 bits), mixed with the sun the lightmap was
-    // baked with (the Renderer window can move it away from the sun of the map) and the version of the baker: a lightmap
+    // baked with (the Lighting window can move it away from the sun of the map) and the version of the baker: a lightmap
     // is used only with the map, the sun and the baker it was made by. Carriage returns are skipped: git writes a text file
     // with CRLF or LF line ends depending on the machine and the checkout, and the same map must keep its lightmap.
     [[nodiscard]] std::uint64_t CalculateLightmapSignature(std::span<const std::byte> mapFileBytes, const Renderer::Sun& sun);

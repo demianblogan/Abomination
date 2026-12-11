@@ -53,4 +53,12 @@ namespace Abomination::UI
         radians = glm::radians(degrees);
         return true;
     }
+
+    void DrawSaveButton(const char* label, bool& isSaveRequested, const char* tooltip)
+    {
+        ImGui::Separator();
+        if (ImGui::Button(label))
+            isSaveRequested = true;
+        ImGui::SetItemTooltip("%s", tooltip);
+    }
 }

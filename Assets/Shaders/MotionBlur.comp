@@ -1,0 +1,76 @@
+#version 460 core
+
+// Camera motion blur (see Renderer::MotionBlur): a camera keeps its shutter open for a part of the frame, and what moves
+// across the picture in that time is smeared along its way. Here only the motion of the camera itself is smeared (what
+// the player's turning and running move across the screen), not that of the monsters: the place every pixel had a
+// frame ago is found from its depth and the camera of both frames, and the scene is read at several points along the
+// line between the two places and averaged.
+//
+// After the world, the sky and the effects, before the weapon in the hands (which moves with the eyes and stays sharp),
+// in linear HDR values (a flame smears into a bright streak, as in a camera).
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+// The scene (read smoothly between texels), its depth, and where the blurred scene goes.
+layout(binding = 0) uniform sampler2D uniScene;
+layout(binding = 1) uniform sampler2D uniDepth;
+layout(binding = 0, rgba16f) uniform writeonly image2D uniBlurred;
+
+// From a point of this frame (x and y of the screen and its depth, -1..1 each, as OpenGL has them) to where it was on the
+// screen of the last frame: the inverse of this frame's view and projection, then the last frame's.
+layout(location = 0) uniform mat4 uniCurrentToPrevious;
+
+// How much of the motion of a frame is smeared (the part of the frame the shutter is open, 0.5: half), and the longest
+// smear in pixels (a fast turn smears no further).
+layout(location = 1) uniform float uniStrength;
+layout(location = 2) uniform float uniMaxLength;
+
+// How many points along the smear are read: more is smoother and slower. A noise moves them a little in every pixel, so
+// the steps between them turn into a fine grain instead of copies of the picture side by side.
+const int SampleCount = 8;
+
+// The same noise as CalculatePixelNoise of Present.frag (interleaved gradient noise, Jorge Jimenez 2014).
+float CalculatePixelNoise(vec2 pixel)
+{
+    return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+
+void main()
+{
+    ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = textureSize(uniScene, 0);
+    if (texel.x >= size.x || texel.y >= size.y)
+        return;
+
+    vec2 inverseSize = 1.0 / vec2(size);
+    vec2 coordinates = (vec2(texel) + 0.5) * inverseSize;
+
+    // Where this point was a frame ago. The sky (depth 1, infinitely far) moves only when the camera turns, and this
+    // gives that too: running does not smear it.
+    float depth = texelFetch(uniDepth, texel, 0).r;
+    vec4 previous = uniCurrentToPrevious * vec4(coordinates * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    vec2 previousCoordinates = previous.xy / previous.w * 0.5 + 0.5;
+
+    // The smear in pixels: the motion of the frame times the strength, at most the longest.
+    vec2 motion = (coordinates - previousCoordinates) * vec2(size) * uniStrength;
+    float motionLength = length(motion);
+    if (motionLength > uniMaxLength)
+        motion *= uniMaxLength / motionLength;
+
+    // Less than half a pixel: nothing to see, the scene stays as it is (most pixels when the camera stands still).
+    vec3 color = texelFetch(uniScene, texel, 0).rgb;
+    if (motionLength >= 0.5)
+    {
+        // Points from half the smear behind to half ahead, centered on the pixel: the smear is spread around where the
+        // thing is now, as a shutter open around the moment of the frame.
+        float offset = CalculatePixelNoise(vec2(texel)) - 0.5;
+        vec3 sum = vec3(0.0);
+        for (int i = 0; i < SampleCount; ++i)
+        {
+            float along = (float(i) + 0.5 + offset) / float(SampleCount) - 0.5;
+            sum += textureLod(uniScene, coordinates + motion * along * inverseSize, 0.0).rgb;
+        }
+        color = sum / float(SampleCount);
+    }
+    imageStore(uniBlurred, texel, vec4(color, 1.0));
+}

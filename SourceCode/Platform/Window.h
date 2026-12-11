@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Platform/ScreenMode.h"
+#include "Platform/VSyncMode.h"
 
 #include <expected>
 #include <string>
@@ -30,10 +31,10 @@ namespace Abomination::Platform
         // fullscreen. Not saved between runs until the Config module (0.8).
         ScreenMode screenMode = ScreenMode::Borderless;
 
-        // V-Sync: SwapBuffers() waits for the monitor refresh. No tearing, and the frame rate never exceeds the refresh rate.
-        // Off by default during development: the frame rate and the profiler then show how long a frame really takes, not
-        // the wait for the monitor. Turned on in Display > V-Sync; the options menu (0.8) gets its own default.
-        bool isVSyncEnabled = false;
+        // V-Sync: whether SwapBuffers() waits for the monitor refresh (see VSyncMode). Off by default during development:
+        // the frame rate and the profiler then show how long a frame really takes, not the wait for the monitor. Chosen in
+        // Display > V-Sync; the options menu (0.8) gets its own default.
+        VSyncMode vSyncMode = VSyncMode::Off;
     };
 
     // An operating system window with an OpenGL 4.6 Core context attached to it.
@@ -66,12 +67,12 @@ namespace Abomination::Platform
         // it moved, without stopping at the edges of the screen. Used for looking around with the mouse.
         void SetRelativeMouseMode(bool isEnabled);
 
-        // Turns V-Sync on or off (see WindowSettings::isVSyncEnabled). Takes effect from the next SwapBuffers(),
-        // the window does not have to be created again. The graphics driver settings can force V-Sync on or off
-        // regardless of this call.
-        void SetVSyncEnabled(bool isEnabled);
+        // Turns V-Sync off, on or adaptive (see VSyncMode). Takes effect from the next SwapBuffers(), the window does not
+        // have to be created again. When the driver refuses adaptive V-Sync, the window falls back to On. The graphics
+        // driver settings can force V-Sync on or off regardless of this call.
+        void SetVSyncMode(VSyncMode mode);
 
-        [[nodiscard]] bool IsVSyncEnabled() const noexcept;
+        [[nodiscard]] VSyncMode GetVSyncMode() const noexcept;
 
         // Switches between windowed, borderless and exclusive fullscreen (see ScreenMode). The size in pixels changes a
         // moment later, when the operating system has resized the window (GetWidthInPixels() follows it). Returning to
@@ -108,7 +109,7 @@ namespace Abomination::Platform
         SDL_Window* m_window = nullptr;
         SDL_GLContextState* m_context = nullptr;
         bool m_isCloseRequested = false;
-        bool m_isVSyncEnabled = false;
+        VSyncMode m_vSyncMode = VSyncMode::Off;
         ScreenMode m_screenMode = ScreenMode::Windowed;
         int m_widthInPixels = 0;
         int m_heightInPixels = 0;

@@ -1,0 +1,225 @@
+#include "Gameplay/GameplaySettingsFiles.h"
+
+#include "Core/Files/SettingsFile.h"
+#include "Gameplay/GameplayState.h"
+#include "Gameplay/Player/DamageReaction.h"
+#include "Gameplay/Player/LandingDip.h"
+#include "Gameplay/Weapons/ViewRecoil.h"
+#include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponViewModel.h"
+
+#include <entt/entt.hpp>
+
+#include <array>
+#include <string>
+#include <string_view>
+
+namespace Abomination::Gameplay
+{
+    namespace
+    {
+        // The names of the sides in the file, in the order of WeaponViewModelSide.
+        constexpr std::array<std::string_view, 3> SideNames = {"left", "center", "right"};
+
+        // A hit marker of the crosshair, its names starting with prefix ("hit_marker.color").
+        void BindHitMarker(Core::SettingsFile& file, const std::string& prefix, HitMarkerSettings& marker)
+        {
+            file.Bind(prefix + ".color", marker.color);
+            file.Bind(prefix + ".line_length", marker.lineLength);
+            file.Bind(prefix + ".start_gap", marker.startGap);
+            file.Bind(prefix + ".travel", marker.travelDistance);
+            file.Bind(prefix + ".duration", marker.duration);
+            file.Bind(prefix + ".thickness", marker.thickness);
+        }
+    }
+
+    void BindPlayerSettings(Core::SettingsFile& file, GameplayState& gameplay, entt::registry& registry)
+    {
+        // Movement.
+        Physics::MovementSettings& movement = gameplay.movementSettings;
+        file.Bind("movement.max_speed", movement.maxSpeed);
+        file.Bind("movement.ground_acceleration", movement.groundAcceleration);
+        file.Bind("movement.friction", movement.friction);
+        file.Bind("movement.stop_speed", movement.stopSpeed);
+        file.Bind("movement.step_height", movement.stepHeight);
+        file.Bind("movement.jump_speed", movement.jumpSpeed);
+        file.Bind("movement.air_acceleration", movement.airAcceleration);
+        file.Bind("movement.max_air_wish_speed", movement.maxAirWishSpeed);
+        LandingDip& landingDip = registry.get<LandingDip>(gameplay.player);
+        file.Bind("landing_dip.kick_per_fall_speed", landingDip.kickPerFallSpeed);
+        file.Bind("landing_dip.spring_stiffness", landingDip.springStiffness);
+
+        // How a blow shakes the player.
+        DamageReaction& reaction = registry.get<DamageReaction>(gameplay.player);
+        file.Bind("damage.punch_kick", reaction.punchKick);
+        file.Bind("damage.punch_stiffness", reaction.punchStiffness);
+        file.Bind("damage.muffle_full_damage", reaction.muffleFullDamage);
+        file.Bind("damage.muffle_duration", reaction.muffleDuration);
+        file.Bind("damage.low_health", reaction.lowHealth);
+
+        // The shot and the pump.
+        Weapon& weapon = registry.get<Weapon>(gameplay.player);
+        WeaponSettings& shot = weapon.settings;
+        file.Bind("shot.pellet_count", shot.pelletCount);
+        file.BindDegrees("shot.spread", shot.spreadAngle);
+        file.Bind("shot.range", shot.range);
+        file.Bind("shot.damage_per_pellet", shot.damagePerPellet);
+        file.Bind("shot.knockback_per_pellet", shot.knockbackPerPellet);
+        PumpActionSettings& pump = shot.pumpAction;
+        file.Bind("pump.recoil_duration", pump.recoilDuration);
+        file.Bind("pump.raise_duration", pump.raiseDuration);
+        file.Bind("pump.back_duration", pump.backDuration);
+        file.Bind("pump.hold_duration", pump.holdDuration);
+        file.Bind("pump.forward_duration", pump.forwardDuration);
+        file.Bind("pump.lower_duration", pump.lowerDuration);
+        file.Bind("pump.travel", pump.travel);
+        file.BindDegrees("pump.turn", pump.turnAngle);
+        file.BindDegrees("pump.lift", pump.liftAngle);
+        file.Bind("pump.turn_pivot", pump.turnPivot);
+        file.BindDegrees("pump.tilt", pump.tiltAngle);
+
+        // The crosshair.
+        CrosshairSettings& crosshair = weapon.crosshair;
+        file.Bind("crosshair.color", crosshair.color);
+        file.Bind("crosshair.circle_thickness", crosshair.circleThickness);
+        file.Bind("crosshair.dot_radius", crosshair.dotRadius);
+        file.Bind("crosshair.pulse_kick", crosshair.pulseKick);
+        file.Bind("crosshair.pulse_stiffness", crosshair.pulseStiffness);
+        BindHitMarker(file, "hit_marker", crosshair.hitMarker);
+        BindHitMarker(file, "kill_marker", crosshair.killMarker);
+
+        // The recoil: of the view, and of the weapon in the hands.
+        ViewRecoil& viewRecoil = registry.get<ViewRecoil>(gameplay.player);
+        file.Bind("recoil.view_kick", viewRecoil.kick);
+        file.Bind("recoil.view_stiffness", viewRecoil.springStiffness);
+        WeaponViewModel& viewModel = registry.get<WeaponViewModel>(gameplay.player);
+        WeaponViewModelMotionSettings& motion = viewModel.motionSettings;
+        file.Bind("recoil.kick_back", motion.recoilKickBack);
+        file.Bind("recoil.kick_up", motion.recoilKickUp);
+        file.Bind("recoil.weapon_stiffness", motion.recoilStiffness);
+
+        // The weapon in the hands: where it is held (meters from the eyes) and how it moves.
+        file.Bind("in_hands.side", viewModel.side, SideNames);
+        file.Bind("in_hands.offset", viewModel.offset);
+        file.Bind("in_hands.muzzle", viewModel.muzzle);
+        file.BindDegrees("in_hands.vertical_fov", viewModel.verticalFOV);
+        file.Bind("in_hands.idle_amount", motion.idleAmount);
+        file.Bind("in_hands.idle_breath_duration", motion.idleBreathDuration);
+        file.Bind("in_hands.bob_amount", motion.bobAmount);
+        file.Bind("in_hands.bob_stride_length", motion.bobStrideLength);
+        file.Bind("in_hands.sway_amount", motion.swayAmount);
+        file.Bind("in_hands.sway_maximum", motion.swayMaximum);
+        file.Bind("in_hands.sway_return_rate", motion.swayReturnRate);
+        file.Bind("in_hands.jump_kick", motion.jumpKick);
+        file.Bind("in_hands.landing_kick_per_fall_speed", motion.landingKickPerFallSpeed);
+        file.Bind("in_hands.spring_stiffness", motion.springStiffness);
+    }
+
+    void BindEnemySettings(Core::SettingsFile& file, GameplayState& gameplay)
+    {
+        DogSettings& dog = gameplay.dogSettings;
+
+        // Senses.
+        file.Bind("dog.sight_range", dog.sightRange);
+        file.BindDegrees("dog.field_of_view", dog.fieldOfView);
+        file.Bind("dog.sense_radius", dog.senseRadius);
+        file.Bind("dog.hearing_range", dog.hearingRange);
+        file.Bind("dog.lose_distance", dog.loseDistance);
+
+        // Moving.
+        file.Bind("dog.walk_speed", dog.walkSpeed);
+        file.Bind("dog.walk_animation_speed", dog.walkAnimationSpeed);
+        file.Bind("dog.run_speed", dog.runSpeed);
+        file.Bind("dog.run_animation_speed", dog.runAnimationSpeed);
+        file.BindDegrees("dog.turn_speed", dog.turnSpeed);
+        file.BindDegrees("dog.run_turn_speed", dog.runTurnSpeed);
+        file.Bind("dog.patrol_radius", dog.patrolRadius);
+        file.Bind("dog.idle_time_minimum", dog.idleTimeMinimum);
+        file.Bind("dog.idle_time_maximum", dog.idleTimeMaximum);
+        file.Bind("dog.patrol_time", dog.patrolTime);
+        file.Bind("dog.bark_interval_minimum", dog.barkIntervalMinimum);
+        file.Bind("dog.bark_interval_maximum", dog.barkIntervalMaximum);
+
+        // Attack.
+        file.Bind("dog.damage", dog.damage);
+        file.Bind("dog.bite_range", dog.biteRange);
+        file.Bind("dog.bite_time", dog.biteTime);
+        file.Bind("dog.bite_reach", dog.biteReach);
+        file.Bind("dog.attack_height_difference", dog.attackHeightDifference);
+        file.Bind("dog.leap_range_minimum", dog.leapRangeMinimum);
+        file.Bind("dog.leap_range_maximum", dog.leapRangeMaximum);
+        file.Bind("dog.leap_takeoff_time", dog.leapTakeoffTime);
+        file.Bind("dog.leap_height", dog.leapHeight);
+        file.Bind("dog.leap_speed_maximum", dog.leapSpeedMaximum);
+        file.Bind("dog.leap_recovery_time", dog.leapRecoveryTime);
+        file.Bind("dog.leap_cooldown", dog.leapCooldown);
+        file.Bind("dog.jump_up_height", dog.jumpUpHeight);
+
+        // Ground.
+        file.Bind("dog.avoids_ledges", dog.avoidsLedges);
+        file.Bind("dog.fits_to_ground", dog.fitsToGround);
+        file.Bind("dog.paw_distance", dog.pawDistance);
+        file.BindDegrees("dog.maximum_tilt", dog.maximumTilt);
+        file.Bind("dog.height_follow_speed", dog.heightFollowSpeed);
+        file.BindDegrees("dog.tilt_follow_speed", dog.tiltFollowSpeed);
+
+        // What stays of the dead.
+        file.Bind("bodies.maximum", gameplay.maximumCorpses);
+        file.Bind("gibs.burst_damage", gameplay.gibs.settings.burstDamage);
+        file.Bind("gibs.maximum_groups", gameplay.gibs.settings.maximumGroups);
+    }
+
+    void BindWorldSettings(Core::SettingsFile& file, GameplayState& gameplay)
+    {
+        file.Bind("gravity", gameplay.physicsSettings.gravity);
+
+        // The effects of shots: what flies off a wall and a character, the flash and the light at the muzzle, the marks.
+        EffectSettings& effects = gameplay.effects.settings;
+        file.Bind("sparks.count", effects.sparkCount);
+        file.Bind("sparks.speed", effects.sparkSpeed);
+        file.Bind("sparks.lifetime", effects.sparkLifetime);
+        file.Bind("sparks.half_size", effects.sparkHalfSize);
+        file.Bind("dust.count", effects.dustCount);
+        file.Bind("dust.speed", effects.dustSpeed);
+        file.Bind("dust.lifetime", effects.dustLifetime);
+        file.Bind("dust.half_size", effects.dustHalfSize);
+        file.Bind("blood.count", effects.bloodCount);
+        file.Bind("blood.speed", effects.bloodSpeed);
+        file.Bind("blood.lifetime", effects.bloodLifetime);
+        file.Bind("blood.half_size", effects.bloodHalfSize);
+        file.Bind("muzzle.flash_duration", effects.flashDuration);
+        file.Bind("muzzle.flash_half_size", effects.flashHalfSize);
+        file.Bind("muzzle.smoke_count", effects.smokeCount);
+        file.Bind("muzzle.smoke_lifetime", effects.smokeLifetime);
+        file.Bind("muzzle.smoke_half_size", effects.smokeHalfSize);
+        file.Bind("muzzle.light_intensity", effects.flashLightIntensity);
+        file.Bind("muzzle.light_range", effects.flashLightRange);
+        file.Bind("muzzle.light_duration", effects.flashLightDuration);
+        file.Bind("muzzle.light_color", effects.flashLightColor);
+        file.Bind("marks.half_size", effects.markHalfSize);
+        file.Bind("marks.maximum", effects.maximumMarkCount);
+
+        // The spent shells: how they fly out of the window, bounce, sound and smoke.
+        ShellSettings& shells = gameplay.shells.settings;
+        file.Bind("shells.side_speed", shells.sideSpeed);
+        file.Bind("shells.up_speed", shells.upSpeed);
+        file.Bind("shells.back_speed", shells.backSpeed);
+        file.Bind("shells.speed_variation", shells.speedVariation);
+        file.BindDegrees("shells.spin_speed", shells.spinSpeed);
+        file.Bind("shells.window_offset", shells.windowOffset);
+        file.Bind("shells.bounce", shells.bounce);
+        file.Bind("shells.slide", shells.slide);
+        file.Bind("shells.rest_speed", shells.restSpeed);
+        file.Bind("shells.maximum", shells.maximumCount);
+        file.Bind("shells.sound_speed", shells.soundSpeed);
+        file.Bind("shells.full_volume_speed", shells.fullVolumeSpeed);
+        file.Bind("shells.sound_fade_out", shells.soundFadeOut);
+        file.Bind("shells.window_smoke_count", shells.windowSmokeCount);
+        file.Bind("shells.window_smoke_lifetime", shells.windowSmokeLifetime);
+        file.Bind("shells.window_smoke_half_size", shells.windowSmokeHalfSize);
+        file.Bind("shells.trail_duration", shells.trailDuration);
+        file.Bind("shells.trail_interval", shells.trailInterval);
+        file.Bind("shells.trail_lifetime", shells.trailLifetime);
+        file.Bind("shells.trail_half_size", shells.trailHalfSize);
+    }
+}

@@ -97,7 +97,7 @@ namespace Abomination::Gameplay
         FreeFlyCameraController freeFlyCameraController;
 
         // Gravity and other settings of the physical world, and how the player walks (speed, acceleration, friction,
-        // steps). Changed in the Movement window of the debug overlay.
+        // steps). Changed in the Movement tab of the Player window of the debug overlay (the gravity in the World window).
         Physics::PhysicsSettings physicsSettings;
         Physics::MovementSettings movementSettings;
 

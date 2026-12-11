@@ -11,8 +11,10 @@
 
 namespace Abomination::Renderer
 {
+    class Bloom;
     class EyeAdaptation;
     class GLShaderProgram;
+    class GLTexture;
 
     // Where the 3D scene is drawn before it reaches the screen: an HDR framebuffer of the size of the window (see
     // GLFramebuffer), holding linear values that may be brighter than 1. A frame:
@@ -26,28 +28,58 @@ namespace Abomination::Renderer
     class SceneFramebuffer
     {
     public:
+        // The shaders of Present: Present itself, FXAA (Fxaa), and the two passes of FSR (FsrUpscale, FsrSharpen).
+        struct PresentShaders
+        {
+            const GLShaderProgram& present;
+            const GLShaderProgram& fxaa;
+            const GLShaderProgram& fsrUpscale;
+            const GLShaderProgram& fsrSharpen;
+        };
+
         // Draws go into the framebuffer from now on. It is made at the first frame and made again when the size of the
         // window changes (both greater than 0). clearColor: the background, in linear values; the depth is cleared too.
         void Begin(int widthInPixels, int heightInPixels, const glm::vec4& clearColor);
 
-        // Writes the scene onto the screen through program (Present): multiplied by the exposure (the stops of settings,
-        // plus those of eyeAdaptation when it is given and switched on), fitted into 0..1 by the tone mapping of settings,
-        // converted into sRGB. Leaves the screen bound for what is drawn over the scene. Only after Begin() in the same
-        // frame.
-        void Present(const GLShaderProgram& program, const RenderSettings& settings, const EyeAdaptation* eyeAdaptation,
-                     int screenWidthInPixels, int screenHeightInPixels) const;
+        // Writes the scene onto the screen through program (Present): the glow of bloom mixed in (when it is given and
+        // has one), multiplied by the exposure (the stops of settings, plus those of eyeAdaptation when it is given and
+        // switched on), fitted into 0..1 by the tone mapping of settings, converted into sRGB, graded by the color table
+        // colorGrade (see BuildColorGradeTable; none: as it is), its colors split by blowAberration (0..1, how strong the
+        // last blow still is, see FilmSettings). Then, as settings say, FXAA smooths it (shaders.fxaa) and FSR stretches
+        // the smaller scene over the screen (shaders.fsrUpscale, then shaders.fsrSharpen), each pass into a framebuffer of
+        // its own and the last onto the screen. Leaves the screen bound for what is drawn over the scene. Only after
+        // Begin() in the same frame.
+        void Present(const PresentShaders& shaders, const RenderSettings& settings, const EyeAdaptation* eyeAdaptation,
+                     const Bloom* bloom, const GLTexture* colorGrade, float blowAberration, int screenWidthInPixels,
+                     int screenHeightInPixels) const;
 
         // The picture of the scene for a shader that reads it (eye adaptation counts its pixels), and its size in pixels.
         // Only after Begin().
         void BindColorTexture(std::uint32_t unit) const;
+
+        // The depth of the scene for a shader that reads it (the motion blur), and a picture of the size of the scene
+        // (four half floats) that replaces its colors (the blurred scene). Only after Begin().
+        void BindDepthTexture(std::uint32_t unit) const;
+        void CopyColorFrom(const GLTexture& picture);
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;
 
     private:
         std::optional<GLFramebuffer> m_framebuffer;
 
+        // The finished picture before FXAA and FSR (of the size of the scene with FSR, else of the screen), the picture
+        // after FXAA when FSR follows, and the picture stretched by FSR before it is sharpened. Each made by the first
+        // Present that needs it and again when its size changes.
+        mutable std::optional<GLFramebuffer> m_displayFramebuffer;
+        mutable std::optional<GLFramebuffer> m_smoothedFramebuffer;
+        mutable std::optional<GLFramebuffer> m_upscaledFramebuffer;
+
         // The Present triangle needs no vertex data (its corners come from gl_VertexID), but OpenGL Core draws nothing
         // without a vertex array bound, so an empty one is kept for it.
         GLVertexArray m_emptyVertexArray;
+
+        // How many frames were presented: the grain of film is new every frame. Counted by Present, which changes nothing
+        // else of the framebuffer.
+        mutable std::uint32_t m_frameIndex = 0;
     };
 }

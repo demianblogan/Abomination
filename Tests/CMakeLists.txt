@@ -17,6 +17,7 @@ set(TEST_SOURCES
     Core/Files/FileSystemTests.cpp
     Core/Files/FileWatcherTests.cpp
     Core/Files/ImageTests.cpp
+    Core/Files/SettingsFileTests.cpp
     Core/Logging/LogHistoryTests.cpp
     Core/Logging/LogTests.cpp
     Core/Math/BoundingBoxTests.cpp
@@ -33,6 +34,7 @@ set(TEST_SOURCES
     Core/Time/FrameTimerTests.cpp
 
     Gameplay/SpinTests.cpp
+    Gameplay/GameplaySettingsFilesTests.cpp
     Gameplay/Animation/AnimatorTests.cpp
     Gameplay/Camera/FreeFlyCameraControllerTests.cpp
     Gameplay/Characters/ArmorTests.cpp
@@ -60,6 +62,7 @@ set(TEST_SOURCES
 
     Input/ActionStatesTests.cpp
     Input/InputBindingsTests.cpp
+    Input/InputNamesTests.cpp
     Input/KeyboardTests.cpp
     Input/MouseTests.cpp
 
@@ -68,6 +71,7 @@ set(TEST_SOURCES
     Physics/CharacterMovementTests.cpp
 
     Platform/RmlUiFileInterfaceTests.cpp
+    Platform/VSyncModeTests.cpp
     Platform/WindowSizingTests.cpp
 
     Renderer/Animation/AnimationSamplingTests.cpp
@@ -81,6 +85,10 @@ set(TEST_SOURCES
     Renderer/Camera/ViewTests.cpp
     Renderer/ColorSpaceTests.cpp
     Renderer/CloudNoiseTests.cpp
+    Renderer/BloomTests.cpp
+    Renderer/ColorGradeTests.cpp
+    Renderer/RenderSettingsFileTests.cpp
+    Renderer/MotionBlurTests.cpp
     Renderer/FireBufferTests.cpp
     Renderer/FogTests.cpp
     Renderer/LightBufferTests.cpp
@@ -101,6 +109,7 @@ set(TEST_SOURCES
     World/CollisionBrushTests.cpp
     World/CollisionDebugTests.cpp
     World/CollisionTraceTests.cpp
+    World/EpisodeTests.cpp
     World/LevelGrassTests.cpp
     World/LevelMeshTests.cpp
     World/LightmapAtlasTests.cpp

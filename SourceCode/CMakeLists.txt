@@ -59,6 +59,8 @@ set(LIBRARY_SOURCES
     Core/Files/FileWatcher.cpp
     Core/Files/Image.h
     Core/Files/Image.cpp
+    Core/Files/SettingsFile.h
+    Core/Files/SettingsFile.cpp
     Core/Logging/Log.h
     Core/Logging/Log.cpp
     Core/Logging/LogHistory.h
@@ -94,6 +96,8 @@ set(LIBRARY_SOURCES
 
     Gameplay/GameplayState.h
     Gameplay/GameplayState.cpp
+    Gameplay/GameplaySettingsFiles.h
+    Gameplay/GameplaySettingsFiles.cpp
     Gameplay/Spin.h
     Gameplay/Spin.cpp
     Gameplay/Animation/Animator.h
@@ -173,6 +177,8 @@ set(LIBRARY_SOURCES
     Input/InputBindings.h
     Input/InputBindings.cpp
     Input/InputDevices.h
+    Input/InputNames.h
+    Input/InputNames.cpp
     Input/Keyboard.h
     Input/Keyboard.cpp
     Input/Mouse.h
@@ -194,6 +200,7 @@ set(LIBRARY_SOURCES
     Platform/SDLLibrary.cpp
     Platform/SystemServices.h
     Platform/SystemServices.cpp
+    Platform/VSyncMode.h
     Platform/Window.h
     Platform/Window.cpp
     Platform/WindowSizing.h
@@ -225,6 +232,8 @@ set(LIBRARY_SOURCES
     Renderer/ModelPose.h
     Renderer/ModelRenderer.h
     Renderer/RenderSettings.h
+    Renderer/RenderSettingsFile.h
+    Renderer/RenderSettingsFile.cpp
     Renderer/RenderSystem.h
     Renderer/RenderSystem.cpp
     Renderer/RmlUiRendererBackend.h
@@ -237,6 +246,12 @@ set(LIBRARY_SOURCES
     Renderer/CloudNoise.cpp
     Renderer/Clouds.h
     Renderer/Clouds.cpp
+    Renderer/Bloom.h
+    Renderer/Bloom.cpp
+    Renderer/ColorGrade.h
+    Renderer/ColorGrade.cpp
+    Renderer/MotionBlur.h
+    Renderer/MotionBlur.cpp
     Renderer/ShadowMap.h
     Renderer/ShadowMap.cpp
     Renderer/LevelSunShadow.h
@@ -323,6 +338,8 @@ set(LIBRARY_SOURCES
     UI/HUD.cpp
     UI/ImGuiLibrary.h
     UI/ImGuiLibrary.cpp
+    UI/PerformanceOverlay.h
+    UI/PerformanceOverlay.cpp
     UI/StyleValues.h
     UI/StyleValues.cpp
     UI/UIScale.h
@@ -331,30 +348,24 @@ set(LIBRARY_SOURCES
     UI/Widgets.cpp
     UI/Windows/AnimationWindow.h
     UI/Windows/AnimationWindow.cpp
-    UI/Windows/AssetsWindow.h
-    UI/Windows/AssetsWindow.cpp
     UI/Windows/AudioWindow.h
     UI/Windows/AudioWindow.cpp
-    UI/Windows/CollisionWindow.h
-    UI/Windows/CollisionWindow.cpp
     UI/Windows/ConsoleWindow.h
     UI/Windows/ConsoleWindow.cpp
-    UI/Windows/EffectsWindow.h
-    UI/Windows/EffectsWindow.cpp
+    UI/Windows/ControlsWindow.h
+    UI/Windows/ControlsWindow.cpp
     UI/Windows/EnemiesWindow.h
     UI/Windows/EnemiesWindow.cpp
-    UI/Windows/EntitiesWindow.h
-    UI/Windows/EntitiesWindow.cpp
-    UI/Windows/MovementWindow.h
-    UI/Windows/MovementWindow.cpp
-    UI/Windows/PerformanceWindow.h
-    UI/Windows/PerformanceWindow.cpp
+    UI/Windows/GraphicsWindows.h
+    UI/Windows/GraphicsWindows.cpp
+    UI/Windows/MovementTab.h
+    UI/Windows/MovementTab.cpp
     UI/Windows/PlayerWindow.h
     UI/Windows/PlayerWindow.cpp
-    UI/Windows/RendererWindow.h
-    UI/Windows/RendererWindow.cpp
-    UI/Windows/WeaponWindow.h
-    UI/Windows/WeaponWindow.cpp
+    UI/Windows/WeaponTabs.h
+    UI/Windows/WeaponTabs.cpp
+    UI/Windows/WorldWindow.h
+    UI/Windows/WorldWindow.cpp
 
     World/BrushGeometry.h
     World/BrushGeometry.cpp
@@ -364,6 +375,8 @@ set(LIBRARY_SOURCES
     World/CollisionDebug.cpp
     World/CollisionTrace.h
     World/CollisionTrace.cpp
+    World/Episode.h
+    World/Episode.cpp
     World/Level.h
     World/Level.cpp
     World/LevelMesh.h

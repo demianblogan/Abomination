@@ -190,6 +190,39 @@ namespace Abomination::Renderer
         return GLTexture(textureID, width, height);
     }
 
+    GLTexture GLTexture::CreateColorChain(int width, int height, int levelCount)
+    {
+        assert(width > 0 && height > 0 && levelCount > 0);
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
+        glTextureStorage2D(textureID, levelCount, GL_R11F_G11F_B10F, width, height);
+
+        // Smooth within a level; between levels the nearest one, though the shaders always name the level they read
+        // (textureLod). Without a mipmap filter only level 0 could be read at all.
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_NEAREST);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, width, height);
+    }
+
+    GLTexture GLTexture::CreateColorImage(int width, int height)
+    {
+        assert(width > 0 && height > 0);
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
+        glTextureStorage2D(textureID, 1, GL_RGBA16F, width, height);
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, width, height);
+    }
+
     GLTexture::GLTexture(std::uint32_t textureID, int width, int height) noexcept
         : m_textureID(textureID)
         , m_width(width)
@@ -239,6 +272,12 @@ namespace Abomination::Renderer
     {
         // Level 0, not layered (a 2D picture has one layer), read and write, as four half floats.
         glBindImageTexture(unit, m_textureID, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA16F);
+    }
+
+    void GLTexture::BindLevelAsImage(std::uint32_t unit, int level) const
+    {
+        // That level, not layered, read and write, as the three small floats of the chain.
+        glBindImageTexture(unit, m_textureID, level, GL_FALSE, 0, GL_READ_WRITE, GL_R11F_G11F_B10F);
     }
 
     int GLTexture::GetWidth() const noexcept

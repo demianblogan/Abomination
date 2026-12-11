@@ -3,10 +3,10 @@
 #include "Platform/ImGuiPlatformBackend.h"
 #include "Renderer/ImGuiRendererBackend.h"
 #include "UI/ImGuiLibrary.h"
+#include "UI/PerformanceOverlay.h"
 #include "UI/Windows/AudioWindow.h"
 #include "UI/Windows/ConsoleWindow.h"
-#include "UI/Windows/EntitiesWindow.h"
-#include "UI/Windows/RendererWindow.h"
+#include "UI/Windows/GraphicsWindows.h"
 
 #include <entt/entt.hpp>
 
@@ -14,13 +14,18 @@
 #include <expected>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace Abomination::Core
 {
-    class FixedTimestep;
     class FrameLimiter;
     class FrameStatistics;
     class LogHistory;
+}
+
+namespace Abomination::Input
+{
+    class InputBindings;
 }
 
 namespace Abomination::Platform
@@ -46,7 +51,7 @@ namespace Abomination::World
 {
     struct LevelMeshStatistics;
     struct CollisionDebugSettings;
-    struct CameraCast;
+    struct Episode;
 }
 
 namespace Abomination::UI
@@ -57,22 +62,30 @@ namespace Abomination::UI
     struct DebugOverlayContext
     {
         const Core::FrameStatistics& frameStatistics;
-        const Core::FixedTimestep& fixedTimestep;
         Platform::Window& window;
         Core::FrameLimiter& frameLimiter;
         const Renderer::RenderAssets& renderAssets;
         entt::registry& registry;
         Renderer::RenderSettings& renderSettings;
         const Renderer::RenderStatistics& renderStatistics;
-        // The histogram of the brightness of the frame is read from it for the Renderer window; nullptr without it.
+        // The histogram of the brightness of the frame is read from it for the Post effects window; nullptr without it.
         const Renderer::EyeAdaptation* eyeAdaptation;
         const World::LevelMeshStatistics& levelStatistics;
         bool& isLevelReloadRequested;
         LightmapControls& lightmap;
         Renderer::Sun& sun;
+        SaveRequests& saveRequests;
+
+        // The Levels menu: the episodes and their levels, the map of the level now (both relative to the assets), and
+        // what the menu asks for: a map to load (set to its path) or a restart of this level.
+        const std::vector<World::Episode>& episodes;
+        const std::string& levelPath;
+        std::string& requestedLevelPath;
+        bool& isLevelRestartRequested;
+
+        // Which keys do what, for the Controls window.
+        const Input::InputBindings& inputBindings;
         World::CollisionDebugSettings& collisionSettings;
-        const World::CameraCast& cameraCast;
-        std::size_t collisionBrushCount;
         Core::LogHistory& logHistory;
         Audio::AudioEngine& audio;
 
@@ -112,12 +125,22 @@ namespace Abomination::UI
         DebugOverlay(ImGuiLibrary library, Platform::ImGuiPlatformBackend platformBackend,
                      Renderer::ImGuiRendererBackend rendererBackend, std::string GPUName) noexcept;
 
-        // The bar along the top edge of the game window: the Display menu, then one item per debug window that opens and
-        // closes it (each window is in a file of its own: PerformanceWindow, AssetsWindow, ...).
+        // The bar along the top edge of the game window: the Display menu, one item per debug window that opens and
+        // closes it (each window is in a file of its own: PlayerWindow, WorldWindow, ...), the Graphics menu and the
+        // Tools menu.
         void DrawMainMenuBar(const DebugOverlayContext& context);
 
-        // The Display menu of the menu bar: screen mode, V-Sync, FPS limit and UI scale.
+        // The Display menu of the menu bar: screen mode, V-Sync, FPS limit, UI scale, and what of the performance to show.
         void DrawDisplayMenu(const DebugOverlayContext& context);
+
+        // The Graphics menu of the menu bar: one item per Graphics window (Lighting, Shadows, ...).
+        void DrawGraphicsMenu();
+
+        // The Levels menu of the menu bar: a submenu per episode with its levels, and Restart level.
+        void DrawLevelsMenu(const DebugOverlayContext& context);
+
+        // The Tools menu of the menu bar: the console, the Animation window and the Controls window.
+        void DrawToolsMenu();
 
         // Members are destroyed in reverse order of declaration: both backends first, then the ImGui context they use.
         ImGuiLibrary m_library;
@@ -130,21 +153,18 @@ namespace Abomination::UI
         // Hidden at the start in every build, so the game starts playing at once; F1 shows it.
         bool m_isVisible = false;
 
-        // Which debug windows are open. Changed by the View menu and by the close button of each window.
-        bool m_isPerformanceWindowOpen = false;
-        bool m_isAssetsWindowOpen = false;
-        bool m_isEntitiesWindowOpen = false;
-        bool m_isRendererWindowOpen = false;
-        bool m_isCollisionWindowOpen = false;
+        // Which debug windows are open. Changed by the menu bar and by the close button of each window.
+        GraphicsWindowFlags m_isGraphicsWindowOpen{};
         bool m_isPlayerWindowOpen = false;
-        bool m_isMovementWindowOpen = false;
-        bool m_isAudioWindowOpen = false;
-        bool m_isWeaponWindowOpen = false;
-        bool m_isEffectsWindowOpen = false;
-        bool m_isAnimationWindowOpen = false;
         bool m_isEnemiesWindowOpen = false;
+        bool m_isWorldWindowOpen = false;
+        bool m_isAudioWindowOpen = false;
+        bool m_isAnimationWindowOpen = false;
+        bool m_isControlsWindowOpen = false;
 
-        EntitiesWindow m_entitiesWindow;
+        // Display > Show performance: the FPS counter or the panel in the corner, also while the overlay is hidden.
+        PerformanceDisplay m_performanceDisplay = PerformanceDisplay::Off;
+
         AudioWindow m_audioWindow;
         ConsoleWindow m_consoleWindow;
 

@@ -128,7 +128,7 @@ namespace Abomination::Platform
         }
 
         Window result(window, context);
-        result.SetVSyncEnabled(settings.isVSyncEnabled);
+        result.SetVSyncMode(settings.vSyncMode);
 
         // The windowed size set above stays the size the window returns to when it leaves fullscreen.
         result.SetScreenMode(settings.screenMode);
@@ -157,7 +157,7 @@ namespace Abomination::Platform
         : m_window(std::exchange(other.m_window, nullptr))
         , m_context(std::exchange(other.m_context, nullptr))
         , m_isCloseRequested(other.m_isCloseRequested)
-        , m_isVSyncEnabled(other.m_isVSyncEnabled)
+        , m_vSyncMode(other.m_vSyncMode)
         , m_screenMode(other.m_screenMode)
         , m_widthInPixels(other.m_widthInPixels)
         , m_heightInPixels(other.m_heightInPixels)
@@ -173,7 +173,7 @@ namespace Abomination::Platform
             m_window = std::exchange(other.m_window, nullptr);
             m_context = std::exchange(other.m_context, nullptr);
             m_isCloseRequested = other.m_isCloseRequested;
-            m_isVSyncEnabled = other.m_isVSyncEnabled;
+            m_vSyncMode = other.m_vSyncMode;
             m_screenMode = other.m_screenMode;
             m_widthInPixels = other.m_widthInPixels;
             m_heightInPixels = other.m_heightInPixels;
@@ -298,25 +298,30 @@ namespace Abomination::Platform
         SDL_SetWindowRelativeMouseMode(m_window, isEnabled);
     }
 
-    void Window::SetVSyncEnabled(bool isEnabled)
+    void Window::SetVSyncMode(VSyncMode mode)
     {
-        // The swap interval is how many monitor refreshes SwapBuffers() waits for: 1 - one refresh, 0 - no waiting.
-        // It is a setting of the current OpenGL context (this window's), so it can be changed at any time.
-        if (!SDL_GL_SetSwapInterval(isEnabled ? 1 : 0))
+        // The swap interval is how many monitor refreshes SwapBuffers() waits for (see GetSwapInterval). It is a setting
+        // of the current OpenGL context (this window's), so it can be changed at any time.
+        if (!SDL_GL_SetSwapInterval(GetSwapInterval(mode)))
         {
-            Core::Log::Write(LogCategory::Platform, LogLevel::Warning, "Failed to turn V-Sync {}: {}",
-                             isEnabled ? "on" : "off", SDL_GetError());
+            Core::Log::Write(LogCategory::Platform, LogLevel::Warning, "Failed to set V-Sync {}: {}",
+                             GetVSyncModeName(mode), SDL_GetError());
+
+            // Adaptive V-Sync is an extension the driver may lack (WGL_EXT_swap_control_tear); plain V-Sync is the
+            // nearest thing to it.
+            if (mode == VSyncMode::Adaptive)
+                SetVSyncMode(VSyncMode::On);
 
             return;
         }
 
-        m_isVSyncEnabled = isEnabled;
-        Core::Log::Write(LogCategory::Platform, LogLevel::Info, "V-Sync {}", isEnabled ? "on" : "off");
+        m_vSyncMode = mode;
+        Core::Log::Write(LogCategory::Platform, LogLevel::Info, "V-Sync {}", GetVSyncModeName(mode));
     }
 
-    bool Window::IsVSyncEnabled() const noexcept
+    VSyncMode Window::GetVSyncMode() const noexcept
     {
-        return m_isVSyncEnabled;
+        return m_vSyncMode;
     }
 
     void Window::SetScreenMode(ScreenMode mode)

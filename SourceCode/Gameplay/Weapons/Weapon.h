@@ -13,7 +13,7 @@
 
 namespace Abomination::Gameplay
 {
-    // Values a designer tunes (in the Weapon window of the debug overlay; later in the weapon configuration files, 0.6).
+    // Values a designer tunes (in the Player window of the debug overlay; later in the weapon configuration files, 0.6).
     struct WeaponSettings
     {
         // A shotgun shot is several pellets, each a straight line (hitscan: it hits at once, there is no flying
@@ -97,7 +97,7 @@ namespace Abomination::Gameplay
         std::vector<PelletTrace> lastShotPellets;
         float secondsSinceLastShot = 1000.0f;
 
-        // The debug lines of the last shot are drawn (switched in the Weapon window of the debug overlay).
+        // The debug lines of the last shot are drawn (switched in the Shot tab of the Player window of the debug overlay).
         bool areShotLinesVisible = false;
 
         // Chooses the directions of the pellets.

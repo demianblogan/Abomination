@@ -3,24 +3,16 @@
 #include "Core/Profiling/ProfileZone.h"
 #include "Core/Time/FrameLimiter.h"
 #include "Gameplay/GameplayState.h"
-#include "Gameplay/Player/LandingDip.h"
-#include "Gameplay/Weapons/ViewRecoil.h"
-#include "Gameplay/Weapons/Weapon.h"
-#include "Gameplay/Weapons/WeaponViewModel.h"
-#include "Physics/CharacterBody.h"
 #include "Platform/Window.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/OpenGL/OpenGLLoader.h"
 #include "UI/Windows/AnimationWindow.h"
-#include "UI/Windows/AssetsWindow.h"
-#include "UI/Windows/CollisionWindow.h"
-#include "UI/Windows/EffectsWindow.h"
 #include "UI/Windows/EnemiesWindow.h"
-#include "UI/Windows/MovementWindow.h"
-#include "UI/Windows/PerformanceWindow.h"
 #include "UI/Windows/PlayerWindow.h"
-#include "UI/Windows/RendererWindow.h"
-#include "UI/Windows/WeaponWindow.h"
+#include "UI/Windows/ControlsWindow.h"
+#include "UI/Windows/GraphicsWindows.h"
+#include "World/Episode.h"
+#include "UI/Windows/WorldWindow.h"
 
 #include <imgui.h>
 
@@ -112,59 +104,48 @@ namespace Abomination::UI
         //    While the overlay is hidden the ImGui frame still runs, just without windows: ImGui keeps receiving the
         //    input and the time, so it is in a consistent state when the overlay is shown again. An empty frame costs
         //    practically nothing.
-        // The components of the player the gameplay windows change or show.
         entt::registry& registry = context.registry;
         Gameplay::GameplayState& gameplay = context.gameplay;
-        Gameplay::WeaponViewModel& weaponViewModel = registry.get<Gameplay::WeaponViewModel>(gameplay.player);
-        Gameplay::Weapon& weapon = registry.get<Gameplay::Weapon>(gameplay.player);
 
         if (m_isVisible)
         {
             DrawMainMenuBar(context);
 
             // Every window is in a file of its own and gets only what it shows from the context.
-            if (m_isPerformanceWindowOpen)
-                DrawPerformanceWindow(&m_isPerformanceWindowOpen, context.frameStatistics, context.fixedTimestep,
-                                      context.window, context.frameLimiter, m_GPUName);
-
-            if (m_isAssetsWindowOpen)
-                DrawAssetsWindow(&m_isAssetsWindowOpen, context.renderAssets);
-
             if (m_isAudioWindowOpen)
                 m_audioWindow.Draw(&m_isAudioWindowOpen, context.audio);
-
-            if (m_isEntitiesWindowOpen)
-                m_entitiesWindow.Draw(&m_isEntitiesWindowOpen, context.registry, context.renderAssets);
 
             if (m_isAnimationWindowOpen)
                 DrawAnimationWindow(&m_isAnimationWindowOpen, context.registry, context.renderAssets.models);
 
-            if (m_isRendererWindowOpen)
-                DrawRendererWindow(&m_isRendererWindowOpen, context.renderSettings, context.renderStatistics,
-                                   context.eyeAdaptation, context.levelStatistics, context.isLevelReloadRequested, context.lightmap, context.sun);
+            if (m_isControlsWindowOpen)
+                DrawControlsWindow(&m_isControlsWindowOpen, context.inputBindings);
 
-            if (m_isCollisionWindowOpen)
-                DrawCollisionWindow(&m_isCollisionWindowOpen, context.collisionSettings, context.cameraCast,
-                                    context.collisionBrushCount);
+            DrawGraphicsWindows(m_isGraphicsWindowOpen,
+                                {.settings = context.renderSettings,
+                                 .statistics = context.renderStatistics,
+                                 .eyeAdaptation = context.eyeAdaptation,
+                                 .levelStatistics = context.levelStatistics,
+                                 .isLevelReloadRequested = context.isLevelReloadRequested,
+                                 .lightmap = context.lightmap,
+                                 .sun = context.sun,
+                                 .saveRequests = context.saveRequests});
 
             if (m_isPlayerWindowOpen)
-                DrawPlayerWindow(&m_isPlayerWindowOpen, gameplay, registry, context.audio);
-
-            if (m_isMovementWindowOpen)
-                DrawMovementWindow(&m_isMovementWindowOpen, gameplay.physicsSettings, gameplay.movementSettings,
-                                   registry.get<Gameplay::LandingDip>(gameplay.player),
-                                   registry.get<Physics::CharacterBody>(gameplay.player));
+                DrawPlayerWindow(&m_isPlayerWindowOpen, gameplay, registry, context.audio, context.saveRequests.player);
 
             if (m_isEnemiesWindowOpen)
-                DrawEnemiesWindow(&m_isEnemiesWindowOpen, gameplay, registry);
+                DrawEnemiesWindow(&m_isEnemiesWindowOpen, gameplay, registry, context.saveRequests.enemies);
 
-            if (m_isEffectsWindowOpen)
-                DrawEffectsWindow(&m_isEffectsWindowOpen, gameplay.effects);
-
-            if (m_isWeaponWindowOpen)
-                DrawWeaponWindow(&m_isWeaponWindowOpen, weapon, registry.get<Gameplay::ViewRecoil>(gameplay.player),
-                                 weaponViewModel, gameplay.shells, registry);
+            if (m_isWorldWindowOpen)
+                DrawWorldWindow(&m_isWorldWindowOpen, gameplay.physicsSettings, context.collisionSettings, gameplay.effects,
+                                gameplay.shells, registry, context.saveRequests.world);
         }
+
+        // The FPS counter or the performance panel stays while the rest of the overlay is hidden (see Display > Show
+        // performance); it is drawn before the console, so the console covers it.
+        DrawPerformanceOverlay(m_performanceDisplay, m_isVisible, context.frameStatistics, context.window,
+                               context.frameLimiter, m_GPUName);
 
         // The console is drawn even while the rest of the overlay is hidden: it has its own key.
         m_consoleWindow.Draw(context.logHistory);
@@ -199,39 +180,71 @@ namespace Abomination::UI
 
     void DebugOverlay::DrawMainMenuBar(const DebugOverlayContext& context)
     {
-        // BeginMainMenuBar() creates a bar along the top edge of the screen. Every window has its own item in the bar, so
-        // it opens with one click; only the display settings, which are not a window, are a menu that drops down.
+        // BeginMainMenuBar() creates a bar along the top edge of the screen. Most windows have their own item in the bar,
+        // so they open with one click; the display settings, the Graphics windows and the tools are menus that drop down.
         if (!ImGui::BeginMainMenuBar())
             return;
 
         DrawDisplayMenu(context);
-        ImGui::Separator();
+        DrawLevelsMenu(context);
+        DrawGraphicsMenu();
 
         // MenuItem(label, shortcut, bool*) directly in the bar is a button that flips the bool when clicked and stays
-        // highlighted while it is true, so the bar shows which windows are open. The separators group the windows by the
-        // part of the engine they show.
-        ImGui::MenuItem("Performance", nullptr, &m_isPerformanceWindowOpen);
-        ImGui::MenuItem("Console", nullptr, m_consoleWindow.GetOpenFlag());
-        ImGui::SetItemTooltip("Also the ` key (left of 1), even while the overlay is hidden.");
-        ImGui::Separator();
-
-        ImGui::MenuItem("Entities", nullptr, &m_isEntitiesWindowOpen);
-        ImGui::MenuItem("Assets", nullptr, &m_isAssetsWindowOpen);
-        ImGui::MenuItem("Renderer", nullptr, &m_isRendererWindowOpen);
-        ImGui::MenuItem("Animation", nullptr, &m_isAnimationWindowOpen);
-        ImGui::MenuItem("Audio", nullptr, &m_isAudioWindowOpen);
-        ImGui::Separator();
-
-        ImGui::MenuItem("Collisions", nullptr, &m_isCollisionWindowOpen);
-        ImGui::MenuItem("Movement", nullptr, &m_isMovementWindowOpen);
-        ImGui::Separator();
-
+        // highlighted while it is true, so the bar shows which windows are open.
         ImGui::MenuItem("Player", nullptr, &m_isPlayerWindowOpen);
         ImGui::MenuItem("Enemies", nullptr, &m_isEnemiesWindowOpen);
-        ImGui::MenuItem("Weapon", nullptr, &m_isWeaponWindowOpen);
-        ImGui::MenuItem("Effects", nullptr, &m_isEffectsWindowOpen);
+        ImGui::MenuItem("World", nullptr, &m_isWorldWindowOpen);
+        ImGui::MenuItem("Audio", nullptr, &m_isAudioWindowOpen);
+
+        DrawToolsMenu();
 
         ImGui::EndMainMenuBar();
+    }
+
+    void DebugOverlay::DrawLevelsMenu(const DebugOverlayContext& context)
+    {
+        if (!ImGui::BeginMenu("Levels"))
+            return;
+
+        // A submenu per episode, a level per item, the level now checked. A click only asks for the level: it is loaded
+        // at the start of the next frame (see Application::ChangeLevel).
+        for (const World::Episode& episode : context.episodes)
+        {
+            if (!ImGui::BeginMenu(episode.name.c_str()))
+                continue;
+
+            for (const std::string& levelPath : episode.levelPaths)
+            {
+                const std::string name = World::GetLevelName(levelPath);
+                const bool isCurrentLevel = levelPath == context.levelPath;
+                if (ImGui::MenuItem(name.c_str(), nullptr, isCurrentLevel) && !isCurrentLevel)
+                    context.requestedLevelPath = levelPath;
+                ImGui::SetItemTooltip("%s", levelPath.c_str());
+            }
+
+            ImGui::EndMenu();
+        }
+
+        ImGui::Separator();
+        if (ImGui::MenuItem("Restart level"))
+            context.isLevelRestartRequested = true;
+        ImGui::SetItemTooltip("The level from the start: the map loaded again, the dogs back, the player at the start\n"
+                              "with full health. The settings stay as they are.");
+
+        ImGui::EndMenu();
+    }
+
+    void DebugOverlay::DrawGraphicsMenu()
+    {
+        if (!ImGui::BeginMenu("Graphics"))
+            return;
+
+        // One item per window, checked while it is open; clicking it opens or closes the window.
+        for (std::size_t index = 0; index < m_isGraphicsWindowOpen.size(); ++index)
+            ImGui::MenuItem(GetGraphicsWindowName(static_cast<GraphicsWindow>(index)), nullptr,
+                            &m_isGraphicsWindowOpen[index]);
+
+        ImGui::EndMenu();
     }
 
     void DebugOverlay::DrawDisplayMenu(const DebugOverlayContext& context)
@@ -261,10 +274,21 @@ namespace Abomination::UI
 
         // Here MenuItem(label, shortcut, bool) only shows the check mark and returns true when clicked, because the state
         // belongs to the window, not to the overlay.
-        const bool isVSyncEnabled = context.window.IsVSyncEnabled();
-        if (ImGui::MenuItem("V-Sync", nullptr, isVSyncEnabled))
-            context.window.SetVSyncEnabled(!isVSyncEnabled);
-        ImGui::SetItemTooltip("Waits for the monitor refresh: no tearing, but FPS never exceeds the refresh rate.");
+        const bool isVSyncMenuOpen = ImGui::BeginMenu("V-Sync");
+        ImGui::SetItemTooltip("Waits for the monitor refresh: no tearing, but FPS never exceeds the refresh rate.\n"
+                              "Adaptive: a late frame is shown at once (a short tear) instead of halving the FPS.");
+        if (isVSyncMenuOpen)
+        {
+            for (std::size_t index = 0; index < Platform::VSyncModeNames.size(); ++index)
+            {
+                const auto mode = static_cast<Platform::VSyncMode>(index);
+                const bool isCurrentMode = context.window.GetVSyncMode() == mode;
+                if (ImGui::MenuItem(Platform::VSyncModeNames[index].data(), nullptr, isCurrentMode) && !isCurrentMode)
+                    context.window.SetVSyncMode(mode);
+            }
+
+            ImGui::EndMenu();
+        }
 
         // One item per limit, the current one checked (like radio buttons).
         if (ImGui::BeginMenu("FPS limit"))
@@ -295,6 +319,38 @@ namespace Abomination::UI
 
             ImGui::EndMenu();
         }
+
+        // The numbers of the frame in the top-left corner, one item per choice, the current one checked.
+        ImGui::Separator();
+        const bool isPerformanceMenuOpen = ImGui::BeginMenu("Show performance");
+        ImGui::SetItemTooltip("Stays on the screen after the overlay is hidden (F1); the mouse goes through it.");
+        if (isPerformanceMenuOpen)
+        {
+            for (std::size_t index = 0; index < PerformanceDisplayNames.size(); ++index)
+            {
+                const auto display = static_cast<PerformanceDisplay>(index);
+                if (ImGui::MenuItem(PerformanceDisplayNames[index].data(), nullptr, m_performanceDisplay == display))
+                    m_performanceDisplay = display;
+            }
+
+            ImGui::EndMenu();
+        }
+
+        ImGui::EndMenu();
+    }
+
+    void DebugOverlay::DrawToolsMenu()
+    {
+        if (!ImGui::BeginMenu("Tools"))
+            return;
+
+        // Inside a menu MenuItem(label, shortcut, bool*) flips the bool and shows a check mark while it is true.
+        ImGui::MenuItem("Console", "`", m_consoleWindow.GetOpenFlag());
+        ImGui::SetItemTooltip("Also the ` key (left of 1), even while the overlay is hidden.");
+        ImGui::MenuItem("Animation", nullptr, &m_isAnimationWindowOpen);
+        ImGui::SetItemTooltip("The animated models of the level: their clips, played, scrubbed and cut into segments.");
+        ImGui::MenuItem("Controls", nullptr, &m_isControlsWindowOpen);
+        ImGui::SetItemTooltip("Every key and mouse button of the game and of the developer tools.");
 
         ImGui::EndMenu();
     }

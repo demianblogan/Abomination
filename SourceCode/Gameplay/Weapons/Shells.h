@@ -29,7 +29,7 @@ namespace Abomination::Gameplay
 {
     struct GameplayState;
 
-    // Values a designer tunes (in the Shells tab of the Weapon window). Speeds in meters per second, times in seconds.
+    // Values a designer tunes (in the Shells tab of the World window). Speeds in meters per second, times in seconds.
     struct ShellSettings
     {
         // How the shell is thrown out, in the directions of the weapon (it turns with the weapon, so a weapon tilted to the

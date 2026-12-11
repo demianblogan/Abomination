@@ -93,7 +93,7 @@ namespace Abomination::Renderer
         glDispatchCompute(1, 1, 1);
         m_isResetDue = false;
 
-        // The Present pass reads the exposure in a shader, the Renderer window reads it back.
+        // The Present pass reads the exposure in a shader, the Post effects window reads it back.
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_BUFFER_UPDATE_BARRIER_BIT);
     }
 

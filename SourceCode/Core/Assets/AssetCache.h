@@ -60,8 +60,8 @@ namespace Abomination::Core
         // How many assets are stored.
         [[nodiscard]] std::size_t GetCount() const noexcept;
 
-        // Calls visitor(path, asset, lifetime) for every stored asset, in slot order. For tools that list the assets
-        // (the Assets window of the debug overlay). The visitor must not add or remove assets.
+        // Calls visitor(path, asset, lifetime) for every stored asset, in slot order. For what lists the assets (the
+        // sounds of the Audio window of the debug overlay). The visitor must not add or remove assets.
         template <typename Visitor>
         void VisitAssets(Visitor&& visitor) const;
 

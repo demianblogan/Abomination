@@ -218,7 +218,7 @@ namespace Abomination::Renderer
         // Off: the colors as the tone mapping leaves them.
         bool isEnabled = true;
 
-        // The grade, read from the grade file of the episode when the game starts; the Renderer window changes it live
+        // The grade, read from the grade file of the episode when the game starts; the Post effects window changes it live
         // (not saved: the file keeps the grade of the game).
         ColorGrade grade;
     };
@@ -237,7 +237,7 @@ namespace Abomination::Renderer
     // How the exposure follows the brightness of the frame (see Renderer::EyeAdaptation).
     struct EyeAdaptationSettings
     {
-        // Off: the exposure is only the stops of the Renderer window, as before.
+        // Off: the exposure is only the stops of the Post effects window, as before.
         bool isEnabled = true;
 
         // The share of the darkest and of the brightest pixels left out of the average brightness: a torch, a bright

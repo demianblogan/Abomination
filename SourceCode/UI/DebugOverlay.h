@@ -5,7 +5,7 @@
 #include "UI/ImGuiLibrary.h"
 #include "UI/Windows/AudioWindow.h"
 #include "UI/Windows/ConsoleWindow.h"
-#include "UI/Windows/RendererWindow.h"
+#include "UI/Windows/GraphicsWindows.h"
 
 #include <entt/entt.hpp>
 
@@ -62,7 +62,7 @@ namespace Abomination::UI
         entt::registry& registry;
         Renderer::RenderSettings& renderSettings;
         const Renderer::RenderStatistics& renderStatistics;
-        // The histogram of the brightness of the frame is read from it for the Renderer window; nullptr without it.
+        // The histogram of the brightness of the frame is read from it for the Post effects window; nullptr without it.
         const Renderer::EyeAdaptation* eyeAdaptation;
         const World::LevelMeshStatistics& levelStatistics;
         bool& isLevelReloadRequested;
@@ -109,11 +109,15 @@ namespace Abomination::UI
                      Renderer::ImGuiRendererBackend rendererBackend, std::string GPUName) noexcept;
 
         // The bar along the top edge of the game window: the Display menu, one item per debug window that opens and
-        // closes it (each window is in a file of its own: RendererWindow, PlayerWindow, ...), and the Tools menu.
+        // closes it (each window is in a file of its own: PlayerWindow, WorldWindow, ...), the Graphics menu and the
+        // Tools menu.
         void DrawMainMenuBar(const DebugOverlayContext& context);
 
         // The Display menu of the menu bar: screen mode, V-Sync, FPS limit, UI scale, and the Performance window.
         void DrawDisplayMenu(const DebugOverlayContext& context);
+
+        // The Graphics menu of the menu bar: one item per Graphics window (Lighting, Shadows, ...).
+        void DrawGraphicsMenu();
 
         // The Tools menu of the menu bar: the console and the Animation window.
         void DrawToolsMenu();
@@ -131,7 +135,7 @@ namespace Abomination::UI
 
         // Which debug windows are open. Changed by the menu bar and by the close button of each window.
         bool m_isPerformanceWindowOpen = false;
-        bool m_isRendererWindowOpen = false;
+        GraphicsWindowFlags m_isGraphicsWindowOpen{};
         bool m_isPlayerWindowOpen = false;
         bool m_isEnemiesWindowOpen = false;
         bool m_isWorldWindowOpen = false;

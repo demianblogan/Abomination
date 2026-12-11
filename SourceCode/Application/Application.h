@@ -112,7 +112,7 @@ namespace Abomination
         // The lightmap of the level (see Documentation/ARCHITECTURE.md, section 6, lightmaps):
         //   LoadLevelLightmap   - after a level is created: reads the lightmap saved next to its map, if it was baked from
         //                         this very map (see Baking::LoadLightmap), or leaves the level without one;
-        //   UpdateLightmapBake  - once per frame: starts or cancels a bake the Renderer window asked for, and when a bake is
+        //   UpdateLightmapBake  - once per frame: starts or cancels a bake the Lighting window asked for, and when a bake is
         //                       done, saves it and lights the level with it;
         //   CollectBakeScene    - what a bake needs, from the level and its static lights.
         void LoadLevelLightmap();
@@ -169,7 +169,7 @@ namespace Abomination
         // Shaders the renderer uses on its own (the wireframe, the debug lines), loaded once in the constructor.
         Renderer::SystemShaders m_systemShaders;
 
-        // How the scene is drawn (changed in the Renderer window of the overlay) and what the last frame cost (shown there).
+        // How the scene is drawn (changed in the Graphics windows of the overlay) and what the last frame cost (shown there).
         Renderer::RenderSettings m_renderSettings;
         Renderer::RenderStatistics m_renderStatistics;
 
@@ -214,16 +214,16 @@ namespace Abomination
         // so Application stays movable.
         Core::LogHistory* m_logHistory = nullptr;
 
-        // The loaded level (its statistics are shown in the Renderer window).
+        // The loaded level (its statistics are shown in the Debug views window).
         World::Level m_level;
 
-        // Set by the Reload button of the Renderer window; the level is reloaded at the start of the next frame, not in the
+        // Set by the Reload button of the Debug views window; the level is reloaded at the start of the next frame, not in the
         // middle of drawing the overlay.
         bool m_isLevelReloadRequested = false;
 
         // The baked light of the level, the light of its fires and its probes in video memory (nothing until they are
         // loaded or baked), the bytes of its map and the signature of the running bake (see
-        // Baking::CalculateLightmapSignature), the bake running in the background and what the Renderer window shows.
+        // Baking::CalculateLightmapSignature), the bake running in the background and what the Lighting window shows.
         std::optional<Renderer::GLTexture> m_lightmapTexture;
         std::optional<Renderer::GLTexture> m_fireLightmapTexture;
         std::optional<Renderer::LightProbeVolume> m_lightProbes;

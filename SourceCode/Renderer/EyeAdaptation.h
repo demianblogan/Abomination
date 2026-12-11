@@ -56,7 +56,7 @@ namespace Abomination::Renderer
         // settings are off; switched on again, it jumps to the exposure of the frame, like the first frame.
         void Update(const SceneFramebuffer& scene, const EyeAdaptationSettings& settings, float deltaTime);
 
-        // The histogram of the last Update, for the Renderer window. Reading it back makes the CPU wait until the GPU has
+        // The histogram of the last Update, for the Post effects window. Reading it back makes the CPU wait until the GPU has
         // finished the frame so far: only for debugging, never in the game itself.
         [[nodiscard]] Histogram ReadHistogram() const;
 
@@ -64,7 +64,7 @@ namespace Abomination::Renderer
         // EyeAdaptationStateStorageBinding.
         void BindState() const;
 
-        // The exposure and the average brightness of the last Update, for the Renderer window; slow like ReadHistogram.
+        // The exposure and the average brightness of the last Update, for the Post effects window; slow like ReadHistogram.
         [[nodiscard]] State ReadState() const;
 
     private:

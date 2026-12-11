@@ -10,7 +10,7 @@
 #include "UI/Windows/EnemiesWindow.h"
 #include "UI/Windows/PerformanceWindow.h"
 #include "UI/Windows/PlayerWindow.h"
-#include "UI/Windows/RendererWindow.h"
+#include "UI/Windows/GraphicsWindows.h"
 #include "UI/Windows/WorldWindow.h"
 
 #include <imgui.h>
@@ -121,9 +121,14 @@ namespace Abomination::UI
             if (m_isAnimationWindowOpen)
                 DrawAnimationWindow(&m_isAnimationWindowOpen, context.registry, context.renderAssets.models);
 
-            if (m_isRendererWindowOpen)
-                DrawRendererWindow(&m_isRendererWindowOpen, context.renderSettings, context.renderStatistics,
-                                   context.eyeAdaptation, context.levelStatistics, context.isLevelReloadRequested, context.lightmap, context.sun);
+            DrawGraphicsWindows(m_isGraphicsWindowOpen,
+                                {.settings = context.renderSettings,
+                                 .statistics = context.renderStatistics,
+                                 .eyeAdaptation = context.eyeAdaptation,
+                                 .levelStatistics = context.levelStatistics,
+                                 .isLevelReloadRequested = context.isLevelReloadRequested,
+                                 .lightmap = context.lightmap,
+                                 .sun = context.sun});
 
             if (m_isPlayerWindowOpen)
                 DrawPlayerWindow(&m_isPlayerWindowOpen, gameplay, registry, context.audio);
@@ -169,16 +174,16 @@ namespace Abomination::UI
 
     void DebugOverlay::DrawMainMenuBar(const DebugOverlayContext& context)
     {
-        // BeginMainMenuBar() creates a bar along the top edge of the screen. Every window has its own item in the bar, so
-        // it opens with one click; only the display settings, which are not a window, are a menu that drops down.
+        // BeginMainMenuBar() creates a bar along the top edge of the screen. Most windows have their own item in the bar,
+        // so they open with one click; the display settings, the Graphics windows and the tools are menus that drop down.
         if (!ImGui::BeginMainMenuBar())
             return;
 
         DrawDisplayMenu(context);
+        DrawGraphicsMenu();
 
         // MenuItem(label, shortcut, bool*) directly in the bar is a button that flips the bool when clicked and stays
         // highlighted while it is true, so the bar shows which windows are open.
-        ImGui::MenuItem("Graphics", nullptr, &m_isRendererWindowOpen);
         ImGui::MenuItem("Player", nullptr, &m_isPlayerWindowOpen);
         ImGui::MenuItem("Enemies", nullptr, &m_isEnemiesWindowOpen);
         ImGui::MenuItem("World", nullptr, &m_isWorldWindowOpen);
@@ -187,6 +192,19 @@ namespace Abomination::UI
         DrawToolsMenu();
 
         ImGui::EndMainMenuBar();
+    }
+
+    void DebugOverlay::DrawGraphicsMenu()
+    {
+        if (!ImGui::BeginMenu("Graphics"))
+            return;
+
+        // One item per window, checked while it is open; clicking it opens or closes the window.
+        for (std::size_t index = 0; index < m_isGraphicsWindowOpen.size(); ++index)
+            ImGui::MenuItem(GetGraphicsWindowName(static_cast<GraphicsWindow>(index)), nullptr,
+                            &m_isGraphicsWindowOpen[index]);
+
+        ImGui::EndMenu();
     }
 
     void DebugOverlay::DrawDisplayMenu(const DebugOverlayContext& context)

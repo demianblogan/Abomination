@@ -74,7 +74,7 @@ namespace Abomination::World
         // The sun of the map (see ReadMapSun): shown by the sky, baked into the lightmaps.
         [[nodiscard]] const Renderer::Sun& GetSun() const noexcept;
 
-        // The same sun to change: the Renderer window moves it to try other light before it is baked (the map keeps its
+        // The same sun to change: the Lighting window moves it to try other light before it is baked (the map keeps its
         // own until it is edited).
         [[nodiscard]] Renderer::Sun& GetSun() noexcept;
 

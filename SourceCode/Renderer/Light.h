@@ -74,7 +74,7 @@ namespace Abomination::Renderer
         glm::vec3 towardsSun{0.0f, 1.0f, 0.0f};
 
         // The angles of the map it was made from (sun_angles: pitch down from the horizon, yaw as the angle of an
-        // entity, degrees), kept for the Renderer window, which moves the sun by them.
+        // entity, degrees), kept for the Lighting window, which moves the sun by them.
         float pitchDegrees = 90.0f;
         float yawDegrees = 0.0f;
 

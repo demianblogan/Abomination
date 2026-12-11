@@ -64,7 +64,7 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t ShadingViewUniform = 11;
 
     // How deep the relief of parallax occlusion mapping goes (float, texture coordinates; 0 none): the depth of the
-    // material times the scale of the Renderer window.
+    // material times the scale of the Lighting window.
     inline constexpr std::uint32_t ParallaxDepthUniform = 12;
 
     // Whether highlights are widened where the normal changes fast from pixel to pixel (bool, see Lit.frag), and how many

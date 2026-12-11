@@ -325,7 +325,7 @@ namespace Abomination
             weaponAmbientOcclusion.has_value())
             m_weaponAmbientOcclusion = std::move(*weaponAmbientOcclusion);
 
-        // Eye adaptation. Without it the exposure stays the one of the Renderer window.
+        // Eye adaptation. Without it the exposure stays the one of the Post effects window.
         if (std::expected<Renderer::EyeAdaptation, std::string> eyeAdaptation =
                 Renderer::EyeAdaptation::Create(m_assetsDirectory / "Shaders" / "LuminanceHistogram.comp",
                                                 m_assetsDirectory / "Shaders" / "EyeAdaptation.comp");
@@ -859,7 +859,7 @@ namespace Abomination
         const int widthInPixels = m_window.GetWidthInPixels();
         const int heightInPixels = m_window.GetHeightInPixels();
 
-        // Nothing drawn, nothing counted: a minimized window shows zeros in the Renderer window.
+        // Nothing drawn, nothing counted: a minimized window shows zeros in the Debug views window.
         m_renderStatistics = {};
 
         // The sweep measures the GPU over the whole frame, up to the swap.
@@ -1059,7 +1059,7 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Bloom");
                 m_bloom->Update(m_sceneFramebuffer, m_renderSettings.bloom);
             }
-            // The color table of the grade, made again only when the grade has changed (the Renderer window): 32 thousand
+            // The color table of the grade, made again only when the grade has changed (the Post effects window): 32 thousand
             // colors graded on the CPU, a fraction of a millisecond.
             if (!m_colorGradeTable.has_value() || m_colorGradeOfTable != m_renderSettings.colorGrade.grade)
             {
@@ -1245,7 +1245,7 @@ namespace Abomination
             sun.towardsSun.y <= 0.0f)
             return nullptr;
 
-        // The level never moves: drawn once, and again when the probes are new or the sun was moved (the Renderer window).
+        // The level never moves: drawn once, and again when the probes are new or the sun was moved (the Lighting window).
         // The box is the box of the probes, so every point of the fog that has a probe has the shadow too (the corner plus
         // 1 / scale: scale is 1 / its size on each axis, see LightProbeVolume).
         if (m_isLevelSunShadowStale || !m_levelSunShadow.IsDrawn() || m_levelSunShadow.GetTowardsSun() != sun.towardsSun)

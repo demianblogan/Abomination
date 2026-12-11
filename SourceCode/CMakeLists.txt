@@ -343,14 +343,14 @@ set(LIBRARY_SOURCES
     UI/Windows/ConsoleWindow.cpp
     UI/Windows/EnemiesWindow.h
     UI/Windows/EnemiesWindow.cpp
+    UI/Windows/GraphicsWindows.h
+    UI/Windows/GraphicsWindows.cpp
     UI/Windows/MovementTab.h
     UI/Windows/MovementTab.cpp
     UI/Windows/PerformanceWindow.h
     UI/Windows/PerformanceWindow.cpp
     UI/Windows/PlayerWindow.h
     UI/Windows/PlayerWindow.cpp
-    UI/Windows/RendererWindow.h
-    UI/Windows/RendererWindow.cpp
     UI/Windows/WeaponTabs.h
     UI/Windows/WeaponTabs.cpp
     UI/Windows/WorldWindow.h

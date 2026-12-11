@@ -19,7 +19,7 @@ namespace Abomination
         bool isBenchmark = false;
 
         // --bake: bakes the lightmap of the start map at the final quality as soon as the level is loaded, saves it as a
-        // bake started from the Renderer window does (see Application::UpdateLightmapBake), and closes the game. For a
+        // bake started from the Lighting window does (see Application::UpdateLightmapBake), and closes the game. For a
         // long bake that nobody has to start or wait for by hand.
         bool isBake = false;
 

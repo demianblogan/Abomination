@@ -298,7 +298,9 @@ A module may depend only on modules **below** it in this diagram.
    `--benchmark` runs the repeatable scene of the profiler (section 17),
    `--start=x,y,z,angle` puts the player somewhere else than the map says (in
    map units, to measure another place), `--bake` starts a final bake of the
-   lightmap from the first frame; unknown arguments are written to the log.
+   lightmap from the first frame and closes the game when it is saved
+   (`--bake=draft` a draft one, to measure the baker); unknown arguments are
+   written to the log.
 3. `Core::StartProfiler` starts the Tracy client (development builds only); it
    is stopped after the application is destroyed (section 17).
 4. `Platform::SDLLibrary` initializes SDL.
@@ -813,7 +815,15 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
 The light that never moves (the static lights, the fires, the sun and the
 sky) is computed once, with shadows and light reflected by the walls, and
 kept in a texture; the game only reads it. Our own baker, a CPU ray tracer,
-runs from the Lighting window in the background while the game goes on.
+runs from the Lighting window on threads of its own.
+
+**The bake mode** (`Application::Run`, `DebugOverlay::DrawBakeScreen`): while
+a bake runs, the game stands still: no ticks, no world drawn, only a dark
+screen with the progress, the time left and *Cancel*, four frames a second.
+The baker already uses every core; what the pause gives is the power of the
+laptop, which the CPU and the integrated GPU share: a draft bake of the
+chapel took 57.5 s while the game was drawn and 35.9 s with it paused. The
+game goes on by itself when the bake is done.
 
 - **The atlas** (`BuildLightmapAtlas`): every drawn face of the level is
   covered by a grid of *luxels* (light texels), one every 4 map units

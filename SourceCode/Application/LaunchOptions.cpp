@@ -40,6 +40,8 @@ namespace Abomination
                 options.isBenchmark = true;
             else if (argument == "--bake")
                 options.isBake = true;
+            else if (argument == "--bake=draft")
+                options.isBake = options.isBakeDraft = true;
             else if (argument == "--flashlight")
                 options.isFlashlightOn = true;
             else if (argument == "--sweep")

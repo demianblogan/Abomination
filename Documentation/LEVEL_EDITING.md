@@ -178,10 +178,12 @@ A map is lit by its lightmap: the light of the sun, the sky, the lights and
 the fires, with shadows and light reflected by the walls, computed once and
 saved next to the map (`Maps/Chapel.lightmap`, not in git).
 
-- **Bake lightmap** in the Lighting window bakes it in the background; the
-  game goes on and the level turns baked when it is done (the chapel: about
-  40 s). Tick **Draft** for a rough bake in a few seconds while moving lights
-  and walls, and bake without it before judging the light.
+- **Bake lightmap** in the Lighting window bakes it; the game pauses and
+  shows only the progress (so the baker gets the whole computer), then goes
+  on with the level baked. The chapel: about 17 minutes, a draft about 40 s.
+  Tick **Draft** for a rough bake while moving lights and walls, and bake
+  without it before judging the light. `Abomination.exe --bake` bakes the
+  start map and closes the game, for a long bake nobody has to wait for.
 - A changed map (or sun) needs a new bake: an old lightmap is not used, and
   until the bake the level is lit without baked shadows.
 - Lights and light sources are baked as static: their light is in the

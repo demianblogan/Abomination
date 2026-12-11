@@ -23,6 +23,9 @@ namespace Abomination
         // long bake that nobody has to start or wait for by hand.
         bool isBake = false;
 
+        // --bake=draft: the same at the draft quality (see Baking::BakeQuality), in a minute or two: to measure the baker.
+        bool isBakeDraft = false;
+
         // --flashlight: the flashlight of the player shines from the first frame. With --benchmark it measures what the
         // light costs (Tools/Profiling/Capture.ps1 -Flashlight).
         bool isFlashlightOn = false;

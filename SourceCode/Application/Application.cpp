@@ -63,6 +63,7 @@
 #include <filesystem>
 #include <fstream>
 #include <system_error>
+#include <thread>
 #include <unordered_map>
 #include <span>
 #include <string_view>
@@ -82,6 +83,10 @@ namespace Abomination
         // The map loaded at start, relative to the assets folder. Its meshes are named after it in the mesh store
         // ("Maps/Chapel.map#Episode1/Wall_MossyBlocks"). Test.map, the first test room, stays for experiments.
         const std::string StartMapPath = "Maps/Chapel.map";
+
+        // How long a frame lasts while the lightmap bakes (see Run): four frames a second are enough for a progress bar
+        // and a Cancel button, and leave the computer to the baker.
+        constexpr std::chrono::milliseconds BakeScreenFrameTime{250};
 
         // The descriptions of the episodes (see World::Episode), relative to the assets: the Levels menu and the color
         // grade of a level come from them.
@@ -410,11 +415,11 @@ namespace Abomination
         if (options.isFlashlightOn)
             Gameplay::ToggleFlashlight(m_gameplay);
 
-        // --bake: a final bake of the level from the first frame (see UpdateLightmapBake).
+        // --bake: a final (or, with --bake=draft, a draft) bake of the level from the first frame (see UpdateLightmapBake).
         if (options.isBake)
         {
             m_isBakeRun = true;
-            m_lightmapControls.isDraft = false;
+            m_lightmapControls.isDraft = options.isBakeDraft;
             m_lightmapControls.isBakeRequested = true;
         }
 
@@ -466,6 +471,18 @@ namespace Abomination
 
             // 2. Everything that happens once per frame.
             Update();
+
+            // While the lightmap bakes, the game stands still and draws only the progress, four times a second: no ticks,
+            // no world, no overlay. The baker uses every core, and on a laptop the CPU and the GPU share one limit of
+            // power and heat, so a GPU that rests lets the CPU run faster. Update() still runs, so the bake ends (or is
+            // cancelled) there and the game goes on in the next frame.
+            if (m_lightmapBake.IsRunning())
+            {
+                RenderBakeScreen();
+                std::this_thread::sleep_for(BakeScreenFrameTime);
+                PROFILE_FRAME_MARK();
+                continue;
+            }
 
             // 3. The simulation in fixed ticks: 0, 1 or several per frame, depending on how long the frame was.
             //    The ticks of this frame read the input of this frame. A frame without ticks does not lose held keys
@@ -590,7 +607,9 @@ namespace Abomination
         // is active (the right mouse button), like in the Unity and Unreal editors. Capturing is done here because the
         // window belongs to the application; the controllers only turn views.
         const bool isPlayerControlled = m_gameplay.controlMode == Gameplay::ControlMode::Player;
-        const bool isPlaying = isPlayerControlled && !m_debugOverlay.IsVisible() && !m_debugOverlay.IsConsoleOpen();
+        // Not while the lightmap bakes either: the game is paused then, and the cursor is needed for its Cancel button.
+        const bool isPlaying = isPlayerControlled && !m_debugOverlay.IsVisible() && !m_debugOverlay.IsConsoleOpen() &&
+                               !m_lightmapBake.IsRunning();
         const bool shouldCaptureMouse = isPlaying || m_actionStates.IsActionActive(Input::Action::LookAroundMode);
 
         // Switching into relative mode can report one big jump of movement in that frame: it is not used for turning.
@@ -1317,6 +1336,22 @@ namespace Abomination
 
         // The GPU times of the zones of earlier frames that are ready by now.
         Renderer::CollectGPUProfiling();
+    }
+
+    void Application::RenderBakeScreen()
+    {
+        PROFILE_ZONE();
+
+        // A minimized window has nothing to draw into; the bake goes on anyway.
+        const int widthInPixels = m_window.GetWidthInPixels();
+        const int heightInPixels = m_window.GetHeightInPixels();
+        if (widthInPixels > 0 && heightInPixels > 0)
+        {
+            Renderer::SetViewport(widthInPixels, heightInPixels);
+            Renderer::ClearFrame(glm::vec4(0.05f, 0.05f, 0.05f, 1.0f));
+            m_debugOverlay.DrawBakeScreen(m_window, m_lightmapControls);
+        }
+        m_window.SwapBuffers();
     }
 
     void Application::SaveBenchmarkScreenshot()

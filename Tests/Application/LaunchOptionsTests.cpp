@@ -39,6 +39,17 @@ namespace Abomination
         EXPECT_TRUE(options.unknownArguments.empty());
     }
 
+    TEST(LaunchOptions, DraftBakeIsRecognized)
+    {
+        const std::array<std::string_view, 1> arguments{"--bake=draft"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_TRUE(options.isBake);
+        EXPECT_TRUE(options.isBakeDraft);
+        EXPECT_TRUE(options.unknownArguments.empty());
+    }
+
     TEST(LaunchOptions, SweepIsRecognized)
     {
         const std::array<std::string_view, 1> arguments{"--sweep"};

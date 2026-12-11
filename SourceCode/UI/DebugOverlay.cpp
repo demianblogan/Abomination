@@ -13,12 +13,14 @@
 #include "UI/Windows/GraphicsWindows.h"
 #include "World/Episode.h"
 #include "UI/Windows/WorldWindow.h"
+#include "UI/UIScale.h"
 
 #include <imgui.h>
 
 #include <array>
 #include <cstddef>
 #include <format>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -81,24 +83,40 @@ namespace Abomination::UI
         , m_GPUName(std::move(GPUName))
     {}
 
-    void DebugOverlay::Draw(const DebugOverlayContext& context)
+    void DebugOverlay::StartFrame(const Platform::Window& window)
     {
-        PROFILE_ZONE();
-
-        // 0. The scale of the interface: the display scale of Windows (2.0 on a 4K monitor at 200%) times the UI scale chosen
-        //    in the menu. The style is rebuilt only when the scale changes, and before the frame starts, because ImGui picks
-        //    the font for the whole frame in NewFrame().
-        const float scale = context.window.GetDisplayScale() * m_userUIScale;
+        // The scale of the interface: the display scale of Windows (2.0 on a 4K monitor at 200%) times the UI scale chosen
+        // in the menu. The style is rebuilt only when the scale changes, and before the frame starts, because ImGui picks
+        // the font for the whole frame in NewFrame().
+        const float scale = window.GetDisplayScale() * m_userUIScale;
         if (scale != m_appliedScale)
         {
             m_library.SetScale(scale);
             m_appliedScale = scale;
         }
 
-        // 1. Start the frame: the backends pass ImGui the window size, the time and the input of this frame.
+        // The backends pass ImGui the window size, the time and the input of this frame.
         m_rendererBackend.StartFrame();
         m_platformBackend.StartFrame();
         ImGui::NewFrame();
+    }
+
+    void DebugOverlay::FinishFrame()
+    {
+        // ImGui turns the recorded windows into lists of triangles, and the OpenGL backend draws them.
+        ImGui::Render();
+        m_rendererBackend.DrawFrame();
+
+        // Remember moved or resized windows for the next run.
+        m_library.SaveSettingsIfChanged();
+    }
+
+    void DebugOverlay::Draw(const DebugOverlayContext& context)
+    {
+        PROFILE_ZONE();
+
+        // 1. Start the frame.
+        StartFrame(context.window);
 
         // 2. Describe the windows. Nothing is drawn yet: ImGui only records what has to be drawn.
         //    While the overlay is hidden the ImGui frame still runs, just without windows: ImGui keeps receiving the
@@ -150,12 +168,48 @@ namespace Abomination::UI
         // The console is drawn even while the rest of the overlay is hidden: it has its own key.
         m_consoleWindow.Draw(context.logHistory);
 
-        // 3. ImGui turns the recorded windows into lists of triangles, and the OpenGL backend draws them.
-        ImGui::Render();
-        m_rendererBackend.DrawFrame();
+        // 3. Draw what was described.
+        FinishFrame();
+    }
 
-        // 4. Remember moved or resized windows for the next run.
-        m_library.SaveSettingsIfChanged();
+    void DebugOverlay::DrawBakeScreen(const Platform::Window& window, LightmapControls& lightmap)
+    {
+        PROFILE_ZONE();
+        StartFrame(window);
+
+        // One window in the middle of the screen, always there: it cannot be moved, closed or folded.
+        const ImGuiViewport* viewport = ImGui::GetMainViewport();
+        ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(ScaleToUI(440.0f), 0.0f));
+        constexpr ImGuiWindowFlags Flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                                           ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
+        if (ImGui::Begin(lightmap.isDraft ? "Baking the lightmap (draft)" : "Baking the lightmap", nullptr, Flags))
+        {
+            ImGui::TextWrapped("The game is paused, so the baker gets the whole computer. It goes on by itself when the "
+                               "bake is done.");
+            ImGui::Spacing();
+
+            const std::string percent = std::format("{:.0f}%", lightmap.progress * 100.0f);
+            ImGui::ProgressBar(lightmap.progress, ImVec2(-1.0f, 0.0f), percent.c_str());
+
+            // The time left, guessed from the speed so far: the faces take about the same time each, so the part done
+            // in the time passed tells the rest. Too early (under 2%) the guess jumps around, so it is not shown.
+            const int passed = static_cast<int>(lightmap.elapsedSeconds);
+            if (lightmap.progress > 0.02f)
+            {
+                const int left = static_cast<int>(lightmap.elapsedSeconds * (1.0f - lightmap.progress) / lightmap.progress);
+                ImGui::Text("%d:%02d passed, about %d:%02d left", passed / 60, passed % 60, left / 60, left % 60);
+            }
+            else
+                ImGui::Text("%d:%02d passed", passed / 60, passed % 60);
+
+            ImGui::Spacing();
+            if (ImGui::Button("Cancel"))
+                lightmap.isCancelRequested = true;
+        }
+        ImGui::End();
+
+        FinishFrame();
     }
 
     void DebugOverlay::ToggleVisibility() noexcept

@@ -62,6 +62,7 @@ set(TEST_SOURCES
 
     Input/ActionStatesTests.cpp
     Input/InputBindingsTests.cpp
+    Input/InputNamesTests.cpp
     Input/KeyboardTests.cpp
     Input/MouseTests.cpp
 

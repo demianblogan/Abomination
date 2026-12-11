@@ -9,6 +9,7 @@
 #include "UI/Windows/AnimationWindow.h"
 #include "UI/Windows/EnemiesWindow.h"
 #include "UI/Windows/PlayerWindow.h"
+#include "UI/Windows/ControlsWindow.h"
 #include "UI/Windows/GraphicsWindows.h"
 #include "World/Episode.h"
 #include "UI/Windows/WorldWindow.h"
@@ -116,6 +117,9 @@ namespace Abomination::UI
 
             if (m_isAnimationWindowOpen)
                 DrawAnimationWindow(&m_isAnimationWindowOpen, context.registry, context.renderAssets.models);
+
+            if (m_isControlsWindowOpen)
+                DrawControlsWindow(&m_isControlsWindowOpen, context.inputBindings);
 
             DrawGraphicsWindows(m_isGraphicsWindowOpen,
                                 {.settings = context.renderSettings,
@@ -345,6 +349,8 @@ namespace Abomination::UI
         ImGui::SetItemTooltip("Also the ` key (left of 1), even while the overlay is hidden.");
         ImGui::MenuItem("Animation", nullptr, &m_isAnimationWindowOpen);
         ImGui::SetItemTooltip("The animated models of the level: their clips, played, scrubbed and cut into segments.");
+        ImGui::MenuItem("Controls", nullptr, &m_isControlsWindowOpen);
+        ImGui::SetItemTooltip("Every key and mouse button of the game and of the developer tools.");
 
         ImGui::EndMenu();
     }

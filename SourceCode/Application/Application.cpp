@@ -1291,6 +1291,7 @@ namespace Abomination
                 .levelPath = m_levelPath,
                 .requestedLevelPath = m_requestedLevelPath,
                 .isLevelRestartRequested = m_isLevelRestartRequested,
+                .inputBindings = m_inputBindings,
                 .collisionSettings = m_collisionSettings,
                 .logHistory = *m_logHistory,
                 .audio = m_audio,

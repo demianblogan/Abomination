@@ -177,6 +177,8 @@ set(LIBRARY_SOURCES
     Input/InputBindings.h
     Input/InputBindings.cpp
     Input/InputDevices.h
+    Input/InputNames.h
+    Input/InputNames.cpp
     Input/Keyboard.h
     Input/Keyboard.cpp
     Input/Mouse.h
@@ -350,6 +352,8 @@ set(LIBRARY_SOURCES
     UI/Windows/AudioWindow.cpp
     UI/Windows/ConsoleWindow.h
     UI/Windows/ConsoleWindow.cpp
+    UI/Windows/ControlsWindow.h
+    UI/Windows/ControlsWindow.cpp
     UI/Windows/EnemiesWindow.h
     UI/Windows/EnemiesWindow.cpp
     UI/Windows/GraphicsWindows.h

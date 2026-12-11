@@ -23,6 +23,11 @@ namespace Abomination::Core
     class LogHistory;
 }
 
+namespace Abomination::Input
+{
+    class InputBindings;
+}
+
 namespace Abomination::Platform
 {
     class Window;
@@ -77,6 +82,9 @@ namespace Abomination::UI
         const std::string& levelPath;
         std::string& requestedLevelPath;
         bool& isLevelRestartRequested;
+
+        // Which keys do what, for the Controls window.
+        const Input::InputBindings& inputBindings;
         World::CollisionDebugSettings& collisionSettings;
         Core::LogHistory& logHistory;
         Audio::AudioEngine& audio;
@@ -131,7 +139,7 @@ namespace Abomination::UI
         // The Levels menu of the menu bar: a submenu per episode with its levels, and Restart level.
         void DrawLevelsMenu(const DebugOverlayContext& context);
 
-        // The Tools menu of the menu bar: the console and the Animation window.
+        // The Tools menu of the menu bar: the console, the Animation window and the Controls window.
         void DrawToolsMenu();
 
         // Members are destroyed in reverse order of declaration: both backends first, then the ImGui context they use.
@@ -152,6 +160,7 @@ namespace Abomination::UI
         bool m_isWorldWindowOpen = false;
         bool m_isAudioWindowOpen = false;
         bool m_isAnimationWindowOpen = false;
+        bool m_isControlsWindowOpen = false;
 
         // Display > Show performance: the FPS counter or the panel in the corner, also while the overlay is hidden.
         PerformanceDisplay m_performanceDisplay = PerformanceDisplay::Off;

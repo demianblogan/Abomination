@@ -918,22 +918,19 @@ namespace Abomination
             lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
 
-            // This frame's part of the map of the clouds and their shadow on the ground, before the fog and the scene:
-            // the sky reads the map, the fog and the surfaces in the sun the shadow.
-            if (m_clouds.has_value() && m_renderSettings.clouds.isEnabled)
-            {
-                m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, view.position, m_level.GetSun(),
-                                 lighting.fog.color, Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
-                lighting.clouds = &*m_clouds;
-            }
-
             if (m_fogVolume.has_value() && lighting.probes != nullptr)
             {
                 m_fogVolume->Update(view, *lighting.probes, lighting.fog, m_level.GetSun().towardsSun, levelSunShadow,
                                     m_renderSettings.shadows.forwardScattering,
-                                    m_renderSettings.shadows.lightShaftStrength, lighting.clouds);
+                                    m_renderSettings.shadows.lightShaftStrength);
                 lighting.fogVolume = &m_fogVolume->GetTexture();
             }
+
+            // This frame's part of the map of the clouds, before the scene: the sky reads it.
+            const bool hasClouds = m_clouds.has_value() && m_renderSettings.clouds.isEnabled;
+            if (hasClouds)
+                m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
+                                 Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
 
             // The shadow the weapon in the hands and the hands throw on each other (see Renderer/WeaponShadow.h), from the
             // light that lights them most: the sun, where the way to it from the eyes is open, or a lamp. Its map holds
@@ -985,7 +982,7 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Sky");
                 m_renderStatistics +=
                     Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
-                                      lighting.clouds, m_level.GetSun(), lighting.fog);
+                                      hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
             }
             {
                 Renderer::GLDebugGroup group("Effects");

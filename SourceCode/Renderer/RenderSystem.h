@@ -3,7 +3,6 @@
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Assets/ShaderStore.h"
 #include "Renderer/Camera/View.h"
-#include "Renderer/Clouds.h"
 #include "Renderer/Fog.h"
 #include "Renderer/Light.h"
 #include "Renderer/LightBuffer.h"
@@ -112,9 +111,6 @@ namespace Abomination::Renderer
         const ShadowMap* weaponShadowMap = nullptr;
         int weaponShadowLight = NoWeaponShadow;
         glm::mat4 viewToWeaponShadow{1.0f};
-
-        // The clouds of the sky, for their shadow on the ground (see Clouds::GetShadowMap); nullptr without them.
-        const Clouds* clouds = nullptr;
     };
 
     // The light of a frame seen through view: the sun of the level turned into the coordinates of the camera (lighting

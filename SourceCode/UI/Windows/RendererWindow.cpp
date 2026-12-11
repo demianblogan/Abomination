@@ -153,19 +153,17 @@ namespace Abomination::UI
             ImGui::SeparatorText("Clouds");
             Renderer::CloudSettings& clouds = settings.clouds;
             ImGui::Checkbox("Clouds", &clouds.isEnabled);
-            ImGui::SetItemTooltip("Volumetric clouds over the sky, and their shadows on the ground.");
+            ImGui::SetItemTooltip("Volumetric clouds over the sky.");
             DrawSlider("Cloud coverage", clouds.coverage, 0.0f, 1.0f, "%.2f",
                        "How much of the sky is covered: 0 clear, 1 overcast.");
             DrawSlider("Cloud density", clouds.density, 0.1f, 4.0f, "%.2f",
                        "How dense the clouds are: more is whiter in the sun and darker in their shade.");
             DrawSlider("Wind speed", clouds.windSpeed, 0.0f, 100.0f, "%.0f m/s",
-                       "How fast the clouds and their shadows drift: 40 is a storm.");
+                       "How fast the clouds drift: 40 is a storm.");
             DrawSlider("Cloud height", clouds.bottomHeight, 300.0f, 5000.0f, "%.0f m",
                        "The bottom of the layer of cloud above the ground.");
             DrawSlider("Cloud thickness", clouds.thickness, 200.0f, 5000.0f, "%.0f m",
                        "How thick the layer of cloud is: thick layers make towering clouds.");
-            DrawSlider("Cloud shadow strength", clouds.shadowStrength, 0.0f, 1.0f, "%.2f",
-                       "How deep the shadows of the clouds on the ground are: 1 all the sun they block.");
 
             // How the HDR scene is fitted into what the screen shows (see Renderer::ToneMapping and Present.frag).
             ImGui::SeparatorText("Tone mapping");

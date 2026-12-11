@@ -93,25 +93,6 @@ const float CellSpread = 1.25;
 // the sun a point sees. So far the fog hides the edges of the beams anyway, and a quarter of the slices lie beyond.
 const float ShaftReach = 60.0;
 
-// The shadow of the clouds on the ground (see Renderer::Clouds and CalculateCloudShadow of Lit.frag): how much of the sun
-// gets through the clouds above every point of 2 km around the eyes, whether there is one, the corner of the map in the
-// world (x and z, meters) and 1 / its size.
-layout(binding = 20) uniform sampler2D uniCloudShadow;
-layout(location = 21) uniform bool uniHasCloudShadow;
-layout(location = 22) uniform vec2 uniCloudShadowCorner;
-layout(location = 23) uniform float uniCloudShadowInverseSize;
-
-// How much of the sun gets through the clouds to a point of the fog, as CalculateCloudShadow of Lit.frag: the map holds
-// it at the height of the eyes, so a point above or below reads it where its way to the sun crosses that height.
-float CalculateCloudShadow(vec3 position)
-{
-    if (!uniHasCloudShadow)
-        return 1.0;
-    float aboveEyes = position.y - uniViewToWorld[3].y;
-    vec2 atEyes = position.xz - uniTowardsSun.xz * (aboveEyes / max(uniTowardsSun.y, 0.1));
-    return texture(uniCloudShadow, (atEyes - uniCloudShadowCorner) * uniCloudShadowInverseSize).r;
-}
-
 // How much of the sun a point of the world sees, in color: 0 in a shadow, the color of the glass behind stained glass, 1 in
 // the open sun. The depth maps are read with comparison (sampler2DShadow): 1 if the point is nearer to the sun than what
 // the map holds there, 0 if farther, blended between the 4 nearest texels, so the edge of a beam is not a staircase.
@@ -229,7 +210,7 @@ void main()
                 float probeSun = texture(uniProbesSun, (position - uniProbeCorner) * uniProbeScale).r;
                 vec3 sunSeen = depth < ShaftReach ? mix(vec3(probeSun), CalculateSunSeen(position), uniShaftStrength)
                                                   : vec3(probeSun);
-                sliceLight += sunLight * sunSeen * CalculateCloudShadow(position);
+                sliceLight += sunLight * sunSeen;
             }
         }
         sliceLight /= float(SamplesPerSlice);

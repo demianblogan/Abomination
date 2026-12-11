@@ -168,8 +168,6 @@ namespace Abomination::Renderer
             program.SetUniform(WeaponShadowLightUniform,
                                pass.lighting.weaponShadowMap != nullptr ? pass.lighting.weaponShadowLight : NoWeaponShadow);
             program.SetUniform(ViewToWeaponShadowUniform, pass.lighting.viewToWeaponShadow);
-            BindCloudShadow(program, pass.lighting.clouds, HasCloudShadowUniform, CloudShadowCornerUniform,
-                            CloudShadowInverseSizeUniform);
             program.SetUniform(LampListCountUniform, pass.hasLampList ? static_cast<int>(pass.lamps.size()) : -1);
             if (!pass.lamps.empty())
                 program.SetUniform(LampListUniform, pass.lamps);

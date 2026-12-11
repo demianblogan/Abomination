@@ -98,7 +98,7 @@ namespace Abomination::Renderer
     // The volumetric clouds of the sky (see Renderer::Clouds).
     struct CloudSettings
     {
-        // Off: a clear sky, and no shadows of clouds.
+        // Off: a clear sky.
         bool isEnabled = true;
 
         // How much of the sky is covered (0 none, 1 all; the weather map adds more here and less there) and how dense
@@ -106,15 +106,12 @@ namespace Abomination::Renderer
         float coverage = 0.75f;
         float density = 1.2f;
 
-        // How fast the wind carries the clouds (meters a second): 40 is a storm, the shadows run over the courtyard.
+        // How fast the wind carries the clouds (meters a second): 40 is a storm.
         float windSpeed = 40.0f;
 
         // The layer of cloud: its bottom above the ground and how thick it is (meters).
         float bottomHeight = 1500.0f;
         float thickness = 2000.0f;
-
-        // How deep the shadow of a cloud on the ground is: 1 all the sun the cloud takes away, 0 no shadow.
-        float shadowStrength = 1.0f;
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.

@@ -176,15 +176,6 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t WeaponShadowLightUniform = 60;
     inline constexpr std::uint32_t ViewToWeaponShadowUniform = 61;
 
-    // The shadow of the clouds on the ground (see Renderer::Clouds): its map (sampler2D, r how much of the sun gets
-    // through), whether there is one (bool), the corner of the map in the world (vec2, x and z, meters) and 1 / its size
-    // (float, 1 / meters). Also read by FogVolume.comp, at the same unit. From 65: a mat4 takes 4 locations, the one at 61
-    // all of them to 64.
-    inline constexpr std::uint32_t CloudShadowTextureUnit = 20;
-    inline constexpr std::uint32_t HasCloudShadowUniform = 65;
-    inline constexpr std::uint32_t CloudShadowCornerUniform = 66;
-    inline constexpr std::uint32_t CloudShadowInverseSizeUniform = 67;
-
     // Parts of Lit.frag skipped (int, the bits of Renderer::LitShaderPart), for the render sweep; 0 in the game.
     inline constexpr std::uint32_t SkippedPartsUniform = 42;
 
@@ -337,12 +328,6 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FogVolumeJitterUniform = 16;
     inline constexpr std::uint32_t FogVolumeHistoryWeightUniform = 17;
 
-    // The shadow of the clouds on the sun in the fog: whether there is one (bool), the corner of its map (vec2) and 1 / its
-    // size (float), as HasCloudShadowUniform and the two after it; the map at CloudShadowTextureUnit.
-    inline constexpr std::uint32_t FogVolumeHasCloudShadowUniform = 21;
-    inline constexpr std::uint32_t FogVolumeCloudShadowCornerUniform = 22;
-    inline constexpr std::uint32_t FogVolumeCloudShadowInverseSizeUniform = 23;
-
     // --- Clouds.comp (see Renderer::Clouds) ---
 
     // The map of the clouds it updates: layout(binding = 0, rgba16f) uniform image2D, read and written. The noise the
@@ -368,23 +353,13 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t CloudsHistoryWeightUniform = 7;
     inline constexpr std::uint32_t CloudsJitterUniform = 8;
 
-    // Where the eyes are in the world (vec3, y 0): the clouds stand still in the world. And the other mode, the shadow on
-    // the ground (bool; its map goes to the image of CloudMapImageUnit then): the corner of its map around the eyes (vec2,
-    // meters from them along x and z) and the size of a texel (float, meters).
-    inline constexpr std::uint32_t CloudsEyesUniform = 9;
-    inline constexpr std::uint32_t CloudsIsShadowUniform = 10;
-    inline constexpr std::uint32_t CloudsShadowCornerUniform = 11;
-    inline constexpr std::uint32_t CloudsShadowTexelSizeUniform = 12;
-
     // How far the small forms at the edges have drifted against the large ones (vec3, meters), and the look of the clouds
-    // (float each, see CloudSettings): the coverage, the density, the bottom and the top of the layer (meters), how deep
-    // the shadow on the ground is.
+    // (float each, see CloudSettings): the coverage, the density, the bottom and the top of the layer (meters).
     inline constexpr std::uint32_t CloudsDetailOffsetUniform = 13;
     inline constexpr std::uint32_t CloudsCoverageUniform = 14;
     inline constexpr std::uint32_t CloudsDensityUniform = 15;
     inline constexpr std::uint32_t CloudsBottomUniform = 16;
     inline constexpr std::uint32_t CloudsTopUniform = 17;
-    inline constexpr std::uint32_t CloudsShadowStrengthUniform = 18;
 
     // --- AmbientOcclusion.comp and AmbientOcclusionBlur.comp (see Renderer::AmbientOcclusion) ---
 

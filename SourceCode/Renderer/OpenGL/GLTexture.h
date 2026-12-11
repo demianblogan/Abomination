@@ -85,10 +85,6 @@ namespace Abomination::Renderer
         // (see Renderer::Clouds).
         [[nodiscard]] static GLTexture CreatePanorama(int width, int height);
 
-        // The same as CreatePanorama, but a plain picture: beyond every edge the texels of the edge are read. The shadow of
-        // the clouds on the ground (see Renderer::Clouds).
-        [[nodiscard]] static GLTexture CreateFloatImage(int width, int height);
-
         GLTexture(const GLTexture&) = delete;
         GLTexture& operator=(const GLTexture&) = delete;
 

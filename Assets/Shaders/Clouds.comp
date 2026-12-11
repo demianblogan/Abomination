@@ -77,6 +77,23 @@ const float Absorption = 1.4;
 // would look dull.
 const float SunScale = 2.0;
 
+// How much light a density of 1 takes away over a meter (the extinction coefficient).
+const float Extinction = 0.004;
+
+// The far look towards the sun: after the walk of SunSteps (1.5 km) one more point at this distance, standing for this
+// much of the way. A cloud far between the point and the sun (a big tower, 3 km away) still throws its shadow.
+const float FarShadowDistance = 3000.0;
+const float FarShadowLength = 1500.0;
+
+// Light bounced many times inside a cloud (Wrenninge, "Oz: The Great and Volumetric", 2013): ScatteringOctaves more
+// passes of the sun's light, each through a cloud half as dense, half as strong, scattered half as much forwards. Without
+// them the inside of a thick cloud, where the sun reaches only by bouncing, is black and the cloud looks flat.
+const int ScatteringOctaves = 3;
+
+// The silver lining: a narrow lobe straight ahead, so the thin edges of a cloud in front of the sun glow brightly.
+const float SilverLiningStrength = 0.1;
+const float SilverLiningSharpness = 0.9;
+
 // How far away the haze of the horizon hides 63% of the clouds (1 - 1 / e, meters).
 const float HazeDistance = 28000.0;
 
@@ -171,6 +188,15 @@ float CalculatePhase(float cosAngle, float g)
     return (1.0 - g2) / (4.0 * Pi * pow(1.0 + g2 - 2.0 * g * cosAngle, 1.5));
 }
 
+// How much of the sun a droplet sends towards the eyes (cosAngle: of the angle between the eyes and the sun seen from
+// the droplet), for the octave of the scattering whose forward lobes are eccentricity times as sharp: mostly forwards, a
+// little back (the side of a cloud facing away from the sun is not black), and the silver lining.
+float CalculateCloudPhase(float cosAngle, float eccentricity)
+{
+    float phase = mix(CalculatePhase(cosAngle, 0.6 * eccentricity), CalculatePhase(cosAngle, -0.25 * eccentricity), 0.35);
+    return phase + SilverLiningStrength * CalculatePhase(cosAngle, SilverLiningSharpness * eccentricity);
+}
+
 // How far from the eyes a ray along direction leaves the sphere of radius Earth + height around the center of the Earth:
 // the eyes are inside it, so the far crossing of the ray and the sphere (the larger root of the quadratic equation).
 float FindShellDistance(vec3 direction, float height)
@@ -209,9 +235,15 @@ void main()
     vec3 sunLight = uniSunLight * SunScale;
     float toSun = dot(direction, uniTowardsSun);
 
-    // Mostly forwards, a little back (two lobes): the side of a cloud facing away from the sun is not black.
-    float phase = mix(CalculatePhase(toSun, 0.6), CalculatePhase(toSun, -0.25), 0.35);
     float sunStep = (CloudTop - CloudBottom) / float(SunSteps) * 0.5;
+
+    // The phase of every octave of the scattering is the same for the whole walk (the angle to the sun does not change).
+    float phases[ScatteringOctaves];
+    for (int octave = 0; octave < ScatteringOctaves; ++octave)
+        phases[octave] = CalculateCloudPhase(toSun, pow(0.5, float(octave)));
+
+    // The dark edges of "powder" (below) show looking away from the sun; looking into it the edges are lit through.
+    float powderAmount = 0.5 * (1.0 - max(toSun, 0.0));
 
     vec3 light = vec3(0.0);
     float transmittance = 1.0;
@@ -227,22 +259,37 @@ void main()
             float towardsSunDensity = 0.0;
             for (int j = 1; j <= SunSteps; ++j)
                 towardsSunDensity += CalculateDensity(point + uniTowardsSun * sunStep * float(j), j < 3, sunStep);
-            float sunReaches = exp(-towardsSunDensity * sunStep * 0.004 * Absorption);
+            float sunDepth = towardsSunDensity * sunStep * Extinction * Absorption;
+            sunDepth += CalculateDensity(point + uniTowardsSun * FarShadowDistance, false, FarShadowLength) *
+                        FarShadowLength * Extinction * Absorption;
+
+            // The sun's light at the point, every octave of the scattering through the same cloud made thinner.
+            float sunScattered = 0.0;
+            float strength = 1.0;
+            float thinning = 1.0;
+            for (int octave = 0; octave < ScatteringOctaves; ++octave)
+            {
+                sunScattered += strength * phases[octave] * exp(-sunDepth * thinning);
+                strength *= 0.5;
+                thinning *= 0.5;
+            }
 
             // "Powder": deep inside a cloud the light scattered there adds up, so it is brighter than its thin edge facing
-            // the sun (the dark edges of real cumulus clouds).
-            float powder = 1.0 - exp(-density * 0.02 * stepLength);
+            // the sun (the dark edges of real cumulus clouds). Over a fixed length, not the step: the steps are longer
+            // towards the horizon, and the edges would grow lighter there.
+            float powder = 1.0 - exp(-density * 0.02 * ViewStepLength);
 
-            // The light of the sky around: from below the haze of the horizon, from above the top of the sky.
+            // The light of the sky around: from below the haze of the horizon (the sky low around and the ground),
+            // from above the top of the sky.
             float height = (CalculateHeight(point) - CloudBottom) / (CloudTop - CloudBottom);
-            vec3 ambient = mix(uniHorizonColor * 0.22, uniTopColor * 1.4 + uniHorizonColor * 0.35, height * height);
+            vec3 ambient = mix(uniHorizonColor * 0.4, uniTopColor * 1.4 + uniHorizonColor * 0.35, height * height);
 
-            vec3 scattered = sunLight * phase * sunReaches * mix(1.0, powder * 2.0, 0.5) * 2.5 + ambient;
+            vec3 scattered = sunLight * sunScattered * mix(1.0, powder * 2.0, powderAmount) * 2.5 + ambient;
 
             // How much of what lies behind this step it hides, and the light of the step itself: integrated over the step
             // (Hillaire, "Physically Based Sky, Atmosphere and Cloud Rendering in Frostbite", 2015), so that the light
             // does not grow with the length of the step.
-            float hidden = exp(-density * 0.004 * stepLength);
+            float hidden = exp(-density * Extinction * stepLength);
             light += transmittance * scattered * (1.0 - hidden);
             transmittance *= hidden;
         }

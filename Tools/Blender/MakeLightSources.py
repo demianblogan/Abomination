@@ -1,5 +1,5 @@
-# Makes the models of the light sources of Episode 1: a wall torch, a brazier, a group of candles, an oil lantern and a
-# lamppost (the lantern hanging from the arm of a wooden post).
+# Makes the models of the light sources of Episode 1: a wall torch, a brazier, a group of candles, an oil lantern, a
+# lamppost (the lantern hanging from the arm of a wooden post) and a bonfire (logs burning in a ring of stones).
 # Low-poly like the props of Quake, all textured from one pixel atlas of 64x64 texels made here: sixteen tiles of
 # 16x16, one per material (iron, rust, wood, charred wood, pitch-soaked cloth, wax, glowing coals, horn panes, wick).
 # Every face takes the whole of its tile. The atlas has every map of a material (see Renderer::Material): color, normal
@@ -12,9 +12,9 @@
 #
 # Run from the repository root:
 #   blender -b --python Tools/Blender/MakeLightSources.py -- [preview.png] [--install]
-# Writes Torch.glb, Brazier.glb, Candles.glb, Lantern.glb, Lamppost.glb (meters) to Build/LightSources, to be looked
-# at first, or with --install to Assets/Models/Props, each also with its fire out (TorchOut.glb, ...); and previews of
-# them.
+# Writes Torch.glb, Brazier.glb, Candles.glb, Lantern.glb, Lamppost.glb, Bonfire.glb (meters) to Build/LightSources,
+# to be looked at first, or with --install to Assets/Models/Props, each also with its fire out (TorchOut.glb, ...); and
+# previews of them.
 
 import math
 import os
@@ -49,6 +49,7 @@ WICK = (0, 2)
 ASH = (1, 2)
 HORN_DARK = (2, 2)
 WICK_OUT = (3, 2)
+STONE = (0, 3)
 
 # Per tile: base color (sRGB 0..1), how much the brightness varies, roughness, metalness, glow (sRGB color times
 # strength; None for none), and how deep its relief is.
@@ -66,6 +67,8 @@ TILES = {
     ASH: dict(color=(0.16, 0.15, 0.14), noise=0.4, roughness=0.95, metal=0.0, glow=None, relief=3.0),
     HORN_DARK: dict(color=(0.3, 0.22, 0.12), noise=0.12, roughness=0.6, metal=0.0, glow=None, relief=0.5),
     WICK_OUT: dict(color=(0.04, 0.035, 0.035), noise=0.2, roughness=0.9, metal=0.0, glow=None, relief=0.5),
+    # The stones round a bonfire: greenish grey field stone, sooty.
+    STONE: dict(color=(0.3, 0.31, 0.28), noise=0.3, roughness=0.9, metal=0.0, glow=None, relief=2.5),
 }
 
 # The models whose fire is out ("TorchOut.glb", ...) are the same, with these tiles instead of the glowing ones.
@@ -87,7 +90,7 @@ def tile_pattern(key, size):
     if key in (WOOD, CHARRED):
         # Grain along the length (the columns): one random value per column, smeared down.
         pattern = 0.4 * pattern + np.repeat(rng.normal(0.0, 1.0, (1, size)), size, axis=0)
-    elif key in (RUST, COALS, CLOTH, ASH):
+    elif key in (RUST, COALS, CLOTH, ASH, STONE):
         # Blotches: a coarse 4x4 noise blown up, plus the fine noise.
         coarse = np.kron(rng.normal(0.0, 1.0, (size // 4, size // 4)), np.ones((4, 4)))
         pattern = 0.5 * pattern + coarse
@@ -418,6 +421,46 @@ def make_lamppost(material, name):
     return obj
 
 
+# The bonfire (meters): a ring of stones round a bed of coals, and logs leaning together over it like a tent.
+BONFIRE_RING = 0.5
+BONFIRE_STONES = 11
+BONFIRE_LOGS = 5
+
+
+def make_bonfire(material, name):
+    """Logs of charred wood leaning together over glowing coals, in a ring of rough stones; out: the coals are ash."""
+    random.seed(23)  # the same stones and logs for the burning and the burnt-out bonfire
+    parts = []
+    for index in range(BONFIRE_STONES):
+        angle = 2.0 * math.pi * (index + random.uniform(-0.2, 0.2)) / BONFIRE_STONES
+        size = (random.uniform(0.14, 0.2), random.uniform(0.11, 0.15), random.uniform(0.09, 0.14))
+        center = Vector((math.cos(angle), math.sin(angle), 0.0)) * BONFIRE_RING + Vector((0.0, 0.0, size[2] / 2.0))
+        tilt = Matrix.Rotation(angle + random.uniform(-0.3, 0.3), 4, "Z") @ \
+            Matrix.Rotation(random.uniform(-0.2, 0.2), 4, "X")
+        parts.append(box(center, size, STONE, material, tilt))
+
+    # The coals: a low lumpy dome inside the ring.
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.4, radius2=0.15, depth=0.08)
+    for vertex in bm.verts:
+        vertex.co.z += 0.04 + random.uniform(-0.015, 0.015)
+    parts.append(part(bm, COALS, material))
+
+    # The logs: from the edge of the coals up to just short of the middle, burnt black, glowing at their ends in the fire.
+    top = Vector((0.0, 0.0, 0.62))
+    for index in range(BONFIRE_LOGS):
+        angle = 2.0 * math.pi * (index + random.uniform(-0.15, 0.15)) / BONFIRE_LOGS
+        foot = Vector((math.cos(angle), math.sin(angle), 0.0)) * random.uniform(0.34, 0.4) + Vector((0, 0, 0.04))
+        end = top + (foot - top).normalized() * 0.08 + Vector((random.uniform(-0.04, 0.04), 0.0, 0.0))
+        parts.append(cylinder_between(foot, end, 0.045, 0.035, 6, CHARRED, material))
+    # Two logs lying across the coals.
+    parts.append(cylinder_between((-0.32, -0.08, 0.08), (0.3, 0.1, 0.1), 0.05, 0.045, 6, CHARRED, material))
+    parts.append(cylinder_between((-0.1, 0.3, 0.09), (0.12, -0.3, 0.11), 0.045, 0.04, 6, CHARRED, material))
+    # The fire burns in the middle of the tent of logs.
+    return join(name, parts, (0.0, 0.0, 0.35), [(0.0, 0.0, 0.1), (0.15, 0.08, 0.1), (-0.13, 0.1, 0.1),
+                                                 (0.02, -0.15, 0.1)])
+
+
 # --- Export and preview ---------------------------------------------------------------------------------------------
 
 def export(obj):
@@ -466,7 +509,7 @@ def render_preview(lit_models, unlit_models):
         scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
 
-    for obj in small_lit + small_unlit:
+    for obj in small_lit + small_unlit + [lit_models[5], unlit_models[5]]:
         obj.hide_render = True
     for obj, x in zip(lampposts, (-1.0, 1.0)):
         obj.location = (x, 0.0, 0.0)
@@ -478,14 +521,27 @@ def render_preview(lit_models, unlit_models):
     scene.render.filepath = PREVIEW.removesuffix(".png") + "Lamppost.png"
     bpy.ops.render.render(write_still=True)
 
+    # The bonfire, burning and out side by side, seen from a little above.
+    for obj in lampposts:
+        obj.hide_render = True
+    for obj, x in zip([lit_models[5], unlit_models[5]], (-0.75, 0.75)):
+        obj.location = (x, 0.0, 0.0)
+        obj.rotation_euler = (0.0, 0.0, math.radians(-30))
+        obj.hide_render = False
+    camera.location = (0.0, -3.4, 1.4)
+    camera.rotation_euler = (math.radians(68), 0.0, 0.0)
+    camera.data.lens = 35
+    scene.render.filepath = PREVIEW.removesuffix(".png") + "Bonfire.png"
+    bpy.ops.render.render(write_still=True)
+
 
 def main():
     global is_building_unlit
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUTPUT, exist_ok=True)
     material = make_material()
-    builders = [make_torch, make_brazier, make_candles, make_lantern, make_lamppost]
-    names = ["Torch", "Brazier", "Candles", "Lantern", "Lamppost"]
+    builders = [make_torch, make_brazier, make_candles, make_lantern, make_lamppost, make_bonfire]
+    names = ["Torch", "Brazier", "Candles", "Lantern", "Lamppost", "Bonfire"]
     lit_models = [build(material, name) for build, name in zip(builders, names)]
     is_building_unlit = True
     unlit_models = [build(material, name + "Out") for build, name in zip(builders, names)]

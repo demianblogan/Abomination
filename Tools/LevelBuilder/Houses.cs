@@ -33,6 +33,10 @@ public static partial class Houses
     // The windows: whole, a few panes knocked out, most of them gone; a window takes one of them at random.
     static readonly string[] Windows = { "Episode1/Window_House", "Episode1/Window_HouseCracked",
                                          "Episode1/Window_HouseBroken" };
+    // A few of the whole windows have a light inside, left burning through the night: they glow (its _Emissive map),
+    // but throw no light out (hundreds of lights would be too many).
+    const string LitWindow = "Episode1/Window_HouseLit";
+    const double LitWindowChance = 0.06;
     const string Beams = "Episode1/Wood_DarkBeams", Boards = "Episode1/Wood_WeatheredBoards";
     const string Planks = "Episode1/Wall_RottenPlanks", Plinth = "Episode1/Stone_DarkPlinth";
 
@@ -236,7 +240,7 @@ public static partial class Houses
     {
         bool closed = house.Random.NextDouble() < 0.35;
         double glass = house.Random.NextDouble();
-        string window = Windows[glass < 0.35 ? 0 : glass < 0.75 ? 1 : 2];
+        string window = glass < LitWindowChance ? LitWindow : Windows[glass < 0.35 ? 0 : glass < 0.75 ? 1 : 2];
         AddPicture(house, closed ? Shutter : window, wallY, atBack, x0, z0, WindowWidth, WindowHeight, 0.5);
         double out1 = atBack ? wallY : wallY - 4, out2 = atBack ? wallY + 4 : wallY;
         house.Add(LevelBuilder.Box(x0 - 4, out1, z0 - 4, x0 + WindowWidth + 4, out2, z0, AgainstWall(atBack)));

@@ -143,6 +143,7 @@ public static class MaterialMaps
         settings["Window_House"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
         settings["Window_HouseCracked"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
         settings["Window_HouseBroken"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
+        settings["Window_HouseLit"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
         settings["Shutter_Planks"] = new Settings { Relief = 2.0, Roughness = 0.9 };
         return settings;
     }

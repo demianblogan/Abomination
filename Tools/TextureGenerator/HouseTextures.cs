@@ -12,6 +12,7 @@ using System.IO;
 //   Roof_Slate       grey slates with lichen (A2, B2, C2)
 //   Window_House     a window of small leaded panes in a frame of wood, whole (every house)
 //   Window_HouseCracked, Window_HouseBroken   the same with a few panes knocked out, and with most of them gone
+//   Window_HouseLit  the whole window with a light inside: warm panes, and its _Emissive map, the glow of the panes
 //   Shutter_Planks   a closed shutter of planks with a brace and iron hinges (every house)
 //
 // The walls and roofs are 128 x 128 and tile; one pixel is one map unit (3 cm), as Wall_MossyBlocks. The window and the
@@ -329,7 +330,15 @@ public static class HouseTextures
     // damage says how broken it is: 0 whole, 1 two small holes (a few panes knocked out), 2 four big holes, most of the
     // panes gone. A pane is gone (black) when its middle lies in a hole; the holes are round, their edges ragged by the
     // random of the pane.
-    static Bitmap Window(int seed, int damage)
+    static Bitmap Window(int seed, int damage) { return Window(seed, damage, null); }
+
+    // The panes of a lit window (Window_HouseLit) glow from a candle or a hearth inside, low in the middle of the room: a
+    // pane is the brighter the nearer it is to (32, 74), and each a little different, as old glass is. The color map has
+    // the warm panes; glow, if given, gets the emission: the same warm color on the panes, black on the wood and lead.
+    static readonly double[] LitDim = Hex("#4A2A0E");
+    static readonly double[] LitBright = Hex("#E0A050");
+
+    static Bitmap Window(int seed, int damage, Bitmap glow)
     {
         Random random = new Random(seed + 77);
         int holeCount = damage == 0 ? 0 : damage == 1 ? 2 : 4;
@@ -362,6 +371,13 @@ public static class HouseTextures
                     int diamondA = (int)Math.Floor((x + y) / 8.0), diamondB = (int)Math.Floor((x - y) / 8.0);
                     double shine = Math.Max(0, 1 - y / 40.0) * 0.5 + Rand(diamondA, diamondB, seed + 3) * 0.25;
                     color = Mix(Glass, GlassShine, shine);
+                    if (glow != null)
+                    {
+                        double near = Math.Sqrt((x - 32) * (x - 32) + (y - 74) * (y - 74) * 0.6);
+                        double light = Math.Max(0.15, 1 - near / 60.0) * (0.75 + 0.25 * Rand(diamondA, diamondB, seed + 7));
+                        color = Mix(LitDim, LitBright, light);
+                        if (!isLead) glow.SetPixel(x, y, ToColor(Mul(color, 0.9)));
+                    }
                     // The middle of the pane: where its two diagonals cross.
                     double middleX = (diamondA + diamondB + 1) * 4.0, middleY = (diamondA - diamondB) * 4.0;
                     bool isGone = false, isLeadGone = false;
@@ -420,6 +436,15 @@ public static class HouseTextures
     }
 
     // ---------- the run ----------
+
+    // Only the lit window and its glow (Window_HouseLit, Window_HouseLit_Emissive): the same window as Window_House.
+    public static void RunLitWindow(string episode1Directory)
+    {
+        Bitmap glow = new Bitmap(64, 96);
+        using (Graphics g = Graphics.FromImage(glow)) g.Clear(Color.Black);
+        Window(1601, 0, glow).Save(Path.Combine(episode1Directory, "Window_HouseLit.png"), ImageFormat.Png);
+        glow.Save(Path.Combine(episode1Directory, "Window_HouseLit_Emissive.png"), ImageFormat.Png);
+    }
 
     public static void Run(string episode1Directory)
     {

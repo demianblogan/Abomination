@@ -240,6 +240,14 @@ crossed, thin boxes of brushes with the picture on their wide faces, layer
 models by `Tools/Blender/MakeTreeCards.py`). `Preview.ps1 -Set town` draws
 them on the plan.
 
+`Tools/LevelBuilder/Lights.cs` lights the town for a foggy morning, when many
+fires of the night have burnt out (layer **Town lights**): lampposts along
+the playable streets every 18 m on alternate sides (a third of them burn),
+braziers at the foot of the bridge, on the corners of the square and before
+the special buildings, and four bonfires by the water (two burn, two are out
+and smoulder). A few whole windows of the houses are lit from inside
+(`Window_HouseLit`, 6%): they glow but throw no light.
+
 - **Terrain** is a grid of heights, a point every 8 m; every triangle is a
   brush: its top is the ground, its walls and bottom are `Common/NoDraw`
   (yellow stripes, *NODRAW*): never drawn nor lit, only felt. Use nodraw on

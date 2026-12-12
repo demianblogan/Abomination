@@ -23,4 +23,5 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
 [TextureGen]::RunRoof((Join-Path $repositoryRoot "Assets\Textures\Episode1"),
                       (Join-Path $repositoryRoot "Build\TexturePreviews\Roof.png"))
 [HouseTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Episode1"))
+[HouseTextures]::RunLitWindow((Join-Path $repositoryRoot "Assets\Textures\Episode1"))
 Write-Host "Textures written to Assets\Textures, HUD icons and effects to Assets\UI, previews to Build\TexturePreviews"

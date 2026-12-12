@@ -105,6 +105,27 @@ namespace Abomination::World
                             .fireRadius = 0.1f,
                             .collisionHalfSize = {2.4, 2.4, 42.1},
                             .collisionOffset = {-10.4, 0.0, 0.0}},
+            // A bonfire in a ring of stones ("FIRE Bonfire", "FLAME Bonfire"): the largest fire, its light the farthest; four
+            // flames rise from the coals between the logs. Characters bump into the ring (0.6 m tall: not a step).
+            LightSourceType{.className = "bonfire",
+                            .name = "Bonfire",
+                            .modelPath = "Models/Props/Bonfire.glb",
+                            .outModelPath = "Models/Props/BonfireOut.glb",
+                            .fireOffset = {-0.017f, 0.07f, 0.004f},
+                            .color = {255.0f, 120.0f, 40.0f},
+                            .intensity = 20.0f,
+                            .range = 14.0f,
+                            .flickerStrength = 0.25f,
+                            .flickerSpeed = 7.0f,
+                            .fireRadius = 0.4f,
+                            .flameKind = FlameKind::Wild,
+                            .flameHeight = 0.6f,
+                            .flameOffsets = {glm::vec3(-0.017f, -0.18f, 0.004f), glm::vec3(0.133f, -0.18f, -0.076f),
+                                             glm::vec3(-0.147f, -0.18f, -0.096f), glm::vec3(0.003f, -0.18f, 0.154f)},
+                            .flameCount = 4,
+                            .sparksPerSecond = 6.0f,
+                            .smokePerSecond = 3.0f,
+                            .collisionHalfSize = {18.5, 18.9, 9.4}},
         };
 
         // A phase (radians) that every place gives differently but always the same: two torches never flicker together,

@@ -455,6 +455,36 @@ public static class Town
         return true;
     }
 
+    // Whether (x, y) (map units) is on land, off the island and the square, and margin (map units) clear of every
+    // building with all that sticks out of it: a lamppost by a street, which IsClear would refuse for being near it.
+    public static bool IsClearOfBuildings(double x, double y, double margin)
+    {
+        if (Terrain.DistanceToWater(x, y) < margin || Terrain.DistanceToIsland(x, y) < margin ||
+            Terrain.DistanceToSquare(x, y) < margin)
+            return false;
+        double[] box = { x - margin, y - margin, x + margin, y - margin, x + margin, y + margin, x - margin, y + margin };
+        foreach (Building b in buildings)
+            if (Overlap(box, b.Extended)) return false;
+        return true;
+    }
+
+    // The fronts of the special buildings of the playable town of the given templates (the smithy, the warehouses...): the
+    // middle of the front wall and the way it faces, { x, y, nx, ny } (map units, a unit direction).
+    public static List<double[]> Fronts(string[] templates)
+    {
+        List<double[]> fronts = new List<double[]>();
+        foreach (Building b in buildings)
+        {
+            if (b.IsBackdrop || !b.IsSpecial || Array.IndexOf(templates, b.Template) < 0) continue;
+            double cx = 0, cy = 0;
+            for (int i = 0; i < 8; i += 2) { cx += b.Core[i] / 4; cy += b.Core[i + 1] / 4; }
+            double fx = (b.Core[0] + b.Core[2]) / 2, fy = (b.Core[1] + b.Core[3]) / 2;
+            double length = Math.Sqrt((fx - cx) * (fx - cx) + (fy - cy) * (fy - cy));
+            fronts.Add(new double[] { fx, fy, (fx - cx) / length, (fy - cy) / length });
+        }
+        return fronts;
+    }
+
     // How far (x, y) (map units) is from the middle of the nearest building of the playable town (isBackdrop false) or of
     // the backdrop (true), in map units: the trees grow in the yards between the houses.
     public static double DistanceToBuildings(double x, double y, bool isBackdrop)

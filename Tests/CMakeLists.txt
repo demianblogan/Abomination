@@ -106,6 +106,7 @@ set(TEST_SOURCES
     UI/StyleValuesTests.cpp
 
     World/BrushGeometryTests.cpp
+    World/BrushGridTests.cpp
     World/CollisionBrushTests.cpp
     World/CollisionDebugTests.cpp
     World/CollisionTraceTests.cpp

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <utility>
 
 namespace Abomination::World
 {
@@ -29,8 +30,19 @@ namespace Abomination::World
 
         MapEntity gathered = *world;
         for (const MapEntity& entity : map.entities)
-            if (isClass(entity, "func_group"))
-                gathered.brushes.insert(gathered.brushes.end(), entity.brushes.begin(), entity.brushes.end());
+        {
+            if (!isClass(entity, "func_group"))
+                continue;
+
+            // The scale of the group goes to every brush of it: the brushes leave the group here. Below 1 the
+            // luxels would be finer than the atlas allows for, so it is never less.
+            const double lightmapScale = std::max(ReadNumberProperty(entity, "_lightmap_scale", 1.0), 1.0);
+            for (MapBrush brush : entity.brushes)
+            {
+                brush.lightmapScale = lightmapScale;
+                gathered.brushes.push_back(std::move(brush));
+            }
+        }
 
         return gathered;
     }

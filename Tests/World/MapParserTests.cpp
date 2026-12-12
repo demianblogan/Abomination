@@ -166,4 +166,38 @@ Wall [ -0.7071 -0.7071 0 -7.76 ] [ 0 0 -1 8 ] 0 0.5 2
 
         EXPECT_FALSE(GatherWorld(MapData{}).has_value());
     }
+
+    TEST(MapParser, TheLightmapScaleOfAGroupGoesToItsBrushes)
+    {
+        // The ground of the town: its luxels 8 times further apart. A scale below 1 is taken as 1.
+        constexpr std::string_view ScaledMap = R"({
+"classname" "worldspawn"
+{
+( 0 0 0 ) ( 0 1 0 ) ( 0 0 1 ) Wall [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+}
+{
+"classname" "func_group"
+"_lightmap_scale" "8"
+{
+( 64 0 0 ) ( 64 1 0 ) ( 64 0 1 ) Mud [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+}
+{
+"classname" "func_group"
+"_lightmap_scale" "0.5"
+{
+( 128 0 0 ) ( 128 1 0 ) ( 128 0 1 ) Mud [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+}
+)";
+        const std::expected<MapData, std::string> map = ParseMap(ScaledMap);
+        ASSERT_TRUE(map.has_value());
+        const std::optional<MapEntity> world = GatherWorld(*map);
+        ASSERT_TRUE(world.has_value());
+        ASSERT_EQ(world->brushes.size(), 3u);
+        EXPECT_DOUBLE_EQ(world->brushes[0].lightmapScale, 1.0);
+        EXPECT_DOUBLE_EQ(world->brushes[1].lightmapScale, 8.0);
+        EXPECT_DOUBLE_EQ(world->brushes[2].lightmapScale, 1.0);
+    }
 }

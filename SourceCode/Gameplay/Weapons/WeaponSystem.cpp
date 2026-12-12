@@ -82,7 +82,7 @@ namespace Abomination::Gameplay
         // of that wall. It damages and pushes what it hits, throws the effects of the hit, and is recorded for the debug
         // lines.
         void FirePellet(GameplayState& state, entt::registry& registry, Weapon& weapon, const glm::dvec3& start,
-                        const glm::vec3& direction, std::span<const World::CollisionBrush> brushes, ShotResult& result)
+                        const glm::vec3& direction, World::BrushSet brushes, ShotResult& result)
         {
             // A pellet is a ray: a box of size 0 traced through the brushes. How far it flies before a wall stops it:
             const double range = static_cast<double>(weapon.settings.range);
@@ -122,7 +122,7 @@ namespace Abomination::Gameplay
 
         // Sends every pellet of a shot from the eyes, spread in the cone of the weapon.
         ShotResult FirePellets(GameplayState& state, entt::registry& registry, Weapon& weapon, const Core::Transform& eyes,
-                               std::span<const World::CollisionBrush> brushes)
+                               World::BrushSet brushes)
         {
             const glm::vec3 forward = eyes.rotation * Core::LocalForward;
             const glm::vec3 up = eyes.rotation * Core::WorldUp;
@@ -195,7 +195,7 @@ namespace Abomination::Gameplay
     }
 
     bool UpdateWeapon(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions, bool canShoot,
-                      std::span<const World::CollisionBrush> brushes, Audio::AudioEngine& audio, float tickDuration)
+                      World::BrushSet brushes, Audio::AudioEngine& audio, float tickDuration)
     {
         PROFILE_ZONE();
 

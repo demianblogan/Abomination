@@ -39,7 +39,11 @@ namespace Abomination::World
 
             for (const LightmapFaceSource& source : sources)
             {
-                LightmapFace face{.polygon = source.polygon, .normal = source.normal, .textureName = source.textureName};
+                LightmapFace face{.polygon = source.polygon,
+                                  .normal = source.normal,
+                                  .textureName = source.textureName,
+                                  .luxelScale = source.luxelScale};
+                const double faceLuxelSize = CalculateFaceLuxelSize(face, luxelSize);
                 CalculatePlaneAxes(face.normal, face.uAxis, face.vAxis);
 
                 // The extent of the face along both axes, from the corner reference point.
@@ -57,9 +61,9 @@ namespace Abomination::World
                 const glm::dvec3 onPlane = face.polygon.front() - face.uAxis * glm::dot(face.polygon.front(), face.uAxis) -
                                            face.vAxis * glm::dot(face.polygon.front(), face.vAxis);
                 face.origin = onPlane + face.uAxis * minimumS + face.vAxis * minimumT;
-                const auto luxelsAcross = [luxelSize](double extent)
+                const auto luxelsAcross = [faceLuxelSize](double extent)
                 {
-                    return static_cast<int>(std::ceil(extent / luxelSize)) + 1 + 2 * LightmapBorder;
+                    return static_cast<int>(std::ceil(extent / faceLuxelSize)) + 1 + 2 * LightmapBorder;
                 };
                 face.size = glm::ivec2(luxelsAcross(maximumS - minimumS), luxelsAcross(maximumT - minimumT));
                 if (face.size.x > LightmapAtlasSize || face.size.y > LightmapAtlasSize)
@@ -104,8 +108,15 @@ namespace Abomination::World
         return atlas;
     }
 
-    glm::vec2 CalculateLightmapTexCoord(const LightmapFace& face, double luxelSize, const glm::dvec3& point)
+    double CalculateFaceLuxelSize(const LightmapFace& face, double luxelSize)
     {
+        return luxelSize * face.luxelScale;
+    }
+
+    glm::vec2 CalculateLightmapTexCoord(const LightmapFace& face, double atlasLuxelSize, const glm::dvec3& point)
+    {
+        const double luxelSize = CalculateFaceLuxelSize(face, atlasLuxelSize);
+
         // The point in luxels of the grid of the face; the luxel s is at texel position.x + border + s of the atlas, and
         // its center at half a texel more.
         const glm::dvec3 relative = point - face.origin;
@@ -114,8 +125,10 @@ namespace Abomination::World
         return glm::vec2(texel / static_cast<double>(LightmapAtlasSize));
     }
 
-    glm::dvec3 CalculateLuxelPosition(const LightmapFace& face, double luxelSize, double s, double t)
+    glm::dvec3 CalculateLuxelPosition(const LightmapFace& face, double atlasLuxelSize, double s, double t)
     {
+        const double luxelSize = CalculateFaceLuxelSize(face, atlasLuxelSize);
+
         // Everything in the coordinates of the plane: a point of the face is (dot with u, dot with v) from the origin.
         const auto toPlane = [&face](const glm::dvec3& point)
         {

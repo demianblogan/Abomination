@@ -137,6 +137,11 @@ namespace Abomination::World
         {
             if (face.normal.z < MinimumUpwardNormal || face.polygon.size() < 3)
                 continue;
+
+            // Not on the wide ground of the town (its luxels further apart, see LightmapFace::luxelScale): grass over
+            // all of it was millions of tufts, 30 ms of the GPU a frame. It gets grass of its own, near the eye only.
+            if (face.luxelScale > 1.0)
+                continue;
             const auto ground = std::ranges::find(settings.grounds, face.textureName, &GrassGround::textureName);
             if (ground == settings.grounds.end())
                 continue;

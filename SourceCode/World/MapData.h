@@ -44,6 +44,10 @@ namespace Abomination::World
     struct MapBrush
     {
         std::vector<MapFace> faces;
+
+        // How many times further apart the luxels of its faces are (see LightmapFaceSource::luxelScale). Set for all
+        // brushes of a group by its property "_lightmap_scale" (as in the Quake tools); 1 when the group has none.
+        double lightmapScale = 1.0;
     };
 
     // An entity of the map: key-value properties ("classname" says what it is) and, for solid entities (the world,
@@ -78,6 +82,11 @@ namespace Abomination::World
     // The texture of sky brushes: their faces are not walls but windows onto the sky, drawn by the sky shader (see
     // Renderer::SkySurface) wherever they are, like the sky of Quake. They are solid: characters and shots stop at them.
     inline constexpr std::string_view SkyTextureName = "Common/Sky";
+
+    // The texture of faces nobody ever sees, as nodraw in Quake: the walls and bottoms of the triangles of the ground (see
+    // Tools/LevelBuilder/Terrain.cs), buried under the ground next to them. They are neither drawn nor lit (no room in the
+    // lightmap); collision and the navmesh keep them, as they keep every face of a brush.
+    inline constexpr std::string_view NoDrawTextureName = "Common/NoDraw";
 
     // Whether a brush is clip: any of its faces has the clip texture.
     [[nodiscard]] bool IsClipBrush(const MapBrush& brush);

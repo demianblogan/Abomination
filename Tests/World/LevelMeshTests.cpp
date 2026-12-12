@@ -179,6 +179,24 @@ namespace Abomination::World
         EXPECT_EQ(mesh.statistics.triangleCount, 12);
     }
 
+    TEST(LevelMesh, NoDrawFacesAreNeitherDrawnNorLit)
+    {
+        // The cube with only its top drawn: the other five faces are nodraw, as the walls and bottom of the ground.
+        std::string mapText(CubeMap);
+        const std::size_t topFace = mapText.find("( 64 0 64 ) ( 0 0 64 ) ( 0 64 64 ) Crate");
+        ASSERT_NE(topFace, std::string::npos);
+        mapText.replace(mapText.find("Crate", topFace), 5, "Floor");
+        for (std::size_t position = mapText.find("Crate"); position != std::string::npos; position = mapText.find("Crate"))
+            mapText.replace(position, 5, std::string(NoDrawTextureName));
+
+        const LevelMesh mesh = BuildFromMap(mapText);
+        ASSERT_EQ(mesh.parts.size(), 1u);
+        EXPECT_EQ(mesh.parts[0].textureName, "Floor");
+        EXPECT_EQ(mesh.parts[0].data.indices.size(), 6u);
+        EXPECT_EQ(mesh.lightmap.faces.size(), 1u);
+        EXPECT_EQ(mesh.statistics.faceCount, 1);
+    }
+
     TEST(LevelMesh, VerticesCarryTheFiresOfTheirFace)
     {
         // A fire 1 m above the middle of the top of the cube (game y 3: the cube is 2 m tall): it reaches the top, the

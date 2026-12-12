@@ -318,9 +318,10 @@ namespace Abomination::Baking
 
         // The baked light of a face at a point of it (map units), blended between the four nearest luxels like the texture
         // does it.
-        glm::vec3 ReadFaceLight(const World::LightmapFace& face, double luxelSize, const std::vector<glm::vec3>& luxels,
+        glm::vec3 ReadFaceLight(const World::LightmapFace& face, double atlasLuxelSize, const std::vector<glm::vec3>& luxels,
                                 const glm::dvec3& point)
         {
+            const double luxelSize = World::CalculateFaceLuxelSize(face, atlasLuxelSize);
             const glm::dvec3 relative = point - face.origin;
             const double x = std::clamp(glm::dot(relative, face.uAxis) / luxelSize + World::LightmapBorder, 0.0,
                                         static_cast<double>(face.size.x - 1));

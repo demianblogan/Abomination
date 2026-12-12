@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Core/Scene/Transform.h"
-#include "World/CollisionBrush.h"
+#include "World/BrushGrid.h"
 
 #include <glm/vec3.hpp>
 
@@ -50,6 +50,6 @@ namespace Abomination::Gameplay
     // One step of deltaTime seconds: gravity pulls the thing, it moves as far as the brushes let it (a box halfSize to
     // each side) and spins; on a hit the part of its velocity into the surface is turned back and weakened (bounce), the
     // part along it slowed by rubbing (slide).
-    TumbleStep Tumble(Tumbler& tumbler, Core::Transform& transform, std::span<const World::CollisionBrush> brushes,
+    TumbleStep Tumble(Tumbler& tumbler, Core::Transform& transform, World::BrushSet brushes,
                       float gravity, double halfSize, const BounceSettings& settings, float deltaTime);
 }

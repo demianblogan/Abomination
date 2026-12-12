@@ -110,7 +110,7 @@ namespace Abomination::Gameplay
     }
 
     void EjectShell(GameplayState& state, entt::registry& registry, const Core::Transform& eyes,
-                    const glm::vec3& playerVelocity, std::span<const World::CollisionBrush> brushes)
+                    const glm::vec3& playerVelocity, World::BrushSet brushes)
     {
         const WeaponViewModel* weaponViewModel = registry.try_get<WeaponViewModel>(state.player);
         if (weaponViewModel == nullptr)
@@ -164,7 +164,7 @@ namespace Abomination::Gameplay
     }
 
     void UpdateShells(GameplayState& state, entt::registry& registry, const Core::Transform& eyes,
-                      std::span<const World::CollisionBrush> brushes, Audio::AudioEngine& audio, float deltaTime)
+                      World::BrushSet brushes, Audio::AudioEngine& audio, float deltaTime)
     {
         // The pump has just reached the back (see UpdateWeaponViewModel): the spent shell flies out. Only the player has
         // hands; in the free-fly camera the request is dropped.

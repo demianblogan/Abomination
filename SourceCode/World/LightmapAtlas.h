@@ -42,7 +42,12 @@ namespace Abomination::World
         glm::dvec3 normal{0.0, 0.0, 1.0};
         std::string textureName;
 
-        // The grid of luxels on the face: the luxel (s, t) lies at origin + uAxis * s * luxelSize + vAxis * t * luxelSize.
+        // How many times further apart the luxels of this face are than those of the atlas (see
+        // LightmapFaceSource::luxelScale): the luxel size of the face is luxelSize * luxelScale.
+        double luxelScale = 1.0;
+
+        // The grid of luxels on the face: the luxel (s, t) lies at origin + uAxis * s * size + vAxis * t * size, where
+        // size is the luxel size of the face (see CalculateFaceLuxelSize).
         // uAxis and vAxis lie in the plane of the face at right angles (length 1); origin is where s and t of the corners
         // are smallest, so every corner has s and t from 0 up.
         glm::dvec3 origin{0.0};
@@ -77,7 +82,15 @@ namespace Abomination::World
         Core::ConvexPolygon polygon;
         glm::dvec3 normal{0.0, 0.0, 1.0};
         std::string textureName;
+
+        // How many times further apart its luxels are (see MapBrush::lightmapScale): 1 for walls and floors close to the
+        // eye, 8 (a luxel a meter) for the wide ground of the town and the hills, which would not fit into the atlas
+        // at 12.5 cm and needs no sharper shadows.
+        double luxelScale = 1.0;
     };
+
+    // The luxel size of a face, in map units: the luxel size of the atlas times the scale of the face.
+    [[nodiscard]] double CalculateFaceLuxelSize(const LightmapFace& face, double luxelSize);
 
     // Lays out every face (in the order given) in the atlas: a grid for each, packed in rows, the tallest first. If they do
     // not fit at LightmapLuxelSize, the luxels are made twice as far apart until they do (the level is then lit more
@@ -85,7 +98,8 @@ namespace Abomination::World
     [[nodiscard]] LightmapAtlas BuildLightmapAtlas(std::span<const LightmapFaceSource> faces);
 
     // The coordinates in the lightmap texture (0..1) of a point of a face (map units): the luxel whose center is nearest
-    // to it is read there.
+    // to it is read there. luxelSize is that of the atlas; the scale of the face is applied here, as in
+    // CalculateLuxelPosition.
     [[nodiscard]] glm::vec2 CalculateLightmapTexCoord(const LightmapFace& face, double luxelSize, const glm::dvec3& point);
 
     // Where the luxel (s, t) of a face lies, in map units (s and t from 0, without the border; fractions give points

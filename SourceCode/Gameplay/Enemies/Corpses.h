@@ -13,6 +13,7 @@ namespace Abomination::Audio
 
 namespace Abomination::World
 {
+    struct BrushSet;
     struct CollisionBrush;
 }
 
@@ -53,6 +54,6 @@ namespace Abomination::Gameplay
 
     // Once per tick: bodies shot to pieces burst; the bodies fall and slide through the level (not against characters);
     // when there are more than state.maximumCorpses, the oldest sink into the floor and are gone.
-    void UpdateCorpses(GameplayState& state, entt::registry& registry, std::span<const World::CollisionBrush> brushes,
+    void UpdateCorpses(GameplayState& state, entt::registry& registry, World::BrushSet brushes,
                        Audio::AudioEngine& audio, const glm::vec3& shotFrom, float tickDuration);
 }

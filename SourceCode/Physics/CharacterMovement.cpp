@@ -322,8 +322,8 @@ namespace Abomination::Physics
         {
             // Which brushes of the level (by index) and which characters the box overlaps, by trying them one at a time.
             std::string brushIndices;
-            for (std::size_t index = 0; index < world.level.size(); ++index)
-                if (IsInSolid(world.level.subspan(index, 1), startPosition, body.halfExtents))
+            for (std::size_t index = 0; index < world.level.brushes.size(); ++index)
+                if (IsInSolid(world.level.brushes.subspan(index, 1), startPosition, body.halfExtents))
                     brushIndices += std::format("{} ", index);
             for (std::size_t index = 0; index < world.characters.size(); ++index)
                 if (IsInSolid(world.characters.subspan(index, 1), startPosition, body.halfExtents))

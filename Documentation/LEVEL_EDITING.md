@@ -195,11 +195,23 @@ saved next to the map (`Maps/Chapel.lightmap`, not in git).
 
 ## Layers built by code
 
-`Chapel.map` has two layers made by `Tools/LevelBuilder` (`powershell
--ExecutionPolicy Bypass -File Tools/LevelBuilder/Build.ps1`): **Chapel
-shell** (the walls, windows, buttresses and roof of the chapel) and
-**Courtyard** (the island, steps, parapet, gate, houses, the box of the sky,
-the player start and the light sources outside).
+`Chapel.map` has layers made by `Tools/LevelBuilder` (`powershell
+-ExecutionPolicy Bypass -File Tools/LevelBuilder/Build.ps1`), among them:
+**Chapel shell** (the walls, windows, buttresses and roof of the chapel),
+**Courtyard** (the island, steps, parapet, gate, the player start and the
+light sources outside) and **Terrain** (the ground of the town around the
+lake, the bed of the lake, the box of the sky).
+
+- **Terrain** is a grid of heights, a point every 8 m; every triangle is a
+  brush: its top is the ground, its walls and bottom are `Common/NoDraw`
+  (yellow stripes, *NODRAW*): never drawn nor lit, only felt. Use nodraw on
+  any face nobody can see.
+- The Terrain layer has the property `_lightmap_scale` `8`: its luxels are a
+  meter apart instead of 12.5 cm. Any group can have it (a wide floor far
+  from the eye).
+- The world has `_navmesh_bounds` `x0 y0 x1 y1` (map units): the dogs only
+  get a navmesh inside this rectangle (the island, the bridge, the square).
+  Widen it when the fights reach the streets.
 
 - **Do not edit these layers by hand:** the builder replaces them whole when
   it runs again. Change the code instead, or move a piece out of the layer

@@ -53,7 +53,7 @@ namespace Abomination::Gameplay
         // from reach above the bottom to reach below it. None if there is no ground within reach. A start inside a
         // brush means ground even higher (the next step but one of a stair, under the front of a long body): it counts
         // as ground at the start, reach above the bottom.
-        std::optional<float> FindGround(std::span<const World::CollisionBrush> brushes, float x, float z, float bottom,
+        std::optional<float> FindGround(World::BrushSet brushes, float x, float z, float bottom,
                                         float reach)
         {
             const glm::dvec3 start(x, bottom + reach, z);
@@ -73,7 +73,7 @@ namespace Abomination::Gameplay
         // longer (1.06 m) than two steps of a steep stair are deep (0.5 m each), so on a stair its hind corners are two
         // steps below its bottom. The corners are taken a little inside the box, so a corner against a wall does not
         // start inside it.
-        int CountCornersOverDrop(std::span<const World::CollisionBrush> brushes, const glm::vec3& position, float stepHeight)
+        int CountCornersOverDrop(World::BrushSet brushes, const glm::vec3& position, float stepHeight)
         {
             PROFILE_ZONE();
 
@@ -237,7 +237,7 @@ namespace Abomination::Gameplay
         // eyes to theirs (through the level only: other characters do not hide the player), the shots of their weapon
         // since the last tick, its own health lost, and whether it was blocked.
         DogPerception PerceivePlayer(Dog& dog, const Core::Transform& transform, float health, const PlayerView& player,
-                                     std::span<const World::CollisionBrush> sightBrushes, float gravity)
+                                     World::BrushSet sightBrushes, float gravity)
         {
             PROFILE_ZONE();
 
@@ -350,7 +350,7 @@ namespace Abomination::Gameplay
         // where it faces now (a dog never moves sideways, it turns and runs where it looks). Then it notices whether it
         // landed, whether it is blocked, and on a patrol it steps back from the edge of a drop.
         void MoveDog(GameplayState& state, entt::registry& registry, entt::entity entity, Dog& dog, Core::Transform& transform,
-                     Physics::CharacterBody& body, const DogDecision& decision, std::span<const World::CollisionBrush> brushes,
+                     Physics::CharacterBody& body, const DogDecision& decision, World::BrushSet brushes,
                      Audio::AudioEngine& audio, float tickDuration)
         {
             PROFILE_ZONE();
@@ -430,7 +430,7 @@ namespace Abomination::Gameplay
         // the model goes back to the box, untilted. Up a stair the box jumps up at once; the model glides after it.
         void FitDogToGround(const DogSettings& settings, float stepHeight, entt::registry& registry, entt::entity entity,
                             const Core::Transform& transform, const Physics::CharacterBody& body,
-                            std::span<const World::CollisionBrush> brushes, float tickDuration)
+                            World::BrushSet brushes, float tickDuration)
         {
             PROFILE_ZONE();
 
@@ -482,8 +482,8 @@ namespace Abomination::Gameplay
                 registry.destroy(entity);
     }
 
-    void UpdateMonsters(GameplayState& state, entt::registry& registry, std::span<const World::CollisionBrush> brushes,
-                        std::span<const World::CollisionBrush> sightBrushes, const Navigation::NavMesh* navMesh,
+    void UpdateMonsters(GameplayState& state, entt::registry& registry, World::BrushSet brushes,
+                        World::BrushSet sightBrushes, const Navigation::NavMesh* navMesh,
                         Audio::AudioEngine& audio, float tickDuration)
     {
         PROFILE_ZONE();

@@ -36,7 +36,7 @@ namespace Abomination::Gameplay
         // the spot under them. Standing on something that is not the level, they are pushed off it, away from the middle
         // of the character below, and fall.
         void SlideOffCharacters(GameplayState& state, entt::registry& registry,
-                                std::span<const World::CollisionBrush> brushes, Physics::CharacterBody& body,
+                                World::BrushSet brushes, Physics::CharacterBody& body,
                                 const Core::Transform& transform)
         {
             if (!body.isOnGround || Physics::IsOnGround(brushes, glm::dvec3(transform.position), body.halfExtents))
@@ -79,7 +79,7 @@ namespace Abomination::Gameplay
     }
 
     void UpdatePlayer(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
-                      std::span<const World::CollisionBrush> brushes, float tickDuration)
+                      World::BrushSet brushes, float tickDuration)
     {
         PROFILE_ZONE();
 

@@ -644,8 +644,8 @@ namespace Abomination
         m_level.CollectNavMesh();
 
         // Characters collide with clip; shots and sight go through it (see World::IsClipBrush).
-        const std::span<const World::CollisionBrush> brushes = m_level.GetCollisionBrushes();
-        const std::span<const World::CollisionBrush> shotBrushes = m_level.GetShotBrushes();
+        const World::BrushSet brushes = m_level.GetCollisionBrushes();
+        const World::BrushSet shotBrushes = m_level.GetShotBrushes();
         Gameplay::UpdatePlayer(m_gameplay, m_registry, m_actionStates, brushes, tickDuration);
         Gameplay::UpdatePlayerSounds(m_gameplay, m_registry, m_audio);
         Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes, m_audio,
@@ -751,7 +751,7 @@ namespace Abomination
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
         m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
         m_lightProbes = CreateLightProbeVolume(loaded->probes, m_level.GetSun(),
-                                               m_level.GetCollisionBrushes());
+                                               m_level.GetCollisionBrushes().brushes);
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", m_levelPath);
     }
 
@@ -791,7 +791,7 @@ namespace Abomination
             m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
             m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
             m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun(),
-                                                   m_level.GetCollisionBrushes());
+                                                   m_level.GetCollisionBrushes().brushes);
             m_isLevelSunShadowStale = true;
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", m_levelPath, seconds);
 
@@ -1489,7 +1489,7 @@ namespace Abomination
     {
         PROFILE_ZONE();
 
-        World::AddCollisionDebugLines(m_level.GetCollisionBrushes(), m_collisionSettings, m_debugLines);
+        World::AddCollisionDebugLines(m_level.GetCollisionBrushes().brushes, m_collisionSettings, m_debugLines);
 
         Gameplay::AddPlayerDebugBox(m_gameplay, m_registry, interpolationFactor, m_debugLines);
         if (m_collisionSettings.areColliderBoundsVisible)

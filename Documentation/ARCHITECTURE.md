@@ -829,8 +829,12 @@ game goes on by itself when the bake is done.
   covered by a grid of *luxels* (light texels), one every 4 map units
   (12.5 cm, the width of a bar of a grate), with a border of 1 luxel copied
   from its edge, so filtering between luxels never takes light from the face
-  next to it. All the grids are packed into one atlas of 4096 × 4096 (the
-  chapel fills 16%); a level too large for it is laid out more coarsely.
+  next to it. All the grids are packed into one atlas of 4096 × 4096; a
+  level too large for it is laid out more coarsely. The brushes of a group
+  with `_lightmap_scale` get their luxels that many times further apart
+  (`LightmapFace::luxelScale`): the ground of the town has 8, a luxel a
+  meter, or the 568 × 376 m around the lake would not fit at all. With it the
+  chapel and the town fill 36% of the atlas.
   Every vertex of the level carries its place in the atlas.
 - **Rays** (`Baking/RayTracer`): the triangles of the level in a tree of
   boxes (a BVH), so a ray tests a few dozen triangles instead of all;
@@ -1525,9 +1529,11 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
 - **Built by code** (`Tools/LevelBuilder`, C# compiled by PowerShell like the
   other tools): exact pieces that repeat — the shell of the chapel (walls
   cut into layers around pointed openings, buttresses, gables, a roof of
-  shingles on trusses, grates) and its courtyard (an island in the water,
-  steps, parapet, gate, houses, the box of the sky, the start and the light
-  sources). Each part is written into its own layer of the map and
+  shingles on trusses, grates), its courtyard (an island in the water,
+  steps, parapet, gate, the start and the light sources) and the ground of
+  the town around the lake (`Terrain.cs`: a grid of heights, a point every
+  8 m, every triangle a brush of its own; the bed of the lake; the box of the
+  sky). Each part is written into its own layer of the map and
   replaced as a whole when the builder runs again; the rest of the map stays
   as drawn by hand. Running it twice gives the same file.
 - **Clip brushes** (`Common/Clip`, `IsClipBrush`): invisible brushes that
@@ -1536,6 +1542,15 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   `Level::GetCollisionBrushes` but not in `Level::GetShotBrushes`, and are
   part of the navmesh. Used for ramps over stairs, so the player and the dogs
   glide up instead of hopping from step to step.
+- **Nodraw faces** (`Common/NoDraw`, `NoDrawTextureName`): faces nobody ever
+  sees, as nodraw in Quake — the walls and bottoms of the triangles of the
+  ground, buried under the ones next to them. They are neither drawn nor lit;
+  collision and the navmesh keep them. Without them the ground drew 28
+  thousand hidden faces: 8 ms of the GPU and a fifth of the lightmap.
+- **Properties of the map:** a group (a layer) with `_lightmap_scale` gives
+  its brushes luxels that many times further apart (see section 6); the world
+  with `_navmesh_bounds` (`x0 y0 x1 y1`, map units) limits the navmesh to that
+  rectangle (see section 13).
 - **Unloading** (`Level::Unload`): destroys the entities of the level, then
   removes the Level asset group. It is called explicitly, not by the
   destructor: the registry and the stores belong to `Application`, and may be
@@ -1574,9 +1589,20 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   are skipped. The player box is `PlayerHalfExtents` (1 × 1.75 × 1 m, like
   32 × 56 × 32 units in Quake and `info_player_start` in `Abomination.fgd`),
   defined once in `World/PlayerStart.h`.
+- **Grid of brushes** (`BrushGrid`): the ground plane of the level cut into
+  squares of 8 m, each with the brushes whose bounding box reaches into it
+  (two arrays, as a sparse matrix: the starts of the cells and the indices of
+  their brushes). A trace takes only the brushes of the cells its way crosses,
+  row by row, widened by the size of its box — a band along a long shot, not
+  the whole rectangle around it; brushes wider than 16 cells (the box of the
+  sky) are tried by every trace. The town has 10 thousand brushes; a trace
+  through all of them would test every bounding box. The level builds a grid
+  for its collision brushes and one for its shot brushes (`BrushSet`: a list
+  and its grid). A trace through the grid ends exactly where one through all
+  brushes ends (tested on 2000 random traces).
 - **Collision world** (`CollisionWorld`): what a trace goes through — the
-  brushes of the level and, for a moving character, the boxes of the other
-  characters, as two spans. The level is only referenced, never copied: when
+  brushes of the level with their grid and, for a moving character, the
+  boxes of the other characters. The level is only referenced, never copied: when
   every dog copied all the brushes of the level every tick, a Debug build
   lost two thirds of its frame rate. A span or vector of brushes converts to
   a collision world without characters.
@@ -1585,9 +1611,7 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   with `Physics::SlideMove`, like the player, see section 12; a camera that
   starts inside a brush moves freely to get out).
 
-**Planned:** a tree of brushes (BVH) when large maps make
-checking every brush measurably slow — with the 124 brushes of the chapel the
-bounding box test still takes microseconds; more entities from the map
+**Planned:** more entities from the map
 (pickups, doors, 0.5–0.6); visibility (which parts of a level can see each
 other, so the hidden ones are not drawn), which needs closed maps (a hole to
 the outside is a *leak*). The lightmaps are baked in the game itself (see
@@ -1686,7 +1710,12 @@ dog entity
   46° (the clip ramps are 45°). Detour answers the queries: `FindPath` (the
   corners of the shortest path), `IsStraightWayClear` (nothing in the way of
   a straight run) and `FindRandomPointAround` (a patrol goal it can reach).
-  Recast and Detour stay inside the module.
+  Recast and Detour stay inside the module. The navmesh is one tile, a cell
+  every 10 cm: the whole town around the lake (568 × 376 m, 21 million
+  cells) is too much for it, so the map limits it with `_navmesh_bounds` to
+  where the dogs fight (the island, the bridge, the square: 1357 polygons in
+  2.1 s). A navmesh of tiles, built where it is needed, comes when the fights
+  reach the streets.
 - **The mind of the dog** (`Gameplay::DogMind`, `UpdateDogMind`): a small
   state machine like the monsters of Quake — Idle, Patrol, Alert, Chase,
   Leap, Bite, Pain. It knows nothing of the level or the registry: it gets a

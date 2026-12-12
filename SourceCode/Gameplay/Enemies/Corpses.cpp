@@ -46,7 +46,7 @@ namespace Abomination::Gameplay
         return true;
     }
 
-    void UpdateCorpses(GameplayState& state, entt::registry& registry, std::span<const World::CollisionBrush> brushes,
+    void UpdateCorpses(GameplayState& state, entt::registry& registry, World::BrushSet brushes,
                        Audio::AudioEngine& audio, const glm::vec3& shotFrom, float tickDuration)
     {
         PROFILE_ZONE();

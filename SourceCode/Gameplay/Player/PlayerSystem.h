@@ -24,6 +24,7 @@ namespace Abomination::Renderer
 
 namespace Abomination::World
 {
+    struct BrushSet;
     struct CollisionBrush;
 }
 
@@ -40,7 +41,7 @@ namespace Abomination::Gameplay
     // smoothly. The world goes on while the free-fly camera looks, so the player keeps moving (falling) then, but takes
     // commands from the keys only while controlled.
     void UpdatePlayer(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
-                      std::span<const World::CollisionBrush> brushes, float tickDuration);
+                      World::BrushSet brushes, float tickDuration);
 
     // A landing slower than this (meters per second, downwards) is silent: walking down a stair is a small fall too.
     // The fall after a jump from the ground lands at about the jump speed, 8.4 m/s.

@@ -23,6 +23,7 @@ namespace Abomination::Renderer
 
 namespace Abomination::World
 {
+    struct BrushSet;
     struct CollisionBrush;
 }
 
@@ -41,7 +42,7 @@ namespace Abomination::Gameplay
     // Shots start at the eyes, not at the muzzle of the weapon in the hands, like in nearly every shooter: the pellets
     // go where the middle of the screen points, even when the barrel is at the edge of the screen or close to a wall.
     bool UpdateWeapon(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions, bool canShoot,
-                      std::span<const World::CollisionBrush> brushes, Audio::AudioEngine& audio, float tickDuration);
+                      World::BrushSet brushes, Audio::AudioEngine& audio, float tickDuration);
 
     // Draws the pellets of the last shot for a moment after it: a line from the start to the end of every pellet and a
     // small box where it hit.

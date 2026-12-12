@@ -27,7 +27,7 @@ namespace Abomination::Gameplay
     }
 
     void UpdateFreeFlyCamera(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
-                             std::span<const World::CollisionBrush> brushes, bool doesCollide, float tickDuration)
+                             World::BrushSet brushes, bool doesCollide, float tickDuration)
     {
         if (state.controlMode != ControlMode::FreeFlyCamera)
             return;

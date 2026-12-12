@@ -50,6 +50,28 @@ namespace Abomination::Navigation
         constexpr glm::vec3 NorthEast{6.0f, 0.4f, -6.0f};
     }
 
+    TEST(NavMesh, TheBoundsOfTheMapLimitTheNavMesh)
+    {
+        // Two floors 16 m wide, side by side along x; the bounds hold only the west one (map x -512..0).
+        const std::string map = "{\n\"classname\" \"worldspawn\"\n\"_navmesh_bounds\" \"-512 -256 0 256\"\n" +
+                                Box(-512, -256, -16, 0, 256, 0) + Box(256, -256, -16, 768, 256, 0) + "}\n";
+        const auto parsed = World::ParseMap(map);
+        ASSERT_TRUE(parsed.has_value());
+        const NavMeshGeometry geometry = World::BuildNavMeshGeometry(parsed->entities.at(0));
+        ASSERT_TRUE(geometry.area.has_value());
+        EXPECT_FLOAT_EQ(geometry.area->minimum.x, -16.0f);
+        EXPECT_FLOAT_EQ(geometry.area->maximum.x, 0.0f);
+        EXPECT_FLOAT_EQ(geometry.area->minimum.y, -8.0f);
+        EXPECT_FLOAT_EQ(geometry.area->maximum.y, 8.0f);
+
+        const std::expected<NavMesh, std::string> navMesh = NavMesh::Build(geometry, NavMeshSettings{});
+        ASSERT_TRUE(navMesh.has_value()) << navMesh.error();
+        EXPECT_TRUE(navMesh->IsStraightWayClear({-12.0f, 0.4f, 0.0f}, {-4.0f, 0.4f, 0.0f}));
+        for (const NavMeshPolygon& polygon : navMesh->GetPolygons())
+            for (const glm::vec3& corner : polygon)
+                EXPECT_LE(corner.x, 0.01f);
+    }
+
     TEST(NavMesh, FloorAroundPillarIsWalkable)
     {
         const NavMesh navMesh = BuildRoomWithPillar();

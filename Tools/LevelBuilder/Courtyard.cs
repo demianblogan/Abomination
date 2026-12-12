@@ -15,32 +15,26 @@ public static class Courtyard
     const string Blocks = "Episode1/Pillar_MossyBlocks";
     const string MossyFlagstone = "Episode1/Floor_MossyFlagstone";
     const string WetFlagstone = "Episode1/Floor_WetFlagstone";
-    const string Mud = "Episode1/Floor_Mud";
     const string DeadGrass = "Episode1/Floor_DeadGrass";
     const string Gravel = "Episode1/Floor_Gravel";
     const string GraveEarth = "Episode1/Floor_GraveEarth";
     const string IronBand = "Episode1/Trim_IronBand";
     const string Planks = "Episode1/Wall_RottenPlanks";
     const string Floorboards = "Episode1/Floor_RottenPlanks";
-    const string Shingles = "Episode1/Roof_Shingles";
     const string Clip = "Common/Clip";
-    const string Sky = "Common/Sky";
     const string RustyIron = "Episode1/Metal_RustyIron";
     const string Sandstone = "Episode1/Wall_SandstoneAshlar";
     const string Weathered = "Episode1/Wall_WeatheredAshlar";
     const string DarkPlinth = "Episode1/Stone_DarkPlinth";
-    const string DarkBeams = "Episode1/Wood_DarkBeams";
-    const string DoorPlanks = "Episode1/Door_Planks";
-    const string Charred = "Episode1/Wood_Charred";
 
-    // The island: its ground (z -48, the outside of the chapel), its edges, the water around it, the box of the sky.
+    // The island: its ground (z -48, the outside of the chapel) and its edges; the bed of the lake around it and the box of
+    // the sky are the ground of the town (see Terrain.cs).
     // The island is the courtyard south of the chapel (x IslandLeft..CourtyardRight, y IslandSouth..StepsSouth) and
     // everything north of it, wider to the east (x IslandLeft..IslandRight, y StepsSouth..IslandNorth): an L seen from
     // above, 55 x 81 m.
     const double Ground = -48, IslandLeft = -320, CourtyardRight = 960, IslandRight = 1440, IslandSouth = -704,
                  IslandNorth = 1888;
-    const double Water = -128, SkyLeft = -1696, SkyRight = 2656, SkySouth = -2400, SkyNorth = 3104, SkyBottom = -192,
-                 SkyTop = 1024;
+    const double Water = -128;
 
     // The path from the gate to the steps (6 m, as wide as the steps), and the steps.
     const double PathLeft = 288, PathRight = 480, StepsLeft = 288, StepsRight = 480, StepsSouth = -176;
@@ -59,18 +53,10 @@ public static class Courtyard
     {
         List<LevelBuilder.Brush> brushes = new List<LevelBuilder.Brush>();
         LevelBuilder.TextureChooser blocks = LevelBuilder.All(Blocks), planks = LevelBuilder.All(Planks);
-        LevelBuilder.TextureChooser iron = LevelBuilder.All(IronBand), sky = LevelBuilder.All(Sky);
+        LevelBuilder.TextureChooser iron = LevelBuilder.All(IronBand);
         Func<string, LevelBuilder.TextureChooser> topOf = top => (n => n.Z > 0.5 ? top : Blocks);
         Action<double, double, double, double, string> ground = (x0, y0, x1, y1, top) =>
             brushes.Add(LevelBuilder.Box(x0, y0, Ground - 16, x1, y1, Ground, topOf(top)));
-
-        // The box of the sky: six slabs around everything, closing the level, so nothing leads into the void.
-        brushes.Add(LevelBuilder.Box(SkyLeft, SkySouth, SkyBottom, SkyRight, SkyNorth, SkyBottom + 32, sky));
-        brushes.Add(LevelBuilder.Box(SkyLeft, SkySouth, SkyTop - 32, SkyRight, SkyNorth, SkyTop, sky));
-        brushes.Add(LevelBuilder.Box(SkyLeft, SkySouth, SkyBottom, SkyLeft + 32, SkyNorth, SkyTop, sky));
-        brushes.Add(LevelBuilder.Box(SkyRight - 32, SkySouth, SkyBottom, SkyRight, SkyNorth, SkyTop, sky));
-        brushes.Add(LevelBuilder.Box(SkyLeft, SkySouth, SkyBottom, SkyRight, SkySouth + 32, SkyTop, sky));
-        brushes.Add(LevelBuilder.Box(SkyLeft, SkyNorth - 32, SkyBottom, SkyRight, SkyNorth, SkyTop, sky));
 
         // Adds a box from z0 to z1 over x0..x1, y0..y1 with the rectangle of the stair house left out: four boxes round
         // it (south and north across the whole width, west and east between them). Only for boxes reaching all round it.
@@ -82,10 +68,6 @@ public static class Courtyard
                 brushes.Add(LevelBuilder.Box(x0, StairSouth, z0, StairLeft, StairNorth, z1, texture));
                 brushes.Add(LevelBuilder.Box(StairRight, StairSouth, z0, x1, StairNorth, z1, texture));
             };
-
-        // The water: for now a bed of dark mud a step below the island (water and its reflections come in their branch);
-        // none under the stair house of the crypt, whose pit reaches below it.
-        aroundStair(SkyLeft + 32, SkySouth + 32, SkyRight - 32, SkyNorth - 32, SkyBottom + 32, Water, topOf(Mud));
 
         // The island: a base of stone in two boxes (the courtyard and the part north of it), and its top in pieces that
         // never overlap (each a slab of its own ground; the base not under the stair house). Not mud: mud is the bed of the
@@ -237,24 +219,6 @@ public static class Courtyard
                 brushes.Add(LevelBuilder.Box(x, y, Ground, x + 4, y + 4, Ground + 108, iron));
         }
 
-        // Wooden houses of the village over the water along the shores of the lake, 25-35 m from the island, all facing
-        // it: two storeys of planks (about as high as wide) on a footing of dark stone at the water, posts at the corners
-        // and a band between the storeys of dark beams, windows with shutters (the openings dark: charred wood) and a
-        // door in the front, a roof of shingles with its ridge along the front. Behind the dock the lake stays open.
-        // { middle x, middle y, width of the front, height of the walls above the water, facing (see AddHouse) }: the
-        // rows to the west (facing east), the east (facing west), the north (facing south) and the south (facing north).
-        foreach (double[] house in new double[][] {
-                     new double[] { -1344, -1248, 224, 320, 0 }, new double[] { -1312, -480, 256, 288, 0 },
-                     new double[] { -1360, 384, 224, 352, 0 }, new double[] { -1312, 1184, 256, 320, 0 },
-                     new double[] { -1344, 1984, 224, 288, 0 }, new double[] { 2272, -1120, 256, 288, 2 },
-                     new double[] { 2288, -160, 224, 320, 2 }, new double[] { 2272, 768, 256, 352, 2 },
-                     new double[] { 2304, 1632, 224, 288, 2 }, new double[] { 2272, 2432, 256, 320, 2 },
-                     new double[] { -544, 2784, 256, 320, 3 }, new double[] { 320, 2816, 224, 352, 3 },
-                     new double[] { 1120, 2792, 256, 288, 3 }, new double[] { 1792, 2816, 224, 320, 3 },
-                     new double[] { -416, -2032, 256, 288, 1 }, new double[] { 1184, -2064, 224, 352, 1 },
-                     new double[] { 1696, -2032, 256, 320, 1 } })
-            AddHouse(brushes, house[0], house[1], house[2], house[3], (int)house[4]);
-
         return brushes;
     }
 
@@ -322,62 +286,6 @@ public static class Courtyard
                                               middle - across, middle + across, iron));
             }
         }
-    }
-
-    // A house of the village, its middle at (x, y), width wide along its front, its walls height above the water. It is
-    // built facing east in its own frame (its front at x 96, 192 deep; y along the front, -width / 2..width / 2), then
-    // turned by quarter turns (facing: 0 east, 1 north, 2 west, 3 south; see LevelBuilder.Turned) and moved there.
-    //   - the walls: one block of planks from below the water up to the roof (the house is not entered);
-    //   - a footing of dark stone 4 out up to 24 above the water, posts of dark beams 12 square at the corners above it,
-    //     a band of them 3 out between the storeys (144..152 above the water);
-    //   - windows 32 wide and 40 high: a dark opening 1 out of the wall, shutters of planks 14 wide on both sides, 2 out,
-    //     a sill of beams 3 out under it. The front has two in the lower storey (48 in from the corners, the door between
-    //     them) and three in the upper one; each side one in each storey, in its middle;
-    //   - a door of planks in the middle of the front, 40 wide and 80 high on the footing, with a lintel of beams;
-    //   - a roof of shingles (planks under it) with its ridge along the front, rising 0.9 per unit, overhanging 16.
-    static void AddHouse(List<LevelBuilder.Brush> brushes, double x, double y, double width, double height, int facing)
-    {
-        LevelBuilder.TextureChooser planks = LevelBuilder.All(Planks), beams = LevelBuilder.All(DarkBeams);
-        LevelBuilder.TextureChooser dark = LevelBuilder.All(Charred), shutter = LevelBuilder.All(DoorPlanks);
-        double hx = 96, hy = width / 2, bottom = Water - 32, footing = Water + 24, band = Water + 144, top = Water + height;
-        List<LevelBuilder.Brush> house = new List<LevelBuilder.Brush>();
-
-        house.Add(LevelBuilder.Box(-hx, -hy, bottom, hx, hy, top, planks));
-        house.Add(LevelBuilder.Box(-hx - 4, -hy - 4, bottom, hx + 4, hy + 4, footing, LevelBuilder.All(DarkPlinth)));
-        house.Add(LevelBuilder.Box(-hx - 3, -hy - 3, band, hx + 3, hy + 3, band + 8, beams));
-        foreach (double sx in new double[] { -hx, hx })
-            foreach (double sy in new double[] { -hy, hy })
-                house.Add(LevelBuilder.Box(sx - 6, sy - 6, footing, sx + 6, sy + 6, top, beams));
-        house.Add(LevelBuilder.Prism('y', new double[] { -hx - 16, top, hx + 16, top, 0, top + (hx + 16) * 0.9 },
-                                     -hy - 16, hy + 16, n => n.Z > 0.3 ? Shingles : Planks));
-
-        // A part standing out of a face of the house, from out0 to out1 out of it, from a0 to a1 along it: face 0 is
-        // the front (x hx), 1 the north side (y hy), -1 the south side (y -hy).
-        Action<int, double, double, double, double, double, double, LevelBuilder.TextureChooser> part =
-            (face, out0, out1, a0, a1, z0, z1, texture) => house.Add(
-                face == 0 ? LevelBuilder.Box(hx + out0, a0, z0, hx + out1, a1, z1, texture)
-                : face > 0 ? LevelBuilder.Box(a0, hy + out0, z0, a1, hy + out1, z1, texture)
-                : LevelBuilder.Box(a0, -hy - out1, z0, a1, -hy - out0, z1, texture));
-        Action<int, double, double> window = (face, a, z0) =>
-        {
-            part(face, 0, 1, a - 16, a + 16, z0, z0 + 40, dark);
-            part(face, 0, 2, a - 30, a - 16, z0, z0 + 40, shutter);
-            part(face, 0, 2, a + 16, a + 30, z0, z0 + 40, shutter);
-            part(face, 0, 3, a - 20, a + 20, z0 - 4, z0, beams);
-        };
-        double side = hy - 48, lower = Water + 56, upper = Water + 176;
-        window(0, -side, lower);
-        window(0, side, lower);
-        foreach (double a in new double[] { -side, 0, side }) window(0, a, upper);
-        foreach (int face in new int[] { -1, 1 })
-        {
-            window(face, 0, lower);
-            window(face, 0, upper);
-        }
-        part(0, 0, 2, -20, 20, footing, footing + 80, shutter);
-        part(0, 0, 4, -24, 24, footing + 80, footing + 86, beams);
-
-        foreach (LevelBuilder.Brush brush in house) brushes.Add(LevelBuilder.Turned(brush, facing, x, y));
     }
 
     // The entities of the courtyard: the start of the player on the dock, facing the bridge, and the light sources

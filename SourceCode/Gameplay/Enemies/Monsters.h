@@ -27,6 +27,7 @@ namespace Abomination::Renderer
 
 namespace Abomination::World
 {
+    struct BrushSet;
     struct CollisionBrush;
     struct MonsterStart;
 }
@@ -97,7 +98,7 @@ namespace Abomination::Gameplay
     // state and bites; it barks, bites, lands and yelps with the sounds of state.dogSounds. state.dogSettings tunes all
     // dogs. brushes are what the dogs walk on and against (clip included), sightBrushes what hides the player (no clip),
     // navMesh where they find their way around walls (none: straight at the player).
-    void UpdateMonsters(GameplayState& state, entt::registry& registry, std::span<const World::CollisionBrush> brushes,
-                        std::span<const World::CollisionBrush> sightBrushes, const Navigation::NavMesh* navMesh,
+    void UpdateMonsters(GameplayState& state, entt::registry& registry, World::BrushSet brushes,
+                        World::BrushSet sightBrushes, const Navigation::NavMesh* navMesh,
                         Audio::AudioEngine& audio, float tickDuration);
 }

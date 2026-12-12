@@ -40,6 +40,10 @@ public static class LevelBuilder
         public Vec Point, Normal;
         public string Texture;
         public double OffsetU, OffsetV, ScaleU = 1, ScaleV = 1;
+
+        // The texture is laid on it from above, as on a floor, however steep it is: the ground of hills, whose
+        // triangles slope every way, would otherwise have its texture turned differently on every triangle.
+        public bool IsProjectedFromAbove;
     }
 
     public class Brush
@@ -220,7 +224,7 @@ public static class LevelBuilder
         Vec b = n.Cross(a);
         Vec p1 = face.Point, p0 = p1 + a, p2 = p1 + b;
         Vec u, v;
-        TextureAxes(n, out u, out v);
+        TextureAxes(face.IsProjectedFromAbove ? new Vec(0, 0, 1) : n, out u, out v);
         return Point(p0) + " " + Point(p1) + " " + Point(p2) + " " + face.Texture + " [ " + Number(u.X) + " " + Number(u.Y) + " " +
                Number(u.Z) + " " + Number(face.OffsetU) + " ] [ " + Number(v.X) + " " + Number(v.Y) + " " + Number(v.Z) + " " +
                Number(face.OffsetV) + " ] 0 " + Number(face.ScaleU) + " " + Number(face.ScaleV);
@@ -313,10 +317,16 @@ public static class LevelBuilder
     // replaced if the map has the layer, added otherwise; a point entity belongs to a layer by its _tb_layer property).
     // removeFromWorld picks brushes of the world drawn by hand that the layer replaces, and removeEntity point entities placed
     // by hand (in no layer) it replaces (both once: later runs find none). Returns how many brushes and entities were removed.
+    // layerProperties are set on the layer itself (such as "_lightmap_scale", see World::MapBrush::lightmapScale),
+    // worldProperties on the world (such as "_navmesh_bounds", see World::BuildNavMeshGeometry).
     public static int WriteLayer(string mapPath, string layerName, List<Brush> layerBrushes,
                                  Func<double, double, double, double, double, double, HashSet<string>, bool> removeFromWorld,
-                                 List<Dictionary<string, string>> pointEntities, Func<string, bool> removeEntity)
+                                 List<Dictionary<string, string>> pointEntities, Func<string, bool> removeEntity,
+                                 Dictionary<string, string> layerProperties = null,
+                                 Dictionary<string, string> worldProperties = null)
     {
+        if (layerProperties == null) layerProperties = new Dictionary<string, string>();
+        if (worldProperties == null) worldProperties = new Dictionary<string, string>();
         List<string> header = new List<string>();
         List<EntityText> entities = ReadEntities(File.ReadAllLines(mapPath), header);
         StringBuilder text = new StringBuilder();
@@ -354,7 +364,16 @@ public static class LevelBuilder
             List<string> properties = new List<string>();
             List<BrushText2> brushes = SplitBrushes(entity, properties);
             text.Append("{\n");
-            foreach (string line in properties) text.Append(line + "\n");
+            // A property of the layer or the world given anew replaces the one it had.
+            Dictionary<string, string> given = isLayer ? layerProperties : worldProperties;
+            foreach (string line in properties)
+            {
+                bool isReplaced = false;
+                foreach (string key in given.Keys) isReplaced |= line.StartsWith("\"" + key + "\" ");
+                if (!isReplaced) text.Append(line + "\n");
+            }
+            foreach (KeyValuePair<string, string> property in given)
+                text.Append("\"" + property.Key + "\" \"" + property.Value + "\"\n");
             int brushIndex = 0;
             if (isWorld)
             {
@@ -382,6 +401,8 @@ public static class LevelBuilder
             text.Append("// entity " + index++ + "\n{\n\"classname\" \"func_group\"\n\"_tb_type\" \"_tb_layer\"\n");
             text.Append("\"_tb_name\" \"" + layerName + "\"\n\"_tb_id\" \"" + layerId + "\"\n");
             text.Append("\"_tb_layer_sort_index\" \"" + largestLayerId + "\"\n");
+            foreach (KeyValuePair<string, string> property in layerProperties)
+                text.Append("\"" + property.Key + "\" \"" + property.Value + "\"\n");
             int brushIndex = 0;
             foreach (Brush brush in layerBrushes) text.Append(BrushText(brush, brushIndex++));
             text.Append("}\n");

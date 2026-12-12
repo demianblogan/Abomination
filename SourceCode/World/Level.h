@@ -5,6 +5,7 @@
 #include "Renderer/Fog.h"
 #include "Renderer/Light.h"
 #include "Core/Scene/Transform.h"
+#include "World/BrushGrid.h"
 #include "World/CollisionBrush.h"
 #include "World/LevelMesh.h"
 #include "World/MapData.h"
@@ -55,11 +56,12 @@ namespace Abomination::World
         // Where the monsters of the map stand (see MonsterStart).
         [[nodiscard]] const std::vector<MonsterStart>& GetMonsterStarts() const noexcept;
 
-        // The solid brushes of the world that characters collide with, clip included (see CollisionBrush, IsClipBrush).
-        [[nodiscard]] const std::vector<CollisionBrush>& GetCollisionBrushes() const noexcept;
+        // The solid brushes of the world that characters collide with, clip included (see CollisionBrush, IsClipBrush),
+        // with their grid (see BrushGrid). Valid as long as the level is.
+        [[nodiscard]] BrushSet GetCollisionBrushes() const noexcept;
 
-        // The brushes that stop shots, shells and sight: all but clip.
-        [[nodiscard]] const std::vector<CollisionBrush>& GetShotBrushes() const noexcept;
+        // The brushes that stop shots, shells and sight: all but clip; with their grid.
+        [[nodiscard]] BrushSet GetShotBrushes() const noexcept;
 
         // The navmesh of the world, built for the size of the dog; nullptr while it is still being built (see
         // CollectNavMesh) or if it could not be built (logged).
@@ -112,6 +114,8 @@ namespace Abomination::World
 
         std::vector<CollisionBrush> m_collisionBrushes;
         std::vector<CollisionBrush> m_shotBrushes;
+        BrushGrid m_collisionGrid;
+        BrushGrid m_shotGrid;
         std::optional<Navigation::NavMesh> m_navMesh;
 
         // The navmesh being built in the background, with how long it took and the map it is for (for the log).

@@ -179,6 +179,8 @@ namespace Abomination::World
                     solidWorld.brushes.push_back(*source->collisionBrush);
         level.m_collisionBrushes = BuildCollisionBrushes(solidWorld, BrushSelection::All);
         level.m_shotBrushes = BuildCollisionBrushes(solidWorld, BrushSelection::WithoutClip);
+        level.m_collisionGrid = BrushGrid(level.m_collisionBrushes);
+        level.m_shotGrid = BrushGrid(level.m_shotBrushes);
 
         // The navmesh: where the dogs can walk and how they find their way (see Navigation::NavMesh). The dogs walk around
         // the light sources too. It is built on a thread of its own from a copy of the triangles (the lambda owns them),
@@ -402,14 +404,14 @@ namespace Abomination::World
         return m_statistics;
     }
 
-    const std::vector<CollisionBrush>& Level::GetCollisionBrushes() const noexcept
+    BrushSet Level::GetCollisionBrushes() const noexcept
     {
-        return m_collisionBrushes;
+        return {m_collisionBrushes, &m_collisionGrid};
     }
 
-    const std::vector<CollisionBrush>& Level::GetShotBrushes() const noexcept
+    BrushSet Level::GetShotBrushes() const noexcept
     {
-        return m_shotBrushes;
+        return {m_shotBrushes, &m_shotGrid};
     }
 
     const Navigation::NavMesh* Level::GetNavMesh() const noexcept

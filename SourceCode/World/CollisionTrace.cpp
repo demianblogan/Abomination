@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstdint>
+#include <vector>
 
 namespace Abomination::World
 {
@@ -153,7 +155,24 @@ namespace Abomination::World
         assert(glm::all(glm::greaterThanEqual(halfExtents, glm::dvec3(0.0))));
 
         TraceResult result;
-        ClipToBrushes(world.level, start, end, halfExtents, result);
+        if (world.level.grid != nullptr)
+        {
+            // Only the brushes near the way (see BrushGrid). The list of their indices lives as long as the thread, so
+            // traces allocate nothing once it has grown: one per thread, because the navmesh and the baker trace in
+            // threads of their own.
+            thread_local std::vector<std::uint32_t> nearBrushes;
+            world.level.grid->GatherBrushesNearWay(start, end, halfExtents, SurfaceEpsilon, nearBrushes);
+            for (const std::uint32_t index : nearBrushes)
+            {
+                if (result.isStuck)
+                    break;
+                const CollisionBrush& brush = world.level.brushes[index];
+                if (DoesWayTouchBrushBounds(brush, start, end, halfExtents))
+                    ClipToBrush(brush, start, end, halfExtents, result);
+            }
+        }
+        else
+            ClipToBrushes(world.level.brushes, start, end, halfExtents, result);
         ClipToBrushes(world.characters, start, end, halfExtents, result);
         result.endPosition = start + (end - start) * result.fraction;
 

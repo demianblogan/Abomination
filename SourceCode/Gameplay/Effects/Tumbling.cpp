@@ -7,7 +7,7 @@
 
 namespace Abomination::Gameplay
 {
-    TumbleStep Tumble(Tumbler& tumbler, Core::Transform& transform, std::span<const World::CollisionBrush> brushes,
+    TumbleStep Tumble(Tumbler& tumbler, Core::Transform& transform, World::BrushSet brushes,
                       float gravity, double halfSize, const BounceSettings& settings, float deltaTime)
     {
         // It falls, moves as far as the level lets it in this step, and spins.

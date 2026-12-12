@@ -60,6 +60,8 @@ namespace Abomination::World
     //
     // A root inside one of solidBrushes (game meters; a wall, a plinth, a grave standing on the ground: the ground goes on
     // under them) grows no tuft.
+    //
+    // Faces of the wide ground of the town (their luxels further apart, see LightmapFace::luxelScale) grow none.
     [[nodiscard]] Renderer::MeshData BuildGrassMesh(const LightmapAtlas& lightmap, std::span<const CollisionBrush> solidBrushes,
                                                     const GrassSettings& settings = {});
 

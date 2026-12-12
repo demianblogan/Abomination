@@ -35,6 +35,32 @@ namespace Abomination::World
         EXPECT_EQ(atlas.usedLuxelCount, 19 * 11);
     }
 
+    TEST(LightmapAtlas, AScaledFaceGetsItsLuxelsFurtherApart)
+    {
+        // The same floor twice, the second with a luxel every 8 * 4 = 32 units.
+        LightmapFaceSource coarse = Floor(0.0, 100.0, 64.0, 32.0);
+        coarse.luxelScale = 8.0;
+        const std::vector<LightmapFaceSource> faces = {Floor(0.0, 0.0, 64.0, 32.0), coarse};
+        const LightmapAtlas atlas = BuildLightmapAtlas(faces);
+
+        ASSERT_EQ(atlas.faces.size(), 2u);
+        EXPECT_DOUBLE_EQ(atlas.luxelSize, LightmapLuxelSize);
+        EXPECT_EQ(atlas.faces[0].size, glm::ivec2(17 + 2, 9 + 2));
+
+        // 64 units at 32 per luxel: luxels at 0, 32, 64; 32 units: at 0 and 32. Plus the borders.
+        const LightmapFace& face = atlas.faces[1];
+        EXPECT_EQ(face.size, glm::ivec2(3 + 2, 2 + 2));
+
+        // The far corner lies on the last luxel, in the middle of its texel, and the luxel (2, 1) at that corner.
+        const glm::vec2 corner = CalculateLightmapTexCoord(face, atlas.luxelSize, {64.0, 132.0, 0.0});
+        const glm::vec2 expected = (glm::vec2(face.position) + glm::vec2(LightmapBorder) + glm::vec2(2.5f, 1.5f)) /
+                                   static_cast<float>(LightmapAtlasSize);
+        EXPECT_NEAR(corner.x, expected.x, 1e-6f);
+        EXPECT_NEAR(corner.y, expected.y, 1e-6f);
+        const glm::dvec3 luxel = CalculateLuxelPosition(face, atlas.luxelSize, 1.0, 0.0);
+        EXPECT_NEAR(luxel.x, 32.0, 1e-9);
+    }
+
     TEST(LightmapAtlas, CornersFallOnTheCentersOfTheirLuxels)
     {
         const std::vector<LightmapFaceSource> faces = {Floor(100.0, 200.0, 64.0, 64.0)};

@@ -415,6 +415,9 @@ layout(binding = 20) uniform samplerCubeArray uniReflections;
 layout(location = 66) uniform int uniReflectionProbeCount;
 const float ReflectionLevelCount = 6.0;
 
+// Meters: how far outside its box a point still takes the probe of the box (see ReadReflection).
+const float ProbeBoxMargin = 0.1;
+
 // What the world reflects into direction at position (both in the world) on a surface of roughness, from the first probe
 // whose box holds position (rgb, and a = 1); a = 0 if no probe holds it.
 // Box projection: the probe saw its room from its own place, not from the surface. So the ray of the reflection is
@@ -425,8 +428,13 @@ vec4 ReadReflection(vec3 position, vec3 direction, float roughness)
     for (int index = 0; index < uniReflectionProbeCount; ++index)
     {
         ReflectionProbe probe = uniReflectionProbes[index];
+        // The walls and the floor of a room lie on the faces of its box, and the position of their pixels, taken back
+        // from the eyes, is off by a little that changes with every step: tested exactly, a pixel of the floor would fall
+        // in the box of the room and out of it from frame to frame, its reflection jumping between two probes (the floor
+        // and the walls flickered). So a point is in the box up to ProbeBoxMargin outside it.
         bool hasBox = probe.boxMinimum.w > 0.5;
-        if (hasBox && (any(lessThan(position, probe.boxMinimum.xyz)) || any(greaterThan(position, probe.boxMaximum.xyz))))
+        if (hasBox && (any(lessThan(position, probe.boxMinimum.xyz - ProbeBoxMargin)) ||
+                       any(greaterThan(position, probe.boxMaximum.xyz + ProbeBoxMargin))))
             continue;
 
         vec3 lookup = direction;
@@ -443,6 +451,23 @@ vec4 ReadReflection(vec3 position, vec3 direction, float roughness)
         return vec4(textureLod(uniReflections, vec4(lookup, probe.positionAndLayer.w), level).rgb, 1.0);
     }
     return vec4(0.0);
+}
+
+// Roughness where a surface that is not a metal starts to reflect the world less, and where it reflects none of it.
+const float RoughStart = 0.2;
+const float RoughEnd = 0.3;
+
+// The reflection of a probe made as bright as the light at the surface. The probe saw the world from its own place:
+// a probe in the middle of the nave sees the open doors and the bright sky behind them, a pillar in a dim corner does
+// not, and a gun in the hands should not shine with the sky in a dark hall. So the reflection is scaled by the light
+// arriving at the surface (light: the lightmap or the light probes) over the light the probe received from the same side
+// (probeLight), by their brightness; never more than twice brighter (a probe sees the lamps only as the walls they lit,
+// not their flames). The usual way to fit one probe to many places (normalized reflections, Call of Duty).
+vec3 MatchReflectionToLight(vec3 reflection, vec3 light, vec3 probeLight)
+{
+    const vec3 Weights = vec3(0.2126, 0.7152, 0.0722);
+    float ratio = dot(light, Weights) / max(dot(probeLight, Weights), 1e-4);
+    return reflection * min(ratio, 2.0);
 }
 
 // How much of the light from one direction a surface reflects, on average over the facets of its roughness, seen at
@@ -817,8 +842,14 @@ void main()
     // the world, how much of it the surface reflects, darkened in corners (the occlusion) and where the bounce would go
     // under the face itself (a normal map tilts the bounce into the face at a grazing angle: it would reflect the
     // inside of a wall). Without a probe here, the metal below reflects the light around it as before.
+    //
+    // Only a metal or what is as smooth as a puddle reflects the world: on stone or wood, even wet flagstone, its few
+    // percent were a gray sheen over the colors of the texture (the plinths of the pillars looked polished). How bright the
+    // reflection is gets fixed below by the light at the surface (see MatchReflectionToLight).
     vec4 mirrored = vec4(0.0);
-    if (uniReflectionProbeCount > 0)
+    vec3 probeLight = vec3(0.0);
+    float reflectsWorld = max(metalness, 1.0 - smoothstep(RoughStart, RoughEnd, roughness));
+    if (uniReflectionProbeCount > 0 && reflectsWorld > 0.0)
     {
         vec3 bounce = reflect(-towardsView, normal);
         vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
@@ -826,7 +857,12 @@ void main()
         float aboveFace = clamp(1.0 + dot(bounce, normalize(ViewNormal)), 0.0, 1.0);
         float viewDotNormal = max(dot(normal, towardsView), 1e-4);
         mirrored = vec4(seen.rgb * ApproximateReflectionShare(reflectance, roughness, viewDotNormal) *
-                        (aboveFace * aboveFace * occlusion), seen.a);
+                        (aboveFace * aboveFace * occlusion * reflectsWorld), seen.a);
+
+        // The light the probe itself received from the side the surface faces: its most blurred level, which is about
+        // the average of what it saw there, times pi (the light arriving on a face from a half of the world that is
+        // that bright everywhere).
+        probeLight = ReadReflection(worldPosition, normalize(mat3(uniViewToWorld) * normal), 1.0).rgb * Pi;
     }
 
     vec3 color = vec3(0.0);
@@ -890,7 +926,8 @@ void main()
         // black next to a torch, and only the spots of rust on it were lit. Anything else reflects a little too (4%,
         // more at a grazing angle), which only the probes show.
         color += baked / Pi * baseColor.rgb * (1.0 - metalness);
-        color += mirrored.a > 0.0 ? mirrored.rgb : baked / Pi * reflectance * metalness;
+        color += mirrored.a > 0.0 ? MatchReflectionToLight(mirrored.rgb, baked, probeLight)
+                                  : baked / Pi * reflectance * metalness;
     }
     else if (uniHasProbes)
     {
@@ -919,7 +956,8 @@ void main()
         vec3 around = max(vec3(red.x + dot(red.yzw, worldNormal), green.x + dot(green.yzw, worldNormal),
                                blue.x + dot(blue.yzw, worldNormal)), 0.0) * occlusion;
         color += around / Pi * baseColor.rgb * (1.0 - metalness);
-        color += mirrored.a > 0.0 ? mirrored.rgb : around / Pi * reflectance * metalness;
+        color += mirrored.a > 0.0 ? MatchReflectionToLight(mirrored.rgb, around, probeLight)
+                                  : around / Pi * reflectance * metalness;
     }
     else
     {

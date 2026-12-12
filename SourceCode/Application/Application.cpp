@@ -807,7 +807,7 @@ namespace Abomination
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
         m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
         m_lightProbes = CreateLightProbeVolume(loaded->probes, loaded->coarseProbes, m_level.GetSun(),
-                                               m_level.GetCollisionBrushes().brushes);
+                                               m_level.GetShotBrushes().brushes);
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", m_levelPath);
     }
 
@@ -968,7 +968,7 @@ namespace Abomination
             m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
             m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
             m_lightProbes = CreateLightProbeVolume(baked->probes, baked->coarseProbes, m_level.GetSun(),
-                                                   m_level.GetCollisionBrushes().brushes);
+                                                   m_level.GetShotBrushes().brushes);
             m_isLevelSunShadowStale = true;
             m_areReflectionsStale = true;
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", m_levelPath, seconds);
@@ -1348,10 +1348,11 @@ namespace Abomination
                 const float weaponRadius = glm::length(m_renderAssets.models.Get(weaponViewModel.model).size) * 0.5f *
                                            glm::length(glm::vec3(weaponMatrix[0])) * Renderer::WeaponShadowMargin;
 
-                // A ray from the eyes to the sun: open if it reaches the sky (or nothing) before 500 m.
+                // A ray from the eyes to the sun: open if it reaches the sky (or nothing) before 500 m. Light goes through
+                // clip, like shots.
                 const glm::dvec3 eyes(view.position);
                 const World::TraceResult towardsSun = World::TraceBox(
-                    m_level.GetCollisionBrushes(), eyes, eyes + glm::dvec3(m_level.GetSun().towardsSun) * 500.0,
+                    m_level.GetShotBrushes(), eyes, eyes + glm::dvec3(m_level.GetSun().towardsSun) * 500.0,
                     glm::dvec3(0.0));
                 const bool seesSun = towardsSun.fraction >= 1.0 || towardsSun.hasHitSky;
 

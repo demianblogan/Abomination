@@ -80,6 +80,7 @@ layout(std430, binding = 5) readonly buffer ReflectionProbes
 layout(binding = 20) uniform samplerCubeArray uniReflections;
 layout(location = 22) uniform int uniReflectionProbeCount;
 const float ReflectionLevelCount = 6.0;
+const float ProbeBoxMargin = 0.1;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -104,17 +105,23 @@ const vec2 GustSpeed = vec2(0.6, 0.25);
 const float SwellSlope = 0.025;
 
 // The surf round everything that comes out of the water (the shores, the piles of the piers, the boats), from the
-// distances to it (see World::ShoreDistances): a crisp edge of foam a few tens of centimeters wide, broken by the ripples
-// and breathing as if the water rose and fell, and thin lines of foam running in towards it, fewer the farther out.
-// Read in squares of FoamTexelSize meters, so the foam is made of pixels like the textures of the level.
-const float FoamTexelSize = 0.125;
+// distances to it (see World::ShoreDistances): a soft rim of dirty foam a few tens of centimeters wide, torn into lace by
+// a smooth noise and breathing as if the water rose and fell, and faint lines of scum drifting in towards it, fewer the
+// farther out. The foam of a muddy lake: gray-green, half see-through, never white.
 const float FoamEdge = 0.5;
 const float FoamLineSpacing = 0.9;
 const float FoamLineSpeed = 0.18;
 const float FoamLineReach = 3.0;
 const float MaxShoreDistance = 4.0;
-// Brighter than a matte surface of its color would be: next to the reflection of the sky, foam lit as it is hardly shows.
-const vec3 FoamColor = vec3(1.3, 1.33, 1.25);
+const vec3 FoamColor = vec3(0.92, 0.98, 0.82);
+const float FoamOpacity = 0.7;
+
+// The reflection on murky water: dimmed and tinted by the scum on it (a clean lake would reflect the sky whole), the
+// Fresnel at most MaxFresnel, and taken from a surface less rippled than the one the eyes see (FresnelCalm: the part of
+// the slope left out), so the ripples do not tear the bright clouds into white blots.
+const vec3 ReflectionTint = vec3(0.62, 0.7, 0.6);
+const float MaxFresnel = 0.55;
+const float FresnelCalm = 0.65;
 
 // How far the ripples shift the reflection of the world, a part of the screen per unit of slope.
 const float PlanarDistortion = 0.03;
@@ -173,8 +180,13 @@ vec4 ReadReflection(vec3 position, vec3 direction, float roughness)
     for (int index = 0; index < uniReflectionProbeCount; ++index)
     {
         ReflectionProbe probe = uniReflectionProbes[index];
+        // The walls and the floor of a room lie on the faces of its box, and the position of their pixels, taken back
+        // from the eyes, is off by a little that changes with every step: tested exactly, a pixel of the floor would fall
+        // in the box of the room and out of it from frame to frame, its reflection jumping between two probes (the floor
+        // and the walls flickered). So a point is in the box up to ProbeBoxMargin outside it.
         bool hasBox = probe.boxMinimum.w > 0.5;
-        if (hasBox && (any(lessThan(position, probe.boxMinimum.xyz)) || any(greaterThan(position, probe.boxMaximum.xyz))))
+        if (hasBox && (any(lessThan(position, probe.boxMinimum.xyz - ProbeBoxMargin)) ||
+                       any(greaterThan(position, probe.boxMaximum.xyz + ProbeBoxMargin))))
             continue;
 
         vec3 lookup = direction;
@@ -285,7 +297,13 @@ void main()
     {
         // The ripples shift the reflection sideways and up and down a little, as they tilt the mirror; less far away,
         // where the ripples grow calm.
-        reflected = texture(uniPlanarReflection, screen + vec2(normal.x, normal.z) * PlanarDistortion).rgb;
+        // Four reads a little apart: the reflection of a dull, dirty surface is soft.
+        vec2 lookup = screen + vec2(normal.x, normal.z) * PlanarDistortion;
+        vec2 spread = 2.0 * uniInverseScreenSize;
+        reflected = 0.25 * (texture(uniPlanarReflection, lookup + vec2(spread.x, spread.y)).rgb +
+                            texture(uniPlanarReflection, lookup + vec2(-spread.x, spread.y)).rgb +
+                            texture(uniPlanarReflection, lookup + vec2(spread.x, -spread.y)).rgb +
+                            texture(uniPlanarReflection, lookup + vec2(-spread.x, -spread.y)).rgb);
     }
     else
     {
@@ -293,10 +311,11 @@ void main()
         reflected = probeReflection.a > 0.0 ? probeReflection.rgb : CalculateFogColor(ViewDepth);
     }
 
-    // Fresnel (Schlick): 2% straight on, all at a grazing angle. pow of a negative number is NaN, hence the max.
-    float cosine = clamp(dot(normal, towardsEye), 0.0, 1.0);
-    float fresnel = WaterReflectance + (1.0 - WaterReflectance) * pow(max(1.0 - cosine, 0.0), 5.0);
-    vec3 color = mix(refracted, reflected, fresnel);
+    // Fresnel (Schlick): 2% straight on, more at a grazing angle. pow of a negative number is NaN, hence the max.
+    vec3 calmNormal = normalize(mix(normal, vec3(0.0, 1.0, 0.0), FresnelCalm));
+    float cosine = clamp(dot(calmNormal, towardsEye), 0.0, 1.0);
+    float fresnel = WaterReflectance + (MaxFresnel - WaterReflectance) * pow(max(1.0 - cosine, 0.0), 5.0);
+    vec3 color = mix(refracted, reflected * ReflectionTint, fresnel);
 
     // The glint of the sun: a narrow highlight where the ripples bounce the sun into the eyes (Blinn-Phong). The
     // halfway direction never from a zero vector (see Lit.frag).
@@ -305,20 +324,23 @@ void main()
     float glint = pow(max(dot(normal, halfway), 0.0), 900.0) * 40.0 * fresnel * max(uniSunDirection.y, 0.0);
     color += uniSunColor * glint * sunSeen;
 
-    // The surf. The distance to the shore in the middle of the square of foam this point is in, and the ripples there.
-    vec2 foamPlace = (floor(place / FoamTexelSize) + 0.5) * FoamTexelSize;
-    float shore = texture(uniShoreDistances, (foamPlace - uniShoreCorner) / uniShoreSize).r * MaxShoreDistance;
-    float breakUp = texture(uniWaterNormals, foamPlace / 3.0 + vec2(0.02, 0.012) * uniTime).x;
-    float breath = 0.5 + 0.5 * sin(uniTime * 0.8 + dot(foamPlace, vec2(0.21, 0.13)));
-    // The edge: wider where the ripples are high and when the water rises.
-    float foam = step(shore, FoamEdge * (0.5 + 0.6 * breakUp + 0.5 * breath));
-    // The lines: rings at the same distance from the shore that move in (the distance of a ring shrinks with the time),
-    // thin, torn by the ripples more and more the farther out.
+    // The surf: the distance to the shore here (read smoothly), and two drifting noises: a broad one for how wide the
+    // rim is, a fine one that tears the foam into lace.
+    float shore = texture(uniShoreDistances, (place - uniShoreCorner) / uniShoreSize).r * MaxShoreDistance;
+    float broad = ValueNoise(place / 1.7 + vec2(0.05, 0.03) * uniTime);
+    float lace = 0.6 * ValueNoise(place / 0.45 - vec2(0.04, 0.07) * uniTime) + 0.4 * ValueNoise(place / 0.2 + 0.1 * uniTime);
+    float breath = 0.5 + 0.5 * sin(uniTime * 0.8 + dot(place, vec2(0.21, 0.13)));
+    // The rim: fading out over its outer half, wider where the noise is high and when the water rises.
+    float rimWidth = FoamEdge * (0.5 + 0.6 * broad + 0.4 * breath);
+    float foam = (1.0 - smoothstep(0.35 * rimWidth, rimWidth, shore)) * smoothstep(0.2, 0.5, lace);
+    // The lines: soft bands at the same distance from the shore that move in (the distance of a band shrinks with the
+    // time), fainter and more torn the farther out.
     float ring = fract(shore / FoamLineSpacing + uniTime * FoamLineSpeed);
-    float line = step(ring, 0.2) * step(shore / FoamLineReach, breakUp * 1.2 - 0.1) * 0.8;
+    float band = smoothstep(0.0, 0.06, ring) * (1.0 - smoothstep(0.06, 0.2, ring));
+    float line = band * smoothstep(0.45, 0.75, lace) * (1.0 - smoothstep(0.0, FoamLineReach, shore)) * 0.6;
     foam = max(foam, line) * (1.0 - smoothstep(25.0, 50.0, distance));
     vec3 foamLight = FoamColor * (aroundLight + uniSunColor * (0.5 * sunSeen / Pi));
-    color = mix(color, foamLight, foam * 0.9);
+    color = mix(color, foamLight, foam * FoamOpacity);
 
     // The fog between the eyes and the water.
     float seen = CalculateFogTransmittance(distance, WorldPosition.y);

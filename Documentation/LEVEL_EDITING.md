@@ -208,10 +208,12 @@ luxel scale 2, and those beyond, scale 8).
 The houses of the town are nine templates in `Tools/LevelBuilder/Houses.cs`
 (A1..A3 of one storey, B1..B3 of two, C1..C3 of three), built in their own
 frame and turned to any angle along a street (`LevelBuilder.Rotated`, which
-turns the textures with the brushes). To look at them without the game:
-`powershell -ExecutionPolicy Bypass -File Tools/LevelBuilder/Preview.ps1`
-writes `Build/HousePreview/Houses.html`, a 3D page of the nine houses (plain
-WebGL, works offline).
+turns the textures with the brushes); the other buildings (a shed, a stable,
+a smithy, a warehouse, a water mill, a boathouse, a stone bridge) are
+templates of the same kind in `Outbuildings.cs`. To look at them without the
+game: `powershell -ExecutionPolicy Bypass -File Tools/LevelBuilder/Preview.ps1`
+(`-Set outbuildings` for the others) writes `Build/HousePreview/Houses.html`
+(or `Outbuildings.html`), a 3D page of them (plain WebGL, works offline).
 
 - **Terrain** is a grid of heights, a point every 8 m; every triangle is a
   brush: its top is the ground, its walls and bottom are `Common/NoDraw`

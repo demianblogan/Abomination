@@ -20,7 +20,7 @@ using System.IO;
 //
 // The roof is a gable over the top storey (see AddRoof): a triangle of the wall between the walls, and two slabs of
 // thatch, slate or shingles on it, reaching past the walls on every side (the eaves).
-public static class Houses
+public static partial class Houses
 {
     const string NoDraw = "Common/NoDraw";
     const string Logs = "Episode1/Wall_Logs", HalfTimber = "Episode1/Wall_HalfTimber", Daub = "Episode1/Wall_Daub";
@@ -45,6 +45,8 @@ public static class Houses
     // The width (along the street) and depth of a template, map units.
     public static double[] Size(string template)
     {
+        double[] outbuilding = OutbuildingSize(template);
+        if (outbuilding != null) return outbuilding;
         switch (template)
         {
             case "A1": return new double[] { 224, 192 };
@@ -66,6 +68,7 @@ public static class Houses
     {
         double[] size = Size(template);
         House house = new House(size[0], size[1], seed);
+        if (!BuildOutbuilding(template, house))
         switch (template)
         {
             case "A1": BuildA1(house); break;
@@ -495,25 +498,30 @@ public static class Houses
 
     // ---------- the preview ----------
 
-    // A map of its own with the nine houses on a floor of mud in three rows (A, B, C), each house turned a little, for the
-    // preview page (Tools/LevelBuilder/Preview.ps1). Not part of the game. Returns the labels of the page: for every house
-    // its template and the point over it, as a JavaScript array.
-    public static string RunPreview(string mapPath)
+    // A map of its own with buildings on a floor of mud, three to a row, each turned a little, for the preview page
+    // (Tools/LevelBuilder/Preview.ps1). Not part of the game. set is "houses" (the nine houses, a row for A, B and C) or
+    // "outbuildings" (see Outbuildings.cs). Returns the labels of the page: for every building its template and the
+    // point over it, as a JavaScript array.
+    public static string RunPreview(string mapPath, string set)
     {
+        string[] templates = set == "outbuildings" ? Outbuildings : Templates;
         string labels = "[";
         Directory.CreateDirectory(Path.GetDirectoryName(mapPath));
         File.WriteAllText(mapPath, "// Game: Abomination\r\n// Format: Valve\r\n// entity 0\r\n{\r\n" +
                                    "\"mapversion\" \"220\"\r\n" +
                                    "\"classname\" \"worldspawn\"\r\n}\r\n");
         List<LevelBuilder.Brush> brushes = new List<LevelBuilder.Brush>();
-        brushes.Add(LevelBuilder.Box(-1024, -1792, -32, 1024, 640, 0, LevelBuilder.All("Episode1/Floor_Mud")));
-        for (int i = 0; i < Templates.Length; i++)
+        brushes.Add(LevelBuilder.Box(-1024, -2560, -32, 1024, 640, 0, LevelBuilder.All("Episode1/Floor_Mud")));
+        for (int i = 0; i < templates.Length; i++)
         {
             int row = i / 3, column = i % 3;
             double x = (column - 1) * 560, y = 320 - row * 900, angle = (column - 1) * 6;
-            brushes.AddRange(Build(Templates[i], x, y, 0, angle, 7 + i));
-            double labelY = y + Size(Templates[i])[1] / 2, labelZ = 8 + Storey * (row + 1) + 200;
-            labels += "['" + Templates[i] + "', " + x + ", " + labelY + ", " + labelZ + "],";
+            // What stands in the water is lifted, so its part under the water shows: the stilts, the wheel, the arches.
+            double z = templates[i] == "Boathouse" ? 192 : templates[i] == "Bridge" ? 320 : templates[i] == "Mill" ? 80 : 0;
+            if (templates[i] == "Bridge") y -= 640;
+            brushes.AddRange(Build(templates[i], x, y, z, angle, 7 + i));
+            double labelY = y + Size(templates[i])[1] / 2, labelZ = 8 + Storey * (row + 1) + 200;
+            labels += "['" + templates[i] + "', " + x + ", " + labelY + ", " + labelZ + "],";
         }
         LevelBuilder.WriteLayer(mapPath, "Houses", brushes, null, null, null);
         Console.WriteLine("Houses: " + brushes.Count + " brushes in the preview");

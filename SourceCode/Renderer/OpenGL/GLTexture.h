@@ -71,7 +71,7 @@ namespace Abomination::Renderer
         [[nodiscard]] static GLTexture CreateFireLightmap(std::span<const std::uint32_t> texels, int size);
 
         // A grid of numbers of one byte each (0..255, read as 0..1), width x height, row by row, read smoothly and without
-        // mipmap levels: the distances to the shores of the water (see World::ShoreDistances).
+        // mipmap levels: the distances to the shores of the water and its cover from the sky (see World::ShoreDistances).
         [[nodiscard]] static GLTexture CreateByteGrid(std::span<const std::uint8_t> texels, int width, int height);
 
         // A 3D texture (a box of texels, read by a sampler3D) of width x height x depth texels of channelCount floats

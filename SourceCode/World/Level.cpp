@@ -264,6 +264,7 @@ namespace Abomination::World
                 .shoreDistances = Renderer::GLTexture::CreateByteGrid(shore.texels, shore.width, shore.height),
                 .shoreCorner = shore.corner,
                 .shoreSize = glm::vec2(shore.width, shore.height) * ShoreTexelSize,
+                .cover = Renderer::GLTexture::CreateByteGrid(shore.cover, shore.width, shore.height),
             });
             level.m_entities.push_back(entity);
         }

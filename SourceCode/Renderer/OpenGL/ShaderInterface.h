@@ -281,6 +281,12 @@ namespace Abomination::Renderer
     // The world mirrored in the water (see PlanarReflection), and whether it was drawn this frame (bool).
     inline constexpr std::uint32_t WaterPlanarReflectionTextureUnit = 5;
     inline constexpr std::uint32_t WaterHasPlanarReflectionUniform = 27;
+    // How much of the sky the piers and bridges cover (see WaterSurface::cover), on the grid of the distances to the shores.
+    inline constexpr std::uint32_t WaterCoverTextureUnit = 10;
+    // The shadow of the sun of the level (its depth map at LevelSunDepthTextureUnit): whether it is drawn (bool), and the
+    // matrix from the world into it (mat4).
+    inline constexpr std::uint32_t WaterHasLevelSunShadowUniform = 28;
+    inline constexpr std::uint32_t WaterWorldToLevelSunUniform = 29;
 
     // --- Sprite (see SpriteRenderer) ---
 

@@ -93,6 +93,44 @@ namespace Abomination::World
         EXPECT_NEAR(distanceAt(0.1f, 0.1f), MaxShoreDistance, 0.01f);
     }
 
+    TEST(LevelWater, APierCoversTheWaterUnderIt)
+    {
+        // Water 12 m square at height 0, a deck 3 m wide over it from west to east (1 m up, 30 cm thick, in the middle
+        // of the water) and a roof 7 m up over the east part of it, in the south.
+        Renderer::MeshData water;
+        for (const glm::vec2 corner : {glm::vec2(0.0f, 0.0f), glm::vec2(12.0f, 0.0f), glm::vec2(12.0f, -12.0f),
+                                       glm::vec2(0.0f, -12.0f)})
+            water.vertices.push_back(Renderer::MeshVertex{.position = glm::vec3(corner.x, 0.0f, corner.y)});
+        water.indices = {0, 1, 2, 0, 2, 3};
+        const std::vector<CollisionBrush> brushes = {
+            CreateBoxCollisionBrush({6.0, 1.15, -6.0}, {6.0, 0.15, 1.5}),
+            CreateBoxCollisionBrush({9.0, 7.15, -1.5}, {2.0, 0.15, 1.5}),
+        };
+
+        const ShoreDistances shore = BuildShoreDistances(water, brushes);
+        ASSERT_EQ(shore.cover.size(), static_cast<std::size_t>(shore.width) * shore.height);
+
+        // The cover at a point (east, north meters), 0..1.
+        const auto coverAt = [&](float east, float north)
+        {
+            const int column = static_cast<int>((east - shore.corner.x) / ShoreTexelSize);
+            const int row = static_cast<int>((north - shore.corner.y) / ShoreTexelSize);
+            return shore.cover[static_cast<std::size_t>(row) * shore.width + column] / 255.0f;
+        };
+        // In the middle under the deck all of it is covered, past its edges (blurred over a meter) none.
+        EXPECT_NEAR(coverAt(6.0f, 6.0f), 1.0f, 0.01f);
+        EXPECT_NEAR(coverAt(6.0f, 2.0f), 0.0f, 0.01f);
+        // Its edge (north 4.5 m) is half covered, the blur spreading it both ways.
+        EXPECT_GT(coverAt(6.1f, 4.5f), 0.3f);
+        EXPECT_LT(coverAt(6.1f, 4.5f), 0.7f);
+        // Under the high roof less: the sky comes in from the sides.
+        EXPECT_GT(coverAt(9.0f, 1.5f), 0.4f);
+        EXPECT_LT(coverAt(9.0f, 1.5f), 0.8f);
+        // The deck is over the water, not in it: no shore there.
+        EXPECT_GT(shore.texels[static_cast<std::size_t>((6.0f - shore.corner.y) / ShoreTexelSize) * shore.width +
+                               static_cast<std::size_t>((6.0f - shore.corner.x) / ShoreTexelSize)], 250);
+    }
+
     TEST(LevelWater, WaterIsNotPartOfTheWorld)
     {
         // Water is not solid and not in the lightmap: GatherWorld takes the brushes of the world and its groups only.

@@ -1393,7 +1393,7 @@ namespace Abomination
             {
                 Renderer::GLDebugGroup group("Water");
                 m_renderStatistics += m_waterRenderer.Draw(m_registry, view, m_renderAssets, m_systemShaders, lighting,
-                                                           m_sceneFramebuffer, m_windTime, waterReflection);
+                                                           m_sceneFramebuffer, m_windTime, waterReflection, levelSunShadow);
             }
             {
                 Renderer::GLDebugGroup group("Effects");

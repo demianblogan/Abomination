@@ -7,6 +7,7 @@
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneFramebuffer.h"
 
+#include "Renderer/LevelSunShadow.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/PlanarReflection.h"
 
@@ -33,6 +34,10 @@ namespace Abomination::Renderer
         GLTexture shoreDistances;
         glm::vec2 shoreCorner{0.0f};
         glm::vec2 shoreSize{1.0f};
+
+        // How much each point of the water is covered from the sky by piers and bridges (see ShoreDistances::cover), on
+        // the same grid as the distances.
+        GLTexture cover;
     };
 
     // Draws the water over the finished world and sky (see Water.frag). Water shows what lies under it, so first the
@@ -50,10 +55,12 @@ namespace Abomination::Renderer
 
         // Draws every WaterSurface of registry into scene, which is bound. time: seconds, the ripples run with it.
         // reflection: the world mirrored in the water this frame (see PlanarReflection), or nullptr: then the water
-        // reflects the reflection probes.
+        // reflects the reflection probes. levelSunShadow: the shadow of the sun of the level (see LevelSunShadow), so the
+        // piers and bridges cast it on the water; nullptr: the water sees as much of the sun as the probes do.
         RenderStatistics Draw(const entt::registry& registry, const View& view, const RenderAssets& assets,
                               const SystemShaders& systemShaders, const SceneLighting& lighting,
-                              const SceneFramebuffer& scene, float time, const PlanarReflection* reflection);
+                              const SceneFramebuffer& scene, float time, const PlanarReflection* reflection,
+                              const LevelSunShadow* levelSunShadow);
 
         // Whether any pixel of the water was seen in the last frame whose answer the GPU has given (an occlusion query:
         // the GPU counts the pixels of the water that pass the depth test). The reflection of the water is drawn only

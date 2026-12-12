@@ -63,7 +63,7 @@ namespace Abomination::Renderer
     RenderStatistics WaterRenderer::Draw(const entt::registry& registry, const View& view, const RenderAssets& assets,
                                          const SystemShaders& systemShaders, const SceneLighting& lighting,
                                          const SceneFramebuffer& scene, float time,
-                                         const PlanarReflection* reflection)
+                                         const PlanarReflection* reflection, const LevelSunShadow* levelSunShadow)
     {
         PROFILE_ZONE();
         RenderStatistics statistics;
@@ -159,6 +159,14 @@ namespace Abomination::Renderer
             lighting.reflections->Bind(ReflectionProbesTextureUnit, ReflectionProbesStorageBinding);
         program.SetUniform(WaterReflectionProbeCountUniform, hasReflections ? lighting.reflections->GetCount() : 0);
 
+        const bool hasLevelSunShadow = levelSunShadow != nullptr && levelSunShadow->IsDrawn();
+        if (hasLevelSunShadow)
+        {
+            levelSunShadow->Bind(LevelSunDepthTextureUnit, LevelGlassColorTextureUnit, LevelGlassDepthTextureUnit);
+            program.SetUniform(WaterWorldToLevelSunUniform, levelSunShadow->GetWorldToTexture());
+        }
+        program.SetUniform(WaterHasLevelSunShadowUniform, hasLevelSunShadow);
+
         glBindTextureUnit(WaterSceneColorTextureUnit, m_colorCopyID);
         program.SetUniform(WaterHasPlanarReflectionUniform, reflection != nullptr);
         if (reflection != nullptr)
@@ -172,6 +180,7 @@ namespace Abomination::Renderer
             assets.textures.Get(surface.normals).Bind(WaterNormalsTextureUnit);
             assets.textures.Get(surface.color).Bind(WaterColorTextureUnit);
             surface.shoreDistances.Bind(WaterShoreTextureUnit);
+            surface.cover.Bind(WaterCoverTextureUnit);
             program.SetUniform(WaterShoreCornerUniform, surface.shoreCorner);
             program.SetUniform(WaterShoreSizeUniform, surface.shoreSize);
             const Mesh& mesh = assets.meshes.Get(surface.mesh);

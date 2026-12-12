@@ -34,20 +34,29 @@ namespace Abomination::World
     // the distance to the nearest solid point at the height of the water, 0..255 for 0..MaxShoreDistance meters (farther
     // is 255). Solid texels hold 0.
     //
+    // On the same grid, how much each point of the water is covered from the sky (cover, 0..255 for 0..1): 1 under a
+    // pier, a bridge or the roof of a boathouse (anything solid up to CoverHeight meters over it), less the higher it is
+    // (half at CoverHeight: the sky still comes in from the sides), blurred over CoverBlur meters, so the shade under a
+    // pier fades out at its edges. The water under it gets less of the light of the sky (see Water.frag).
+    //
     // The grid lies in the plane of the map seen from above, in meters: east (x of the game) along its rows, north (-z of
     // the game) from row to row; texel (i, j) covers corner + (i, j) * ShoreTexelSize to the next one.
     inline constexpr float ShoreTexelSize = 0.25f;
     inline constexpr float MaxShoreDistance = 4.0f;
+    inline constexpr float CoverHeight = 8.0f;
+    inline constexpr float CoverBlur = 1.0f;
     struct ShoreDistances
     {
         std::vector<std::uint8_t> texels;
+        std::vector<std::uint8_t> cover;
         int width = 0;
         int height = 0;
         glm::vec2 corner{0.0f};
     };
 
     // The distances around the water of waterMesh (flat, see BuildWaterSurface): a texel is solid when its middle, a
-    // little over the water, is inside one of brushes (the brushes that stop shots: no clip, which is not seen).
+    // little over the water, is inside one of brushes (the brushes that stop shots: no clip, which is not seen); covered
+    // when a line straight up from there goes through one of them before CoverHeight.
     [[nodiscard]] ShoreDistances BuildShoreDistances(const Renderer::MeshData& waterMesh,
                                                      std::span<const CollisionBrush> brushes);
 }

@@ -37,6 +37,13 @@ layout(binding = 4) uniform sampler2D uniShoreDistances;
 layout(location = 25) uniform vec2 uniShoreCorner;
 layout(location = 26) uniform vec2 uniShoreSize;
 
+// How much of the sky is covered over each point by piers, bridges and roofs (see World::ShoreDistances::cover), on the
+// same grid; and the shadow of the sun of the level (see Renderer::LevelSunShadow), if it is drawn.
+layout(binding = 10) uniform sampler2D uniWaterCover;
+layout(binding = 15) uniform sampler2DShadow uniLevelSunDepth;
+layout(location = 28) uniform bool uniHasLevelSunShadow;
+layout(location = 29) uniform mat4 uniWorldToLevelSun;
+
 // The world mirrored in the water this frame (see Renderer::PlanarReflection), at the same places of the screen as the
 // water that reflects it; without it (switched off) the reflection probes.
 layout(binding = 5) uniform sampler2D uniPlanarReflection;
@@ -115,6 +122,10 @@ const float FoamLineReach = 3.0;
 const float MaxShoreDistance = 4.0;
 const vec3 FoamColor = vec3(0.92, 0.98, 0.82);
 const float FoamOpacity = 0.7;
+
+// How much of the light of the sky and of the reflection is taken away where the water is wholly covered (under a pier).
+const float CoverDarkening = 0.8;
+const float CoverReflectionDarkening = 0.5;
 
 // The reflection on murky water: dimmed and tinted by the scum on it (a clean lake would reflect the sky whole), the
 // Fresnel at most MaxFresnel, and taken from a surface less rippled than the one the eyes see (FresnelCalm: the part of
@@ -283,6 +294,19 @@ void main()
         sunSeen = texture(uniProbesSun, probeCoordinates).r;
     }
 
+    // The shadow of the sun from the map of the whole level: sharp, so a pier or a bridge lays its shape on the water,
+    // where the probes (a meter or more apart) only blur it. Outside the map the probes stay.
+    if (uniHasLevelSunShadow)
+    {
+        vec3 onMap = (uniWorldToLevelSun * vec4(WorldPosition + vec3(0.0, 0.02, 0.0), 1.0)).xyz;
+        if (all(greaterThanEqual(onMap, vec3(0.0))) && all(lessThanEqual(onMap, vec3(1.0))))
+            sunSeen = texture(uniLevelSunDepth, onMap);
+    }
+
+    // Under a pier the sky is hidden: less of its light reaches the water.
+    float cover = texture(uniWaterCover, (place - uniShoreCorner) / uniShoreSize).r;
+    aroundLight *= 1.0 - CoverDarkening * cover;
+
     // Beer-Lambert: of the light from the bed, exp(-absorption * path) comes through; the rest of the color is the murk,
     // the light scattered back by the silt in the water.
     vec3 through = exp(-Absorption * max(bedDistance - distance, 0.0));
@@ -315,7 +339,7 @@ void main()
     vec3 calmNormal = normalize(mix(normal, vec3(0.0, 1.0, 0.0), FresnelCalm));
     float cosine = clamp(dot(calmNormal, towardsEye), 0.0, 1.0);
     float fresnel = WaterReflectance + (MaxFresnel - WaterReflectance) * pow(max(1.0 - cosine, 0.0), 5.0);
-    vec3 color = mix(refracted, reflected * ReflectionTint, fresnel);
+    vec3 color = mix(refracted, reflected * ReflectionTint * (1.0 - CoverReflectionDarkening * cover), fresnel);
 
     // The glint of the sun: a narrow highlight where the ripples bounce the sun into the eyes (Blinn-Phong). The
     // halfway direction never from a zero vector (see Lit.frag).

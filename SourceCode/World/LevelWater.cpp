@@ -89,10 +89,12 @@ namespace Abomination::World
         result.width = static_cast<int>(std::ceil(size.x / ShoreTexelSize));
         result.height = static_cast<int>(std::ceil(size.y / ShoreTexelSize));
 
-        // The solid texels: those whose middle, 5 cm over the water, is behind every plane of a brush (inside it). Only
-        // brushes that reach that height are tried, and in each only the texels under its bounds.
+        // The solid texels: those whose middle, 5 cm over the water, is behind every plane of a brush (inside it). And the
+        // covered ones: a line straight up from there, CoverHeight long, goes through a brush. Only brushes that reach
+        // over the water and not higher than that are tried, and in each only the texels under its bounds.
         const double sectionHeight = waterHeight + 0.05;
         std::vector<bool> isSolid(static_cast<std::size_t>(result.width) * result.height, false);
+        std::vector<float> cover(isSolid.size(), 0.0f);
         const auto toColumn = [&](double east)
         {
             return static_cast<int>(std::floor((east - result.corner.x) / ShoreTexelSize));
@@ -103,7 +105,7 @@ namespace Abomination::World
         };
         for (const CollisionBrush& brush : brushes)
         {
-            if (brush.bounds.minimum.y > sectionHeight || brush.bounds.maximum.y < sectionHeight)
+            if (brush.bounds.minimum.y > sectionHeight + CoverHeight || brush.bounds.maximum.y < sectionHeight)
                 continue;
 
             // North is -z: the bounds of the brush along north are its z bounds turned round.
@@ -114,14 +116,38 @@ namespace Abomination::World
             for (int row = firstRow; row <= lastRow; ++row)
                 for (int column = firstColumn; column <= lastColumn; ++column)
                 {
-                    const glm::dvec3 middle(result.corner.x + (column + 0.5) * ShoreTexelSize, sectionHeight,
+                    // The line up from the middle of the texel, bottom to top, as t = 0..1. Along it the distance to a
+                    // plane changes evenly, from below to above: the part behind a plane (distance <= 0) is a piece of
+                    // the line, from its start or up to its end; behind all the planes, the piece they share.
+                    const glm::dvec3 bottom(result.corner.x + (column + 0.5) * ShoreTexelSize, sectionHeight,
                                             -(result.corner.y + (row + 0.5) * ShoreTexelSize));
-                    const bool isInside = std::ranges::all_of(brush.planes, [&](const Core::Plane& plane)
+                    const glm::dvec3 top = bottom + glm::dvec3(0.0, CoverHeight, 0.0);
+                    double enter = 0.0;
+                    double leave = 1.0;
+                    for (const Core::Plane& plane : brush.planes)
                     {
-                        return Core::CalculateSignedDistance(plane, middle) <= 1e-6;
-                    });
-                    if (isInside)
-                        isSolid[static_cast<std::size_t>(row) * result.width + column] = true;
+                        const double below = Core::CalculateSignedDistance(plane, bottom);
+                        const double above = Core::CalculateSignedDistance(plane, top);
+                        if (below > 1e-6 && above > 1e-6)
+                        {
+                            leave = -1.0; // all of the line is in front of this plane: outside the brush
+                            break;
+                        }
+                        // Where the distance crosses 0 (a plane that is level or slanted, not one along the line).
+                        if (below > 1e-6)
+                            enter = std::max(enter, below / (below - above));
+                        else if (above > 1e-6)
+                            leave = std::min(leave, below / (below - above));
+                    }
+                    if (enter > leave)
+                        continue;
+
+                    const std::size_t index = static_cast<std::size_t>(row) * result.width + column;
+                    if (enter <= 0.0)
+                        isSolid[index] = true;
+                    // Full cover up to a quarter of CoverHeight over the water, then less, to half at CoverHeight.
+                    const float shade = 1.0f - 0.5f * static_cast<float>(std::clamp((enter - 0.25) / 0.75, 0.0, 1.0));
+                    cover[index] = std::max(cover[index], shade);
                 }
         }
 
@@ -156,6 +182,38 @@ namespace Abomination::World
         result.texels.resize(distances.size());
         for (std::size_t index = 0; index < distances.size(); ++index)
             result.texels[index] = static_cast<std::uint8_t>(std::lround(distances[index] / MaxShoreDistance * 255.0f));
+
+        // The cover blurred: the average over a square CoverBlur wide around each texel, along the rows and then along
+        // the columns (the same as over the whole square, at a fraction of the cost). A running sum: the texel that
+        // enters the window is added, the one that leaves it taken away. Beyond the grid there is no cover.
+        const int radius = static_cast<int>(std::lround(CoverBlur / ShoreTexelSize / 2.0f));
+        const float windowSize = static_cast<float>(2 * radius + 1);
+        const auto blur = [&](std::vector<float>& values, int count, int lineCount, std::size_t step, std::size_t lineStep)
+        {
+            std::vector<float> line(static_cast<std::size_t>(count));
+            for (int lineIndex = 0; lineIndex < lineCount; ++lineIndex)
+            {
+                const std::size_t start = static_cast<std::size_t>(lineIndex) * lineStep;
+                for (int index = 0; index < count; ++index)
+                    line[index] = values[start + index * step];
+                float sum = 0.0f;
+                for (int index = 0; index < std::min(radius, count); ++index)
+                    sum += line[index];
+                for (int index = 0; index < count; ++index)
+                {
+                    if (index + radius < count)
+                        sum += line[index + radius];
+                    if (index - radius - 1 >= 0)
+                        sum -= line[index - radius - 1];
+                    values[start + index * step] = sum / windowSize;
+                }
+            }
+        };
+        blur(cover, result.width, result.height, 1, static_cast<std::size_t>(result.width));
+        blur(cover, result.height, result.width, static_cast<std::size_t>(result.width), 1);
+        result.cover.resize(cover.size());
+        for (std::size_t index = 0; index < cover.size(); ++index)
+            result.cover[index] = static_cast<std::uint8_t>(std::lround(std::clamp(cover[index], 0.0f, 1.0f) * 255.0f));
         return result;
     }
 }

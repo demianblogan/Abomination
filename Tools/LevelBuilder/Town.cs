@@ -434,4 +434,35 @@ public static class Town
     }
 
     static double Square(double v) { return v * v; }
+
+    // ---------- for the trees (see Forest.cs) ----------
+
+    // Whether a tree may stand at (x, y) (map units) with margin round it (map units): on land, off the island, the
+    // square and the streets, and clear of every building with all that sticks out of it. The town must be laid out
+    // (Run first).
+    public static bool IsClear(double x, double y, double margin)
+    {
+        if (Terrain.DistanceToWater(x, y) < margin || Terrain.DistanceToIsland(x, y) < margin + 64 ||
+            Terrain.DistanceToSquare(x, y) < margin)
+            return false;
+        foreach (Streets.Path path in paths)
+            for (int i = 0; i + 1 < path.Line.Count; i++)
+                if (SegmentDistance(x / 32, y / 32, path.Line[i], path.Line[i + 1]) < path.Width / 2 + margin / 32)
+                    return false;
+        double[] box = { x - margin, y - margin, x + margin, y - margin, x + margin, y + margin, x - margin, y + margin };
+        foreach (Building b in buildings)
+            if (Overlap(box, b.Extended)) return false;
+        return true;
+    }
+
+    // How far (x, y) (map units) is from the middle of the nearest building of the playable town (isBackdrop false) or of
+    // the backdrop (true), in map units: the trees grow in the yards between the houses.
+    public static double DistanceToBuildings(double x, double y, bool isBackdrop)
+    {
+        double nearest = double.MaxValue;
+        foreach (Building b in buildings)
+            if (b.IsBackdrop == isBackdrop)
+                nearest = Math.Min(nearest, Distance(b, x / 32, y / 32) * 32);
+        return nearest;
+    }
 }

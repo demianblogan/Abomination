@@ -719,10 +719,12 @@ public static class Props
     // Per kind: the model, half its height (its origin is the middle of its box, see MakeTrees.py: it stands 2 units
     // sunk into the ground), and the half width and height of the clip box round its trunk (models do not collide, so
     // an invisible box of clip stops the player and the dogs at the trunk; bushes are walked through).
-    static readonly string[] TreeModels = { "DeadTree", "DeadTreeSlender", "DeadTreeBroken", "DeadBush", "DeadBushLow" };
-    static readonly double[] TreeHalfHeights = { 105.4, 102.4, 48.0, 21.8, 12.8 };
-    static readonly double[] TrunkHalfWidths = { 11, 8, 12, 0, 0 };
-    static readonly double[] TrunkHeights = { 160, 160, 96, 0, 0 };
+    // The trees of the town use them too (see Forest.cs).
+    public static readonly string[] TreeModels = { "DeadTree", "DeadTreeSlender", "DeadTreeBroken", "DeadBush",
+                                                   "DeadBushLow" };
+    public static readonly double[] TreeHalfHeights = { 105.4, 102.4, 48.0, 21.8, 12.8 };
+    public static readonly double[] TrunkHalfWidths = { 11, 8, 12, 0, 0 };
+    public static readonly double[] TrunkHeights = { 160, 160, 96, 0, 0 };
 
     public static List<Dictionary<string, string>> Entities()
     {

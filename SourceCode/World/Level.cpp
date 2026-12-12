@@ -339,7 +339,10 @@ namespace Abomination::World
                 const Core::Transform transform = ReadMapModelTransform(mapEntity);
                 const entt::entity model =
                     CreateModelEntity(registry, assets, "Model: " + *modelPath, *modelPath, transform, shaderProgram);
-                registry.get<Renderer::ModelRenderer>(model).hasBakedShadow = true;
+                Renderer::ModelRenderer& modelRenderer = registry.get<Renderer::ModelRenderer>(model);
+                modelRenderer.hasBakedShadow = true;
+                // "drawdistance": meters from the eyes it is still drawn within (0, the default: always).
+                modelRenderer.drawDistance = static_cast<float>(ReadNumberProperty(mapEntity, "drawdistance", 0.0));
                 level.m_entities.push_back(model);
                 level.m_placedModels.push_back(PlacedModel{.modelPath = *modelPath, .transform = transform});
             }

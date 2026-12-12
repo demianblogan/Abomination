@@ -230,6 +230,16 @@ of the square, luxel scale 2), **Town** (scale 4) and **Backdrop town**
 `Preview.ps1 -Set town` writes `Build/HousePreview/Town.svg`, the plan from
 above, and lists where the special buildings stand.
 
+`Tools/LevelBuilder/Forest.cs` grows the trees between the houses, in the
+yards and on the banks, as in an old town: in the playable town the tree and
+bush models of the courtyard (layer **Town trees**, `misc_model` with
+`drawdistance` 120: not drawn farther than 120 m from the eyes), a box of clip
+round every trunk; in the backdrop flat trees (two pictures of a dead tree
+crossed, thin boxes of brushes with the picture on their wide faces, layer
+**Backdrop trees**, luxel scale 16; the pictures are rendered from the tree
+models by `Tools/Blender/MakeTreeCards.py`). `Preview.ps1 -Set town` draws
+them on the plan.
+
 - **Terrain** is a grid of heights, a point every 8 m; every triangle is a
   brush: its top is the ground, its walls and bottom are `Common/NoDraw`
   (yellow stripes, *NODRAW*): never drawn nor lit, only felt. Use nodraw on

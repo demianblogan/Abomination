@@ -17,8 +17,10 @@ if ($Set -eq "town")
     $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
     Add-Type -Path (Join-Path $PSScriptRoot "LevelBuilder.cs"), (Join-Path $PSScriptRoot "Terrain.cs"),
                    (Join-Path $PSScriptRoot "Streets.cs"), (Join-Path $PSScriptRoot "Houses.cs"),
-                   (Join-Path $PSScriptRoot "Outbuildings.cs"), (Join-Path $PSScriptRoot "Town.cs")
+                   (Join-Path $PSScriptRoot "Outbuildings.cs"), (Join-Path $PSScriptRoot "Town.cs"),
+                   (Join-Path $PSScriptRoot "Props.cs"), (Join-Path $PSScriptRoot "Forest.cs")
     [Town]::WritePlan((Join-Path $root "Build\HousePreview\Town.svg"))
+    [Forest]::AddToPlan((Join-Path $root "Build\HousePreview\Town.svg"))
     return
 }
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")

@@ -28,6 +28,7 @@
 [
     model(string) : "Model file, relative to the Assets folder" : "Models/Weapons/Shotgun.glb"
     angle(integer) : "Direction the model faces, in degrees around the vertical axis" : 0
+    drawdistance(integer) : "Meters from the eyes it is still drawn within (0: always)" : 0
 ]
 
 // The dog, a melee monster: it wanders, sniffs, notices the player by sight or by the sound of shots, runs at them and

@@ -208,29 +208,41 @@ namespace Abomination
             };
         }
 
+        // What the bake needs to know of a texture: how much of the light it reflects, and how much of the picture is cut
+        // out (see CalculateTextureLight).
+        struct TextureLight
+        {
+            glm::vec3 albedo{0.5f};
+            float openPart = 0.0f;
+        };
+
         // How much of the light a texture reflects (for the bounce of the baked light): the average of its pixels in linear
         // values, so a dark joint between bright stones counts as little light, as it does. Fully transparent pixels (the
         // holes of a grille) reflect nothing and are left out. Kept below 0.9: nothing real reflects all the light, and a
         // bright surface reflecting almost all would make the bounce too strong. Half gray if the image cannot be read.
-        glm::vec3 CalculateTextureAlbedo(const std::filesystem::path& path)
+        // And the part of its pixels that are transparent (the game cuts them out, see Renderer::GLTexture::CutOutAlpha):
+        // light passes there.
+        TextureLight CalculateTextureLight(const std::filesystem::path& path)
         {
             const std::expected<Core::Image, std::string> image = Core::LoadImageFile(path);
             if (!image.has_value())
-                return glm::vec3(0.5f);
+                return {};
 
             glm::dvec3 sum(0.0);
-            std::size_t count = 0;
+            std::size_t count = 0, total = 0;
             for (std::size_t index = 0; index + 3 < image->pixels.size(); index += Core::ImageChannelCount)
             {
+                ++total;
                 if (image->pixels[index + 3] < 128)
                     continue;
                 const glm::vec3 color(image->pixels[index], image->pixels[index + 1], image->pixels[index + 2]);
                 sum += glm::dvec3(Renderer::ConvertSRGBToLinear(color / 255.0f));
                 ++count;
             }
+            const float openPart = total == 0 ? 0.0f : 1.0f - static_cast<float>(count) / static_cast<float>(total);
             if (count == 0)
-                return glm::vec3(0.5f);
-            return glm::min(glm::vec3(sum / static_cast<double>(count)), glm::vec3(0.9f));
+                return {.albedo = glm::vec3(0.5f), .openPart = openPart};
+            return {.albedo = glm::min(glm::vec3(sum / static_cast<double>(count)), glm::vec3(0.9f)), .openPart = openPart};
         }
 
         // The light one face of a pane of stained glass lets through (see Renderer::StainedGlass.h), from the average color
@@ -964,16 +976,20 @@ namespace Abomination
         };
 
         // How much every face reflects: the average color of its texture, for the bounce. Every texture is read once. A
-        // face of stained glass also lets light through, in the hue of the same color.
-        std::unordered_map<std::string, glm::vec3> albedos;
+        // face of stained glass also lets light through, in the hue of the same color. A face with holes cut out of its
+        // picture (a flat tree of the backdrop town: bare branches on nothing) lets through as much as is cut out: a ray
+        // crosses both faces of such a thin box, so each lets through the square root of it. Without that a flat tree
+        // threw a shadow as solid as a wall, a square of 8 m.
+        std::unordered_map<std::string, TextureLight> textureLights;
         for (const World::LightmapFace& face : scene.atlas.faces)
         {
-            auto [place, isNew] = albedos.try_emplace(face.textureName, glm::vec3(0.5f));
+            auto [place, isNew] = textureLights.try_emplace(face.textureName);
             if (isNew)
-                place->second = CalculateTextureAlbedo(m_assetsDirectory / ("Textures/" + face.textureName + ".png"));
-            scene.faceAlbedos.push_back(place->second);
+                place->second = CalculateTextureLight(m_assetsDirectory / ("Textures/" + face.textureName + ".png"));
+            scene.faceAlbedos.push_back(place->second.albedo);
             const bool isGlass = Renderer::IsStainedGlass(face.textureName);
-            scene.faceTransmittances.push_back(isGlass ? CalculateGlassTransmittance(place->second) : glm::vec3(0.0f));
+            scene.faceTransmittances.push_back(isGlass ? CalculateGlassTransmittance(place->second.albedo)
+                                                       : glm::vec3(std::sqrt(place->second.openPart)));
         }
 
         // Every static light where it stands. A fire is baked at its steady light: its flicker moves it and changes its

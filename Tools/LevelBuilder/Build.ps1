@@ -10,7 +10,7 @@ Add-Type -Path (Join-Path $PSScriptRoot "LevelBuilder.cs"), (Join-Path $PSScript
                (Join-Path $PSScriptRoot "Props.cs"), (Join-Path $PSScriptRoot "Terrain.cs"),
                (Join-Path $PSScriptRoot "Shores.cs"), (Join-Path $PSScriptRoot "Streets.cs"),
                (Join-Path $PSScriptRoot "Houses.cs"), (Join-Path $PSScriptRoot "Outbuildings.cs"),
-               (Join-Path $PSScriptRoot "Town.cs")
+               (Join-Path $PSScriptRoot "Town.cs"), (Join-Path $PSScriptRoot "Forest.cs")
 $chapel = Join-Path $repositoryRoot "Assets\Maps\Chapel.map"
 [ChapelShell]::Run($chapel)
 [ChapelInterior]::Run($chapel)
@@ -22,3 +22,4 @@ $chapel = Join-Path $repositoryRoot "Assets\Maps\Chapel.map"
 [Shores]::Run($chapel)
 [Streets]::Run($chapel)
 [Town]::Run($chapel)
+[Forest]::Run($chapel)

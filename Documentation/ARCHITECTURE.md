@@ -945,6 +945,14 @@ shadows of everything that does not move; these are the rest:
   of its picture, scaled so the dark picture still throws a bright light;
   the glass glows dimmer than the light it lets through, so its picture
   stays visible against the dark hall.
+- **Cut-out faces in the bake:** a face whose texture has transparent texels
+  (the flat trees of the backdrop town: bare branches on nothing) lets through as
+  much light as its picture is cut out (the square root of it per face, as a
+  ray crosses both faces of a thin box), so a flat tree throws a thin
+  shadow instead of a solid square.
+- **Draw distance of models:** a `misc_model` with `drawdistance` (meters) is
+  not drawn farther from the eyes (the hundreds of trees and bushes of the
+  town); its baked shadow stays.
 - **Light shafts** (`LevelSunShadow`, `FogVolume`): a depth map of the whole
   level from the sun and a depth and color map of its glass, 2048 texels
   over 160 m, drawn once per level. The fog volume reads them at 4 points of

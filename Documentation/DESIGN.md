@@ -172,7 +172,7 @@ end of the world. The level south of the square comes in 0.6.
 | Streets | old paths, not planned: crooked, meeting at odd angles, wider and narrower along the way; streets 4–5 m (one cart passes, two do not), lanes 2.5–3 m |
 | Houses | each faces its street and follows its bend at its own angle, some at the street, some a step back; passages between them, sheds and extensions behind them as they came |
 | Where the player walks | the south shore with the square, the west shore, the wharf at the mouth of the east river; the north shore and everything beyond the rivers is only seen |
-| Edges | streets to the south and the bridges over the rivers closed by barricades of carts, barrels and planks |
+| Edges | streets to the south and the bridges over the rivers closed by barricades of carts, barrels and planks (in 0.6) |
 | Hills | 8–14 m behind the town on three sides and a rise south of the square: houses up their slopes, forest on the ridges |
 
 **Buildings.** Nine house designs, three for each number of floors, built by

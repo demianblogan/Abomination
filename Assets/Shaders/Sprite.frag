@@ -137,5 +137,9 @@ void main()
     color.rgb = uniIsAdditive ? color.rgb * seen
                               : mix(CalculateFogColor(ViewDepth), color.rgb, seen);
 
+    // A broken number (NaN, infinity) is drawn as nothing: blended into the scene it would make a black hole there, and
+    // the bloom would spread it (see the end of Lit.frag).
+    if (any(isnan(color)) || any(isinf(color)))
+        color = vec4(0.0);
     FragColor = color;
 }

@@ -195,6 +195,13 @@ namespace Abomination::Renderer
             if (hasFireLightmap)
                 pass.lighting.fireLightmap->Bind(FireLightmapTextureUnit);
 
+            // The reflection probes, once they are captured: what shiny surfaces reflect.
+            const ReflectionProbes* reflections = pass.lighting.reflections;
+            const bool hasReflections = reflections != nullptr && reflections->IsCaptured();
+            program.SetUniform(ReflectionProbeCountUniform, hasReflections ? reflections->GetCount() : 0);
+            if (hasReflections)
+                reflections->Bind(ReflectionProbesTextureUnit, ReflectionProbesStorageBinding);
+
             // The probes, once the level has them: they light everything without a lightmap (models, the weapon).
             const LightProbeVolume* probes = pass.lighting.probes;
             program.SetUniform(HasProbesUniform, probes != nullptr);
@@ -410,7 +417,8 @@ namespace Abomination::Renderer
 
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
-                                const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning)
+                                const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
+                                bool drawsMovingModels)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("World and models");
@@ -470,6 +478,8 @@ namespace Abomination::Renderer
             const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
             modelEntities.each([&](entt::entity entity, const Core::Transform& transform, const ModelRenderer& modelRenderer)
             {
+                if (!drawsMovingModels && registry.all_of<ModelPose>(entity))
+                    return;
                 if (modelRenderer.drawDistance > 0.0f &&
                     glm::distance(view.position, transform.position) > modelRenderer.drawDistance)
                     return;

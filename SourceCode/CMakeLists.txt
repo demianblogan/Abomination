@@ -248,6 +248,8 @@ set(LIBRARY_SOURCES
     Renderer/Clouds.cpp
     Renderer/Bloom.h
     Renderer/Bloom.cpp
+    Renderer/ReflectionProbes.h
+    Renderer/ReflectionProbes.cpp
     Renderer/ColorGrade.h
     Renderer/ColorGrade.cpp
     Renderer/MotionBlur.h
@@ -395,6 +397,8 @@ set(LIBRARY_SOURCES
     World/MapData.cpp
     World/MapLights.h
     World/MapLights.cpp
+    World/MapReflectionProbes.h
+    World/MapReflectionProbes.cpp
     World/MapParser.h
     World/MapParser.cpp
     World/MonsterStart.h

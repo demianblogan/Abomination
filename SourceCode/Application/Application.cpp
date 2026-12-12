@@ -788,6 +788,7 @@ namespace Abomination
         m_fireLightmapTexture.reset();
         m_lightProbes.reset();
         m_isLevelSunShadowStale = true;
+        CreateReflectionProbes();
         const std::filesystem::path mapPath = m_assetsDirectory / m_levelPath;
         // The bytes of the map are kept: a bake signs its lightmap with them and with the sun it was baked with.
         std::expected<std::vector<std::byte>, std::string> mapBytes = Core::ReadBinaryFile(mapPath);
@@ -807,6 +808,67 @@ namespace Abomination
         m_lightProbes = CreateLightProbeVolume(loaded->probes, loaded->coarseProbes, m_level.GetSun(),
                                                m_level.GetCollisionBrushes().brushes);
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", m_levelPath);
+    }
+
+    void Application::CreateReflectionProbes()
+    {
+        m_reflectionProbes.reset();
+        m_areReflectionsStale = true;
+        const std::vector<Renderer::ReflectionProbePlacement>& placements = m_level.GetReflectionProbes();
+        if (placements.empty())
+            return;
+        std::expected<Renderer::ReflectionProbes, std::string> probes =
+            Renderer::ReflectionProbes::Create(m_assetsDirectory / "Shaders" / "ReflectionFilter.comp", placements);
+        if (!probes.has_value())
+        {
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Reflection probes not created: {}", probes.error());
+            return;
+        }
+        m_reflectionProbes = std::move(*probes);
+    }
+
+    const Renderer::ReflectionProbes* Application::UpdateReflectionProbes(const Renderer::SceneLighting& frameLighting,
+                                                                          bool hasClouds, float interpolationFactor)
+    {
+        if (!m_reflectionProbes.has_value() || !m_renderSettings.reflections.isEnabled)
+            return nullptr;
+
+        // Stale: wait for the clouds (about 16 frames fill their map), then see the world from every probe.
+        constexpr int CloudFillFrames = 20;
+        if (std::exchange(m_areReflectionsStale, false))
+            m_reflectionCaptureDelay = hasClouds ? CloudFillFrames : 1;
+        if (m_reflectionCaptureDelay > 0 && --m_reflectionCaptureDelay == 0)
+        {
+            Renderer::GLDebugGroup group("Reflection probes");
+            const auto start = std::chrono::steady_clock::now();
+
+            // The level as it always looks: the final picture of the materials (whatever the debug views show), without
+            // the lamps (their light is in the lightmap) and the dogs, the fires at their steady light.
+            Renderer::RenderSettings settings = m_renderSettings;
+            settings.isWireframeEnabled = false;
+            settings.shadingView = Renderer::ShadingView::Final;
+            settings.skippedLitParts = 0;
+            const auto drawWorld = [&](const Renderer::View& faceView)
+            {
+                Renderer::SceneLighting lighting =
+                    Renderer::CalculateSceneLighting(faceView, settings, m_level.GetSun(), m_level.GetFog());
+                lighting.windTime = frameLighting.windTime;
+                lighting.lightmap = frameLighting.lightmap;
+                lighting.fireLightmap = frameLighting.fireLightmap;
+                lighting.probes = frameLighting.probes;
+                Renderer::DrawMeshes(m_registry, faceView, interpolationFactor, m_renderAssets, m_systemShaders, settings,
+                                     lighting, m_skinningBuffer, false);
+                Renderer::DrawSky(m_registry, faceView, m_renderAssets, m_systemShaders, settings,
+                                  hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
+            };
+            m_reflectionProbes->Capture(drawWorld, Renderer::ConvertSRGBToLinear(BackgroundColor));
+
+            const std::chrono::duration<double, std::milli> time = std::chrono::steady_clock::now() - start;
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Info, "Reflection probes: {} captured in {:.0f} ms, {:.1f} MB",
+                             m_reflectionProbes->GetCount(), time.count(),
+                             static_cast<double>(m_reflectionProbes->GetVideoMemorySize()) / (1024.0 * 1024.0));
+        }
+        return m_reflectionProbes->IsCaptured() ? &*m_reflectionProbes : nullptr;
     }
 
     void Application::UpdateLightmapBake()
@@ -848,6 +910,7 @@ namespace Abomination
             m_lightProbes = CreateLightProbeVolume(baked->probes, baked->coarseProbes, m_level.GetSun(),
                                                    m_level.GetCollisionBrushes().brushes);
             m_isLevelSunShadowStale = true;
+            m_areReflectionsStale = true;
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", m_levelPath, seconds);
 
             // Started with --bake: the work is done.
@@ -1209,6 +1272,9 @@ namespace Abomination
                 m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
                                  Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
 
+            // What shiny surfaces reflect: seen from the probes once, after the clouds (they are in the sky it reflects).
+            lighting.reflections = UpdateReflectionProbes(lighting, hasClouds, interpolationFactor);
+
             // The shadow the weapon in the hands and the hands throw on each other (see Renderer/WeaponShadow.h), from the
             // light that lights them most: the sun, where the way to it from the eyes is open, or a lamp. Its map holds
             // the sphere around the weapon, seen along that light; drawn before the scene, which has its own framebuffer.
@@ -1514,13 +1580,13 @@ namespace Abomination
             return nullptr;
 
         // The level never moves: drawn once, and again when the probes are new or the sun was moved (the Lighting window).
-        // The box is the box of the probes, so every point of the fog that has a probe has the shadow too (the corner plus
-        // 1 / scale: scale is 1 / its size on each axis, see LightProbeVolume).
+        // The box is the box of the fine probes (the area of the fights), so every point of the fog there has the shadow
+        // too: the corner plus its size in texels / scale (texels per meter, see LightProbeVolume).
         if (m_isLevelSunShadowStale || !m_levelSunShadow.IsDrawn() || m_levelSunShadow.GetTowardsSun() != sun.towardsSun)
         {
             Renderer::GLDebugGroup group("Level sun shadow");
             const glm::vec3 boxMinimum = m_lightProbes->corner;
-            const glm::vec3 boxMaximum = m_lightProbes->corner + 1.0f / m_lightProbes->scale;
+            const glm::vec3 boxMaximum = m_lightProbes->corner + m_lightProbes->fineSize / m_lightProbes->scale;
             m_levelSunShadow.Draw(m_registry, m_renderAssets, m_systemShaders, m_renderSettings, m_skinningBuffer,
                                   sun.towardsSun, boxMinimum, boxMaximum);
             m_isLevelSunShadowStale = false;

@@ -307550,3 +307550,59 @@
 "drawdistance" "60"
 "_tb_layer" "19"
 }
+// entity 1339
+{
+"classname" "func_group"
+"_tb_type" "_tb_layer"
+"_tb_name" "Reflection probes"
+"_tb_id" "20"
+"_tb_layer_sort_index" "19"
+}
+// entity 1340
+{
+"classname" "env_reflection"
+"origin" "384 640 96"
+"box" "0 0 0 768 1280 448"
+"_tb_layer" "20"
+}
+// entity 1341
+{
+"classname" "env_reflection"
+"origin" "384 1408 96"
+"box" "192 1280 0 576 1536 448"
+"_tb_layer" "20"
+}
+// entity 1342
+{
+"classname" "env_reflection"
+"origin" "320 -440 48"
+"box" "-320 -704 -48 960 -176 1024"
+"_tb_layer" "20"
+}
+// entity 1343
+{
+"classname" "env_reflection"
+"origin" "1128 936 48"
+"box" "816 -16 -48 1440 1888 1024"
+"_tb_layer" "20"
+}
+// entity 1344
+{
+"classname" "env_reflection"
+"origin" "-160 600 48"
+"box" "-320 -704 -48 1440 1888 1024"
+"_tb_layer" "20"
+}
+// entity 1345
+{
+"classname" "env_reflection"
+"origin" "400 -2592 48"
+"box" "-384 -3232 -48 1184 -1952 1024"
+"_tb_layer" "20"
+}
+// entity 1346
+{
+"classname" "env_reflection"
+"origin" "-1600 640 -32"
+"_tb_layer" "20"
+}

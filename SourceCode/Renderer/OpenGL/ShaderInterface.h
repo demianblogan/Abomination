@@ -181,6 +181,13 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t WeaponShadowLightUniform = 60;
     inline constexpr std::uint32_t ViewToWeaponShadowUniform = 61;
 
+    // The reflection probes of the level (see Renderer::ReflectionProbes): their cube maps (samplerCubeArray), where they
+    // are and their boxes (layout(std430, binding = 5) readonly buffer ReflectionProbes) and how many there are (int; 0
+    // until they are captured, or with the reflections off: then a metal reflects the light around it as before).
+    inline constexpr std::uint32_t ReflectionProbesTextureUnit = 20;
+    inline constexpr std::uint32_t ReflectionProbesStorageBinding = 5;
+    inline constexpr std::uint32_t ReflectionProbeCountUniform = 66;
+
     // Parts of Lit.frag skipped (int, the bits of Renderer::LitShaderPart), for the render sweep; 0 in the game.
     inline constexpr std::uint32_t SkippedPartsUniform = 42;
 
@@ -459,6 +466,17 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t OcclusionRadiusUniform = 2;
     inline constexpr std::uint32_t OcclusionDirectionCountUniform = 3;
     inline constexpr std::uint32_t OcclusionStepCountUniform = 4;
+
+    // --- ReflectionFilter.comp (see Renderer::ReflectionProbes) ---
+
+    // It reads the cube map a probe saw (samplerCube) and writes one level of the array of cube maps
+    // (layout(binding = 0, rgba16f) uniform writeonly imageCubeArray). Uniforms: the layer of the probe (int), the
+    // roughness of the level (float, 0..1) and its side in pixels (int).
+    inline constexpr std::uint32_t ReflectionFilterSourceTextureUnit = 0;
+    inline constexpr std::uint32_t ReflectionFilterTargetImageUnit = 0;
+    inline constexpr std::uint32_t ReflectionFilterLayerUniform = 0;
+    inline constexpr std::uint32_t ReflectionFilterRoughnessUniform = 1;
+    inline constexpr std::uint32_t ReflectionFilterSizeUniform = 2;
 
     // --- LuminanceHistogram.comp (see Renderer::EyeAdaptation) ---
 

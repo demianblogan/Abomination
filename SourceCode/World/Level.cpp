@@ -14,6 +14,7 @@
 #include "World/LightSources.h"
 #include "World/MapCoordinates.h"
 #include "World/MapLights.h"
+#include "World/MapReflectionProbes.h"
 #include "World/NavMeshGeometry.h"
 
 #include <glm/gtc/quaternion.hpp>
@@ -328,6 +329,10 @@ namespace Abomination::World
                     level.m_entities.push_back(flame);
                 }
             }
+            else if (std::optional<Renderer::ReflectionProbePlacement> probe = ReadMapReflectionProbe(mapEntity))
+            {
+                level.m_reflectionProbes.push_back(*probe);
+            }
             else if (*className == "smoke")
             {
                 // Smoke with no flame (the embers of a fire burnt down): rate puffs per second, size meters wide, height
@@ -486,6 +491,11 @@ namespace Abomination::World
     const std::optional<glm::dvec4>& Level::GetProbeArea() const noexcept
     {
         return m_probeArea;
+    }
+
+    const std::vector<Renderer::ReflectionProbePlacement>& Level::GetReflectionProbes() const noexcept
+    {
+        return m_reflectionProbes;
     }
 
     const LightmapAtlas& Level::GetLightmapAtlas() const noexcept

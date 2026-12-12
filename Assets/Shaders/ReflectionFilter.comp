@@ -1,0 +1,117 @@
+#version 460 core
+
+// Blurs the cube map a reflection probe saw into one level of its cube map in the array (see
+// Renderer::ReflectionProbes): the reflection a surface of roughness uniRoughness gives. A rough surface is made of tiny
+// facets turned every which way (GGX, as the highlights of Lit.frag), so a ray from the eye bounces off it into a whole
+// cone of directions, wider the rougher it is: one pixel of this level is the average of the world seen in that cone
+// around its direction.
+//
+// The average is taken from SampleCount directions picked where the cone is dense (importance sampling: most of them
+// near the middle, as most facets face that way). So few directions alone would show as separate copies of a bright
+// window; each reads a smaller copy of the cube map instead (its mipmaps), as small as the part of the cone that
+// direction stands for, so together they cover the cone without gaps ("filtered importance sampling").
+//
+// The usual simplification of real-time reflections: the eye is taken to look straight at the surface (the view
+// direction = the normal = the direction of the pixel), so one blurred cube map serves every angle of view.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+// The cube map the probe saw, with its mipmaps; the level written, in the array of all probes (z: layer * 6 + face).
+layout(binding = 0) uniform samplerCube uniSource;
+layout(binding = 0, rgba16f) uniform writeonly imageCubeArray uniTarget;
+
+// Which probe (its layer in the array), the roughness of this level (0..1) and its side in pixels.
+layout(location = 0) uniform int uniLayer;
+layout(location = 1) uniform float uniRoughness;
+layout(location = 2) uniform int uniSize;
+
+const float Pi = 3.14159265359;
+const uint SampleCount = 64u;
+
+// The direction of the middle of pixel (x, y) of a face of a cube map, as OpenGL lays the faces out (the table of
+// cube map faces in the OpenGL specification: the axis the face lies on, and which way s and t run across it).
+vec3 CalculateDirection(ivec2 pixel, int face, int size)
+{
+    vec2 st = (vec2(pixel) + 0.5) / float(size) * 2.0 - 1.0;
+    float s = st.x;
+    float t = st.y;
+    if (face == 0) return normalize(vec3(1.0, -t, -s));
+    if (face == 1) return normalize(vec3(-1.0, -t, s));
+    if (face == 2) return normalize(vec3(s, 1.0, t));
+    if (face == 3) return normalize(vec3(s, -1.0, -t));
+    if (face == 4) return normalize(vec3(s, -t, 1.0));
+    return normalize(vec3(-s, -t, -1.0));
+}
+
+// The i-th of count points spread evenly over the square 0..1 x 0..1 (the Hammersley set): x walks evenly, y is i with
+// its bits mirrored (0.5, 0.25, 0.75, ...), so no two points fall close together, unlike random ones.
+vec2 Hammersley(uint i, uint count)
+{
+    uint bits = bitfieldReverse(i);
+    return vec2(float(i) / float(count), float(bits) * 2.3283064365386963e-10);
+}
+
+// A direction of a facet for the point xi of the square: the GGX distribution turned into angles (theta from the normal
+// grows with xi.y, how fast depends on the roughness), then placed around normal.
+vec3 SampleFacet(vec2 xi, vec3 normal, float alpha)
+{
+    float phi = 2.0 * Pi * xi.x;
+    float cosTheta = sqrt((1.0 - xi.y) / (1.0 + (alpha * alpha - 1.0) * xi.y));
+    float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
+    vec3 facet = vec3(cos(phi) * sinTheta, sin(phi) * sinTheta, cosTheta);
+
+    // Two directions across the normal, to turn the facet from "around +Z" to "around normal".
+    vec3 up = abs(normal.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+    vec3 tangent = normalize(cross(up, normal));
+    vec3 bitangent = cross(normal, tangent);
+    return normalize(tangent * facet.x + bitangent * facet.y + normal * facet.z);
+}
+
+// How many of the facets face along halfway (the GGX distribution, as in Lit.frag).
+float DistributeFacets(float normalDotHalf, float alpha)
+{
+    float alphaSquared = alpha * alpha;
+    float d = normalDotHalf * normalDotHalf * (alphaSquared - 1.0) + 1.0;
+    return alphaSquared / (Pi * d * d);
+}
+
+void main()
+{
+    ivec3 id = ivec3(gl_GlobalInvocationID);
+    if (id.x >= uniSize || id.y >= uniSize)
+        return;
+    int face = id.z;
+
+    vec3 normal = CalculateDirection(id.xy, face, uniSize);
+    float alpha = max(uniRoughness * uniRoughness, 1e-3);
+
+    // The solid angle (part of the sphere) one pixel of level 0 of the source covers: 4 pi over all its pixels.
+    float sourceSize = float(textureSize(uniSource, 0).x);
+    float pixelAngle = 4.0 * Pi / (6.0 * sourceSize * sourceSize);
+
+    vec3 sum = vec3(0.0);
+    float weight = 0.0;
+    for (uint i = 0u; i < SampleCount; ++i)
+    {
+        // A facet, and the direction the eye ray (along the normal) bounces off it into.
+        vec3 halfway = SampleFacet(Hammersley(i, SampleCount), normal, alpha);
+        vec3 light = normalize(2.0 * dot(normal, halfway) * halfway - normal);
+        float normalDotLight = dot(normal, light);
+        if (normalDotLight <= 0.0)
+            continue;
+
+        // The part of the sphere this direction stands for (1 / its probability / the count), and the mipmap whose pixels
+        // are that large: every step of a mipmap is 4 times the area, so log2 of the ratio of the areas / 2. One level
+        // more blurs a little more and hides what is left of the separate copies.
+        float normalDotHalf = max(dot(normal, halfway), 0.0);
+        float probability = DistributeFacets(normalDotHalf, alpha) * 0.25;
+        float sampleAngle = 1.0 / (float(SampleCount) * probability + 1e-4);
+        float level = uniRoughness == 0.0 ? 0.0 : 0.5 * log2(sampleAngle / pixelAngle) + 1.0;
+
+        // Directions near the edge of the cone weigh less (the cosine of the bounce), as with the highlights.
+        sum += textureLod(uniSource, light, max(level, 0.0)).rgb * normalDotLight;
+        weight += normalDotLight;
+    }
+
+    imageStore(uniTarget, ivec3(id.xy, uniLayer * 6 + face), vec4(sum / max(weight, 1e-4), 1.0));
+}

@@ -29,6 +29,7 @@
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/OpenGL/GPUFrameTimer.h"
+#include "Renderer/ReflectionProbes.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneFramebuffer.h"
@@ -131,6 +132,15 @@ namespace Abomination
         void UpdateLightmapBake();
         [[nodiscard]] Baking::BakeScene CollectBakeScene() const;
 
+        // The reflection probes of the level (see Renderer::ReflectionProbes):
+        //   CreateReflectionProbes  - with the lightmap of a level: makes room for its probes, captured later;
+        //   UpdateReflectionProbes  - once per frame, before the scene: sees the world from every probe when they are
+        //                             stale (a new level or lightmap) and the clouds have filled the sky; the probes for
+        //                             the frame, or nullptr without them (none, off, not captured yet).
+        void CreateReflectionProbes();
+        [[nodiscard]] const Renderer::ReflectionProbes* UpdateReflectionProbes(const Renderer::SceneLighting& frameLighting,
+                                                                               bool hasClouds, float interpolationFactor);
+
         // The settings files (see Core::SettingsFile), relative paths in the assets folder:
         //   LoadSettings          - in the constructor, once the player is there: the graphics, the color grade of the
         //                           episode, the player, the enemies and the world;
@@ -226,6 +236,13 @@ namespace Abomination
         // must be drawn again: the probes, whose box it covers, were loaded or baked anew.
         Renderer::LevelSunShadow m_levelSunShadow;
         bool m_isLevelSunShadowStale = true;
+
+        // The reflection probes of the level (nothing if it has none or the filter shader could not be compiled), whether
+        // they must see the world again, and the frames to wait first: the clouds fill the sky over a few frames (a part
+        // of their map every frame, see Renderer::Clouds), and a probe captured at once would reflect a sky without them.
+        std::optional<Renderer::ReflectionProbes> m_reflectionProbes;
+        bool m_areReflectionsStale = true;
+        int m_reflectionCaptureDelay = 0;
 
         // How the fires of the level flicker this frame, read by the Lit shader on the faces with a lightmap.
         Renderer::FireBuffer m_fireBuffer;

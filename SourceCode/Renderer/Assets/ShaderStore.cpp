@@ -97,6 +97,7 @@ namespace Abomination::Renderer
             layout(location = 63) uniform vec3 uniProbeCoarseScale;
             layout(location = 64) uniform vec3 uniProbeFineSize;
             layout(location = 65) uniform vec3 uniProbeCoarseSize;
+            layout(location = 66) uniform int uniReflectionProbeCount;
 
             layout(location = 0) out vec4 FragColor;
 
@@ -114,7 +115,7 @@ namespace Abomination::Renderer
                             float(uniHasAmbientOcclusion) + uniAmbientOcclusionStrength + float(uniSkippedParts) +
                             float(uniLampListCount) + float(uniLampList[0]) + float(uniWeaponShadowLight) +
                             uniViewToWeaponShadow[0].x + uniProbeCoarseCorner.x + uniProbeCoarseScale.x +
-                            uniProbeFineSize.x + uniProbeCoarseSize.x;
+                            uniProbeFineSize.x + uniProbeCoarseSize.x + float(uniReflectionProbeCount);
                 FragColor = vec4(1.0, 0.0, 1.0, 1.0) + vec4(step(1e30, abs(sum)));
             }
         )";

@@ -8,6 +8,7 @@
 #include "Renderer/LightBuffer.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/ModelPose.h"
+#include "Renderer/ReflectionProbes.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/ShadowMap.h"
@@ -78,6 +79,10 @@ namespace Abomination::Renderer
         const LightProbeVolume* probes = nullptr;
         glm::vec3 probeSunColor{0.0f};
         glm::mat4 viewToWorld{1.0f};
+
+        // The reflection probes of the level (see ReflectionProbes), nullptr without them (the reflections off, or while
+        // they are being captured: a probe does not see the reflections of the others).
+        const ReflectionProbes* reflections = nullptr;
 
         // The fog volume of the frame (see FogVolume), filled while the level has probes, and 1 / the size of the scene in
         // pixels, to find the column of a pixel in it.
@@ -166,11 +171,14 @@ namespace Abomination::Renderer
     // settings choose how to draw: filled, with the shader of every entity, or as a wireframe, with the wireframe shader
     // of systemShaders for every entity. A model with a skeleton is drawn in the pose of its Renderer::ModelPose, or at
     // rest without one; skinning holds the joint matrices of the skinned mesh being drawn. Only reads the registry:
-    // drawing never changes the game. lighting is the light of the frame (see CalculateSceneLighting).
+    // drawing never changes the game. lighting is the light of the frame (see CalculateSceneLighting). drawsMovingModels
+    // false leaves out the models that move (those with a ModelPose: the dogs): a reflection probe sees the level as it
+    // always is, not a dog that stood by it when the level loaded.
     // Returns how much was drawn.
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
-                                const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning);
+                                const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
+                                bool drawsMovingModels = true);
 
     // What is drawn into a shadow map:
     //   Everything   - the level and every model (the flashlight: nothing of its shadows is baked);

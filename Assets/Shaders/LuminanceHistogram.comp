@@ -47,6 +47,9 @@ void main()
     if (all(lessThan(pixel, textureSize(uniSceneColor, 0))))
     {
         float luminance = dot(texelFetch(uniSceneColor, pixel, 0).rgb, LuminanceWeights);
+        // A broken number (NaN, infinity) counts as black: it has no bin, and uint() of it is any number at all.
+        if (isnan(luminance) || isinf(luminance))
+            luminance = 0.0;
 
         // Stops above the first one, as 0..1 of the range: log2(luminance) is the stop of the pixel (0.25 -> -2, 4 -> +2).
         // Below the range (or 0, whose log2 is minus infinity) it is bin 0; otherwise 1 + 0..254.

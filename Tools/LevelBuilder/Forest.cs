@@ -54,8 +54,19 @@ public static class Forest
         Console.WriteLine("Trees on the plan: " + planned.Count);
     }
 
+    // Whether a tree or bush of the playable town stands within radius (map units) of (x, y): the props of the streets keep
+    // clear of them (see StreetProps.cs). Run first.
+    public static bool IsNearTree(double x, double y, double radius)
+    {
+        foreach (double[] t in planned)
+            if (t[2] < 5 && Math.Sqrt((t[0] * 32 - x) * (t[0] * 32 - x) + (t[1] * 32 - y) * (t[1] * 32 - y)) < radius + 24)
+                return true;
+        return false;
+    }
+
     public static void Run(string mapPath)
     {
+        planned.Clear();
         List<LevelBuilder.Brush> flat = BackdropTrees();
         Dictionary<string, string> coarse = new Dictionary<string, string>();
         coarse["_lightmap_scale"] = "16";

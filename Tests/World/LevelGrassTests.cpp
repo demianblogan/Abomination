@@ -22,12 +22,15 @@ namespace Abomination::World
         constexpr const char* DeadGrass = "Episode1/Floor_DeadGrass";
 
         // A square face of the given texture, 320 units (10 meters) on a side, at height 0, facing along normal.
-        LightmapAtlas BuildSquareFace(const std::string& textureName, const glm::dvec3& normal = {0.0, 0.0, 1.0})
+        // With luxelScale above 1 it is the wide ground of the town.
+        LightmapAtlas BuildSquareFace(const std::string& textureName, const glm::dvec3& normal = {0.0, 0.0, 1.0},
+                                      double luxelScale = 1.0)
         {
             const LightmapFaceSource source{
                 .polygon = {{0.0, 0.0, 0.0}, {320.0, 0.0, 0.0}, {320.0, 320.0, 0.0}, {0.0, 320.0, 0.0}},
                 .normal = normal,
                 .textureName = textureName,
+                .luxelScale = luxelScale,
             };
             return BuildLightmapAtlas(std::span(&source, 1));
         }
@@ -70,6 +73,25 @@ namespace Abomination::World
         EXPECT_TRUE(BuildGrassMesh(BuildSquareFace("Episode1/Floor_WetFlagstone"), {}).vertices.empty());
         EXPECT_TRUE(BuildGrassMesh(BuildSquareFace(DeadGrass, {1.0, 0.0, 0.0}), {}).vertices.empty());
         EXPECT_TRUE(BuildGrassMesh(BuildSquareFace(DeadGrass, {0.0, 0.0, -1.0}), {}).vertices.empty());
+    }
+
+    TEST(LevelGrass, WideGroundOfTheTownGrowsThinnerGrassOnlyInsideItsAreas)
+    {
+        const LightmapAtlas wide = BuildSquareFace(DeadGrass, {0.0, 0.0, 1.0}, 8.0);
+
+        // No areas: no grass at all.
+        EXPECT_TRUE(BuildGrassMesh(wide, {}).vertices.empty());
+
+        // The west half of the square (50 square meters) at 0.35 of 5 tufts a square meter: about 88 tufts, every root
+        // in that half.
+        GrassSettings settings;
+        settings.wideGroundAreas = {glm::dvec4(-10.0, -10.0, 160.0, 330.0)};
+        const Renderer::MeshData mesh = BuildGrassMesh(wide, {}, settings);
+        const std::size_t tuftCount = mesh.vertices.size() / VerticesPerTuft;
+        EXPECT_GT(tuftCount, 65u);
+        EXPECT_LT(tuftCount, 110u);
+        for (const auto& vertex : mesh.vertices)
+            EXPECT_LT(vertex.position.x * 32.0f, 160.0f + 16.0f);  // game x is map x in meters; a tuft reaches out a little
     }
 
     TEST(LevelGrass, SameSeedGivesTheSameGrass)

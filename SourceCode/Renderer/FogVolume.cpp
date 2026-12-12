@@ -41,8 +41,11 @@ namespace Abomination::Renderer
         probes.fog.Bind(ProbeFogTextureUnit);
         probes.sun.Bind(ProbeSunTextureUnit);
         m_texture.BindAsImage(FogVolumeImageUnit);
-        m_program.SetUniform(FogVolumeProbeCornerUniform, probes.corner);
-        m_program.SetUniform(FogVolumeProbeScaleUniform, probes.scale);
+        SetProbeGridUniforms(m_program, probes,
+                             {.corner = FogVolumeProbeCornerUniform, .scale = FogVolumeProbeScaleUniform,
+                              .coarseCorner = FogVolumeProbeCoarseCornerUniform,
+                              .coarseScale = FogVolumeProbeCoarseScaleUniform, .fineSize = FogVolumeProbeFineSizeUniform,
+                              .coarseSize = FogVolumeProbeCoarseSizeUniform});
         m_program.SetUniform(FogVolumeInverseProjectionUniform, glm::inverse(view.projectionMatrix));
         m_program.SetUniform(FogVolumeViewToWorldUniform, glm::inverse(view.viewMatrix));
         m_program.SetUniform(FogVolumeDensityUniform, fog.density);

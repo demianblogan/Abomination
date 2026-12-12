@@ -25,6 +25,7 @@
 #include <expected>
 #include <future>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 
@@ -165,6 +166,13 @@ namespace Abomination::World
         };
         level.m_sun = ReadMapSun(*world);
         level.m_fog = ReadMapFog(*world);
+        if (const std::string* area = FindProperty(*world, "_probe_area"))
+        {
+            std::istringstream stream(*area);
+            glm::dvec4 corners;
+            if (stream >> corners.x >> corners.y >> corners.z >> corners.w)
+                level.m_probeArea = corners;
+        }
         LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize, ReadMapFires(map));
         finishStep("level mesh and lightmap layout");
         loadSteps += std::format(" (textures {:.0f} ms of it)", textureTime.count());
@@ -240,7 +248,18 @@ namespace Abomination::World
         // The grass: tufts scattered over the grassy ground (see BuildGrassMesh), one more mesh of the level lit by its
         // lightmap. The brushes that stop shots stand on the ground (walls, graves); clip does not, so grass grows
         // around the trunks of the trees.
-        if (Renderer::MeshData grass = BuildGrassMesh(levelMesh.lightmap, level.m_shotBrushes); !grass.vertices.empty())
+        // The map names where the wide ground of the town grows grass: "_grass_areas" of the worldspawn, rectangles
+        // "x0 y0 x1 y1" one after another (map units).
+        GrassSettings grassSettings;
+        if (const std::string* areas = FindProperty(*world, "_grass_areas"))
+        {
+            std::istringstream stream(*areas);
+            glm::dvec4 area;
+            while (stream >> area.x >> area.y >> area.z >> area.w)
+                grassSettings.wideGroundAreas.push_back(area);
+        }
+        if (Renderer::MeshData grass = BuildGrassMesh(levelMesh.lightmap, level.m_shotBrushes, grassSettings);
+            !grass.vertices.empty())
         {
             level.m_grassShadowCasters = BuildGrassShadowCasters(grass);
             const Renderer::Material material = Renderer::LoadMaterialByFileNames(
@@ -462,6 +481,11 @@ namespace Abomination::World
     const Renderer::Fog& Level::GetFog() const noexcept
     {
         return m_fog;
+    }
+
+    const std::optional<glm::dvec4>& Level::GetProbeArea() const noexcept
+    {
+        return m_probeArea;
     }
 
     const LightmapAtlas& Level::GetLightmapAtlas() const noexcept

@@ -13,6 +13,7 @@
 #include "World/PlayerStart.h"
 
 #include <entt/entt.hpp>
+#include <glm/vec4.hpp>
 
 #include <expected>
 #include <future>
@@ -83,6 +84,10 @@ namespace Abomination::World
         // The fog of the map (see ReadMapFog).
         [[nodiscard]] const Renderer::Fog& GetFog() const noexcept;
 
+        // Where the fine light probes stand, if the map says ("_probe_area" of the worldspawn: x0 y0 x1 y1 in map units;
+        // see Baking::BakeScene::fineProbeArea).
+        [[nodiscard]] const std::optional<glm::dvec4>& GetProbeArea() const noexcept;
+
         // Where every face of the level (but the sky) lies in the lightmap (see BuildLightmapAtlas).
         [[nodiscard]] const LightmapAtlas& GetLightmapAtlas() const noexcept;
 
@@ -132,6 +137,7 @@ namespace Abomination::World
         LevelMeshStatistics m_statistics;
         Renderer::Sun m_sun;
         Renderer::Fog m_fog;
+        std::optional<glm::dvec4> m_probeArea;
 
         // Where every face lies in the lightmap, for the baker.
         LightmapAtlas m_lightmap;

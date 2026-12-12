@@ -143,8 +143,11 @@ namespace Abomination::Renderer
             probes->green.Bind(ProbeGreenTextureUnit);
             probes->blue.Bind(ProbeBlueTextureUnit);
             probes->sun.Bind(ProbeSunTextureUnit);
-            program.SetUniform(SpriteProbeCornerUniform, probes->corner);
-            program.SetUniform(SpriteProbeScaleUniform, probes->scale);
+            SetProbeGridUniforms(program, *probes,
+                                 {.corner = SpriteProbeCornerUniform, .scale = SpriteProbeScaleUniform,
+                                  .coarseCorner = SpriteProbeCoarseCornerUniform,
+                                  .coarseScale = SpriteProbeCoarseScaleUniform, .fineSize = SpriteProbeFineSizeUniform,
+                                  .coarseSize = SpriteProbeCoarseSizeUniform});
         }
         m_vertexArray.Bind();
 

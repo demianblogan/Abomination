@@ -354,6 +354,9 @@ public static class Terrain
         properties["_lightmap_scale"] = "8";
         Dictionary<string, string> world = new Dictionary<string, string>();
         world["_navmesh_bounds"] = NavMeshBounds;
+        // The fine light probes (a probe every meter) only where the fights are, the same rectangle: elsewhere the coarse
+        // ones (see Baking::BakeScene::fineProbeArea).
+        world["_probe_area"] = NavMeshBounds;
         LevelBuilder.WriteLayer(mapPath, "Terrain", brushes, null, null, null, properties, world);
         Console.WriteLine("Terrain: " + brushes.Count + " brushes written");
     }

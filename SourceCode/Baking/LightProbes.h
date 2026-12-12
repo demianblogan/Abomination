@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <optional>
 #include <vector>
 
 // Light probes: the baked light for everything that has no lightmap (the models, the monsters, the weapon in the hands).
@@ -43,8 +44,14 @@ namespace Abomination::Baking
         std::vector<LightProbe> probes;
     };
 
-    // A grid of probes (all of them still dark) every spacing meters over the box around all the faces of atlas.
-    [[nodiscard]] LightProbeGrid PlaceLightProbes(const World::LightmapAtlas& atlas, float spacing);
+    // A grid of probes (all of them still dark) every spacing meters over the box around all the faces of atlas; with area
+    // (x0, y0, x1, y1 in map units) only over the part of that box above it, from the lowest face to the highest.
+    //
+    // A level has two grids (see BakeResult): a fine one, a probe every meter, over the area where the fights are (the
+    // island, the bridge, the square), and a coarse one over the whole level. One fine grid over the whole town was
+    // millions of probes in the air over the roofs: 600 MB of file and of video memory.
+    [[nodiscard]] LightProbeGrid PlaceLightProbes(const World::LightmapAtlas& atlas, float spacing,
+                                                  const std::optional<glm::dvec4>& area = std::nullopt);
 
     // Where probe index of grid stands (meters).
     [[nodiscard]] glm::vec3 CalculateProbePosition(const LightProbeGrid& grid, std::size_t index);

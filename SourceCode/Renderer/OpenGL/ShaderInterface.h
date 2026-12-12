@@ -109,6 +109,11 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t ViewToWorldUniform = 24;
     inline constexpr std::uint32_t ProbeCornerUniform = 25;
     inline constexpr std::uint32_t ProbeScaleUniform = 26;
+    // The coarse grid of the probes and the sizes of both (see Renderer::LightProbeVolume, FindProbes in Lit.frag).
+    inline constexpr std::uint32_t ProbeCoarseCornerUniform = 62;
+    inline constexpr std::uint32_t ProbeCoarseScaleUniform = 63;
+    inline constexpr std::uint32_t ProbeFineSizeUniform = 64;
+    inline constexpr std::uint32_t ProbeCoarseSizeUniform = 65;
     inline constexpr std::uint32_t ProbeSunColorUniform = 27;
 
     // The fog volume of the frame (see Renderer::FogVolume): the box of the light of the fog in front of every pixel, the
@@ -254,6 +259,10 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SpriteProbeCornerUniform = 13;
     inline constexpr std::uint32_t SpriteProbeScaleUniform = 14;
     inline constexpr std::uint32_t SpriteProbeSunColorUniform = 15;
+    inline constexpr std::uint32_t SpriteProbeCoarseCornerUniform = 16;
+    inline constexpr std::uint32_t SpriteProbeCoarseScaleUniform = 17;
+    inline constexpr std::uint32_t SpriteProbeFineSizeUniform = 18;
+    inline constexpr std::uint32_t SpriteProbeCoarseSizeUniform = 19;
 
     // --- GameUI (see RmlUiRendererBackend) ---
 
@@ -365,6 +374,10 @@ namespace Abomination::Renderer
     // fog (float density, height falloff, base height) and the depths of the first and last slices (float).
     inline constexpr std::uint32_t FogVolumeProbeCornerUniform = 0;
     inline constexpr std::uint32_t FogVolumeProbeScaleUniform = 1;
+    inline constexpr std::uint32_t FogVolumeProbeCoarseCornerUniform = 18;
+    inline constexpr std::uint32_t FogVolumeProbeCoarseScaleUniform = 19;
+    inline constexpr std::uint32_t FogVolumeProbeFineSizeUniform = 20;
+    inline constexpr std::uint32_t FogVolumeProbeCoarseSizeUniform = 21;
     inline constexpr std::uint32_t FogVolumeInverseProjectionUniform = 2;
     inline constexpr std::uint32_t FogVolumeViewToWorldUniform = 3;
     inline constexpr std::uint32_t FogVolumeDensityUniform = 4;

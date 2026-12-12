@@ -155,27 +155,15 @@ namespace Abomination
             return chunks;
         }
 
-        // The probes of a level in video memory (see Renderer::LightProbeVolume): their numbers split into the five
-        // textures, and how brightly fog is lit at every probe compared with the open air under sun (see
-        // Baking::CalculateOpenAirFogLight); nothing for an empty grid.
-        std::optional<Renderer::LightProbeVolume> CreateLightProbeVolume(const Baking::LightProbeGrid& grid,
-                                                                         const Renderer::Sun& sun,
-                                                                         std::span<const World::CollisionBrush> brushes)
+        // How brightly fog is lit at every probe of grid compared with the open air (openAir, see
+        // Baking::CalculateOpenAirFogLight), kept from shining through the walls and smoothed.
+        std::vector<glm::vec3> CalculateFogLights(const Baking::LightProbeGrid& grid, const glm::vec3& openAir,
+                                                  std::span<const World::CollisionBrush> brushes)
         {
-            if (grid.probes.empty())
-                return std::nullopt;
-            const glm::vec3 sunLight = sun.color * sun.intensity;
-            const glm::vec3 openAir = glm::max(Baking::CalculateOpenAirFogLight(grid, sunLight), glm::vec3(1e-4f));
-            std::vector<float> red, green, blue, sunSeen, fog;
             std::vector<glm::vec3> fogLights;
+            fogLights.reserve(grid.probes.size());
             for (const Baking::LightProbe& probe : grid.probes)
-            {
-                red.insert(red.end(), {probe.red.x, probe.red.y, probe.red.z, probe.red.w});
-                green.insert(green.end(), {probe.green.x, probe.green.y, probe.green.z, probe.green.w});
-                blue.insert(blue.end(), {probe.blue.x, probe.blue.y, probe.blue.z, probe.blue.w});
-                sunSeen.push_back(probe.sunVisibility);
                 fogLights.push_back(Baking::CalculateProbeFogLight(probe, glm::vec3(0.0f)) / openAir);
-            }
             // No light of the courtyard through the walls (see SealProbeValuesAcrossWalls): a wall is where a line from probe
             // to probe hits a brush of the level (a box of no size: a ray), traced against the brushes of its chunk only.
             // Then smoothed over the neighbouring probes: no boxes of haze where the sun comes in (see BlurProbeValues). In
@@ -188,9 +176,59 @@ namespace Abomination
                 return trace.startsInSolid || trace.fraction < 1.0;
             });
             Baking::BlurProbeValues(fogLights, grid.size);
-            for (const glm::vec3& fogLight : fogLights)
-                fog.insert(fog.end(), {fogLight.r, fogLight.g, fogLight.b, 1.0f});
-            const glm::ivec3 size = grid.size;
+            return fogLights;
+        }
+
+        // The probes of a level in video memory (see Renderer::LightProbeVolume): the fine grid and after it along z the
+        // coarse one (if any), their numbers split into the five textures, and how brightly fog is lit at every probe
+        // compared with the open air under sun (see Baking::CalculateOpenAirFogLight, measured on the fine grid, where the
+        // fights are); nothing for an empty grid.
+        std::optional<Renderer::LightProbeVolume> CreateLightProbeVolume(const Baking::LightProbeGrid& fine,
+                                                                         const Baking::LightProbeGrid& coarse,
+                                                                         const Renderer::Sun& sun,
+                                                                         std::span<const World::CollisionBrush> brushes)
+        {
+            if (fine.probes.empty())
+                return std::nullopt;
+            const glm::vec3 sunLight = sun.color * sun.intensity;
+            const glm::vec3 openAir = glm::max(Baking::CalculateOpenAirFogLight(fine, sunLight), glm::vec3(1e-4f));
+
+            // The size of the textures: as wide and high as the larger grid, as deep as both.
+            const bool hasCoarse = !coarse.probes.empty();
+            const glm::ivec3 coarseSize = hasCoarse ? coarse.size : glm::ivec3(0);
+            const glm::ivec3 size(std::max(fine.size.x, coarseSize.x), std::max(fine.size.y, coarseSize.y),
+                                  fine.size.z + coarseSize.z);
+            const std::size_t texelCount =
+                static_cast<std::size_t>(size.x) * static_cast<std::size_t>(size.y) * static_cast<std::size_t>(size.z);
+            std::vector<float> red(texelCount * 4, 0.0f), green(texelCount * 4, 0.0f), blue(texelCount * 4, 0.0f);
+            std::vector<float> sunSeen(texelCount, 0.0f), fog(texelCount * 4, 0.0f);
+
+            // Copies grid into the textures from the layer firstZ on.
+            const auto copy = [&](const Baking::LightProbeGrid& grid, int firstZ)
+            {
+                const std::vector<glm::vec3> fogLights = CalculateFogLights(grid, openAir, brushes);
+                std::size_t index = 0;
+                for (int z = 0; z < grid.size.z; ++z)
+                    for (int y = 0; y < grid.size.y; ++y)
+                        for (int x = 0; x < grid.size.x; ++x, ++index)
+                        {
+                            const Baking::LightProbe& probe = grid.probes[index];
+                            const std::size_t texel = (static_cast<std::size_t>(firstZ + z) * size.y + y) * size.x + x;
+                            std::copy_n(&probe.red.x, 4, &red[texel * 4]);
+                            std::copy_n(&probe.green.x, 4, &green[texel * 4]);
+                            std::copy_n(&probe.blue.x, 4, &blue[texel * 4]);
+                            sunSeen[texel] = probe.sunVisibility;
+                            const glm::vec3& fogLight = fogLights[index];
+                            fog[texel * 4] = fogLight.r;
+                            fog[texel * 4 + 1] = fogLight.g;
+                            fog[texel * 4 + 2] = fogLight.b;
+                            fog[texel * 4 + 3] = 1.0f;
+                        }
+            };
+            copy(fine, 0);
+            if (hasCoarse)
+                copy(coarse, fine.size.z);
+
             const auto create = [&size](const std::vector<float>& values, int channelCount)
             {
                 return Renderer::GLTexture::CreateVolume(values, size.x, size.y, size.z, channelCount);
@@ -201,8 +239,12 @@ namespace Abomination
                 .blue = create(blue, 4),
                 .sun = create(sunSeen, 1),
                 .fog = create(fog, 4),
-                .corner = grid.origin - glm::vec3(grid.spacing * 0.5f),
-                .scale = 1.0f / (glm::vec3(size) * grid.spacing),
+                .corner = fine.origin - glm::vec3(fine.spacing * 0.5f),
+                .scale = glm::vec3(1.0f / fine.spacing),
+                .fineSize = glm::vec3(fine.size),
+                .coarseCorner = hasCoarse ? coarse.origin - glm::vec3(coarse.spacing * 0.5f) : glm::vec3(0.0f),
+                .coarseScale = hasCoarse ? glm::vec3(1.0f / coarse.spacing) : glm::vec3(0.0f),
+                .coarseSize = glm::vec3(coarseSize),
                 // The sun part of the fog light of a probe in full sun (see Baking::CalculateProbeFogLight).
                 .fogSunLight = Baking::CalculateProbeFogLight(Baking::LightProbe{.sunVisibility = 1.0f}, sunLight) / openAir,
             };
@@ -762,7 +804,7 @@ namespace Abomination
         }
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
         m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
-        m_lightProbes = CreateLightProbeVolume(loaded->probes, m_level.GetSun(),
+        m_lightProbes = CreateLightProbeVolume(loaded->probes, loaded->coarseProbes, m_level.GetSun(),
                                                m_level.GetCollisionBrushes().brushes);
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", m_levelPath);
     }
@@ -796,13 +838,14 @@ namespace Abomination
             {
                 const std::filesystem::path path = Baking::GetLightmapPath(folder / m_levelPath);
                 const std::expected<void, std::string> saved = Baking::SaveLightmap(
-                    path, m_level.GetLightmapAtlas(), texels, baked->probes, fireTexels, m_lightmapSignature);
+                    path, m_level.GetLightmapAtlas(), texels, baked->probes, baked->coarseProbes, fireTexels,
+                    m_lightmapSignature);
                 if (!saved.has_value())
                     Core::Log::Write(LogCategory::World, LogLevel::Error, "Lightmap not saved: {}", saved.error());
             }
             m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
             m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
-            m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun(),
+            m_lightProbes = CreateLightProbeVolume(baked->probes, baked->coarseProbes, m_level.GetSun(),
                                                    m_level.GetCollisionBrushes().brushes);
             m_isLevelSunShadowStale = true;
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", m_levelPath, seconds);
@@ -973,6 +1016,7 @@ namespace Abomination
             .atlas = m_level.GetLightmapAtlas(),
             .skyPolygons = m_level.GetSkyPolygons(),
             .sun = m_level.GetSun(),
+            .fineProbeArea = m_level.GetProbeArea(),
         };
 
         // How much every face reflects: the average color of its texture, for the bounce. Every texture is read once. A

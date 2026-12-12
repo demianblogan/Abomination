@@ -248,6 +248,15 @@ the special buildings, and four bonfires by the water (two burn, two are out
 and smoulder). A few whole windows of the houses are lit from inside
 (`Window_HouseLit`, 6%): they glow but throw no light.
 
+`Tools/LevelBuilder/StreetProps.cs` puts the props of the streets (layer
+**Street props**, models of `Tools/Blender/MakeStreetProps.py`, drawn within
+60 m): against the walls of the houses (benches, barrels, sacks by the
+fronts; woodpiles, crates along the sides; the warehouses, the mill, the
+smithy and the boathouses their own), pieces of fence behind some houses,
+four wells with a bucket and three broken carts by the streets; a turned box
+of clip round every prop larger than a step. Nothing stands on a street, a
+tree trunk or a fire.
+
 - **Terrain** is a grid of heights, a point every 8 m; every triangle is a
   brush: its top is the ground, its walls and bottom are `Common/NoDraw`
   (yellow stripes, *NODRAW*): never drawn nor lit, only felt. Use nodraw on
@@ -258,6 +267,10 @@ and smoulder). A few whole windows of the houses are lit from inside
 - The world has `_navmesh_bounds` `x0 y0 x1 y1` (map units): the dogs only
   get a navmesh inside this rectangle (the island, the bridge, the square).
   Widen it when the fights reach the streets.
+- The world has `_grass_areas`, rectangles `x0 y0 x1 y1` one after another
+  (map units): the wide ground of the town (luxel scale above 1) grows grass
+  only inside them, at 0.35 of the density of the courtyard. `StreetProps.cs`
+  writes them round the houses of the playable town.
 
 - **Do not edit these layers by hand:** the builder replaces them whole when
   it runs again. Change the code instead, or move a piece out of the layer

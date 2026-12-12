@@ -866,7 +866,11 @@ game goes on by itself when the bake is done.
   models, the dogs and the weapon read the 8 probes around them from 3D
   textures (`LightProbeVolume`): a dog in the hall is dark, in the courtyard
   lit by the sky, and the sun lights it as a lamp, times what the probes
-  see of it.
+  see of it. Two grids: a probe every meter over the area of the fights
+  (`_probe_area` of the worldspawn, written by the level builder) and every
+  4 m over the whole level; both lie in the same 3D textures, one after the
+  other along z, and the shaders take the fine one where it covers a point
+  (`FindProbes`). A single 1 m grid over the town was 617 MB of lightmap.
 - **Fog lit by the probes** (`FogVolume`, `Shaders/FogVolume.comp`): every
   frame a compute shader fills a box of 160 × 90 × 64 cells that follows the
   camera (froxels; the slices thinner near the eyes) with the light of the
@@ -905,7 +909,8 @@ game goes on by itself when the bake is done.
 - **The file** (`Baking/LightmapFile`, `Maps/Chapel.lightmap`, not in git:
   baked again after every change of a map): the rectangle of every face in
   RGB9E5 (three 9-bit numbers sharing a 5-bit exponent, light above 1 in 4
-  bytes; `GL_RGB9_E5`), the probes, the rectangles of the fires. Its
+  bytes; `GL_RGB9_E5`), the fine and the coarse probes, the rectangles of the
+  fires. Its
   signature (FNV-1a of the map file, the sun and the version of the format)
   must match, or the level is lit as before, without baked light.
 - **Bake quality:** *Final* (the numbers above; the expanded chapel in

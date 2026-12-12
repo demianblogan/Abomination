@@ -121,8 +121,11 @@ namespace Abomination::Baking
         probes.probes = {LightProbe{.red = {1.0f, 2.0f, 3.0f, 4.0f}, .sunVisibility = 1.0f},
                          LightProbe{.blue = {0.5f, 0.0f, 0.0f, -0.5f}}};
 
+        LightProbeGrid coarseProbes{.origin = {-8.0f, 0.0f, -8.0f}, .spacing = 4.0f, .size = {1, 1, 1}};
+        coarseProbes.probes = {LightProbe{.green = {0.25f, 0.0f, 0.0f, 0.0f}, .sunVisibility = 0.5f}};
+
         const std::vector<std::uint32_t> fireTexels = MakeTexels(atlas, 100000);
-        ASSERT_TRUE(SaveLightmap(path, atlas, texels, probes, fireTexels, 42).has_value());
+        ASSERT_TRUE(SaveLightmap(path, atlas, texels, probes, coarseProbes, fireTexels, 42).has_value());
         const std::optional<LoadedLightmap> loaded = LoadLightmap(path, atlas, 42);
         std::filesystem::remove(path);
 
@@ -136,6 +139,10 @@ namespace Abomination::Baking
         EXPECT_EQ(loaded->probes.probes[0].red, probes.probes[0].red);
         EXPECT_EQ(loaded->probes.probes[0].sunVisibility, 1.0f);
         EXPECT_EQ(loaded->probes.probes[1].blue, probes.probes[1].blue);
+        EXPECT_EQ(loaded->coarseProbes.origin, coarseProbes.origin);
+        EXPECT_EQ(loaded->coarseProbes.spacing, 4.0f);
+        ASSERT_EQ(loaded->coarseProbes.probes.size(), 1u);
+        EXPECT_EQ(loaded->coarseProbes.probes[0].green, coarseProbes.probes[0].green);
     }
 
     TEST(LightmapFile, LightmapOfAnotherMapIsNotLoaded)
@@ -143,7 +150,8 @@ namespace Abomination::Baking
         const World::LightmapAtlas atlas = MakeAtlas();
         const std::filesystem::path path = GetTemporaryPath();
 
-        ASSERT_TRUE(SaveLightmap(path, atlas, MakeTexels(atlas), LightProbeGrid{}, MakeTexels(atlas), 42).has_value());
+        ASSERT_TRUE(SaveLightmap(path, atlas, MakeTexels(atlas), LightProbeGrid{}, LightProbeGrid{}, MakeTexels(atlas), 42)
+                        .has_value());
         const std::optional<LoadedLightmap> loaded = LoadLightmap(path, atlas, 43);
         std::filesystem::remove(path);
 

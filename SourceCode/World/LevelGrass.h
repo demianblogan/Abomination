@@ -4,6 +4,8 @@
 #include "World/CollisionBrush.h"
 #include "World/LightmapAtlas.h"
 
+#include <glm/vec4.hpp>
+
 #include <cstdint>
 #include <span>
 #include <string>
@@ -42,6 +44,12 @@ namespace Abomination::World
             {.textureName = "Episode1/Floor_GraveEarth", .tuftsPerSquareMeter = 3.0},
         };
 
+        // The wide ground of the town (faces with their luxels further apart, see LightmapFace::luxelScale) grows grass
+        // only inside these rectangles (x0, y0, x1, y1 in map units: the playable town, where the eyes come near), and
+        // thinner: this part of the density of its ground. Over all of the town it was millions of tufts.
+        std::vector<glm::dvec4> wideGroundAreas;
+        double wideGroundShare = 0.35;
+
         // The height of a tuft in meters: every tuft gets a random one between these. A tuft is as wide as it is high.
         double minimumHeight = 0.2;
         double maximumHeight = 0.36;
@@ -61,7 +69,8 @@ namespace Abomination::World
     // A root inside one of solidBrushes (game meters; a wall, a plinth, a grave standing on the ground: the ground goes on
     // under them) grows no tuft.
     //
-    // Faces of the wide ground of the town (their luxels further apart, see LightmapFace::luxelScale) grow none.
+    // Faces of the wide ground of the town (their luxels further apart, see LightmapFace::luxelScale) grow grass only inside
+    // settings.wideGroundAreas, and thinner (settings.wideGroundShare).
     [[nodiscard]] Renderer::MeshData BuildGrassMesh(const LightmapAtlas& lightmap, std::span<const CollisionBrush> solidBrushes,
                                                     const GrassSettings& settings = {});
 

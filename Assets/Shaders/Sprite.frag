@@ -40,6 +40,29 @@ layout(location = 13) uniform vec3 uniProbeCorner;
 layout(location = 14) uniform vec3 uniProbeScale;
 layout(location = 15) uniform vec3 uniProbeSunColor;
 
+// The two grids of probes (see Renderer::LightProbeVolume): the fine one over the area of the fights, the coarse one over
+// the whole level, stacked one after the other along z in the same textures. uniProbeCorner and uniProbeScale find a
+// point in the fine one (in texels: (point - corner) * scale), these in the coarse one; the sizes of both in texels (the
+// coarse one 0 when there is none).
+layout(location = 16) uniform vec3 uniProbeCoarseCorner;
+layout(location = 17) uniform vec3 uniProbeCoarseScale;
+layout(location = 18) uniform vec3 uniProbeFineSize;
+layout(location = 19) uniform vec3 uniProbeCoarseSize;
+
+// Where a point of the world is in the textures of the probes (0..1 on every axis): in the fine grid where it covers the
+// point, else in the coarse one. Inside a grid the point is kept between the centers of its edge texels, so the
+// filtering of the texture never mixes the two grids (beyond its edge a grid repeats its edge probes, as before).
+vec3 FindProbes(vec3 worldPosition)
+{
+    vec3 atlasSize = vec3(textureSize(uniProbesSun, 0));
+    vec3 fine = (worldPosition - uniProbeCorner) * uniProbeScale;
+    bool isInFine = all(greaterThanEqual(fine, vec3(0.0))) && all(lessThanEqual(fine, uniProbeFineSize));
+    if (isInFine || uniProbeCoarseSize.x == 0.0)
+        return clamp(fine, vec3(0.5), uniProbeFineSize - 0.5) / atlasSize;
+    vec3 coarse = clamp((worldPosition - uniProbeCoarseCorner) * uniProbeCoarseScale, vec3(0.5), uniProbeCoarseSize - 0.5);
+    return (coarse + vec3(0.0, 0.0, uniProbeFineSize.z)) / atlasSize;
+}
+
 const float Pi = 3.14159265;
 
 layout(location = 0) out vec4 FragColor;
@@ -101,7 +124,7 @@ void main()
     // stay as they are. Without probes (a level not baked yet) every sprite keeps its color.
     if (!uniIsAdditive && uniHasProbes)
     {
-        vec3 probeCoordinates = (WorldPosition - uniProbeCorner) * uniProbeScale;
+        vec3 probeCoordinates = FindProbes(WorldPosition);
         vec3 around = vec3(texture(uniProbesRed, probeCoordinates).x, texture(uniProbesGreen, probeCoordinates).x,
                            texture(uniProbesBlue, probeCoordinates).x);
         float sunSeen = texture(uniProbesSun, probeCoordinates).r;

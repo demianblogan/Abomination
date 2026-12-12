@@ -37,8 +37,19 @@ public static class Lights
     const double BonfireWaterMinimum = 96, BonfireWaterMaximum = 320, BonfireApart = 1600;
     const int BonfireCount = 4;
 
+    // Where the fires stand (map units), for the props of the streets to keep clear of (see StreetProps.cs). Run first.
+    public static readonly List<double[]> Placed = new List<double[]>();
+
+    public static bool IsNearFire(double x, double y, double radius)
+    {
+        foreach (double[] p in Placed)
+            if (Math.Sqrt((p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y)) < radius + 32) return true;
+        return false;
+    }
+
     public static void Run(string mapPath)
     {
+        Placed.Clear();
         Random random = new Random(17);
         List<Dictionary<string, string>> entities = new List<Dictionary<string, string>>();
         int lampposts = Lampposts(entities, random), braziers = Braziers(entities, random);
@@ -57,6 +68,7 @@ public static class Lights
         Dictionary<string, string> entity = LevelBuilder.Entity(className, Math.Round(x), Math.Round(y), Math.Round(z, 1),
                                                                 "angle", Math.Round(angle).ToString(c));
         if (isOut) entity["spawnflags"] = "1";
+        Placed.Add(new double[] { x, y });
         return entity;
     }
 

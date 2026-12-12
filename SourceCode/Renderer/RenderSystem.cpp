@@ -206,8 +206,10 @@ namespace Abomination::Renderer
                 probes->green.Bind(ProbeGreenTextureUnit);
                 probes->blue.Bind(ProbeBlueTextureUnit);
                 probes->sun.Bind(ProbeSunTextureUnit);
-                program.SetUniform(ProbeCornerUniform, probes->corner);
-                program.SetUniform(ProbeScaleUniform, probes->scale);
+                SetProbeGridUniforms(program, *probes,
+                                     {.corner = ProbeCornerUniform, .scale = ProbeScaleUniform,
+                                      .coarseCorner = ProbeCoarseCornerUniform, .coarseScale = ProbeCoarseScaleUniform,
+                                      .fineSize = ProbeFineSizeUniform, .coarseSize = ProbeCoarseSizeUniform});
             }
 
             // The light of the fog in front of the pixel, from the fog volume of the frame.

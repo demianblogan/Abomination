@@ -21,7 +21,7 @@ public static class Town
 {
     // A building as laid out: its template, the middle of its front and the angle it is turned by (radians; see
     // Houses.Build: its back is towards (-sin angle, cos angle)), its floor, and whether it is backdrop.
-    class Building
+    public class Building
     {
         public string Template;
         public double X, Y, Angle, Floor;
@@ -452,6 +452,29 @@ public static class Town
         double[] box = { x - margin, y - margin, x + margin, y - margin, x + margin, y + margin, x - margin, y + margin };
         foreach (Building b in buildings)
             if (Overlap(box, b.Extended)) return false;
+        return true;
+    }
+
+    // The buildings of the playable town (for the props of the streets, see StreetProps.cs).
+    public static List<Building> PlayableBuildings()
+    {
+        return buildings.FindAll(b => !b.IsBackdrop);
+    }
+
+    // Whether a prop may stand at (x, y) (map units) with radius round it: on land, off the island and the square, off the
+    // streets (but up to their edge), and clear of every building but owner (the one it stands against; null for none).
+    public static bool IsClearForProp(double x, double y, double radius, Building owner)
+    {
+        if (Terrain.DistanceToWater(x, y) < radius || Terrain.DistanceToIsland(x, y) < radius ||
+            Terrain.DistanceToSquare(x, y) < radius)
+            return false;
+        foreach (Streets.Path path in paths)
+            for (int i = 0; i + 1 < path.Line.Count; i++)
+                if (SegmentDistance(x / 32, y / 32, path.Line[i], path.Line[i + 1]) < path.Width / 2 + radius / 32)
+                    return false;
+        double[] box = { x - radius, y - radius, x + radius, y - radius, x + radius, y + radius, x - radius, y + radius };
+        foreach (Building b in buildings)
+            if (b != owner && Overlap(box, b.Extended)) return false;
         return true;
     }
 

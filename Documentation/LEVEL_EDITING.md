@@ -215,6 +215,21 @@ game: `powershell -ExecutionPolicy Bypass -File Tools/LevelBuilder/Preview.ps1`
 (`-Set outbuildings` for the others) writes `Build/HousePreview/Houses.html`
 (or `Outbuildings.html`), a 3D page of them (plain WebGL, works offline).
 
+`Tools/LevelBuilder/Town.cs` lays the town out by code: the bridges, the mill
+and the boathouses in places of their own, then house after house along both
+sides of every street (the square first, then the streets where the player
+goes, then the backdrop), now and then a shed behind one; the tavern, the
+smithy, the merchant's house and the warehouses take the place of the house
+nearest to where the plan wants them. A house goes only where it is free (not
+in the water, on the island, on the square, on a street or over another
+building) and stands at the height of the highest corner of its ground. The
+backdrop gets simple houses (`Houses.BuildSimple`: the walls and the roof,
+no windows nor doors). Three layers: **Town square** (the houses within 40 m
+of the square, luxel scale 2), **Town** (scale 4) and **Backdrop town**
+(scale 8): the lightmap does not hold all of the town at the finest.
+`Preview.ps1 -Set town` writes `Build/HousePreview/Town.svg`, the plan from
+above, and lists where the special buildings stand.
+
 - **Terrain** is a grid of heights, a point every 8 m; every triangle is a
   brush: its top is the ground, its walls and bottom are `Common/NoDraw`
   (yellow stripes, *NODRAW*): never drawn nor lit, only felt. Use nodraw on

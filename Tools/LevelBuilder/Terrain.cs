@@ -286,6 +286,24 @@ public static class Terrain
         return (isInside ? -nearest : nearest) * 32;
     }
 
+    // How far (x, y) (map units) is from the water of the lake and the rivers: positive on land, negative in the water.
+    public static double DistanceToWater(double x, double y)
+    {
+        return Math.Min(SignedDistance(Lake, x, y), Math.Min(SignedDistance(RiverEast, x, y), SignedDistance(RiverWest, x, y)));
+    }
+
+    // How far (x, y) is from the island and the bridge to the square (map units); 0 on them.
+    public static double DistanceToIsland(double x, double y)
+    {
+        return Math.Min(DistanceToRectangles(Island, x, y), DistanceToRectangles(Bridge, x, y));
+    }
+
+    // How far (x, y) is from the outline of the square (map units): positive outside, negative inside.
+    public static double DistanceToSquare(double x, double y)
+    {
+        return SignedDistance(Square, x, y);
+    }
+
     // How far (x, y) is from the nearest of the rectangles { x0, y0, x1, y1 } (map units); 0 inside one.
     static double DistanceToRectangles(double[][] rectangles, double x, double y)
     {

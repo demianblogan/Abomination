@@ -1,14 +1,25 @@
 # The preview of the buildings of the town (see Houses.cs and Outbuildings.cs): builds a map of its own with them and a
 # page to look at it in 3D in the browser, without the game (plain WebGL, no library):
 #   -Set houses        the nine houses A1..C3: Build/HousePreview/Houses.html
+#   -Set town          the plan of the town from above: Build/HousePreview/Town.svg
 #   -Set outbuildings  the sheds, the stable, the smithy, the warehouse, the mill, the boathouse and the bridge:
 #                      Build/HousePreview/Outbuildings.html
 # Run from any folder:  powershell -ExecutionPolicy Bypass -File Tools/LevelBuilder/Preview.ps1 -Set outbuildings
 param(
-    [ValidateSet("houses", "outbuildings")]
+    [ValidateSet("houses", "outbuildings", "town")]
     [string]$Set = "houses"
 )
 $ErrorActionPreference = "Stop"
+if ($Set -eq "town")
+{
+    # The plan of the town from above (see Town.cs): Build/HousePreview/Town.svg.
+    $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+    Add-Type -Path (Join-Path $PSScriptRoot "LevelBuilder.cs"), (Join-Path $PSScriptRoot "Terrain.cs"),
+                   (Join-Path $PSScriptRoot "Streets.cs"), (Join-Path $PSScriptRoot "Houses.cs"),
+                   (Join-Path $PSScriptRoot "Outbuildings.cs"), (Join-Path $PSScriptRoot "Town.cs")
+    [Town]::WritePlan((Join-Path $root "Build\HousePreview\Town.svg"))
+    return
+}
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $outputDirectory = Join-Path $repositoryRoot "Build\HousePreview"
 $name = if ($Set -eq "houses") { "Houses" } else { "Outbuildings" }

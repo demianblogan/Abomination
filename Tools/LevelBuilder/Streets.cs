@@ -111,6 +111,23 @@ public static class Streets
                    P(-242, 120), P(-234, 170)),
     };
 
+    // The streets of the plan as the town lays its houses along them (see Town.cs): the smooth line (meters, a point
+    // every 1.5 m), the width (meters), and whether it is backdrop.
+    public class Path
+    {
+        public List<double[]> Line;
+        public double Width;
+        public bool IsBackdrop;
+    }
+
+    public static List<Path> Paths()
+    {
+        List<Path> paths = new List<Path>();
+        foreach (Street street in Plan)
+            paths.Add(new Path { Line = Smooth(street.Points, 1.5), Width = street.Width, IsBackdrop = street.IsBackdrop });
+        return paths;
+    }
+
     // The square: a fan of columns from its middle, flagstones on top, blocks on the outline, nodraw between them.
     public static List<LevelBuilder.Brush> BuildSquare()
     {

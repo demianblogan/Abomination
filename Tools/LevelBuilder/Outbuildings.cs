@@ -316,7 +316,7 @@ public static partial class Houses
                                          LevelBuilder.All("Episode1/Stone_LichenGranite")));
         }
 
-        double radius = 112, cy = d / 2, cz = 8 + 32, x0 = w + 24, x1 = w + 56;
+        double radius = 112, cy = d / 2, cz = 8, x0 = w + 24, x1 = w + 56;
         Func<double, double, double[]> at = (angle, r) =>
             new double[] { cy + r * Math.Cos(angle), cz + r * Math.Sin(angle) };
         house.Add(LevelBuilder.Box(w, cy - 8, cz - 8, x1 + 16, cy + 8, cz + 8, LevelBuilder.All(Beams)));
@@ -343,7 +343,7 @@ public static partial class Houses
         foreach (double x in new double[] { x0 - 4, x1 - 4 })
             house.Add(LevelBuilder.Box(x, cy - 24, flume + 4, x + 8, d + 160, flume + 20, LevelBuilder.All(Boards)));
         foreach (double y in new double[] { d + 48, d + 144 })
-            AddPost(house, (x0 + x1) / 2 - 6, y, -96, flume);
+            AddPost(house, (x0 + x1) / 2 - 6, y, -192, flume);
     }
 
     // A boathouse on stilts over the water: its front on the shore with a door, the floor two walkways along the sides
@@ -396,7 +396,8 @@ public static partial class Houses
             house.Add(LevelBuilder.Beam('z', outline[i * 2], outline[i * 2 + 1], outline[j * 2], outline[j * 2 + 1], 4,
                                         bottom, gunwale, n => n.Z > 0.5 ? Beams : Boards));
         }
-        house.Add(LevelBuilder.Box(x - half + 2, y + 72, floor + 10, x + half - 2, y + 84, floor + 13, LevelBuilder.All(Boards)));
+        house.Add(LevelBuilder.Box(x - half + 2, y + 72, floor + 10, x + half - 2, y + 84, floor + 13,
+                                   LevelBuilder.All(Boards)));
     }
 
     // A stone bridge over a river, 28 m long: a road of cobbles 5 m wide between parapets, on three arches.

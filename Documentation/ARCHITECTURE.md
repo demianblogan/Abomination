@@ -1538,7 +1538,9 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   (`Streets.cs`: the square, a fan of columns of flagstones on a wall of
   blocks, and the crooked streets, smooth Catmull-Rom curves through the
   points of the plan, cut into triangles that lie a few units over the
-  triangles of the ground, `Terrain.MeshHeight`). Each part is written into its own layer of the map and
+  triangles of the ground, `Terrain.MeshHeight`) and the town along them
+  (`Town.cs`: the house templates of `Houses.cs` and `Outbuildings.cs` laid
+  out by the rules of the plan). Each part is written into its own layer of the map and
   replaced as a whole when the builder runs again; the rest of the map stays
   as drawn by hand. Running it twice gives the same file.
 - **Clip brushes** (`Common/Clip`, `IsClipBrush`): invisible brushes that

@@ -81,13 +81,69 @@ public static partial class Houses
             case "C2": BuildC2(house); break;
             default: BuildC3(house); break;
         }
-        // From the frame of the house: its front middle (width / 2, 0) to the origin, then turned and moved.
+        return Place(house, x, y, z, angle);
+    }
+
+    // From the frame of the house: its front middle (width / 2, 0) to the origin, then turned and moved.
+    static List<LevelBuilder.Brush> Place(House house, double x, double y, double z, double angle)
+    {
         foreach (LevelBuilder.Brush brush in house.Brushes)
         {
-            LevelBuilder.Rotated(brush, 0, -size[0] / 2, 0, 0);
+            LevelBuilder.Rotated(brush, 0, -house.Width / 2, 0, 0);
             LevelBuilder.Rotated(brush, angle, x, y, z);
         }
         return house.Brushes;
+    }
+
+    // A house of the backdrop, seen only from afar (beyond the rivers, on the hills): the same shape as the template, its
+    // storeys, the jetties and the roof, but none of the small parts (windows, doors, beams, chimneys): about 8 brushes
+    // instead of 40 to 70.
+    public static List<LevelBuilder.Brush> BuildSimple(string template, double x, double y, double z, double angle)
+    {
+        double[] size = Size(template);
+        House house = new House(size[0], size[1], 0);
+        double w = house.Width, d = house.Depth;
+        // { wall, height, jetty } of every storey from the ground up; the roof, its pitch, whether its ridge runs along x.
+        string[] walls;
+        double[] heights, jetties;
+        string roof;
+        double pitch;
+        bool alongX = true;
+        switch (template)
+        {
+            case "A1": walls = new[] { Logs }; heights = new double[] { 88 }; jetties = new double[] { 0 };
+                roof = Thatch; pitch = 1.2; break;
+            case "A2": walls = new[] { Rubble }; heights = new double[] { 96 }; jetties = new double[] { 0 };
+                roof = Slate; pitch = 0.85; break;
+            case "A3": walls = new[] { Daub }; heights = new double[] { 80 }; jetties = new double[] { 0 };
+                roof = Thatch; pitch = 1.1; break;
+            case "B1": walls = new[] { Ashlar, HalfTimber }; heights = new double[] { 96, 96 };
+                jetties = new double[] { 0, 24 };
+                roof = Shingles; pitch = 1.0; break;
+            case "B2": walls = new[] { Ashlar }; heights = new double[] { 192 }; jetties = new double[] { 0 };
+                roof = Slate; pitch = 0.8; break;
+            case "B3": walls = new[] { Ashlar, Daub }; heights = new double[] { 96, 96 }; jetties = new double[] { 0, 12 };
+                roof = Slate; pitch = 0.85; break;
+            case "C1": walls = new[] { Ashlar, HalfTimber, HalfTimber }; heights = new double[] { 96, 96, 96 };
+                jetties = new double[] { 0, 16, 32 }; roof = Shingles; pitch = 1.5; alongX = false; break;
+            case "C2": walls = new[] { Blocks }; heights = new double[] { 288 }; jetties = new double[] { 0 };
+                roof = Slate; pitch = 0.9; break;
+            case "Shed": walls = new[] { Planks }; heights = new double[] { 64 }; jetties = new double[] { 0 };
+                roof = Shingles; pitch = 0.6; break;
+            default: walls = new[] { Ashlar, HalfTimber, HalfTimber }; heights = new double[] { 96, 96, 96 };
+                jetties = new double[] { 0, 16, 32 }; roof = Shingles; pitch = 1.0; break;
+        }
+        AddPlinth(house, 0);
+        double z0 = 8;
+        for (int k = 0; k < walls.Length; k++)
+        {
+            house.Add(LevelBuilder.Box(0, -jetties[k], z0, w, d, z0 + heights[k],
+                                       Sides(walls[k], NoDraw, k > 0 ? Beams : NoDraw)));
+            z0 += heights[k];
+        }
+        double front = -jetties[walls.Length - 1];
+        AddRoof(house, 0, front, w, d, z0, alongX, pitch, 8, 16, roof, walls[walls.Length - 1]);
+        return Place(house, x, y, z, angle);
     }
 
     // ---------- the parts ----------
@@ -107,10 +163,11 @@ public static partial class Houses
         return n => n.Z > 0.5 ? top : n.Z < -0.5 ? bottom : side;
     }
 
-    // The plinth: stone from 3 m below the floor to a quarter meter above it, 4 wider than the walls on every side.
+    // The plinth: stone from 6 m below the floor (a house on a slope stands on it on its low side) to a quarter meter
+    // above it, 4 wider than the walls on every side.
     static void AddPlinth(House house, double front)
     {
-        house.Add(LevelBuilder.Box(-4, front - 4, -96, house.Width + 4, house.Depth + 4, 8, Sides(Plinth, Plinth, NoDraw)));
+        house.Add(LevelBuilder.Box(-4, front - 4, -192, house.Width + 4, house.Depth + 4, 8, Sides(Plinth, Plinth, NoDraw)));
     }
 
     // A storey: a body from z0 to z0 + height over y front..depth; its top under the next storey or the roof is nodraw,
@@ -143,7 +200,8 @@ public static partial class Houses
         foreach (LevelBuilder.Face face in brush.Faces)
         {
             if (Math.Abs(face.Normal.Y) < 0.5) continue;
-            if ((face.Normal.Y > 0) != atBack) continue;
+            // The face against the wall: never seen.
+            if ((face.Normal.Y > 0) != atBack) { face.Texture = NoDraw; continue; }
             // The axes of the face (see LevelBuilder.TextureAxes): U along x, V down z. Pixel 0 at x0 and at the top.
             face.Texture = texture;
             face.ScaleU = scaleU;
@@ -162,6 +220,7 @@ public static partial class Houses
         LevelBuilder.Brush brush = LevelBuilder.Box(x, y0, z0, x + 2, y0 + width, z0 + height, LevelBuilder.All(Beams));
         foreach (LevelBuilder.Face face in brush.Faces)
         {
+            if (face.Normal.X < -0.5) face.Texture = NoDraw;
             if (face.Normal.X < 0.5) continue;
             face.Texture = texture;
             face.ScaleU = scale;
@@ -180,13 +239,19 @@ public static partial class Houses
         string window = Windows[glass < 0.35 ? 0 : glass < 0.75 ? 1 : 2];
         AddPicture(house, closed ? Shutter : window, wallY, atBack, x0, z0, WindowWidth, WindowHeight, 0.5);
         double out1 = atBack ? wallY : wallY - 4, out2 = atBack ? wallY + 4 : wallY;
-        house.Add(LevelBuilder.Box(x0 - 4, out1, z0 - 4, x0 + WindowWidth + 4, out2, z0, LevelBuilder.All(Beams)));
+        house.Add(LevelBuilder.Box(x0 - 4, out1, z0 - 4, x0 + WindowWidth + 4, out2, z0, AgainstWall(atBack)));
         if (!closed && house.Random.NextDouble() < 0.8)
         {
             // The leaves of an open shutter: half the picture each, against the wall on both sides.
             AddPicture(house, Shutter, wallY, atBack, x0 - WindowWidth / 2 - 2, z0, WindowWidth / 2, WindowHeight, 0.5);
             AddPicture(house, Shutter, wallY, atBack, x0 + WindowWidth + 2, z0, WindowWidth / 2, WindowHeight, 0.5);
         }
+    }
+
+    // Dark wood on a brush lying against a front (atBack false) or back wall, nodraw on its face against the wall.
+    static LevelBuilder.TextureChooser AgainstWall(bool atBack)
+    {
+        return n => Math.Abs(n.Y) > 0.5 && (n.Y > 0) != atBack ? NoDraw : Beams;
     }
 
     // A row of windows along a wall of a storey: as many as fit with 1.5 m of wall around each, evenly spread, leaving out
@@ -208,7 +273,7 @@ public static partial class Houses
     {
         AddPicture(house, Door, wallY, false, x0, floor, DoorWidth, DoorHeight, 1);
         house.Add(LevelBuilder.Box(x0 - 6, wallY - 4, floor + DoorHeight, x0 + DoorWidth + 6, wallY, floor + DoorHeight + 8,
-                                   LevelBuilder.All(Beams)));
+                                   AgainstWall(false)));
         house.Add(LevelBuilder.Box(x0 - 8, wallY - 20, floor - 8, x0 + DoorWidth + 8, wallY, floor + 4,
                                    Sides(Plinth, Plinth, NoDraw)));
         return x0;

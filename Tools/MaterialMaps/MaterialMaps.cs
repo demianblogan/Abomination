@@ -133,6 +133,16 @@ public static class MaterialMaps
         settings["Bark_DeadTree"] = new Settings { Relief = 3.0, Roughness = 0.95 };
         settings["Wood_DarkBeams"] = new Settings { Relief = 2.0, Roughness = 0.85 };
         settings["Floor_Rubble"] = new Settings { Relief = 3.0, Roughness = 0.9 };
+        // The houses of the town (see Tools/TextureGenerator/HouseTextures.cs).
+        settings["Wall_Logs"] = new Settings { Relief = 3.0, Roughness = 0.9 };
+        settings["Wall_HalfTimber"] = new Settings { Relief = 2.5, Roughness = 0.9 };
+        settings["Wall_Daub"] = new Settings { Relief = 2.5, Roughness = 0.95, RoughnessFromDarkness = 0.0 };
+        settings["Roof_Thatch"] = new Settings { Relief = 2.5, Roughness = 1.0, RoughnessFromDarkness = 0.0 };
+        settings["Roof_Slate"] = new Settings { Relief = 2.5, Roughness = 0.7 };
+        settings["Window_House"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
+        settings["Window_HouseCracked"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
+        settings["Window_HouseBroken"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
+        settings["Shutter_Planks"] = new Settings { Relief = 2.0, Roughness = 0.9 };
         return settings;
     }
 

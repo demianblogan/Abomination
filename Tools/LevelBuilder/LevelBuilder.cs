@@ -44,6 +44,11 @@ public static class LevelBuilder
         // The texture is laid on it from above, as on a floor, however steep it is: the ground of hills, whose
         // triangles slope every way, would otherwise have its texture turned differently on every triangle.
         public bool IsProjectedFromAbove;
+
+        // Texture axes of its own, instead of those its normal gives (see TextureAxes): set by Rotated, so a texture
+        // turns with the brush it lies on.
+        public bool HasOwnAxes;
+        public Vec AxisU, AxisV;
     }
 
     public class Brush
@@ -213,6 +218,38 @@ public static class LevelBuilder
         return brush;
     }
 
+    // Turns a brush by angle degrees about z (counter-clockwise seen from above: east towards north) and then moves it by
+    // (dx, dy, dz). Unlike Turned, the angle is any, so a house can stand along a crooked street. The texture turns and
+    // moves with the brush: every face keeps the axes it had (its own, or those of its normal before the turn, turned
+    // with it), and its offsets are corrected for the move. On a face a pixel is at
+    //   s = (U . p) / scaleU + offsetU;
+    // after the turn R and the move t the point is R p + t and the axis R U, and (R U) . (R p + t) = U . p + (R U) . t, so
+    // the offset loses (R U) . t / scaleU and s stays the same at the same place of the brush.
+    public static Brush Rotated(Brush brush, double angle, double dx, double dy, double dz)
+    {
+        double radians = angle * Math.PI / 180, cos = Math.Cos(radians), sin = Math.Sin(radians);
+        Func<Vec, Vec> turn = p => new Vec(p.X * cos - p.Y * sin, p.X * sin + p.Y * cos, p.Z);
+        Vec move = new Vec(dx, dy, dz);
+        foreach (Face face in brush.Faces)
+        {
+            if (!face.HasOwnAxes && !face.IsProjectedFromAbove)
+            {
+                TextureAxes(face.Normal.Normalized(), out face.AxisU, out face.AxisV);
+                face.HasOwnAxes = true;
+            }
+            face.Point = turn(face.Point) + move;
+            face.Normal = turn(face.Normal);
+            if (face.HasOwnAxes)
+            {
+                face.AxisU = turn(face.AxisU);
+                face.AxisV = turn(face.AxisV);
+                face.OffsetU -= face.AxisU.Dot(move) / face.ScaleU;
+                face.OffsetV -= face.AxisV.Dot(move) / face.ScaleV;
+            }
+        }
+        return brush;
+    }
+
     // --- Writing --------------------------------------------------------------------------------------------------------
 
     static string Number(double value)
@@ -251,7 +288,8 @@ public static class LevelBuilder
         Vec b = n.Cross(a);
         Vec p1 = face.Point, p0 = p1 + a, p2 = p1 + b;
         Vec u, v;
-        TextureAxes(face.IsProjectedFromAbove ? new Vec(0, 0, 1) : n, out u, out v);
+        if (face.HasOwnAxes) { u = face.AxisU; v = face.AxisV; }
+        else TextureAxes(face.IsProjectedFromAbove ? new Vec(0, 0, 1) : n, out u, out v);
         return Point(p0) + " " + Point(p1) + " " + Point(p2) + " " + face.Texture + " [ " + Number(u.X) + " " + Number(u.Y) + " " +
                Number(u.Z) + " " + Number(face.OffsetU) + " ] [ " + Number(v.X) + " " + Number(v.Y) + " " + Number(v.Z) + " " +
                Number(face.OffsetV) + " ] 0 " + Number(face.ScaleU) + " " + Number(face.ScaleV);

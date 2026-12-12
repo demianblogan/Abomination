@@ -5,7 +5,7 @@
 
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 New-Item -ItemType Directory -Force (Join-Path $repositoryRoot "Documentation\Images") | Out-Null
-Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs") -ReferencedAssemblies System.Drawing
+Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSScriptRoot "HouseTextures.cs") -ReferencedAssemblies System.Drawing
 [TextureGen]::Run((Join-Path $repositoryRoot "Assets\Textures"),
                   (Join-Path $repositoryRoot "Build\TexturePreviews"),
                   (Join-Path $repositoryRoot "Documentation\Images\EpisodePalettes.png"))
@@ -22,4 +22,5 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs") -ReferencedAssemb
                       (Join-Path $repositoryRoot "Build\TexturePreviews"))
 [TextureGen]::RunRoof((Join-Path $repositoryRoot "Assets\Textures\Episode1"),
                       (Join-Path $repositoryRoot "Build\TexturePreviews\Roof.png"))
+[HouseTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Episode1"))
 Write-Host "Textures written to Assets\Textures, HUD icons and effects to Assets\UI, previews to Build\TexturePreviews"

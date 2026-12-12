@@ -1,5 +1,6 @@
 #pragma once
 
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
 #include <expected>
@@ -45,6 +46,16 @@ namespace Abomination::Navigation
     {
         std::vector<glm::vec3> vertices;
         std::vector<int> indices;
+
+        // The rectangle of the ground (game X and Z, meters) the navmesh covers; nothing outside it gets one. Empty: all
+        // the triangles. Recast builds the navmesh as one tile, a cell every 10 cm: the whole town around the lake
+        // (568 x 376 m, 21 million cells) is far too much for it, and the monsters only walk where the player fights.
+        struct Area
+        {
+            glm::vec2 minimum{0.0f};
+            glm::vec2 maximum{0.0f};
+        };
+        std::optional<Area> area;
     };
 
     // One polygon of the navmesh, for drawing it (its corners in order).

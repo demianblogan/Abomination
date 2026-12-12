@@ -461,6 +461,19 @@ namespace Abomination::Baking
         EXPECT_EQ(CalculateProbePosition(grid, 24), glm::vec3(4.0f, 0.0f, 0.0f));
     }
 
+    TEST(LightmapBaker, FineProbesFillOnlyTheBoxAboveTheirArea)
+    {
+        // A floor of 4 x 4 m, the area its west half (map x 0..64): probes every meter over x 0..2 m, 3 x 1 x 5.
+        const BakeScene scene = MakeScene({Square(0.0, 0.0, 128.0, 128.0, 0.0)});
+        const LightProbeGrid grid = PlaceLightProbes(scene.atlas, 1.0f, glm::dvec4(-100.0, -100.0, 64.0, 200.0));
+
+        EXPECT_EQ(grid.size, glm::ivec3(3, 1, 5));
+        EXPECT_EQ(CalculateProbePosition(grid, 0), glm::vec3(0.0f, 0.0f, -4.0f));
+
+        // An area beside the faces: no probes.
+        EXPECT_TRUE(PlaceLightProbes(scene.atlas, 1.0f, glm::dvec4(500.0, 500.0, 600.0, 600.0)).probes.empty());
+    }
+
     // How long the chapel takes to bake on this computer, with all its lights (run by name, it is not a check).
     TEST(LightmapBaker, FinalQualityIsTheUsualSettings)
     {

@@ -11,7 +11,8 @@
 namespace Abomination::Renderer
 {
     // The textures of stained glass (their names in the map, without "Textures/" and ".png").
-    inline constexpr std::array StainedGlassTextures = {std::string_view("Episode1/Window_CorpseGlass")};
+    inline constexpr std::array StainedGlassTextures = {std::string_view("Episode1/Window_CorpseGlass"),
+                                                        std::string_view("Episode1/Window_RoseGlass")};
 
     // How much of the light passing through a whole pane its brightest color keeps. The picture of a stained-glass window
     // is dark (its average color is a dark green): light through glass that dark would hardly reach the floor, while real

@@ -63,6 +63,7 @@
 #include <filesystem>
 #include <fstream>
 #include <system_error>
+#include <thread>
 #include <unordered_map>
 #include <span>
 #include <string_view>
@@ -82,6 +83,10 @@ namespace Abomination
         // The map loaded at start, relative to the assets folder. Its meshes are named after it in the mesh store
         // ("Maps/Chapel.map#Episode1/Wall_MossyBlocks"). Test.map, the first test room, stays for experiments.
         const std::string StartMapPath = "Maps/Chapel.map";
+
+        // How long a frame lasts while the lightmap bakes (see Run): four frames a second are enough for a progress bar
+        // and a Cancel button, and leave the computer to the baker.
+        constexpr std::chrono::milliseconds BakeScreenFrameTime{250};
 
         // The descriptions of the episodes (see World::Episode), relative to the assets: the Levels menu and the color
         // grade of a level come from them.
@@ -150,27 +155,15 @@ namespace Abomination
             return chunks;
         }
 
-        // The probes of a level in video memory (see Renderer::LightProbeVolume): their numbers split into the five
-        // textures, and how brightly fog is lit at every probe compared with the open air under sun (see
-        // Baking::CalculateOpenAirFogLight); nothing for an empty grid.
-        std::optional<Renderer::LightProbeVolume> CreateLightProbeVolume(const Baking::LightProbeGrid& grid,
-                                                                         const Renderer::Sun& sun,
-                                                                         std::span<const World::CollisionBrush> brushes)
+        // How brightly fog is lit at every probe of grid compared with the open air (openAir, see
+        // Baking::CalculateOpenAirFogLight), kept from shining through the walls and smoothed.
+        std::vector<glm::vec3> CalculateFogLights(const Baking::LightProbeGrid& grid, const glm::vec3& openAir,
+                                                  std::span<const World::CollisionBrush> brushes)
         {
-            if (grid.probes.empty())
-                return std::nullopt;
-            const glm::vec3 sunLight = sun.color * sun.intensity;
-            const glm::vec3 openAir = glm::max(Baking::CalculateOpenAirFogLight(grid, sunLight), glm::vec3(1e-4f));
-            std::vector<float> red, green, blue, sunSeen, fog;
             std::vector<glm::vec3> fogLights;
+            fogLights.reserve(grid.probes.size());
             for (const Baking::LightProbe& probe : grid.probes)
-            {
-                red.insert(red.end(), {probe.red.x, probe.red.y, probe.red.z, probe.red.w});
-                green.insert(green.end(), {probe.green.x, probe.green.y, probe.green.z, probe.green.w});
-                blue.insert(blue.end(), {probe.blue.x, probe.blue.y, probe.blue.z, probe.blue.w});
-                sunSeen.push_back(probe.sunVisibility);
                 fogLights.push_back(Baking::CalculateProbeFogLight(probe, glm::vec3(0.0f)) / openAir);
-            }
             // No light of the courtyard through the walls (see SealProbeValuesAcrossWalls): a wall is where a line from probe
             // to probe hits a brush of the level (a box of no size: a ray), traced against the brushes of its chunk only.
             // Then smoothed over the neighbouring probes: no boxes of haze where the sun comes in (see BlurProbeValues). In
@@ -183,9 +176,59 @@ namespace Abomination
                 return trace.startsInSolid || trace.fraction < 1.0;
             });
             Baking::BlurProbeValues(fogLights, grid.size);
-            for (const glm::vec3& fogLight : fogLights)
-                fog.insert(fog.end(), {fogLight.r, fogLight.g, fogLight.b, 1.0f});
-            const glm::ivec3 size = grid.size;
+            return fogLights;
+        }
+
+        // The probes of a level in video memory (see Renderer::LightProbeVolume): the fine grid and after it along z the
+        // coarse one (if any), their numbers split into the five textures, and how brightly fog is lit at every probe
+        // compared with the open air under sun (see Baking::CalculateOpenAirFogLight, measured on the fine grid, where the
+        // fights are); nothing for an empty grid.
+        std::optional<Renderer::LightProbeVolume> CreateLightProbeVolume(const Baking::LightProbeGrid& fine,
+                                                                         const Baking::LightProbeGrid& coarse,
+                                                                         const Renderer::Sun& sun,
+                                                                         std::span<const World::CollisionBrush> brushes)
+        {
+            if (fine.probes.empty())
+                return std::nullopt;
+            const glm::vec3 sunLight = sun.color * sun.intensity;
+            const glm::vec3 openAir = glm::max(Baking::CalculateOpenAirFogLight(fine, sunLight), glm::vec3(1e-4f));
+
+            // The size of the textures: as wide and high as the larger grid, as deep as both.
+            const bool hasCoarse = !coarse.probes.empty();
+            const glm::ivec3 coarseSize = hasCoarse ? coarse.size : glm::ivec3(0);
+            const glm::ivec3 size(std::max(fine.size.x, coarseSize.x), std::max(fine.size.y, coarseSize.y),
+                                  fine.size.z + coarseSize.z);
+            const std::size_t texelCount =
+                static_cast<std::size_t>(size.x) * static_cast<std::size_t>(size.y) * static_cast<std::size_t>(size.z);
+            std::vector<float> red(texelCount * 4, 0.0f), green(texelCount * 4, 0.0f), blue(texelCount * 4, 0.0f);
+            std::vector<float> sunSeen(texelCount, 0.0f), fog(texelCount * 4, 0.0f);
+
+            // Copies grid into the textures from the layer firstZ on.
+            const auto copy = [&](const Baking::LightProbeGrid& grid, int firstZ)
+            {
+                const std::vector<glm::vec3> fogLights = CalculateFogLights(grid, openAir, brushes);
+                std::size_t index = 0;
+                for (int z = 0; z < grid.size.z; ++z)
+                    for (int y = 0; y < grid.size.y; ++y)
+                        for (int x = 0; x < grid.size.x; ++x, ++index)
+                        {
+                            const Baking::LightProbe& probe = grid.probes[index];
+                            const std::size_t texel = (static_cast<std::size_t>(firstZ + z) * size.y + y) * size.x + x;
+                            std::copy_n(&probe.red.x, 4, &red[texel * 4]);
+                            std::copy_n(&probe.green.x, 4, &green[texel * 4]);
+                            std::copy_n(&probe.blue.x, 4, &blue[texel * 4]);
+                            sunSeen[texel] = probe.sunVisibility;
+                            const glm::vec3& fogLight = fogLights[index];
+                            fog[texel * 4] = fogLight.r;
+                            fog[texel * 4 + 1] = fogLight.g;
+                            fog[texel * 4 + 2] = fogLight.b;
+                            fog[texel * 4 + 3] = 1.0f;
+                        }
+            };
+            copy(fine, 0);
+            if (hasCoarse)
+                copy(coarse, fine.size.z);
+
             const auto create = [&size](const std::vector<float>& values, int channelCount)
             {
                 return Renderer::GLTexture::CreateVolume(values, size.x, size.y, size.z, channelCount);
@@ -196,36 +239,52 @@ namespace Abomination
                 .blue = create(blue, 4),
                 .sun = create(sunSeen, 1),
                 .fog = create(fog, 4),
-                .corner = grid.origin - glm::vec3(grid.spacing * 0.5f),
-                .scale = 1.0f / (glm::vec3(size) * grid.spacing),
+                .corner = fine.origin - glm::vec3(fine.spacing * 0.5f),
+                .scale = glm::vec3(1.0f / fine.spacing),
+                .fineSize = glm::vec3(fine.size),
+                .coarseCorner = hasCoarse ? coarse.origin - glm::vec3(coarse.spacing * 0.5f) : glm::vec3(0.0f),
+                .coarseScale = hasCoarse ? glm::vec3(1.0f / coarse.spacing) : glm::vec3(0.0f),
+                .coarseSize = glm::vec3(coarseSize),
                 // The sun part of the fog light of a probe in full sun (see Baking::CalculateProbeFogLight).
                 .fogSunLight = Baking::CalculateProbeFogLight(Baking::LightProbe{.sunVisibility = 1.0f}, sunLight) / openAir,
             };
         }
 
+        // What the bake needs to know of a texture: how much of the light it reflects, and how much of the picture is cut
+        // out (see CalculateTextureLight).
+        struct TextureLight
+        {
+            glm::vec3 albedo{0.5f};
+            float openPart = 0.0f;
+        };
+
         // How much of the light a texture reflects (for the bounce of the baked light): the average of its pixels in linear
         // values, so a dark joint between bright stones counts as little light, as it does. Fully transparent pixels (the
         // holes of a grille) reflect nothing and are left out. Kept below 0.9: nothing real reflects all the light, and a
         // bright surface reflecting almost all would make the bounce too strong. Half gray if the image cannot be read.
-        glm::vec3 CalculateTextureAlbedo(const std::filesystem::path& path)
+        // And the part of its pixels that are transparent (the game cuts them out, see Renderer::GLTexture::CutOutAlpha):
+        // light passes there.
+        TextureLight CalculateTextureLight(const std::filesystem::path& path)
         {
             const std::expected<Core::Image, std::string> image = Core::LoadImageFile(path);
             if (!image.has_value())
-                return glm::vec3(0.5f);
+                return {};
 
             glm::dvec3 sum(0.0);
-            std::size_t count = 0;
+            std::size_t count = 0, total = 0;
             for (std::size_t index = 0; index + 3 < image->pixels.size(); index += Core::ImageChannelCount)
             {
+                ++total;
                 if (image->pixels[index + 3] < 128)
                     continue;
                 const glm::vec3 color(image->pixels[index], image->pixels[index + 1], image->pixels[index + 2]);
                 sum += glm::dvec3(Renderer::ConvertSRGBToLinear(color / 255.0f));
                 ++count;
             }
+            const float openPart = total == 0 ? 0.0f : 1.0f - static_cast<float>(count) / static_cast<float>(total);
             if (count == 0)
-                return glm::vec3(0.5f);
-            return glm::min(glm::vec3(sum / static_cast<double>(count)), glm::vec3(0.9f));
+                return {.albedo = glm::vec3(0.5f), .openPart = openPart};
+            return {.albedo = glm::min(glm::vec3(sum / static_cast<double>(count)), glm::vec3(0.9f)), .openPart = openPart};
         }
 
         // The light one face of a pane of stained glass lets through (see Renderer::StainedGlass.h), from the average color
@@ -410,11 +469,11 @@ namespace Abomination
         if (options.isFlashlightOn)
             Gameplay::ToggleFlashlight(m_gameplay);
 
-        // --bake: a final bake of the level from the first frame (see UpdateLightmapBake).
+        // --bake: a final (or, with --bake=draft, a draft) bake of the level from the first frame (see UpdateLightmapBake).
         if (options.isBake)
         {
             m_isBakeRun = true;
-            m_lightmapControls.isDraft = false;
+            m_lightmapControls.isDraft = options.isBakeDraft;
             m_lightmapControls.isBakeRequested = true;
         }
 
@@ -466,6 +525,18 @@ namespace Abomination
 
             // 2. Everything that happens once per frame.
             Update();
+
+            // While the lightmap bakes, the game stands still and draws only the progress, four times a second: no ticks,
+            // no world, no overlay. The baker uses every core, and on a laptop the CPU and the GPU share one limit of
+            // power and heat, so a GPU that rests lets the CPU run faster. Update() still runs, so the bake ends (or is
+            // cancelled) there and the game goes on in the next frame.
+            if (m_lightmapBake.IsRunning())
+            {
+                RenderBakeScreen();
+                std::this_thread::sleep_for(BakeScreenFrameTime);
+                PROFILE_FRAME_MARK();
+                continue;
+            }
 
             // 3. The simulation in fixed ticks: 0, 1 or several per frame, depending on how long the frame was.
             //    The ticks of this frame read the input of this frame. A frame without ticks does not lose held keys
@@ -590,7 +661,9 @@ namespace Abomination
         // is active (the right mouse button), like in the Unity and Unreal editors. Capturing is done here because the
         // window belongs to the application; the controllers only turn views.
         const bool isPlayerControlled = m_gameplay.controlMode == Gameplay::ControlMode::Player;
-        const bool isPlaying = isPlayerControlled && !m_debugOverlay.IsVisible() && !m_debugOverlay.IsConsoleOpen();
+        // Not while the lightmap bakes either: the game is paused then, and the cursor is needed for its Cancel button.
+        const bool isPlaying = isPlayerControlled && !m_debugOverlay.IsVisible() && !m_debugOverlay.IsConsoleOpen() &&
+                               !m_lightmapBake.IsRunning();
         const bool shouldCaptureMouse = isPlaying || m_actionStates.IsActionActive(Input::Action::LookAroundMode);
 
         // Switching into relative mode can report one big jump of movement in that frame: it is not used for turning.
@@ -625,8 +698,8 @@ namespace Abomination
         m_level.CollectNavMesh();
 
         // Characters collide with clip; shots and sight go through it (see World::IsClipBrush).
-        const std::span<const World::CollisionBrush> brushes = m_level.GetCollisionBrushes();
-        const std::span<const World::CollisionBrush> shotBrushes = m_level.GetShotBrushes();
+        const World::BrushSet brushes = m_level.GetCollisionBrushes();
+        const World::BrushSet shotBrushes = m_level.GetShotBrushes();
         Gameplay::UpdatePlayer(m_gameplay, m_registry, m_actionStates, brushes, tickDuration);
         Gameplay::UpdatePlayerSounds(m_gameplay, m_registry, m_audio);
         Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes, m_audio,
@@ -731,8 +804,8 @@ namespace Abomination
         }
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
         m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
-        m_lightProbes = CreateLightProbeVolume(loaded->probes, m_level.GetSun(),
-                                               m_level.GetCollisionBrushes());
+        m_lightProbes = CreateLightProbeVolume(loaded->probes, loaded->coarseProbes, m_level.GetSun(),
+                                               m_level.GetCollisionBrushes().brushes);
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", m_levelPath);
     }
 
@@ -765,14 +838,15 @@ namespace Abomination
             {
                 const std::filesystem::path path = Baking::GetLightmapPath(folder / m_levelPath);
                 const std::expected<void, std::string> saved = Baking::SaveLightmap(
-                    path, m_level.GetLightmapAtlas(), texels, baked->probes, fireTexels, m_lightmapSignature);
+                    path, m_level.GetLightmapAtlas(), texels, baked->probes, baked->coarseProbes, fireTexels,
+                    m_lightmapSignature);
                 if (!saved.has_value())
                     Core::Log::Write(LogCategory::World, LogLevel::Error, "Lightmap not saved: {}", saved.error());
             }
             m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
             m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
-            m_lightProbes = CreateLightProbeVolume(baked->probes, m_level.GetSun(),
-                                                   m_level.GetCollisionBrushes());
+            m_lightProbes = CreateLightProbeVolume(baked->probes, baked->coarseProbes, m_level.GetSun(),
+                                                   m_level.GetCollisionBrushes().brushes);
             m_isLevelSunShadowStale = true;
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", m_levelPath, seconds);
 
@@ -942,19 +1016,24 @@ namespace Abomination
             .atlas = m_level.GetLightmapAtlas(),
             .skyPolygons = m_level.GetSkyPolygons(),
             .sun = m_level.GetSun(),
+            .fineProbeArea = m_level.GetProbeArea(),
         };
 
         // How much every face reflects: the average color of its texture, for the bounce. Every texture is read once. A
-        // face of stained glass also lets light through, in the hue of the same color.
-        std::unordered_map<std::string, glm::vec3> albedos;
+        // face of stained glass also lets light through, in the hue of the same color. A face with holes cut out of its
+        // picture (a flat tree of the backdrop town: bare branches on nothing) lets through as much as is cut out: a ray
+        // crosses both faces of such a thin box, so each lets through the square root of it. Without that a flat tree
+        // threw a shadow as solid as a wall, a square of 8 m.
+        std::unordered_map<std::string, TextureLight> textureLights;
         for (const World::LightmapFace& face : scene.atlas.faces)
         {
-            auto [place, isNew] = albedos.try_emplace(face.textureName, glm::vec3(0.5f));
+            auto [place, isNew] = textureLights.try_emplace(face.textureName);
             if (isNew)
-                place->second = CalculateTextureAlbedo(m_assetsDirectory / ("Textures/" + face.textureName + ".png"));
-            scene.faceAlbedos.push_back(place->second);
+                place->second = CalculateTextureLight(m_assetsDirectory / ("Textures/" + face.textureName + ".png"));
+            scene.faceAlbedos.push_back(place->second.albedo);
             const bool isGlass = Renderer::IsStainedGlass(face.textureName);
-            scene.faceTransmittances.push_back(isGlass ? CalculateGlassTransmittance(place->second) : glm::vec3(0.0f));
+            scene.faceTransmittances.push_back(isGlass ? CalculateGlassTransmittance(place->second.albedo)
+                                                       : glm::vec3(std::sqrt(place->second.openPart)));
         }
 
         // Every static light where it stands. A fire is baked at its steady light: its flicker moves it and changes its
@@ -1319,6 +1398,22 @@ namespace Abomination
         Renderer::CollectGPUProfiling();
     }
 
+    void Application::RenderBakeScreen()
+    {
+        PROFILE_ZONE();
+
+        // A minimized window has nothing to draw into; the bake goes on anyway.
+        const int widthInPixels = m_window.GetWidthInPixels();
+        const int heightInPixels = m_window.GetHeightInPixels();
+        if (widthInPixels > 0 && heightInPixels > 0)
+        {
+            Renderer::SetViewport(widthInPixels, heightInPixels);
+            Renderer::ClearFrame(glm::vec4(0.05f, 0.05f, 0.05f, 1.0f));
+            m_debugOverlay.DrawBakeScreen(m_window, m_lightmapControls);
+        }
+        m_window.SwapBuffers();
+    }
+
     void Application::SaveBenchmarkScreenshot()
     {
         // A minimized window has no pixels to read.
@@ -1454,7 +1549,7 @@ namespace Abomination
     {
         PROFILE_ZONE();
 
-        World::AddCollisionDebugLines(m_level.GetCollisionBrushes(), m_collisionSettings, m_debugLines);
+        World::AddCollisionDebugLines(m_level.GetCollisionBrushes().brushes, m_collisionSettings, m_debugLines);
 
         Gameplay::AddPlayerDebugBox(m_gameplay, m_registry, interpolationFactor, m_debugLines);
         if (m_collisionSettings.areColliderBoundsVisible)

@@ -28,6 +28,7 @@
 [
     model(string) : "Model file, relative to the Assets folder" : "Models/Weapons/Shotgun.glb"
     angle(integer) : "Direction the model faces, in degrees around the vertical axis" : 0
+    drawdistance(integer) : "Meters from the eyes it is still drawn within (0: always)" : 0
 ]
 
 // The dog, a melee monster: it wanders, sniffs, notices the player by sight or by the sound of shots, runs at them and
@@ -116,4 +117,14 @@
     intensity(float) : "The light at 1 m: 3 lights a white surface fully" : "5"
     range(float) : "Where the light is faded out, in units (32 units are 1 m)" : "224"
     _color(color255) : "Color of the light" : "255 170 80"
+]
+
+// A bonfire: logs burning in a ring of stones, the largest fire. Characters bump into the ring.
+@PointClass size(-18.9 -18.5 -9.4, 18.9 18.5 9.4) color(255 120 40) model({{ spawnflags == 1 -> { "path": "Models/Props/BonfireOut.glb", "scale": 32 }, { "path": "Models/Props/Bonfire.glb", "scale": 32 } }}) = bonfire : "Bonfire"
+[
+    angle(integer) : "Direction it faces" : 0
+    spawnflags(flags) = [ 1 : "Out (no fire, no light)" : 0 ]
+    intensity(float) : "The light at 1 m: 3 lights a white surface fully" : "20"
+    range(float) : "Where the light is faded out, in units (32 units are 1 m)" : "448"
+    _color(color255) : "Color of the light" : "255 120 40"
 ]

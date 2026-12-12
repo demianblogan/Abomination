@@ -298,12 +298,12 @@ public static class Graveyard
         // never reaches them), in two blocks on both sides of the apse, between the north wall of the nave (its plinth
         // ends at y 1328) and the gravel path behind the apse (from y 1624). They face north, towards that path: rows
         // with their heads at y 1352, 1440 and 1528, their feet 64 further north (the last at 1592). West of the apse
-        // (its plinth starts at x 144) five columns;
-        // east of the apse (its plinth ends at x 624) three, the last ending at x 800, short of the fence at 816. The
+        // three columns, east of it one, ending at x 800, short of the fence at 816 (nearer the apse its flying buttresses
+        // stand, see ChapelExterior.cs). The
         // columns give the west sides of the graves (32 wide). Their kinds are picked from other columns and rows than
         // the graves in front, so the two parts of the graveyard do not repeat each other.
         double[] oldRows = { 1352, 1440, 1528 };
-        double[][] oldColumns = { new double[] { -256, -96, -32, 32, 96 }, new double[] { 640, 704, 768 } };
+        double[][] oldColumns = { new double[] { -256, -96, -32 }, new double[] { 768 } };
         for (int r = 0; r < oldRows.Length; r++)
             for (int block = 0; block < oldColumns.Length; block++)
                 for (int c = 0; c < oldColumns[block].Length; c++)

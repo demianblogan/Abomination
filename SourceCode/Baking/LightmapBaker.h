@@ -68,6 +68,10 @@ namespace Abomination::Baking
         // left out (a ray that hits one brings nothing: under a bush the ground also gets less of the sky). Their ids are
         // not used.
         std::vector<Triangle> shadowCasters;
+
+        // Where the fine probes stand (x0, y0, x1, y1 in map units; see PlaceLightProbes): the map says it ("_probe_area"
+        // of the worldspawn). Without it the fine probes fill the whole level, and there are no coarse ones.
+        std::optional<glm::dvec4> fineProbeArea;
     };
 
     // How carefully to bake: more rays give smoother edges of shadows and take longer.
@@ -101,6 +105,9 @@ namespace Abomination::Baking
         // rays spread over the whole sphere around it.
         float probeSpacing = 1.0f;
         int probeRayCount = 128;
+
+        // The coarse probes over the whole level, when the fine ones fill only an area of it (BakeScene::fineProbeArea).
+        float coarseProbeSpacing = 4.0f;
     };
 
     // How carefully a lightmap is baked:
@@ -155,21 +162,27 @@ namespace Abomination::Baking
     // bounces of the lightmap. The static lights are not in the probes: the models are lit by them directly, as before. The
     // sun is apart (see LightProbe::sunVisibility). A probe inside a wall (most of its rays hit faces from behind) would
     // be black and darken the models next to the wall, so it takes the light of the probes around it instead.
+    // probesDone, if given, counts the probes finished.
     void BakeLightProbes(const BakeScene& scene, const BakeSettings& settings, const BakedLightmap& baked,
-                         LightProbeGrid& grid, std::stop_token stop = {});
+                         LightProbeGrid& grid, std::stop_token stop = {}, std::atomic<int>* probesDone = nullptr);
 
-    // Everything baked for a level: the luxels of its faces, the light of its fires on them and its light probes.
+    // Everything baked for a level: the luxels of its faces, the light of its fires on them and its light probes: the fine
+    // ones, and the coarse ones over the whole level when the fine ones fill only an area (see PlaceLightProbes; else
+    // empty).
     struct BakeResult
     {
         BakedLightmap faces;
         BakedFires fires;
         LightProbeGrid probes;
+        LightProbeGrid coarseProbes;
     };
 
-    // The lightmap (see BakeLightmap), then the probes of the level (see BakeLightProbes). The probes take a second or two
-    // at the end and are not counted in facesDone.
+    // The lightmap (see BakeLightmap), then the probes of the level (see BakeLightProbes). facesDone counts the faces
+    // finished in every pass; probeCount is set to the number of probes once they are placed, and probesDone counts those
+    // finished.
     [[nodiscard]] BakeResult BakeLevel(const BakeScene& scene, const BakeSettings& settings, std::atomic<int>& facesDone,
-                                       std::stop_token stop = {});
+                                       std::stop_token stop = {}, std::atomic<int>* probeCount = nullptr,
+                                       std::atomic<int>* probesDone = nullptr);
 
     // A bake running on threads of its own while the game goes on: started with a scene, asked every frame how far it is
     // and whether it is done. Destroying it (or starting another) stops the running bake and waits for its threads.
@@ -195,7 +208,8 @@ namespace Abomination::Baking
         // A bake has been started and its result not taken yet.
         [[nodiscard]] bool IsRunning() const noexcept;
 
-        // The part of the faces done (0..1) and the seconds since the start.
+        // How far the bake is (0..1): the faces up to ProbeShare short of the end, the probes the rest; and the seconds since
+        // the start.
         [[nodiscard]] float GetProgress() const noexcept;
         [[nodiscard]] float GetElapsedSeconds() const noexcept;
 
@@ -210,6 +224,8 @@ namespace Abomination::Baking
             BakeScene scene;
             int passCount = 1;
             std::atomic<int> facesDone = 0;
+            std::atomic<int> probeCount = 0;
+            std::atomic<int> probesDone = 0;
             std::atomic<bool> isDone = false;
             BakeResult result;
             std::chrono::steady_clock::time_point startTime;

@@ -111,6 +111,10 @@ namespace Abomination::UI
         // Must be called once per frame, after the game is drawn and before the buffers are swapped.
         void Draw(const DebugOverlayContext& context);
 
+        // While the lightmap bakes the game stands still and draws only this, instead of the game and the overlay: the
+        // progress of the bake, the time left and a Cancel button, in the middle of the screen (see Application::Run).
+        void DrawBakeScreen(const Platform::Window& window, LightmapControls& lightmap);
+
         // Shows the overlay if it is hidden and hides it if it is shown.
         void ToggleVisibility() noexcept;
 
@@ -124,6 +128,11 @@ namespace Abomination::UI
     private:
         DebugOverlay(ImGuiLibrary library, Platform::ImGuiPlatformBackend platformBackend,
                      Renderer::ImGuiRendererBackend rendererBackend, std::string GPUName) noexcept;
+
+        // The start and the end of an ImGui frame, shared by Draw and DrawBakeScreen: StartFrame applies the scale of
+        // the interface and passes ImGui the input of this frame; FinishFrame draws what was described.
+        void StartFrame(const Platform::Window& window);
+        void FinishFrame();
 
         // The bar along the top edge of the game window: the Display menu, one item per debug window that opens and
         // closes it (each window is in a file of its own: PlayerWindow, WorldWindow, ...), the Graphics menu and the

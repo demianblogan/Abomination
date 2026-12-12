@@ -81,7 +81,8 @@ close to its concept art as possible, and every version makes it bigger.
 |---------|-----------|
 | 0.4 | The nave of the flooded chapel |
 | 0.5 | The player starts outside: a causeway, a courtyard and a graveyard around the chapel, so the sun and the sky are seen outside and the fire inside; the chapel grown into the arena of the level; props (pews, graves, chains, lanterns, torches) |
-| 0.6 | Closer to the description above: more houses, the alley and the street |
+| 0.5 (later) | The town around the lake: crooked streets, houses, hills and forest close the view from the courtyard; the square before the bridge |
+| 0.6 | The whole level as described above: the alley, the axe, the streets south of the square, the fight on the square, the pickups and the enemies |
 
 - **Concept art** comes from ChatGPT: the mood of every part of the level
   (the alley, the street, the church outside and inside).
@@ -128,7 +129,7 @@ x east, y north; the door of the chapel at y 0.
 
 | Part | Where and how large |
 |------|---------------------|
-| Dock and causeway | the player starts on a wooden dock at y −1340…−1216 and walks a causeway 4 m wide (x 320…448) 15 m north to the gate, posts with lanterns and chains on both sides, mud and fog around |
+| Square and bridge | the player starts on the square of the town south of the lake (y about −2400) and walks a bridge of ten arches, 40 m long (x 264…504, from y −1984), north to the gate, posts and chains on both sides |
 | Island | x −320…1440, y −704…1888 (55 × 81 m); the courtyard south of the chapel as now; a low parapet with posts around it all |
 | Nave | inside x 0…768, y 0…1280 (24 × 40 m), walls 32 thick and 10 m high; windows and buttresses along both long walls |
 | Apse | north of the nave, x 192…576, 8 m deep, with its own windows; the altar on a platform of three steps |
@@ -154,6 +155,49 @@ back through the graveyard. The props stand on these ways as cover:
 - **Enemies:** one dog inside the chapel for now; the enemies of the level
   (dogs and villagers) are placed when the level is final.
 - **Water** stays a bed of mud until the water branch.
+
+### The town around the lake (0.5)
+
+The chapel stands in a large old town, like a city of a role-playing game,
+only less detailed (`feat/level-expansion`; the plan seen from above lies
+outside git, in `Build/Plans/LevelExpansion.html`). The goal of this step is
+the view from the courtyard: houses, hills and forest all around, never the
+end of the world. The level south of the square comes in 0.6.
+
+| Part | How |
+|------|-----|
+| Lake | about 210 × 165 m around the island; a bed of mud until the water branch |
+| Rivers | about 22 m wide: one comes into the lake from the east, one leaves it to the west; both turn north behind a row of tall houses, so their ends are never seen |
+| Bridge and square | the bridge of the chapel lengthened to the south shore (about 40 m); there a square of irregular shape, about as large as the church, for the main fight of 0.6, flat ground for now |
+| Streets | old paths, not planned: crooked, meeting at odd angles, wider and narrower along the way; streets 4–5 m (one cart passes, two do not), lanes 2.5–3 m |
+| Houses | each faces its street and follows its bend at its own angle, some at the street, some a step back; passages between them, sheds and extensions behind them as they came |
+| Where the player walks | the south shore with the square, the west shore, the wharf at the mouth of the east river; the north shore and everything beyond the rivers is only seen |
+| Edges | streets to the south and the bridges over the rivers closed by barricades of carts, barrels and planks (in 0.6) |
+| Hills | 8–14 m behind the town on three sides and a rise south of the square: houses up their slopes, forest on the ridges |
+
+**Buildings.** Nine house designs, three for each number of floors, built by
+code from brushes (`Tools/LevelBuilder`), so they get baked shadows and
+collision at once; mirrored, resized and given other roofs and plaster
+colors, so no row repeats:
+
+| | One floor | Two floors | Three floors |
+|-|-----------|------------|--------------|
+| Wood | log house, thatched or planked roof, shutters | a shop below: a counter, shutters that fold down | the inn: stone and wood, a sign, a yard with a stable |
+| Stone | a small house, slate roof, chimney, porch | a wooden balcony and an outside stair | a merchant's house, an arched gate to the yard, dormers |
+| Mixed | wattle and daub, plaster fallen off, an awning over the door | half-timber over a stone floor, the upper floor over the street | narrow half-timber, every floor over the one below, a steep gable |
+
+Besides them: stables and sheds in the yards, a smithy on the square (open on
+one side, a forge), warehouses on the wharf with a crane over the water, a
+water mill on the west river, boat houses on piles, stone bridges over the
+rivers. The houses seen from afar are the same designs, simpler. Their own
+textures (wood, plaster, slate, thatch, shutters, doors) come as sheets from
+ChatGPT, each shown and approved first.
+
+**Props** are the largest part of the work: carts, barrels, crates, sacks,
+woodpiles, troughs, wells, lanterns on posts, signs, washing lines between
+the houses, benches at the walls, rubbish, puddles in the ruts; stalls round
+the edges of the square; boats, piers, nets, reeds and stones on the shore.
+Of brushes wherever they can be, models (trees, hay, nets) after a preview.
 
 ### Light sources
 

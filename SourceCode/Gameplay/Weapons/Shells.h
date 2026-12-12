@@ -8,7 +8,7 @@
 #include "Renderer/Assets/MeshStore.h"
 #include "Renderer/Assets/ShaderStore.h"
 #include "Renderer/Material.h"
-#include "World/CollisionBrush.h"
+#include "World/BrushGrid.h"
 
 #include <entt/entt.hpp>
 #include <glm/vec3.hpp>
@@ -126,12 +126,12 @@ namespace Abomination::Gameplay
     // Throws a shell out of the window of the weapon in the hands. eyes: where the player's eyes are and how they are
     // turned (the weapon is placed relative to them); playerVelocity: how fast the player moves (the shell keeps it).
     void EjectShell(GameplayState& state, entt::registry& registry, const Core::Transform& eyes,
-                    const glm::vec3& playerVelocity, std::span<const World::CollisionBrush> brushes);
+                    const glm::vec3& playerVelocity, World::BrushSet brushes);
 
     // Once per frame (deltaTime, seconds): throws a shell if the pump has just reached the back (see PumpAction), moves
     // the flying shells through the level, bounces them, lays them down, trails their smoke and plays their sounds.
     void UpdateShells(GameplayState& state, entt::registry& registry, const Core::Transform& eyes,
-                      std::span<const World::CollisionBrush> brushes, Audio::AudioEngine& audio, float deltaTime);
+                      World::BrushSet brushes, Audio::AudioEngine& audio, float deltaTime);
 
     // Removes every shell (when the level is replaced, or from the debug overlay).
     void ClearShells(Shells& shells, entt::registry& registry);

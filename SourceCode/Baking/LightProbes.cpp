@@ -15,7 +15,7 @@
 
 namespace Abomination::Baking
 {
-    LightProbeGrid PlaceLightProbes(const World::LightmapAtlas& atlas, float spacing)
+    LightProbeGrid PlaceLightProbes(const World::LightmapAtlas& atlas, float spacing, const std::optional<glm::dvec4>& area)
     {
         LightProbeGrid grid{.spacing = spacing};
         if (atlas.faces.empty() || spacing <= 0.0f)
@@ -31,6 +31,19 @@ namespace Abomination::Baking
                 lowest = glm::min(lowest, position);
                 highest = glm::max(highest, position);
             }
+
+        // Only above the area: its corners in game coordinates (map x is game x, map y is game -z), the height kept.
+        if (area.has_value())
+        {
+            const glm::vec3 a = World::ConvertMapPosition({area->x, area->y, 0.0});
+            const glm::vec3 b = World::ConvertMapPosition({area->z, area->w, 0.0});
+            lowest.x = std::max(lowest.x, std::min(a.x, b.x));
+            highest.x = std::min(highest.x, std::max(a.x, b.x));
+            lowest.z = std::max(lowest.z, std::min(a.z, b.z));
+            highest.z = std::min(highest.z, std::max(a.z, b.z));
+            if (lowest.x > highest.x || lowest.z > highest.z)
+                return grid;
+        }
 
         // Enough probes to reach the far side of the box (a probe on each side of it), the grid centered on the box.
         const glm::vec3 extent = highest - lowest;

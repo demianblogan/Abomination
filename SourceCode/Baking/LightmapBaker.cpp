@@ -318,9 +318,10 @@ namespace Abomination::Baking
 
         // The baked light of a face at a point of it (map units), blended between the four nearest luxels like the texture
         // does it.
-        glm::vec3 ReadFaceLight(const World::LightmapFace& face, double luxelSize, const std::vector<glm::vec3>& luxels,
+        glm::vec3 ReadFaceLight(const World::LightmapFace& face, double atlasLuxelSize, const std::vector<glm::vec3>& luxels,
                                 const glm::dvec3& point)
         {
+            const double luxelSize = World::CalculateFaceLuxelSize(face, atlasLuxelSize);
             const glm::dvec3 relative = point - face.origin;
             const double x = std::clamp(glm::dot(relative, face.uAxis) / luxelSize + World::LightmapBorder, 0.0,
                                         static_cast<double>(face.size.x - 1));
@@ -617,11 +618,12 @@ namespace Abomination::Baking
         }
 
         void BakeProbes(const BakeScene& scene, const BakeSettings& settings, const BoundingVolumeHierarchy& tree,
-                        const BakedLightmap& baked, LightProbeGrid& grid, std::stop_token stop)
+                        const BakedLightmap& baked, LightProbeGrid& grid, std::stop_token stop,
+                        std::atomic<int>* probesDone)
         {
             std::vector<char> isFilled(grid.probes.size(), 0);
-            std::atomic<int> probesDone = 0;
-            ForEveryFace(grid.probes.size(), probesDone, stop, [&](std::size_t index)
+            std::atomic<int> ownCount = 0;
+            ForEveryFace(grid.probes.size(), probesDone != nullptr ? *probesDone : ownCount, stop, [&](std::size_t index)
             {
                 const glm::vec3 position = CalculateProbePosition(grid, index);
                 isFilled[index] = BakeProbe(scene, settings, tree, baked, position, grid.probes[index]) ? 1 : 0;
@@ -733,23 +735,32 @@ namespace Abomination::Baking
     }
 
     void BakeLightProbes(const BakeScene& scene, const BakeSettings& settings, const BakedLightmap& baked,
-                         LightProbeGrid& grid, std::stop_token stop)
+                         LightProbeGrid& grid, std::stop_token stop, std::atomic<int>* probesDone)
     {
         PROFILE_ZONE();
         const BoundingVolumeHierarchy tree(CollectTriangles(scene));
-        BakeProbes(scene, settings, tree, baked, grid, stop);
+        BakeProbes(scene, settings, tree, baked, grid, stop, probesDone);
     }
 
     BakeResult BakeLevel(const BakeScene& scene, const BakeSettings& settings, std::atomic<int>& facesDone,
-                         std::stop_token stop)
+                         std::stop_token stop, std::atomic<int>* probeCount, std::atomic<int>* probesDone)
     {
         PROFILE_ZONE();
         const BoundingVolumeHierarchy tree(CollectTriangles(scene));
         BakeResult result;
         result.faces = BakeAllFaces(scene, settings, tree, facesDone, stop, result.fires);
-        result.probes = PlaceLightProbes(scene.atlas, settings.probeSpacing);
+
+        // The fine probes over their area (or the whole level), the coarse ones over the whole level if the fine ones
+        // stop at an area (see PlaceLightProbes).
+        result.probes = PlaceLightProbes(scene.atlas, settings.probeSpacing, scene.fineProbeArea);
+        if (scene.fineProbeArea.has_value())
+            result.coarseProbes = PlaceLightProbes(scene.atlas, settings.coarseProbeSpacing);
+        if (probeCount != nullptr)
+            *probeCount = static_cast<int>(result.probes.probes.size() + result.coarseProbes.probes.size());
         if (!stop.stop_requested())
-            BakeProbes(scene, settings, tree, result.faces, result.probes, stop);
+            BakeProbes(scene, settings, tree, result.faces, result.probes, stop, probesDone);
+        if (!stop.stop_requested() && !result.coarseProbes.probes.empty())
+            BakeProbes(scene, settings, tree, result.faces, result.coarseProbes, stop, probesDone);
         return result;
     }
 
@@ -787,7 +798,8 @@ namespace Abomination::Baking
         // passed on to the workers, so Cancel (or the destructor) ends them after the faces they are baking.
         m_thread = std::jthread([state = m_state.get(), settings](std::stop_token stop)
         {
-            state->result = BakeLevel(state->scene, settings, state->facesDone, stop);
+            state->result = BakeLevel(state->scene, settings, state->facesDone, stop, &state->probeCount,
+                                      &state->probesDone);
             state->isDone = true;
         });
     }
@@ -812,10 +824,16 @@ namespace Abomination::Baking
     {
         if (m_state == nullptr || m_state->scene.atlas.faces.empty())
             return 0.0f;
-        // Every face is counted once in every pass (see BakeLightmap).
+        // Every face is counted once in every pass (see BakeLightmap); the probes come after all the faces, their count
+        // known only once they are placed. Without this share the bar stood at 100% while the probes were baked.
+        constexpr float ProbeShare = 0.1f;
         const float total =
             static_cast<float>(m_state->passCount) * static_cast<float>(m_state->scene.atlas.faces.size());
-        return static_cast<float>(m_state->facesDone) / total;
+        const float faces = std::min(static_cast<float>(m_state->facesDone) / total, 1.0f);
+        const int probeCount = m_state->probeCount;
+        const float probes =
+            probeCount > 0 ? std::min(static_cast<float>(m_state->probesDone) / static_cast<float>(probeCount), 1.0f) : 0.0f;
+        return faces * (1.0f - ProbeShare) + probes * ProbeShare;
     }
 
     float BackgroundBake::GetElapsedSeconds() const noexcept

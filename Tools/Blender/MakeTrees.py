@@ -202,8 +202,8 @@ def roots(wood, rng, radius, count):
         wood.tube(points, [radius * 0.55, radius * 0.35, radius * 0.15], 4)
 
 
-def make_tree(material):
-    rng, wood = random.Random(7), Wood()
+def make_tree(material, seed=7, name="DeadTree"):
+    rng, wood = random.Random(seed), Wood()
     roots(wood, rng, 0.32, 5)
     trunk = crooked_line(rng, Vector((0, 0, -0.1)), Vector((0, 0, 1)), 3.6, 6, 0.18)
     radii = [0.32 - 0.14 * i / 6 for i in range(7)]
@@ -214,11 +214,11 @@ def make_tree(material):
         axis = Vector((math.cos(k * 2.4), math.sin(k * 2.4), 0.0))
         direction = (Matrix.Rotation(rng.uniform(0.45, 0.85), 3, axis) @ Vector((0, 0, 1))).normalized()
         grow(wood, rng, trunk[min(i, 6)], direction, rng.uniform(2.0, 2.8), radii[min(i, 6)] * 0.7, 3, 0.6)
-    return wood.finish("DeadTree", material)
+    return wood.finish(name, material)
 
 
-def make_slender_tree(material):
-    rng, wood = random.Random(21), Wood()
+def make_slender_tree(material, seed=21, name="DeadTreeSlender"):
+    rng, wood = random.Random(seed), Wood()
     roots(wood, rng, 0.24, 4)
     trunk = crooked_line(rng, Vector((0, 0, -0.1)), Vector((0, 0, 1)), 4.6, 7, 0.1)
     radii = [0.24 - 0.15 * i / 7 for i in range(8)]
@@ -233,7 +233,7 @@ def make_slender_tree(material):
         length = 0.7 if broken else rng.uniform(1.9, 2.5) * (1.2 - 0.07 * i)
         grow(wood, rng, trunk[i] if i < 7 else trunk[7], direction, length, radii[min(i, 7)] * 0.6,
              0 if broken else 2, 0.6, broken=broken)
-    return wood.finish("DeadTreeSlender", material)
+    return wood.finish(name, material)
 
 
 def make_broken_tree(material):
@@ -327,4 +327,6 @@ def main():
     render_preview(models)
 
 
-main()
+# Run as a script (not when MakeTreeCards.py imports the trees from here).
+if __name__ == "__main__":
+    main()

@@ -3,6 +3,7 @@
 #include "Core/Math/Units.h"
 #include "World/MapCoordinates.h"
 
+#include <glm/common.hpp>
 #include <glm/ext/scalar_constants.hpp>
 #include <glm/geometric.hpp>
 
@@ -137,10 +138,37 @@ namespace Abomination::World
         {
             if (face.normal.z < MinimumUpwardNormal || face.polygon.size() < 3)
                 continue;
+
             const auto ground = std::ranges::find(settings.grounds, face.textureName, &GrassGround::textureName);
             if (ground == settings.grounds.end())
                 continue;
-            const double tuftsPerSquareUnit = ground->tuftsPerSquareMeter / (Core::UnitsPerMeter * Core::UnitsPerMeter);
+
+            // The wide ground of the town (its luxels further apart, see LightmapFace::luxelScale): grass over all of it
+            // was millions of tufts, 30 ms of the GPU a frame. It grows only inside the areas of the playable town, and
+            // thinner; a face wholly outside them is skipped at once.
+            const bool isWide = face.luxelScale > 1.0;
+            const auto isInArea = [&settings](const glm::dvec3& point)
+            {
+                return std::ranges::any_of(settings.wideGroundAreas, [&point](const glm::dvec4& area)
+                                           { return point.x >= area.x && point.y >= area.y && point.x <= area.z &&
+                                                    point.y <= area.w; });
+            };
+            if (isWide)
+            {
+                glm::dvec2 low(face.polygon[0]), high(face.polygon[0]);
+                for (const glm::dvec3& point : face.polygon)
+                {
+                    low = glm::min(low, glm::dvec2(point));
+                    high = glm::max(high, glm::dvec2(point));
+                }
+                const bool touchesArea = std::ranges::any_of(settings.wideGroundAreas, [&](const glm::dvec4& area)
+                                                             { return high.x >= area.x && high.y >= area.y &&
+                                                                      low.x <= area.z && low.y <= area.w; });
+                if (!touchesArea)
+                    continue;
+            }
+            const double density = ground->tuftsPerSquareMeter * (isWide ? settings.wideGroundShare : 1.0);
+            const double tuftsPerSquareUnit = density / (Core::UnitsPerMeter * Core::UnitsPerMeter);
 
             // The box of the face in game meters, for the brushes near it.
             std::vector<glm::dvec3> gamePoints;
@@ -181,6 +209,8 @@ namespace Abomination::World
                     }
                     const glm::dvec3 root = corner + edgeA * a + edgeB * b;
                     const double height = random.Between(settings.minimumHeight, settings.maximumHeight);
+                    if (isWide && !isInArea(root))
+                        continue;
 
                     const glm::dvec3 checkPoint = ConvertMapPositionPrecise(root + glm::dvec3(0.0, 0.0, SolidCheckHeight));
                     bool isCovered = false;

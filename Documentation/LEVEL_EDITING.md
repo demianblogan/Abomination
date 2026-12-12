@@ -178,10 +178,12 @@ A map is lit by its lightmap: the light of the sun, the sky, the lights and
 the fires, with shadows and light reflected by the walls, computed once and
 saved next to the map (`Maps/Chapel.lightmap`, not in git).
 
-- **Bake lightmap** in the Lighting window bakes it in the background; the
-  game goes on and the level turns baked when it is done (the chapel: about
-  40 s). Tick **Draft** for a rough bake in a few seconds while moving lights
-  and walls, and bake without it before judging the light.
+- **Bake lightmap** in the Lighting window bakes it; the game pauses and
+  shows only the progress (so the baker gets the whole computer), then goes
+  on with the level baked. The chapel: about 17 minutes, a draft about 40 s.
+  Tick **Draft** for a rough bake while moving lights and walls, and bake
+  without it before judging the light. `Abomination.exe --bake` bakes the
+  start map and closes the game, for a long bake nobody has to wait for.
 - A changed map (or sun) needs a new bake: an old lightmap is not used, and
   until the bake the level is lit without baked shadows.
 - Lights and light sources are baked as static: their light is in the
@@ -193,11 +195,82 @@ saved next to the map (`Maps/Chapel.lightmap`, not in git).
 
 ## Layers built by code
 
-`Chapel.map` has two layers made by `Tools/LevelBuilder` (`powershell
--ExecutionPolicy Bypass -File Tools/LevelBuilder/Build.ps1`): **Chapel
-shell** (the walls, windows, buttresses and roof of the chapel) and
-**Courtyard** (the island, steps, parapet, gate, houses, the box of the sky,
-the player start and the light sources outside).
+`Chapel.map` has layers made by `Tools/LevelBuilder` (`powershell
+-ExecutionPolicy Bypass -File Tools/LevelBuilder/Build.ps1`), among them:
+**Chapel shell** (the walls, windows, buttresses and roof of the chapel),
+**Courtyard** (the island, steps, parapet, gate, the player start and the
+light sources outside), **Terrain** (the ground of the town around the
+lake, the bed of the lake and the rivers, the box of the sky), **Shores**
+(the piers), **Square** (the square of the battle south of the bridge),
+**Streets** and **Backdrop streets** (the streets where the player goes,
+luxel scale 2, and those beyond, scale 8).
+
+The houses of the town are nine templates in `Tools/LevelBuilder/Houses.cs`
+(A1..A3 of one storey, B1..B3 of two, C1..C3 of three), built in their own
+frame and turned to any angle along a street (`LevelBuilder.Rotated`, which
+turns the textures with the brushes); the other buildings (a shed, a stable,
+a smithy, a warehouse, a water mill, a boathouse, a stone bridge) are
+templates of the same kind in `Outbuildings.cs`. To look at them without the
+game: `powershell -ExecutionPolicy Bypass -File Tools/LevelBuilder/Preview.ps1`
+(`-Set outbuildings` for the others) writes `Build/HousePreview/Houses.html`
+(or `Outbuildings.html`), a 3D page of them (plain WebGL, works offline).
+
+`Tools/LevelBuilder/Town.cs` lays the town out by code: the bridges, the mill
+and the boathouses in places of their own, then house after house along both
+sides of every street (the square first, then the streets where the player
+goes, then the backdrop), now and then a shed behind one; the tavern, the
+smithy, the merchant's house and the warehouses take the place of the house
+nearest to where the plan wants them. A house goes only where it is free (not
+in the water, on the island, on the square, on a street or over another
+building) and stands at the height of the highest corner of its ground. The
+backdrop gets simple houses (`Houses.BuildSimple`: the walls and the roof,
+no windows nor doors). Three layers: **Town square** (the houses within 40 m
+of the square, luxel scale 2), **Town** (scale 4) and **Backdrop town**
+(scale 8): the lightmap does not hold all of the town at the finest.
+`Preview.ps1 -Set town` writes `Build/HousePreview/Town.svg`, the plan from
+above, and lists where the special buildings stand.
+
+`Tools/LevelBuilder/Forest.cs` grows the trees between the houses, in the
+yards and on the banks, as in an old town: in the playable town the tree and
+bush models of the courtyard (layer **Town trees**, `misc_model` with
+`drawdistance` 120: not drawn farther than 120 m from the eyes), a box of clip
+round every trunk; in the backdrop flat trees (two pictures of a dead tree
+crossed, thin boxes of brushes with the picture on their wide faces, layer
+**Backdrop trees**, luxel scale 16; the pictures are rendered from the tree
+models by `Tools/Blender/MakeTreeCards.py`). `Preview.ps1 -Set town` draws
+them on the plan.
+
+`Tools/LevelBuilder/Lights.cs` lights the town for a foggy morning, when many
+fires of the night have burnt out (layer **Town lights**): lampposts along
+the playable streets every 18 m on alternate sides (a third of them burn),
+braziers at the foot of the bridge, on the corners of the square and before
+the special buildings, and four bonfires by the water (two burn, two are out
+and smoulder). A few whole windows of the houses are lit from inside
+(`Window_HouseLit`, 6%): they glow but throw no light.
+
+`Tools/LevelBuilder/StreetProps.cs` puts the props of the streets (layer
+**Street props**, models of `Tools/Blender/MakeStreetProps.py`, drawn within
+60 m): against the walls of the houses (benches, barrels, sacks by the
+fronts; woodpiles, crates along the sides; the warehouses, the mill, the
+smithy and the boathouses their own), pieces of fence behind some houses,
+four wells with a bucket and three broken carts by the streets; a turned box
+of clip round every prop larger than a step. Nothing stands on a street, a
+tree trunk or a fire.
+
+- **Terrain** is a grid of heights, a point every 8 m; every triangle is a
+  brush: its top is the ground, its walls and bottom are `Common/NoDraw`
+  (yellow stripes, *NODRAW*): never drawn nor lit, only felt. Use nodraw on
+  any face nobody can see.
+- The Terrain layer has the property `_lightmap_scale` `8`: its luxels are a
+  meter apart instead of 12.5 cm. Any group can have it (a wide floor far
+  from the eye).
+- The world has `_navmesh_bounds` `x0 y0 x1 y1` (map units): the dogs only
+  get a navmesh inside this rectangle (the island, the bridge, the square).
+  Widen it when the fights reach the streets.
+- The world has `_grass_areas`, rectangles `x0 y0 x1 y1` one after another
+  (map units): the wide ground of the town (luxel scale above 1) grows grass
+  only inside them, at 0.35 of the density of the courtyard. `StreetProps.cs`
+  writes them round the houses of the playable town.
 
 - **Do not edit these layers by hand:** the builder replaces them whole when
   it runs again. Change the code instead, or move a piece out of the layer

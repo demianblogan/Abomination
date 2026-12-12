@@ -6,7 +6,7 @@
 #include "Gameplay/Effects/Tumbling.h"
 #include "Renderer/Assets/ModelStore.h"
 #include "Renderer/Assets/ShaderStore.h"
-#include "World/CollisionBrush.h"
+#include "World/BrushGrid.h"
 
 #include <entt/entt.hpp>
 #include <glm/vec3.hpp>
@@ -94,7 +94,7 @@ namespace Abomination::Gameplay
 
     // Once per frame (deltaTime, seconds): the chunks fall, tumble, bounce off the level and lie down; the chunks of old
     // groups sink into the floor and are gone.
-    void UpdateGibs(GameplayState& state, entt::registry& registry, std::span<const World::CollisionBrush> brushes,
+    void UpdateGibs(GameplayState& state, entt::registry& registry, World::BrushSet brushes,
                     float deltaTime);
 
     // Removes every chunk (when the level is replaced).

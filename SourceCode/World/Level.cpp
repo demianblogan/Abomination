@@ -25,6 +25,7 @@
 #include <expected>
 #include <future>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 
@@ -165,6 +166,13 @@ namespace Abomination::World
         };
         level.m_sun = ReadMapSun(*world);
         level.m_fog = ReadMapFog(*world);
+        if (const std::string* area = FindProperty(*world, "_probe_area"))
+        {
+            std::istringstream stream(*area);
+            glm::dvec4 corners;
+            if (stream >> corners.x >> corners.y >> corners.z >> corners.w)
+                level.m_probeArea = corners;
+        }
         LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize, ReadMapFires(map));
         finishStep("level mesh and lightmap layout");
         loadSteps += std::format(" (textures {:.0f} ms of it)", textureTime.count());
@@ -179,6 +187,8 @@ namespace Abomination::World
                     solidWorld.brushes.push_back(*source->collisionBrush);
         level.m_collisionBrushes = BuildCollisionBrushes(solidWorld, BrushSelection::All);
         level.m_shotBrushes = BuildCollisionBrushes(solidWorld, BrushSelection::WithoutClip);
+        level.m_collisionGrid = BrushGrid(level.m_collisionBrushes);
+        level.m_shotGrid = BrushGrid(level.m_shotBrushes);
 
         // The navmesh: where the dogs can walk and how they find their way (see Navigation::NavMesh). The dogs walk around
         // the light sources too. It is built on a thread of its own from a copy of the triangles (the lambda owns them),
@@ -238,7 +248,18 @@ namespace Abomination::World
         // The grass: tufts scattered over the grassy ground (see BuildGrassMesh), one more mesh of the level lit by its
         // lightmap. The brushes that stop shots stand on the ground (walls, graves); clip does not, so grass grows
         // around the trunks of the trees.
-        if (Renderer::MeshData grass = BuildGrassMesh(levelMesh.lightmap, level.m_shotBrushes); !grass.vertices.empty())
+        // The map names where the wide ground of the town grows grass: "_grass_areas" of the worldspawn, rectangles
+        // "x0 y0 x1 y1" one after another (map units).
+        GrassSettings grassSettings;
+        if (const std::string* areas = FindProperty(*world, "_grass_areas"))
+        {
+            std::istringstream stream(*areas);
+            glm::dvec4 area;
+            while (stream >> area.x >> area.y >> area.z >> area.w)
+                grassSettings.wideGroundAreas.push_back(area);
+        }
+        if (Renderer::MeshData grass = BuildGrassMesh(levelMesh.lightmap, level.m_shotBrushes, grassSettings);
+            !grass.vertices.empty())
         {
             level.m_grassShadowCasters = BuildGrassShadowCasters(grass);
             const Renderer::Material material = Renderer::LoadMaterialByFileNames(
@@ -337,7 +358,10 @@ namespace Abomination::World
                 const Core::Transform transform = ReadMapModelTransform(mapEntity);
                 const entt::entity model =
                     CreateModelEntity(registry, assets, "Model: " + *modelPath, *modelPath, transform, shaderProgram);
-                registry.get<Renderer::ModelRenderer>(model).hasBakedShadow = true;
+                Renderer::ModelRenderer& modelRenderer = registry.get<Renderer::ModelRenderer>(model);
+                modelRenderer.hasBakedShadow = true;
+                // "drawdistance": meters from the eyes it is still drawn within (0, the default: always).
+                modelRenderer.drawDistance = static_cast<float>(ReadNumberProperty(mapEntity, "drawdistance", 0.0));
                 level.m_entities.push_back(model);
                 level.m_placedModels.push_back(PlacedModel{.modelPath = *modelPath, .transform = transform});
             }
@@ -402,14 +426,14 @@ namespace Abomination::World
         return m_statistics;
     }
 
-    const std::vector<CollisionBrush>& Level::GetCollisionBrushes() const noexcept
+    BrushSet Level::GetCollisionBrushes() const noexcept
     {
-        return m_collisionBrushes;
+        return {m_collisionBrushes, &m_collisionGrid};
     }
 
-    const std::vector<CollisionBrush>& Level::GetShotBrushes() const noexcept
+    BrushSet Level::GetShotBrushes() const noexcept
     {
-        return m_shotBrushes;
+        return {m_shotBrushes, &m_shotGrid};
     }
 
     const Navigation::NavMesh* Level::GetNavMesh() const noexcept
@@ -457,6 +481,11 @@ namespace Abomination::World
     const Renderer::Fog& Level::GetFog() const noexcept
     {
         return m_fog;
+    }
+
+    const std::optional<glm::dvec4>& Level::GetProbeArea() const noexcept
+    {
+        return m_probeArea;
     }
 
     const LightmapAtlas& Level::GetLightmapAtlas() const noexcept

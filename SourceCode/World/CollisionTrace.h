@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Math/Units.h"
+#include "World/BrushGrid.h"
 #include "World/CollisionBrush.h"
 
 #include <glm/vec3.hpp>
@@ -40,14 +41,19 @@ namespace Abomination::World
     // other characters (see Gameplay::GatherCharacterBoxes). Two lists, so the level is traced where it lies instead of
     // being copied together with the boxes for every character every tick. A list of brushes alone (a span or a vector)
     // turns into a world by itself, for the traces that only the level stops (shots, shells, sight).
+    // The level comes with its grid (see BrushGrid), so a trace tries only the brushes near its way.
     struct CollisionWorld
     {
-        std::span<const CollisionBrush> level;
+        BrushSet level;
         std::span<const CollisionBrush> characters;
 
-        CollisionWorld(std::span<const CollisionBrush> levelBrushes, std::span<const CollisionBrush> characterBoxes = {})
+        CollisionWorld(BrushSet levelBrushes, std::span<const CollisionBrush> characterBoxes = {})
             : level(levelBrushes)
             , characters(characterBoxes)
+        {}
+
+        CollisionWorld(std::span<const CollisionBrush> levelBrushes)
+            : level(levelBrushes)
         {}
 
         CollisionWorld(const std::vector<CollisionBrush>& levelBrushes)

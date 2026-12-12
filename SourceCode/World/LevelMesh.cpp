@@ -51,8 +51,9 @@ namespace Abomination::World
             {
                 const MapFace& face = brush.faces[faceIndex];
 
-                // A face that does not exist (a plane that misses the brush) has no vertices.
-                if (polygons[faceIndex].empty())
+                // A face that does not exist (a plane that misses the brush) has no vertices; a face of nodraw is never
+                // seen.
+                if (polygons[faceIndex].empty() || face.textureName == NoDrawTextureName)
                     continue;
 
                 // The normal of every vertex is the normal of the face's plane, turned into game axes. It is not
@@ -68,8 +69,10 @@ namespace Abomination::World
                 if (face.textureName != SkyTextureName)
                 {
                     geometry.lightmapFace = lightmapSources.size();
-                    lightmapSources.push_back(LightmapFaceSource{
-                        .polygon = geometry.polygon, .normal = mapPlane->normal, .textureName = face.textureName});
+                    lightmapSources.push_back(LightmapFaceSource{.polygon = geometry.polygon,
+                                                                 .normal = mapPlane->normal,
+                                                                 .textureName = face.textureName,
+                                                                 .luxelScale = brush.lightmapScale});
                 }
                 else
                 {

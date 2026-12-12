@@ -126,7 +126,7 @@ namespace Abomination::Gameplay
         SinkOldestGroups(gibs);
     }
 
-    void UpdateGibs(GameplayState& state, entt::registry& registry, std::span<const World::CollisionBrush> brushes,
+    void UpdateGibs(GameplayState& state, entt::registry& registry, World::BrushSet brushes,
                     float deltaTime)
     {
         Gibs& gibs = state.gibs;

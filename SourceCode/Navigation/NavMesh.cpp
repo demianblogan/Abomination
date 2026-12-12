@@ -98,6 +98,17 @@ namespace Abomination::Navigation
         const int* triangles = geometry.indices.data();
         const auto triangleCount = static_cast<int>(geometry.indices.size() / 3);
         rcCalcBounds(vertices, vertexCount, config.bmin, config.bmax);
+        if (geometry.area.has_value())
+        {
+            // Recast's axes are the game's (Y up): the area cuts X and Z, the height stays that of the triangles.
+            // Triangles reaching over the edge are cut there when they are drawn into the cells.
+            config.bmin[0] = std::max(config.bmin[0], geometry.area->minimum.x);
+            config.bmin[2] = std::max(config.bmin[2], geometry.area->minimum.y);
+            config.bmax[0] = std::min(config.bmax[0], geometry.area->maximum.x);
+            config.bmax[2] = std::min(config.bmax[2], geometry.area->maximum.y);
+            if (config.bmin[0] >= config.bmax[0] || config.bmin[2] >= config.bmax[2])
+                return std::unexpected("no triangles in the area of the navmesh");
+        }
         rcCalcGridSize(config.bmin, config.bmax, config.cs, &config.width, &config.height);
 
         // 1. The triangles are drawn into a field of cells, column by column (a "heightfield"): every column keeps the

@@ -369,6 +369,8 @@ set(LIBRARY_SOURCES
 
     World/BrushGeometry.h
     World/BrushGeometry.cpp
+    World/BrushGrid.h
+    World/BrushGrid.cpp
     World/CollisionBrush.h
     World/CollisionBrush.cpp
     World/CollisionDebug.h

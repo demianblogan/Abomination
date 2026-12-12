@@ -59,11 +59,13 @@ namespace Abomination::Baking
     [[nodiscard]] std::filesystem::path GetLightmapPath(const std::filesystem::path& mapPath);
 
     // Writes the rectangles of the faces of atlas out of texels (LightmapAtlasSize * LightmapAtlasSize packed luxels), the
-    // probes, and the rectangles of the faces out of fireTexels (the same, packed by PackFireLight).
+    // fine and the coarse probes (see Baking::BakeResult), and the rectangles of the faces out of fireTexels (the same,
+    // packed by PackFireLight).
     [[nodiscard]] std::expected<void, std::string> SaveLightmap(const std::filesystem::path& path,
                                                                 const World::LightmapAtlas& atlas,
                                                                 std::span<const std::uint32_t> texels,
                                                                 const LightProbeGrid& probes,
+                                                                const LightProbeGrid& coarseProbes,
                                                                 std::span<const std::uint32_t> fireTexels,
                                                                 std::uint64_t signature);
 
@@ -73,6 +75,7 @@ namespace Abomination::Baking
         // A whole atlas of packed luxels (the luxels no face uses are 0).
         std::vector<std::uint32_t> texels;
         LightProbeGrid probes;
+        LightProbeGrid coarseProbes;
 
         // A whole atlas of the packed light of the fires (see PackFireLight).
         std::vector<std::uint32_t> fireTexels;

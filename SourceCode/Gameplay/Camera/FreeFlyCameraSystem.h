@@ -14,6 +14,7 @@ namespace Abomination::Input
 
 namespace Abomination::World
 {
+    struct BrushSet;
     struct CollisionBrush;
 }
 
@@ -28,5 +29,5 @@ namespace Abomination::Gameplay
 
     // Once per tick: flies the camera. With doesCollide it slides along walls instead of flying through them.
     void UpdateFreeFlyCamera(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
-                             std::span<const World::CollisionBrush> brushes, bool doesCollide, float tickDuration);
+                             World::BrushSet brushes, bool doesCollide, float tickDuration);
 }

@@ -166,12 +166,35 @@ layout(location = 22) uniform bool uniUsesLightmap;
 // Whether the level has light probes (once it is baked). A mesh without a lightmap (the models, the weapon) then takes
 // the light of the sky and of the faces around from them, and the sun as much as they see it, instead of the sun
 // preview and the ambient light. The probes are found in the world: uniViewToWorld takes the coordinates of the camera
-// back into the world, and a point of the world is in the box of the probes at (point - corner) * scale.
+// back into the world, and FindProbes finds a point of the world in the textures of the probes.
 layout(location = 23) uniform bool uniHasProbes;
 layout(location = 24) uniform mat4 uniViewToWorld;
 layout(location = 25) uniform vec3 uniProbeCorner;
 layout(location = 26) uniform vec3 uniProbeScale;
 layout(location = 27) uniform vec3 uniProbeSunColor;
+
+// The two grids of probes (see Renderer::LightProbeVolume): the fine one over the area of the fights, the coarse one over
+// the whole level, stacked one after the other along z in the same textures. uniProbeCorner and uniProbeScale find a
+// point in the fine one (in texels: (point - corner) * scale), these in the coarse one; the sizes of both in texels (the
+// coarse one 0 when there is none).
+layout(location = 62) uniform vec3 uniProbeCoarseCorner;
+layout(location = 63) uniform vec3 uniProbeCoarseScale;
+layout(location = 64) uniform vec3 uniProbeFineSize;
+layout(location = 65) uniform vec3 uniProbeCoarseSize;
+
+// Where a point of the world is in the textures of the probes (0..1 on every axis): in the fine grid where it covers the
+// point, else in the coarse one. Inside a grid the point is kept between the centers of its edge texels, so the
+// filtering of the texture never mixes the two grids (beyond its edge a grid repeats its edge probes, as before).
+vec3 FindProbes(vec3 worldPosition)
+{
+    vec3 atlasSize = vec3(textureSize(uniProbesSun, 0));
+    vec3 fine = (worldPosition - uniProbeCorner) * uniProbeScale;
+    bool isInFine = all(greaterThanEqual(fine, vec3(0.0))) && all(lessThanEqual(fine, uniProbeFineSize));
+    if (isInFine || uniProbeCoarseSize.x == 0.0)
+        return clamp(fine, vec3(0.5), uniProbeFineSize - 0.5) / atlasSize;
+    vec3 coarse = clamp((worldPosition - uniProbeCoarseCorner) * uniProbeCoarseScale, vec3(0.5), uniProbeCoarseSize - 0.5);
+    return (coarse + vec3(0.0, 0.0, uniProbeFineSize.z)) / atlasSize;
+}
 
 // Whether there is a fog volume this frame (the level has probes), the depths where its first and last slices end, and
 // 1 / the size of the scene in pixels (see CalculateFogColor).
@@ -754,7 +777,7 @@ void main()
         if (uniHasProbes && facing > 0.0)
         {
             vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
-            float sunSeen = texture(uniProbesSun, (worldPosition - uniProbeCorner) * uniProbeScale).r;
+            float sunSeen = texture(uniProbesSun, FindProbes(worldPosition)).r;
             bakedSun = min(uniProbeSunColor * (facing * sunSeen), baked);
         }
 
@@ -785,7 +808,7 @@ void main()
         // of the camera, so this finds the probes where it really is, in front of the player.
         vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
         vec3 worldNormal = normalize(mat3(uniViewToWorld) * normal);
-        vec3 probeCoordinates = (worldPosition - uniProbeCorner) * uniProbeScale;
+        vec3 probeCoordinates = FindProbes(worldPosition);
 
         // The sun, sharp from its direction like a lamp, as much as the probes see it: none in the hall, all of it in
         // the courtyard (no shadows of its own: a dog half in a shadow is lit as the probes around it say).
@@ -880,7 +903,7 @@ void main()
         vec3 faceNormal = normalize(ViewNormal);
         vec3 worldBack = -normalize(mat3(uniViewToWorld) * faceNormal);
         vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
-        vec3 probeCoordinates = (worldPosition + worldBack * GlassBackDistance - uniProbeCorner) * uniProbeScale;
+        vec3 probeCoordinates = FindProbes(worldPosition + worldBack * GlassBackDistance);
 
         // The sun on the back (the units of the lightmap: the light arriving, already times how much the back faces it)
         // and the light from everywhere else there (see the probes above).

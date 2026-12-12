@@ -10,7 +10,7 @@ using System.Collections.Generic;
 // The nave inside is x 0..768, y 0..1280 (24 x 40 m), the walls 32 thick around it and 320 high; the main door is in the
 // south wall (y < 0), a side door in the east wall leads to the graveyard. North of the nave, through a wide arch, the
 // apse: x 192..576, 8 m deep, as high as the nave, with a roof of its own.
-public static class ChapelShell
+public static partial class ChapelShell
 {
     const string Blocks = "Episode1/Wall_MossyBlocks";
     // The outside: walls of sandstone ashlar, weathered (rain streaks and moss) up to OutsideWeatheredTop, on a
@@ -19,6 +19,9 @@ public static class ChapelShell
     const string Weathered = "Episode1/Wall_WeatheredAshlar";
     const string DarkPlinth = "Episode1/Stone_DarkPlinth";
     const string CorpseGlass = "Episode1/Window_CorpseGlass";
+    // The glass of the rose window: a copy of the gothic window Window_Chapel under a name of its own, so it is stained
+    // glass (lets the light through, see Renderer/StainedGlass.h) while the pictures of that window elsewhere are not.
+    const string RoseGlass = "Episode1/Window_RoseGlass";
     public const double OutsideWeatheredTop = 96;
     const string IronBand = "Episode1/Trim_IronBand";
     const string Planks = "Episode1/Wall_RottenPlanks";
@@ -149,15 +152,9 @@ public static class ChapelShell
                 brushes.Add(pane);
             }
 
-        foreach (double left in new double[] { MainDoorLeft - 16, MainDoorRight })
-        {
-            brushes.Add(LevelBuilder.Box(left, -Wall - 12, 32, left + 16, -Wall, OutsideWeatheredTop,
-                                         LevelBuilder.All(Weathered)));
-            brushes.Add(LevelBuilder.Box(left, -Wall - 12, OutsideWeatheredTop, left + 16, -Wall, 112, sandstone));
-        }
-        brushes.Add(LevelBuilder.Prism('y', new double[] {
-            MainDoorLeft - 24, 112, MainDoorRight + 24, 112, (MainDoorLeft + MainDoorRight) / 2, 176 }, -Wall - 12, -Wall,
-            sandstone));
+        AddPortal(brushes);
+        AddRose(brushes);
+        AddFrontTrim(brushes);
     }
 
     // The closed door into the bell tower in the south wall (x TowerDoorLeft..+64), where the tower stands against it.
@@ -400,13 +397,8 @@ public static class ChapelShell
             new Opening { Along0 = SideDoorSouth, Along1 = SideDoorNorth, Bottom = 0, Springing = SideDoorSpringing,
                           StepHeight = FlatArchStep, HasGrate = false } });
 
-        // The walls of the apse: its west and east walls fit between the nave and its north wall. A window in each.
-        AddWall(brushes, false, ApseLeft - Wall, ApseLeft, Length + Wall, ApseNorth, 0, Height, +1,
-                new List<Opening> { Window(Length + 96, 112) });
-        AddWall(brushes, false, ApseRight, ApseRight + Wall, Length + Wall, ApseNorth, 0, Height, -1,
-                new List<Opening> { Window(Length + 96, 112) });
-        AddWall(brushes, true, ApseNorth, ApseNorth + Wall, ApseLeft - Wall, ApseRight + Wall, 0, Height, -1,
-                new List<Opening> { Window(336, 112) });
+        // The walls of the apse: half an octagon (see ChapelExterior.cs).
+        AddApseWalls(brushes);
 
         // The doors stand open: two leaves each, half as wide as the doorway, swung inside through 90 degrees, so each
         // stands across the wall it closed, its hinge on the side of the doorway (see AddOpenLeaf).
@@ -436,7 +428,6 @@ public static class ChapelShell
         // The foundation under the walls, up to the floor (z 0, flagstones on top), from the ground outside; under the
         // apse too.
         brushes.Add(LevelBuilder.Box(-Wall, -Wall, Ground, Width + Wall, Length + Wall, 0, floor));
-        brushes.Add(LevelBuilder.Box(ApseLeft - Wall, Length + Wall, Ground, ApseRight + Wall, ApseNorth + Wall, 0, floor));
 
         // Two steps down from the side door to the ground of the graveyard, with a ramp of clip over them (see
         // World::IsClipBrush), as at the main door.
@@ -462,10 +453,9 @@ public static class ChapelShell
         brushes.Add(LevelBuilder.Box(StairHouseEast, StairHouseSouth, Ground, StairHouseEast + 16, houseNorth, 32, plinth));
         brushes.Add(LevelBuilder.Box(Width + Wall, houseNorth, Ground, StairHouseEast + 16, houseNorth + 16, 32, plinth));
         brushes.Add(LevelBuilder.Box(Width + Wall, stepsNorth, Ground, Width + 48, Length + Wall, 32, plinth));
-        // The apse: west, east, north.
-        brushes.Add(LevelBuilder.Box(ApseLeft - 48, Length + 48, Ground, ApseLeft - Wall, ApseNorth + Wall, 32, plinth));
-        brushes.Add(LevelBuilder.Box(ApseRight + Wall, Length + 48, Ground, ApseRight + 48, ApseNorth + Wall, 32, plinth));
-        brushes.Add(LevelBuilder.Box(ApseLeft - 48, ApseNorth + Wall, Ground, ApseRight + 48, ApseNorth + 48, 32, plinth));
+        // The apse: its foundation and the plinth round it, and the flying buttresses at its corners.
+        AddApseBase(brushes, floor, plinth);
+        AddFlyingButtresses(brushes);
 
         // Buttresses: stone piers against the long walls of the nave between the windows, in line with the pillars, their
         // tops sloping down away from the wall; weathered up to OutsideWeatheredTop like the walls. The east wall has none
@@ -494,11 +484,8 @@ public static class ChapelShell
         // (its top at 296) the bottom of the wall shows, and a bottom of another texture in its plane would flicker.
         LevelBuilder.TextureChooser southGable = n => n.Y > 0.5 || n.Z < -0.5 ? Blocks : Sandstone;
         LevelBuilder.TextureChooser northGable = n => n.Y < -0.5 || n.Z < -0.5 ? Blocks : Sandstone;
-        brushes.Add(LevelBuilder.Prism('y', gable, -Wall, 0, southGable));
+        AddSouthGable(brushes, eaveZ, southGable);
         brushes.Add(LevelBuilder.Prism('y', gable, Length, Length + Wall, northGable));
-        double apseMiddle = (ApseLeft + ApseRight) / 2, apseRidge = Height + Pitch * (ApseRight - ApseLeft) / 2;
-        brushes.Add(LevelBuilder.Prism('y', new double[] {
-            ApseLeft - Wall, eaveZ, ApseRight + Wall, eaveZ, apseMiddle, apseRidge }, ApseNorth, ApseNorth + Wall, northGable));
 
         // The roofs: two slopes from the eaves to the ridge, shingles outside, planks inside, overhanging every wall. The
         // roof of the apse starts at the north gable of the nave, under the overhang of the roof of the nave.
@@ -510,13 +497,7 @@ public static class ChapelShell
         brushes.Add(LevelBuilder.Prism('y', new double[] {
             Width - eaveX, eaveUnderside, Width / 2, Ridge, Width / 2, Ridge + RoofThickness, Width - eaveX,
             eaveUnderside + RoofThickness }, -Wall - Overhang, Length + Wall + Overhang, roof));
-        double apseEaveX = ApseLeft + eaveX, apseRoofSouth = Length + Wall, apseRoofNorth = ApseNorth + Wall + Overhang;
-        brushes.Add(LevelBuilder.Prism('y', new double[] {
-            apseEaveX, eaveUnderside, apseMiddle, apseRidge, apseMiddle, apseRidge + RoofThickness, apseEaveX,
-            eaveUnderside + RoofThickness }, apseRoofSouth, apseRoofNorth, roof));
-        brushes.Add(LevelBuilder.Prism('y', new double[] {
-            ApseRight - eaveX, eaveUnderside, apseMiddle, apseRidge, apseMiddle, apseRidge + RoofThickness, ApseRight - eaveX,
-            eaveUnderside + RoofThickness }, apseRoofSouth, apseRoofNorth, roof));
+        AddApseRoof(brushes, roof, planks);
 
         // Trusses of wood, one over each pair of pillars and one near each end: a tie beam lying on the walls, a king post
         // up to the ridge, two struts from the foot of the post up to the purlins.
@@ -532,15 +513,6 @@ public static class ChapelShell
         brushes.Add(LevelBuilder.Box(Width / 2 - 12, 0, Ridge - 24, Width / 2 + 12, Length, Ridge, planks));
         brushes.Add(LevelBuilder.Box(192, 0, 444, 224, Length, 476, planks));
         brushes.Add(LevelBuilder.Box(Width - 224, 0, 444, Width - 192, Length, 476, planks));
-
-        // The apse is short: one truss of a tie beam and a king post in its middle, and its ridge beam.
-        double apseTruss = (Length + Wall + ApseNorth) / 2;
-        brushes.Add(LevelBuilder.Box(ApseLeft - 16, apseTruss - 12, Height, ApseRight + 16, apseTruss + 12, Height + 24,
-                                     planks));
-        brushes.Add(LevelBuilder.Box(apseMiddle - 12, apseTruss - 12, Height + 24, apseMiddle + 12, apseTruss + 12, apseRidge,
-                                     planks));
-        brushes.Add(LevelBuilder.Box(apseMiddle - 12, Length + Wall, apseRidge - 24, apseMiddle + 12, ApseNorth, apseRidge,
-                                     planks));
 
         return brushes;
     }

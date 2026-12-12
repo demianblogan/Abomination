@@ -174,6 +174,9 @@ namespace Abomination
                                  const Renderer::View* depthView = nullptr);
         [[nodiscard]] std::optional<glm::mat4> FindWeaponProjection(float aspectRatio) const;
 
+        // The only frame drawn while the lightmap bakes: a dark screen with the progress of the bake (see Run).
+        void RenderBakeScreen();
+
         // Saves the frame drawn so far (before the buffers are swapped) as BenchmarkScreenshotFileName next to the executable.
         void SaveBenchmarkScreenshot();
 

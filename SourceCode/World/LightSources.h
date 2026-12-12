@@ -16,7 +16,7 @@
 #include <vector>
 
 // The light sources of a map placed as one entity each (Tools/TrenchBroom/Abomination/Abomination.fgd): a torch, a
-// brazier, candles, a lantern, a lamppost. The entity brings its model and its light, placed where the fire of the model burns, so a
+// brazier, candles, a lantern, a lamppost, a bonfire. The entity brings its model and its light, placed where the fire of the model burns, so a
 // level designer places one thing instead of a model and a light that must be kept together. The spawnflag Out puts the
 // fire out: the model with ash and dark panes, and no light.
 //

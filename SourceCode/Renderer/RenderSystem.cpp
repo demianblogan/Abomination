@@ -206,8 +206,10 @@ namespace Abomination::Renderer
                 probes->green.Bind(ProbeGreenTextureUnit);
                 probes->blue.Bind(ProbeBlueTextureUnit);
                 probes->sun.Bind(ProbeSunTextureUnit);
-                program.SetUniform(ProbeCornerUniform, probes->corner);
-                program.SetUniform(ProbeScaleUniform, probes->scale);
+                SetProbeGridUniforms(program, *probes,
+                                     {.corner = ProbeCornerUniform, .scale = ProbeScaleUniform,
+                                      .coarseCorner = ProbeCoarseCornerUniform, .coarseScale = ProbeCoarseScaleUniform,
+                                      .fineSize = ProbeFineSizeUniform, .coarseSize = ProbeCoarseSizeUniform});
             }
 
             // The light of the fog in front of the pixel, from the fog volume of the frame.
@@ -466,8 +468,11 @@ namespace Abomination::Renderer
             PROFILE_GPU_ZONE("Models");
 
             const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
-            modelEntities.each([&](entt::entity entity, const Core::Transform&, const ModelRenderer& modelRenderer)
+            modelEntities.each([&](entt::entity entity, const Core::Transform& transform, const ModelRenderer& modelRenderer)
             {
+                if (modelRenderer.drawDistance > 0.0f &&
+                    glm::distance(view.position, transform.position) > modelRenderer.drawDistance)
+                    return;
                 const glm::mat4 entityMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
                 DrawModel(pass, assets.models.Get(modelRenderer.model), modelRenderer.shaderProgram, entityMatrix,
                           registry.try_get<ModelPose>(entity));
@@ -552,11 +557,15 @@ namespace Abomination::Renderer
             });
 
             const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
-            modelEntities.each([&](entt::entity entity, const Core::Transform&, const ModelRenderer& modelRenderer)
+            modelEntities.each([&](entt::entity entity, const Core::Transform& transform, const ModelRenderer& modelRenderer)
             {
                 if ((casters == ShadowCasters::MovingModels && modelRenderer.hasBakedShadow) ||
                     (casters == ShadowCasters::StaticLevel && !modelRenderer.hasBakedShadow) ||
                     casters == ShadowCasters::StainedGlass)
+                    return;
+                // Beyond its draw distance, as for the eyes; the shadow of the whole level (for the light shafts) keeps it.
+                if (casters != ShadowCasters::StaticLevel && modelRenderer.drawDistance > 0.0f &&
+                    glm::distance(lightPosition, transform.position) > modelRenderer.drawDistance)
                     return;
                 const glm::mat4 entityMatrix =
                     Core::CalculateModelMatrix(CalculateEntityDrawnTransform(registry, entity, interpolationFactor));

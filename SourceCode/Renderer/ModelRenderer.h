@@ -17,5 +17,10 @@ namespace Abomination::Renderer
         // (see Baking::BakeScene::shadowCasters), so it is left out of the shadow map of the sun, which holds only what
         // moves (the dogs, the bodies; see ShadowCasters::MovingModels). A second shadow would darken the baked one.
         bool hasBakedShadow = false;
+
+        // How far from the eyes the model is still drawn (meters, measured to its origin; 0: always): the trees and bushes
+        // of the town, hundreds of them, each a model of its own, are left out beyond it, where the fog hides them anyway.
+        // Its baked shadow stays.
+        float drawDistance = 0.0f;
     };
 }

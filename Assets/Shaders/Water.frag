@@ -1,0 +1,313 @@
+#version 460 core
+
+// The surface of the water (see Renderer::WaterRenderer), drawn over a copy of the finished scene: the world, the bed under
+// the water included, and the sky.
+//
+//   eye                          what a pixel of the water shows:
+//     \     reflection             - the world reflected in the ripples (the reflection probes),
+//      \   /                       - the bed seen through the water, shifted a little by the ripples (refraction) and
+//  ~~~~~\_/~~~~~~~ water             lost in the murk the deeper the eye looks into the water (Beer-Lambert),
+//        \                         - the glint of the sun,
+//         \  refraction            mixed by Fresnel: straight down the water is clear, at a grazing angle a mirror.
+//  _______\______ bed
+
+layout(location = 0) in vec3 WorldPosition;
+layout(location = 1) in float ViewDepth;
+
+// The ripples: a tiling map of normals (x east, y north, z up, as colors 0..1), and the color of the murk.
+layout(binding = 0) uniform sampler2D uniWaterNormals;
+layout(binding = 1) uniform sampler2D uniWaterColor;
+
+// The copy of the scene under the water: its colors (linear) and depths (0..1 of the depth buffer).
+layout(binding = 2) uniform sampler2D uniSceneColor;
+layout(binding = 3) uniform sampler2D uniSceneDepth;
+
+// Seconds since the start, the ripples run with it.
+layout(location = 2) uniform float uniTime;
+// Turns a point of the screen (normalized device coordinates) back into the coordinates of the camera.
+layout(location = 3) uniform mat4 uniInverseProjection;
+layout(location = 4) uniform vec2 uniInverseScreenSize;
+// The direction to the sun in the world and its light (black at night or without a sun).
+layout(location = 5) uniform vec3 uniSunDirection;
+layout(location = 6) uniform vec3 uniSunColor;
+layout(location = 23) uniform vec3 uniCameraPosition;
+// How far every point of the water is from the shores (see World::ShoreDistances): 0..1 for 0..MaxShoreDistance
+// meters, over the water seen from above from uniShoreCorner (east, north, meters) across uniShoreSize.
+layout(binding = 4) uniform sampler2D uniShoreDistances;
+layout(location = 25) uniform vec2 uniShoreCorner;
+layout(location = 26) uniform vec2 uniShoreSize;
+
+// The fog, as in Lit.frag.
+layout(location = 7) uniform vec3 uniFogColor;
+layout(location = 8) uniform float uniFogDensity;
+layout(location = 9) uniform float uniFogHeightFalloff;
+layout(location = 10) uniform float uniFogBaseHeight;
+layout(location = 11) uniform float uniCameraHeight;
+layout(binding = 11) uniform sampler3D uniFogVolume;
+layout(location = 12) uniform bool uniHasFogVolume;
+layout(location = 13) uniform vec2 uniFogVolumeDepths;
+
+// The light probes, as in Sprite.frag: the light of the murk and how much of the sun reaches the water.
+layout(binding = 6) uniform sampler3D uniProbesRed;
+layout(binding = 7) uniform sampler3D uniProbesGreen;
+layout(binding = 8) uniform sampler3D uniProbesBlue;
+layout(binding = 9) uniform sampler3D uniProbesSun;
+layout(location = 14) uniform bool uniHasProbes;
+layout(location = 15) uniform vec3 uniProbeCorner;
+layout(location = 16) uniform vec3 uniProbeScale;
+layout(location = 17) uniform vec3 uniProbeSunColor;
+layout(location = 18) uniform vec3 uniProbeCoarseCorner;
+layout(location = 19) uniform vec3 uniProbeCoarseScale;
+layout(location = 20) uniform vec3 uniProbeFineSize;
+layout(location = 21) uniform vec3 uniProbeCoarseSize;
+
+// The reflection probes, as in Lit.frag.
+struct ReflectionProbe
+{
+    vec4 positionAndLayer;
+    vec4 boxMinimum;
+    vec4 boxMaximum;
+};
+layout(std430, binding = 5) readonly buffer ReflectionProbes
+{
+    ReflectionProbe uniReflectionProbes[];
+};
+layout(binding = 20) uniform samplerCubeArray uniReflections;
+layout(location = 22) uniform int uniReflectionProbeCount;
+const float ReflectionLevelCount = 6.0;
+
+layout(location = 0) out vec4 FragColor;
+
+const float Pi = 3.14159265;
+
+// The ripples: two layers of the map running different ways. Their tiles are of sizes that are no multiples of each other
+// (9 m and 6.1 m), and the second is turned by 37 degrees: two layers along the same axes made rows of the same pattern
+// a few meters apart. Their slopes add up (the x and y of the normals), and the normal is made again from the sum.
+const vec2 RippleTileSizes = vec2(9.0, 6.1);
+const vec2 RippleSpeed1 = vec2(0.020, 0.012);
+const vec2 RippleSpeed2 = vec2(-0.015, 0.024);
+const mat2 RippleTurn2 = mat2(0.799, 0.602, -0.602, 0.799);
+// How steep the ripples are (1: as in the map) and how far away the water is calm (meters).
+const float RippleSlope = 0.35;
+const float CalmDistance = 40.0;
+// Gusts of wind: patches about GustSize meters across where the ripples are stronger or weaker, drifting slowly, so no
+// two parts of the lake look the same.
+const float GustSize = 30.0;
+const vec2 GustSpeed = vec2(0.6, 0.25);
+
+// The swell: long, low waves under the ripples (a slope of a few percent), so the reflection of the sky sways slowly.
+const float SwellSlope = 0.025;
+
+// The surf round everything that comes out of the water (the shores, the piles of the piers, the boats), from the
+// distances to it (see World::ShoreDistances): a crisp edge of foam a few tens of centimeters wide, broken by the ripples
+// and breathing as if the water rose and fell, and thin lines of foam running in towards it, fewer the farther out.
+// Read in squares of FoamTexelSize meters, so the foam is made of pixels like the textures of the level.
+const float FoamTexelSize = 0.125;
+const float FoamEdge = 0.5;
+const float FoamLineSpacing = 0.9;
+const float FoamLineSpeed = 0.18;
+const float FoamLineReach = 3.0;
+const float MaxShoreDistance = 4.0;
+// Brighter than a matte surface of its color would be: next to the reflection of the sky, foam lit as it is hardly shows.
+const vec3 FoamColor = vec3(1.3, 1.33, 1.25);
+
+// How far the ripples shift the bed seen through them, a part of the screen per unit of slope.
+const float RefractionStrength = 0.03;
+
+// How much of the light goes out per meter of the murky water, red, green and blue (Beer-Lambert: through d meters
+// exp(-d * absorption) is left): green-brown water of a lake, the bed lost from sight within a meter or two.
+const vec3 Absorption = vec3(1.6, 1.1, 1.5);
+
+// The reflectance of water seen straight on (Fresnel): 2%, the rest goes in.
+const float WaterReflectance = 0.02;
+
+// The same as in Sprite.frag.
+vec3 FindProbes(vec3 worldPosition)
+{
+    vec3 atlasSize = vec3(textureSize(uniProbesSun, 0));
+    vec3 fine = (worldPosition - uniProbeCorner) * uniProbeScale;
+    bool isInFine = all(greaterThanEqual(fine, vec3(0.0))) && all(lessThanEqual(fine, uniProbeFineSize));
+    if (isInFine || uniProbeCoarseSize.x == 0.0)
+        return clamp(fine, vec3(0.5), uniProbeFineSize - 0.5) / atlasSize;
+    vec3 coarse = clamp((worldPosition - uniProbeCoarseCorner) * uniProbeCoarseScale, vec3(0.5), uniProbeCoarseSize - 0.5);
+    return (coarse + vec3(0.0, 0.0, uniProbeFineSize.z)) / atlasSize;
+}
+
+// The same as in Lit.frag.
+float CalculateFogTransmittance(float distance, float pointHeight)
+{
+    if (uniFogDensity <= 0.0)
+        return 1.0;
+
+    float atEyes = uniFogDensity * exp(-uniFogHeightFalloff * (uniCameraHeight - uniFogBaseHeight));
+    float rise = uniFogHeightFalloff * (pointHeight - uniCameraHeight);
+    float average = abs(rise) > 1e-4 ? (1.0 - exp(-rise)) / rise : 1.0;
+    return exp(-atEyes * distance * average);
+}
+
+// The same as in Lit.frag.
+vec3 CalculateFogColor(float depth)
+{
+    if (!uniHasFogVolume)
+        return uniFogColor;
+
+    float sliceCount = float(textureSize(uniFogVolume, 0).z);
+    float slice = log(max(depth, 1e-3) / uniFogVolumeDepths.x) / log(uniFogVolumeDepths.y / uniFogVolumeDepths.x) *
+                  (sliceCount - 1.0) - 1.0;
+    vec3 at = vec3(gl_FragCoord.xy * uniInverseScreenSize, (slice + 0.5) / sliceCount);
+    return uniFogColor * texture(uniFogVolume, at).rgb;
+}
+
+// The same as in Lit.frag: what the world reflects into direction at position, from the first probe whose box holds
+// position (a = 1), or a = 0.
+vec4 ReadReflection(vec3 position, vec3 direction, float roughness)
+{
+    for (int index = 0; index < uniReflectionProbeCount; ++index)
+    {
+        ReflectionProbe probe = uniReflectionProbes[index];
+        bool hasBox = probe.boxMinimum.w > 0.5;
+        if (hasBox && (any(lessThan(position, probe.boxMinimum.xyz)) || any(greaterThan(position, probe.boxMaximum.xyz))))
+            continue;
+
+        vec3 lookup = direction;
+        if (hasBox)
+        {
+            vec3 farWalls = mix(probe.boxMinimum.xyz, probe.boxMaximum.xyz, step(0.0, direction));
+            vec3 safeDirection = direction + mix(vec3(-1e-5), vec3(1e-5), step(0.0, direction));
+            vec3 distances = (farWalls - position) / safeDirection;
+            float distance = min(min(distances.x, distances.y), distances.z);
+            lookup = position + direction * distance - probe.positionAndLayer.xyz;
+        }
+        float level = roughness * (ReflectionLevelCount - 1.0);
+        return vec4(textureLod(uniReflections, vec4(lookup, probe.positionAndLayer.w), level).rgb, 1.0);
+    }
+    return vec4(0.0);
+}
+
+// Smooth noise 0..1 with a value at every whole point blended between them (value noise): for the gusts.
+float Hash(vec2 point)
+{
+    return fract(sin(dot(point, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float ValueNoise(vec2 point)
+{
+    vec2 cell = floor(point);
+    vec2 inside = fract(point);
+    vec2 blend = inside * inside * (3.0 - 2.0 * inside);
+    return mix(mix(Hash(cell), Hash(cell + vec2(1.0, 0.0)), blend.x),
+               mix(Hash(cell + vec2(0.0, 1.0)), Hash(cell + vec2(1.0, 1.0)), blend.x), blend.y);
+}
+
+// How far the point of the scene at a place of the screen (0..1) is from the eyes, meters along the ray. The depth
+// buffer holds 0..1; the normalized device coordinates go -1..1 on every axis, and the inverse of the projection turns
+// them back into the coordinates of the camera (divided by w, as the projection divided by it).
+vec3 ReadScenePoint(vec2 screen)
+{
+    float depth = texture(uniSceneDepth, screen).r;
+    vec4 point = uniInverseProjection * vec4(vec3(screen, depth) * 2.0 - 1.0, 1.0);
+    return point.xyz / point.w;
+}
+
+float ReadSceneDistance(vec2 screen)
+{
+    return length(ReadScenePoint(screen));
+}
+
+void main()
+{
+    vec3 towardsEye = uniCameraPosition - WorldPosition;
+    float distance = length(towardsEye);
+    towardsEye /= max(distance, 1e-4);
+
+    vec2 screen = gl_FragCoord.xy * uniInverseScreenSize;
+
+    // The ripples at this point. The map is east-north-up; in the world north is -z (see World::ConvertMapPosition).
+    vec2 place = vec2(WorldPosition.x, -WorldPosition.z);
+    vec3 ripple1 = texture(uniWaterNormals, place / RippleTileSizes.x + RippleSpeed1 * uniTime).xyz * 2.0 - 1.0;
+    // The second layer is read in turned coordinates; its slope is turned back (the transpose of a turn is the turn back).
+    vec3 ripple2 = texture(uniWaterNormals, RippleTurn2 * place / RippleTileSizes.y + RippleSpeed2 * uniTime).xyz * 2.0 - 1.0;
+    vec2 slope2 = transpose(RippleTurn2) * ripple2.xy;
+
+    // Far away a ripple is smaller than a pixel: there the water grows calm, or the glints would flicker and the levels
+    // of the mipmaps would show as bands across the lake. The gusts make it stronger or weaker by patches.
+    float gust = 0.4 + 1.2 * ValueNoise((place + GustSpeed * uniTime) / GustSize);
+    float calm = RippleSlope * gust * (1.0 - smoothstep(0.0, CalmDistance, distance) * 0.9);
+    vec2 slope = (ripple1.xy + slope2) * calm;
+
+    // The swell: two long waves (22 m and 35 m) at an angle to each other; the slope of a wave sin(k x - w t) is its
+    // derivative, k cos(k x - w t), scaled to SwellSlope.
+    slope += SwellSlope * (vec2(0.8, 0.6) * cos(dot(place, vec2(0.8, 0.6)) * (2.0 * Pi / 22.0) - uniTime * 0.9) +
+                           vec2(-0.3, 0.95) * cos(dot(place, vec2(-0.3, 0.95)) * (2.0 * Pi / 35.0) - uniTime * 0.6));
+    vec3 normal = normalize(vec3(slope.x, 1.0, -slope.y));
+
+    // The bed through the water, shifted by the ripples. A shifted point that is in front of the water (a pier, a leg)
+    // is not under it: then the point straight behind is taken.
+    vec2 shifted = screen + normal.xz * RefractionStrength;
+    float bedDistance = ReadSceneDistance(shifted);
+    if (bedDistance < distance)
+    {
+        shifted = screen;
+        bedDistance = ReadSceneDistance(shifted);
+    }
+    vec3 bed = texture(uniSceneColor, shifted).rgb;
+
+    // The light in the water: from all around (the probes), and the sun as far as it reaches here.
+    float sunSeen = 1.0;
+    vec3 aroundLight = uniFogColor;
+    if (uniHasProbes)
+    {
+        vec3 probeCoordinates = FindProbes(WorldPosition + vec3(0.0, 0.3, 0.0));
+        aroundLight = max(vec3(texture(uniProbesRed, probeCoordinates).x, texture(uniProbesGreen, probeCoordinates).x,
+                               texture(uniProbesBlue, probeCoordinates).x), 0.0) / Pi;
+        sunSeen = texture(uniProbesSun, probeCoordinates).r;
+    }
+
+    // Beer-Lambert: of the light from the bed, exp(-absorption * path) comes through; the rest of the color is the murk,
+    // the light scattered back by the silt in the water.
+    vec3 through = exp(-Absorption * max(bedDistance - distance, 0.0));
+    vec3 murk = texture(uniWaterColor, place / RippleTileSizes.x).rgb * (aroundLight + uniSunColor * (0.5 * sunSeen / Pi));
+    vec3 refracted = bed * through + murk * (1.0 - through);
+
+    // The reflection: the ray from the eyes bounced off the ripples, kept above the water.
+    vec3 mirrored = reflect(-towardsEye, normal);
+    mirrored.y = abs(mirrored.y);
+    vec4 probeReflection = ReadReflection(WorldPosition + vec3(0.0, 0.05, 0.0), mirrored, 0.05);
+    vec3 reflected = probeReflection.a > 0.0 ? probeReflection.rgb : CalculateFogColor(ViewDepth);
+
+    // Fresnel (Schlick): 2% straight on, all at a grazing angle. pow of a negative number is NaN, hence the max.
+    float cosine = clamp(dot(normal, towardsEye), 0.0, 1.0);
+    float fresnel = WaterReflectance + (1.0 - WaterReflectance) * pow(max(1.0 - cosine, 0.0), 5.0);
+    vec3 color = mix(refracted, reflected, fresnel);
+
+    // The glint of the sun: a narrow highlight where the ripples bounce the sun into the eyes (Blinn-Phong). The
+    // halfway direction never from a zero vector (see Lit.frag).
+    vec3 halfwaySum = towardsEye + uniSunDirection;
+    vec3 halfway = halfwaySum * inversesqrt(max(dot(halfwaySum, halfwaySum), 1e-12));
+    float glint = pow(max(dot(normal, halfway), 0.0), 900.0) * 40.0 * fresnel * max(uniSunDirection.y, 0.0);
+    color += uniSunColor * glint * sunSeen;
+
+    // The surf. The distance to the shore in the middle of the square of foam this point is in, and the ripples there.
+    vec2 foamPlace = (floor(place / FoamTexelSize) + 0.5) * FoamTexelSize;
+    float shore = texture(uniShoreDistances, (foamPlace - uniShoreCorner) / uniShoreSize).r * MaxShoreDistance;
+    float breakUp = texture(uniWaterNormals, foamPlace / 3.0 + vec2(0.02, 0.012) * uniTime).x;
+    float breath = 0.5 + 0.5 * sin(uniTime * 0.8 + dot(foamPlace, vec2(0.21, 0.13)));
+    // The edge: wider where the ripples are high and when the water rises.
+    float foam = step(shore, FoamEdge * (0.5 + 0.6 * breakUp + 0.5 * breath));
+    // The lines: rings at the same distance from the shore that move in (the distance of a ring shrinks with the time),
+    // thin, torn by the ripples more and more the farther out.
+    float ring = fract(shore / FoamLineSpacing + uniTime * FoamLineSpeed);
+    float line = step(ring, 0.2) * step(shore / FoamLineReach, breakUp * 1.2 - 0.1) * 0.8;
+    foam = max(foam, line) * (1.0 - smoothstep(25.0, 50.0, distance));
+    vec3 foamLight = FoamColor * (aroundLight + uniSunColor * (0.5 * sunSeen / Pi));
+    color = mix(color, foamLight, foam * 0.9);
+
+    // The fog between the eyes and the water.
+    float seen = CalculateFogTransmittance(distance, WorldPosition.y);
+    color = mix(CalculateFogColor(ViewDepth), color, seen);
+
+    // A broken number is drawn as black, not spread by the bloom (see the end of Lit.frag).
+    if (any(isnan(color)) || any(isinf(color)))
+        color = vec3(0.0);
+    FragColor = vec4(color, 1.0);
+}

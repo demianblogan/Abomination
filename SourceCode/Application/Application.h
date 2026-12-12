@@ -30,6 +30,7 @@
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/OpenGL/GPUFrameTimer.h"
 #include "Renderer/ReflectionProbes.h"
+#include "Renderer/Water.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneFramebuffer.h"
@@ -241,6 +242,9 @@ namespace Abomination
         // they must see the world again, and the frames to wait first: the clouds fill the sky over a few frames (a part
         // of their map every frame, see Renderer::Clouds), and a probe captured at once would reflect a sky without them.
         std::optional<Renderer::ReflectionProbes> m_reflectionProbes;
+
+        // Draws the water of the level over the world and the sky (see Renderer::WaterRenderer).
+        Renderer::WaterRenderer m_waterRenderer;
         bool m_areReflectionsStale = true;
         int m_reflectionCaptureDelay = 0;
 

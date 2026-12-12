@@ -5,7 +5,8 @@
 
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 New-Item -ItemType Directory -Force (Join-Path $repositoryRoot "Documentation\Images") | Out-Null
-Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSScriptRoot "HouseTextures.cs") -ReferencedAssemblies System.Drawing
+Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSScriptRoot "HouseTextures.cs"),
+              (Join-Path $PSScriptRoot "WaterTextures.cs") -ReferencedAssemblies System.Drawing
 [TextureGen]::Run((Join-Path $repositoryRoot "Assets\Textures"),
                   (Join-Path $repositoryRoot "Build\TexturePreviews"),
                   (Join-Path $repositoryRoot "Documentation\Images\EpisodePalettes.png"))
@@ -24,4 +25,7 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
                       (Join-Path $repositoryRoot "Build\TexturePreviews\Roof.png"))
 [HouseTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Episode1"))
 [HouseTextures]::RunLitWindow((Join-Path $repositoryRoot "Assets\Textures\Episode1"))
+[WaterTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Episode1"))
+[WaterTextures]::RunPreview((Join-Path $PSScriptRoot "WaterPreview.html"),
+                            (Join-Path $repositoryRoot "Build\TexturePreviews\WaterPreview.html"))
 Write-Host "Textures written to Assets\Textures, HUD icons and effects to Assets\UI, previews to Build\TexturePreviews"

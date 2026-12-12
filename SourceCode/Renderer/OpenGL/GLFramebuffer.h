@@ -43,6 +43,9 @@ namespace Abomination::Renderer
         // Overwrites the color texture with a picture of the same size and format (GL_RGBA16F), texel for texel.
         void CopyColorFrom(std::uint32_t textureID) const;
 
+        // Copies the colors and the depths into two textures of the same size and formats (RGBA16F, DEPTH_COMPONENT32F).
+        void CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const;
+
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;
 

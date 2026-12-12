@@ -236,6 +236,45 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SkyHorizonColorUniform = 7;
     inline constexpr std::uint32_t SkyTopColorUniform = 8;
 
+    // --- Water (see WaterRenderer and Water.frag) ---
+
+    // The view and projection matrices are at ViewUniform - 1 and ProjectionUniform - 1 (0 and 1: no model matrix, the
+    // vertices are in the world). The ripples and the murk, the copies of the scene under the water.
+    inline constexpr std::uint32_t WaterViewUniform = 0;
+    inline constexpr std::uint32_t WaterProjectionUniform = 1;
+    inline constexpr std::uint32_t WaterNormalsTextureUnit = 0;
+    inline constexpr std::uint32_t WaterColorTextureUnit = 1;
+    inline constexpr std::uint32_t WaterSceneColorTextureUnit = 2;
+    inline constexpr std::uint32_t WaterSceneDepthTextureUnit = 3;
+    inline constexpr std::uint32_t WaterTimeUniform = 2;
+    inline constexpr std::uint32_t WaterInverseProjectionUniform = 3;
+    inline constexpr std::uint32_t WaterInverseScreenSizeUniform = 4;
+    inline constexpr std::uint32_t WaterSunDirectionUniform = 5;
+    inline constexpr std::uint32_t WaterSunColorUniform = 6;
+    // The fog as in Lit.frag (the fog volume at FogVolumeTextureUnit), and the light probes (at their units of Lit).
+    inline constexpr std::uint32_t WaterFogColorUniform = 7;
+    inline constexpr std::uint32_t WaterFogDensityUniform = 8;
+    inline constexpr std::uint32_t WaterFogHeightFalloffUniform = 9;
+    inline constexpr std::uint32_t WaterFogBaseHeightUniform = 10;
+    inline constexpr std::uint32_t WaterCameraHeightUniform = 11;
+    inline constexpr std::uint32_t WaterHasFogVolumeUniform = 12;
+    inline constexpr std::uint32_t WaterFogVolumeDepthsUniform = 13;
+    inline constexpr std::uint32_t WaterHasProbesUniform = 14;
+    inline constexpr std::uint32_t WaterProbeCornerUniform = 15;
+    inline constexpr std::uint32_t WaterProbeScaleUniform = 16;
+    inline constexpr std::uint32_t WaterProbeSunColorUniform = 17;
+    inline constexpr std::uint32_t WaterProbeCoarseCornerUniform = 18;
+    inline constexpr std::uint32_t WaterProbeCoarseScaleUniform = 19;
+    inline constexpr std::uint32_t WaterProbeFineSizeUniform = 20;
+    inline constexpr std::uint32_t WaterProbeCoarseSizeUniform = 21;
+    // The reflection probes (at ReflectionProbesTextureUnit and ReflectionProbesStorageBinding), and the eyes in the world.
+    inline constexpr std::uint32_t WaterReflectionProbeCountUniform = 22;
+    inline constexpr std::uint32_t WaterCameraPositionUniform = 23;
+    // The distances to the shores (see WaterSurface): the texture, and where it lies seen from above (vec2 corner, vec2 size).
+    inline constexpr std::uint32_t WaterShoreTextureUnit = 4;
+    inline constexpr std::uint32_t WaterShoreCornerUniform = 25;
+    inline constexpr std::uint32_t WaterShoreSizeUniform = 26;
+
     // --- Sprite (see SpriteRenderer) ---
 
     // Vertex inputs: the corner in world coordinates (no model matrix, like DebugLines), its texture coordinates and the

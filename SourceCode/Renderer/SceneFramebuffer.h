@@ -61,6 +61,10 @@ namespace Abomination::Renderer
         // (four half floats) that replaces its colors (the blurred scene). Only after Begin().
         void BindDepthTexture(std::uint32_t unit) const;
         void CopyColorFrom(const GLTexture& picture);
+
+        // Copies the colors and the depths of the scene into two textures of its size, RGBA16F and DEPTH_COMPONENT32F (see
+        // WaterRenderer).
+        void CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const;
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;
 

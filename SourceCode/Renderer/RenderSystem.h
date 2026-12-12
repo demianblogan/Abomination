@@ -148,6 +148,8 @@ namespace Abomination::Renderer
 
         // Draws the faces of sky brushes as the sky (see DrawSky).
         ShaderHandle sky;
+        // Draws the surface of water (see WaterRenderer).
+        ShaderHandle water;
         // Draws the depth of every mesh into a shadow map (see DrawShadowCasters): shadowDepth for a surface that cuts
         // shapes out of itself (it reads the texture), shadowDepthOpaque for every other (it reads nothing, see OPAQUE in
         // ShadowDepth.frag).

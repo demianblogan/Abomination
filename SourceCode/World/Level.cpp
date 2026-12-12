@@ -10,7 +10,9 @@
 #include "Renderer/ModelRenderer.h"
 #include "Renderer/Sky.h"
 #include "Renderer/StainedGlass.h"
+#include "Renderer/Water.h"
 #include "World/LevelGrass.h"
+#include "World/LevelWater.h"
 #include "World/LightSources.h"
 #include "World/MapCoordinates.h"
 #include "World/MapLights.h"
@@ -245,6 +247,27 @@ namespace Abomination::World
         }
 
         finishStep("meshes and materials");
+
+        // The water: one mesh of all its surfaces, its own shader, no lightmap (see Renderer::WaterRenderer).
+        if (std::optional<WaterSurfaceData> water = BuildWaterSurface(map))
+        {
+            const Renderer::Material material = Renderer::LoadMaterialByFileNames(
+                assets.textures, MakeTexturePath(water->textureName), Core::AssetLifetime::Level);
+            const ShoreDistances shore = BuildShoreDistances(water->mesh, level.m_shotBrushes);
+            const entt::entity entity = registry.create();
+            registry.emplace<Core::Name>(entity, "Water");
+            registry.emplace<Renderer::WaterSurface>(entity, Renderer::WaterSurface{
+                .mesh = assets.meshes.Add(mapPath + "#Water", water->mesh, Core::AssetLifetime::Level),
+                .normals = material.normal,
+                .color = material.baseColor,
+                .shoreDistances = Renderer::GLTexture::CreateByteGrid(shore.texels, shore.width, shore.height),
+                .shoreCorner = shore.corner,
+                .shoreSize = glm::vec2(shore.width, shore.height) * ShoreTexelSize,
+            });
+            level.m_entities.push_back(entity);
+        }
+
+        finishStep("water");
 
         // The grass: tufts scattered over the grassy ground (see BuildGrassMesh), one more mesh of the level lit by its
         // lightmap. The brushes that stop shots stand on the ground (walls, graves); clip does not, so grass grows

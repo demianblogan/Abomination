@@ -383,12 +383,15 @@ public static class LevelBuilder
     // removeFromWorld picks brushes of the world drawn by hand that the layer replaces, and removeEntity point entities placed
     // by hand (in no layer) it replaces (both once: later runs find none). Returns how many brushes and entities were removed.
     // layerProperties are set on the layer itself (such as "_lightmap_scale", see World::MapBrush::lightmapScale),
-    // worldProperties on the world (such as "_navmesh_bounds", see World::BuildNavMeshGeometry).
+    // worldProperties on the world (such as "_navmesh_bounds", see World::BuildNavMeshGeometry). brushEntities are
+    // entities of their own made of brushes, in the layer like the point entities (such as func_water: not part of the
+    // world, so neither solid nor lit by the bake).
     public static int WriteLayer(string mapPath, string layerName, List<Brush> layerBrushes,
                                  Func<double, double, double, double, double, double, HashSet<string>, bool> removeFromWorld,
                                  List<Dictionary<string, string>> pointEntities, Func<string, bool> removeEntity,
                                  Dictionary<string, string> layerProperties = null,
-                                 Dictionary<string, string> worldProperties = null)
+                                 Dictionary<string, string> worldProperties = null,
+                                 List<BrushEntity> brushEntities = null)
     {
         if (layerProperties == null) layerProperties = new Dictionary<string, string>();
         if (worldProperties == null) worldProperties = new Dictionary<string, string>();
@@ -484,8 +487,29 @@ public static class LevelBuilder
             }
         }
 
+        if (brushEntities != null)
+        {
+            foreach (BrushEntity entity in brushEntities)
+            {
+                text.Append("// entity " + index++ + "\n{\n");
+                foreach (KeyValuePair<string, string> property in entity.Properties)
+                    text.Append("\"" + property.Key + "\" \"" + property.Value + "\"\n");
+                text.Append("\"_tb_layer\" \"" + layerId + "\"\n");
+                int brushIndex = 0;
+                foreach (Brush brush in entity.Brushes) text.Append(BrushText(brush, brushIndex++));
+                text.Append("}\n");
+            }
+        }
+
         File.WriteAllText(mapPath, text.ToString().Replace("\n", "\r\n"), new UTF8Encoding(false));
         return removed;
+    }
+
+    // An entity made of brushes (see WriteLayer): its properties (its class first) and its brushes.
+    public class BrushEntity
+    {
+        public Dictionary<string, string> Properties = new Dictionary<string, string>();
+        public List<Brush> Brushes = new List<Brush>();
     }
 
     // The properties of a point entity, in the order they are written: its class, its origin, then the rest in pairs.

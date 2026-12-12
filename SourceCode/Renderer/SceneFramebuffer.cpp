@@ -192,6 +192,12 @@ namespace Abomination::Renderer
         m_framebuffer->CopyColorFrom(picture.GetID());
     }
 
+    void SceneFramebuffer::CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const
+    {
+        assert(m_framebuffer.has_value());
+        m_framebuffer->CopyTo(colorTextureID, depthTextureID);
+    }
+
     int SceneFramebuffer::GetWidth() const noexcept
     {
         return m_framebuffer.has_value() ? m_framebuffer->GetWidth() : 0;

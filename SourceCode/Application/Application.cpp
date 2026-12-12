@@ -1328,6 +1328,11 @@ namespace Abomination
                                       hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
             }
             {
+                Renderer::GLDebugGroup group("Water");
+                m_renderStatistics += m_waterRenderer.Draw(m_registry, view, m_renderAssets, m_systemShaders, lighting,
+                                                           m_sceneFramebuffer, m_windTime);
+            }
+            {
                 Renderer::GLDebugGroup group("Effects");
                 DrawEffects(view, lighting);
             }

@@ -380,6 +380,7 @@ namespace Abomination::Renderer
             .fsrUpscale = shaders.Load("Shaders/FsrUpscale"),
             .fsrSharpen = shaders.Load("Shaders/FsrSharpen"),
             .sky = shaders.Load("Shaders/Sky"),
+            .water = shaders.Load("Shaders/Water"),
             .shadowDepth = shaders.Load("Shaders/ShadowDepth"),
             .shadowDepthOpaque = shaders.Load("Shaders/ShadowDepth#OPAQUE"),
             .lit = shaders.Load("Shaders/Lit"),

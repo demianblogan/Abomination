@@ -57,6 +57,10 @@
     height(float) : "How high a puff rises over its life, in meters" : "0.8"
 ]
 
+// Water: the top faces of its brushes (those not of Common/NoDraw) are the surface of water, drawn with ripples, the
+// reflection of the world and the bed seen through it (see Renderer::DrawWater). Not solid, no shadow, no lightmap.
+@SolidClass color(60 110 120) = func_water : "Water" []
+
 // A reflection probe: shiny surfaces (metal, wet stone) reflect the world as seen from this point. Put one in the middle
 // of a room or a street, at eye height, and give it the box of that room (two opposite corners, map units): the
 // surfaces inside the box reflect this probe, corrected to where the walls of the box are. Without a box it serves

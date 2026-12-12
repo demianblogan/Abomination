@@ -250,6 +250,8 @@ set(LIBRARY_SOURCES
     Renderer/Bloom.cpp
     Renderer/ReflectionProbes.h
     Renderer/ReflectionProbes.cpp
+    Renderer/Water.h
+    Renderer/Water.cpp
     Renderer/ColorGrade.h
     Renderer/ColorGrade.cpp
     Renderer/MotionBlur.h
@@ -399,6 +401,8 @@ set(LIBRARY_SOURCES
     World/MapLights.cpp
     World/MapReflectionProbes.h
     World/MapReflectionProbes.cpp
+    World/LevelWater.h
+    World/LevelWater.cpp
     World/MapParser.h
     World/MapParser.cpp
     World/MonsterStart.h

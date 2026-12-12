@@ -119,6 +119,7 @@ set(TEST_SOURCES
     World/MapFilesTests.cpp
     World/MapLightsTests.cpp
     World/MapReflectionProbesTests.cpp
+    World/LevelWaterTests.cpp
     World/MapCoordinatesTests.cpp
     World/MapParserTests.cpp
     World/PlayerStartTests.cpp

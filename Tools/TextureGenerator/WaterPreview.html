@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Вода: превью волн</title>
+<style>
+  body { margin: 0; background: #1b1d1a; color: #d8d6cc; font: 14px/1.45 Segoe UI, sans-serif; }
+  header { padding: 14px 20px 4px; }
+  h1 { font-size: 18px; margin: 0 0 4px; color: #e8e2c8; }
+  .row { display: flex; gap: 16px; padding: 10px 20px; flex-wrap: wrap; }
+  figure { margin: 0; }
+  canvas { width: 560px; height: 340px; border: 1px solid #000; display: block; }
+  figcaption { padding: 6px 0; color: #b9b5a4; }
+  b { color: #e8e2c8; }
+  .controls { padding: 0 20px 16px; color: #b9b5a4; }
+  img.map { image-rendering: pixelated; width: 128px; height: 128px; border: 1px solid #000; vertical-align: middle; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Вода озера: два варианта ряби</h1>
+  Шейдер упрощён (небо вместо отражения домов, без преломления дна), чтобы сравнить только рябь. Две карты нормалей бегут в
+  разные стороны, как будет в игре.
+</header>
+<div class="row">
+  <figure><canvas id="pixel" width="560" height="340"></canvas>
+    <figcaption><b>А. Пиксельная</b>: карта 64×64 без сглаживания, как другие текстуры уровня.</figcaption></figure>
+  <figure><canvas id="smooth" width="560" height="340"></canvas>
+    <figcaption><b>Б. Гладкая</b>: карта 256×256 со сглаживанием.</figcaption></figure>
+</div>
+<div class="controls">
+  Карты: <img class="map" src="PIXEL_MAP"> <img class="map" src="SMOOTH_MAP">
+  &nbsp; <label><input type="checkbox" id="sun" checked> блик солнца</label>
+</div>
+<script>
+const vertexSource = `
+attribute vec2 aPosition;
+varying vec2 vScreen;
+void main() { vScreen = aPosition; gl_Position = vec4(aPosition, 0.0, 1.0); }`;
+
+// The eye 2 m over the water looking a little down; every pixel's ray meets the plane y = 0 somewhere ahead.
+const fragmentSource = `
+precision highp float;
+varying vec2 vScreen;
+uniform sampler2D uNormals;
+uniform float uTime;
+uniform float uAspect;
+uniform float uSun;
+
+vec3 Sky(vec3 d) {
+  float h = max(d.y, 0.0);
+  return mix(vec3(0.46, 0.50, 0.44), vec3(0.30, 0.35, 0.33), sqrt(h));
+}
+
+void main() {
+  vec3 eye = vec3(0.0, 2.0, 0.0);
+  vec3 ray = normalize(vec3(vScreen.x * uAspect * 0.6, vScreen.y * 0.6 - 0.25, -1.0));
+  if (ray.y >= -0.002) { gl_FragColor = vec4(pow(Sky(ray), vec3(1.0 / 2.2)), 1.0); return; }
+  float t = -eye.y / ray.y;
+  vec3 hit = eye + ray * t;
+
+  // Two layers of ripples: 4 m and 2.6 m a tile, running in different directions.
+  vec2 uv1 = hit.xz / 4.0 + vec2(0.020, 0.012) * uTime;
+  vec2 uv2 = hit.xz / 2.6 + vec2(-0.015, 0.024) * uTime;
+  vec3 n1 = texture2D(uNormals, uv1).xyz * 2.0 - 1.0;
+  vec3 n2 = texture2D(uNormals, uv2).xyz * 2.0 - 1.0;
+  vec3 n = normalize(vec3(n1.x + n2.x, n1.z * n2.z, n1.y + n2.y));
+  // Farther away the ripples flatten out (they are smaller than a pixel there).
+  n = normalize(mix(n, vec3(0.0, 1.0, 0.0), clamp(t / 60.0, 0.0, 0.8)));
+
+  vec3 toEye = -ray;
+  float cosine = max(dot(n, toEye), 0.0);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - cosine, 5.0);
+  vec3 reflected = reflect(ray, n);
+  vec3 sky = Sky(reflected);
+
+  vec3 sunDirection = normalize(vec3(0.3, 0.35, -1.0));
+  float sun = pow(max(dot(reflected, sunDirection), 0.0), 400.0) * 6.0 * uSun;
+
+  vec3 murk = vec3(0.08, 0.10, 0.075);
+  vec3 color = mix(murk, sky, fresnel) + vec3(1.0, 0.95, 0.85) * sun;
+
+  // The fog of the level.
+  float fog = 1.0 - exp(-t * 0.02);
+  color = mix(color, vec3(0.42, 0.46, 0.41), fog);
+  gl_FragColor = vec4(pow(color, vec3(1.0 / 2.2)), 1.0);
+}`;
+
+function start(canvasId, source, isPixel) {
+  const canvas = document.getElementById(canvasId);
+  const gl = canvas.getContext('webgl');
+  const compile = (type, text) => {
+    const shader = gl.createShader(type); gl.shaderSource(shader, text); gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(shader));
+    return shader;
+  };
+  const program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, vertexSource));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragmentSource));
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const position = gl.getAttribLocation(program, 'aPosition');
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+
+  const texture = gl.createTexture();
+  const image = new Image();
+  image.onload = () => {
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, isPixel ? gl.NEAREST : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, isPixel ? gl.NEAREST_MIPMAP_LINEAR : gl.LINEAR_MIPMAP_LINEAR);
+    const frame = (milliseconds) => {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform1f(gl.getUniformLocation(program, 'uTime'), milliseconds / 1000);
+      gl.uniform1f(gl.getUniformLocation(program, 'uAspect'), canvas.width / canvas.height);
+      gl.uniform1f(gl.getUniformLocation(program, 'uSun'), document.getElementById('sun').checked ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  };
+  image.src = source;
+}
+start('pixel', 'PIXEL_MAP', true);
+start('smooth', 'SMOOTH_MAP', false);
+</script>
+</body>
+</html>

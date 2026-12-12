@@ -4,7 +4,7 @@
 # Windows PowerShell 5.1 compiles the C# files on the fly (Add-Type).
 
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
-Add-Type -Path (Join-Path $PSScriptRoot "LevelBuilder.cs"), (Join-Path $PSScriptRoot "ChapelShell.cs"),
+Add-Type -Path (Join-Path $PSScriptRoot "LevelBuilder.cs"), (Join-Path $PSScriptRoot "ChapelShell.cs"), (Join-Path $PSScriptRoot "ChapelExterior.cs"),
                (Join-Path $PSScriptRoot "ChapelInterior.cs"), (Join-Path $PSScriptRoot "BellTower.cs"),
                (Join-Path $PSScriptRoot "Graveyard.cs"), (Join-Path $PSScriptRoot "Courtyard.cs"),
                (Join-Path $PSScriptRoot "Props.cs"), (Join-Path $PSScriptRoot "Terrain.cs"),

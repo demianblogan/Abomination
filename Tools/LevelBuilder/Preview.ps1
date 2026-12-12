@@ -1,12 +1,13 @@
 # The preview of the buildings of the town (see Houses.cs and Outbuildings.cs): builds a map of its own with them and a
 # page to look at it in 3D in the browser, without the game (plain WebGL, no library):
 #   -Set houses        the nine houses A1..C3: Build/HousePreview/Houses.html
+#   -Set chapel        the chapel with its bell tower: Build/HousePreview/Chapel.html
 #   -Set town          the plan of the town from above: Build/HousePreview/Town.svg
 #   -Set outbuildings  the sheds, the stable, the smithy, the warehouse, the mill, the boathouse and the bridge:
 #                      Build/HousePreview/Outbuildings.html
 # Run from any folder:  powershell -ExecutionPolicy Bypass -File Tools/LevelBuilder/Preview.ps1 -Set outbuildings
 param(
-    [ValidateSet("houses", "outbuildings", "town")]
+    [ValidateSet("houses", "outbuildings", "town", "chapel")]
     [string]$Set = "houses"
 )
 $ErrorActionPreference = "Stop"
@@ -22,11 +23,13 @@ if ($Set -eq "town")
 }
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $outputDirectory = Join-Path $repositoryRoot "Build\HousePreview"
-$name = if ($Set -eq "houses") { "Houses" } else { "Outbuildings" }
+$name = if ($Set -eq "houses") { "Houses" } elseif ($Set -eq "chapel") { "Chapel" } else { "Outbuildings" }
 $mapPath = Join-Path $outputDirectory "$name.map"
 Add-Type -Path (Join-Path $PSScriptRoot "LevelBuilder.cs"), (Join-Path $PSScriptRoot "Houses.cs"),
-               (Join-Path $PSScriptRoot "Outbuildings.cs")
-$labels = [Houses]::RunPreview($mapPath, $Set)
+               (Join-Path $PSScriptRoot "Outbuildings.cs"), (Join-Path $PSScriptRoot "ChapelShell.cs"),
+               (Join-Path $PSScriptRoot "ChapelExterior.cs"), (Join-Path $PSScriptRoot "ChapelInterior.cs"),
+               (Join-Path $PSScriptRoot "BellTower.cs")
+$labels = if ($Set -eq "chapel") { [ChapelShell]::RunPreview($mapPath) } else { [Houses]::RunPreview($mapPath, $Set) }
 $mapText = [IO.File]::ReadAllText($mapPath)
 
 # Every texture the map uses, put into the page itself (base64), with its size: the page needs it for the texture

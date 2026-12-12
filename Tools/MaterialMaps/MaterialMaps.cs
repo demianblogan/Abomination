@@ -87,6 +87,7 @@ public static class MaterialMaps
                                                        HasJoints = true, JointShare = 0.22, JointBevel = 2 };
         settings["Wall_RottenPlanks"] = new Settings { Relief = 2.0, Roughness = 0.9 };
         settings["Window_Chapel"] = new Settings { Relief = 1.0, Roughness = 0.4, RoughnessFromDarkness = 0.3 };
+        settings["Window_RoseGlass"] = new Settings { Relief = 1.0, Roughness = 0.4, RoughnessFromDarkness = 0.3 };
 
         // The pillars and their bases: the same pictures as the blocks of the walls and the wet flagstones, without
         // parallax (the blocks also on the long walls of the island and the bridge outside, seen at a grazing angle). Parallax fakes depth inside one flat face; on the narrow faces of an octagonal pillar every face shows

@@ -63,6 +63,9 @@ public static class ChapelInterior
     // The apse and the altar: the platform fills the apse at the height of three steps, the steps reach into the nave.
     const double ApseLeft = 192, ApseRight = 576, Length = 1280, ApseNorth = 1536;
     const double PlatformTop = 48, PlatformSouth = Length + 64;
+    // The apse is half an octagon (see ChapelExterior.cs): its straight sides end at ApseCornerY, its north corners are cut
+    // ApseCut in from both sides (the half width 192 less 192 * tan 22.5 degrees).
+    static readonly double ApseCornerY = Length + 64 + 192 * Math.Tan(Math.PI / 8), ApseCut = 192 - 192 * Math.Tan(Math.PI / 8);
 
     // An octagon around (x, y), as a polygon for a prism along z: half its width across the flat sides, and the corners
     // cut where |dx| + |dy| reaches cut.
@@ -118,7 +121,9 @@ public static class ChapelInterior
 
         // The altar platform: it fills the apse, three steps of 16 lead up to it from the nave through the arch, under a
         // ramp of clip. On it the altar, a block of stone with niches.
-        brushes.Add(LevelBuilder.Box(ApseLeft, PlatformSouth, 0, ApseRight, ApseNorth, PlatformTop, wet));
+        brushes.Add(LevelBuilder.Frustum(new double[] { ApseLeft, PlatformSouth, ApseRight, PlatformSouth, ApseRight,
+                                                        ApseCornerY, ApseRight - ApseCut, ApseNorth, ApseLeft + ApseCut,
+                                                        ApseNorth, ApseLeft, ApseCornerY }, 0, PlatformTop, 1, 0, 0, wet));
         for (int k = 1; k <= 3; k++)
             brushes.Add(LevelBuilder.Box(ApseLeft, PlatformSouth - (4 - k) * StepRun, 0, ApseRight, PlatformSouth,
                                          k * StepRise, wet));

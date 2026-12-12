@@ -129,7 +129,7 @@ x east, y north; the door of the chapel at y 0.
 
 | Part | Where and how large |
 |------|---------------------|
-| Dock and causeway | the player starts on a wooden dock at y −1340…−1216 and walks a causeway 4 m wide (x 320…448) 15 m north to the gate, posts with lanterns and chains on both sides, mud and fog around |
+| Square and bridge | the player starts on the square of the town south of the lake (y about −2400) and walks a bridge of ten arches, 40 m long (x 264…504, from y −1984), north to the gate, posts and chains on both sides |
 | Island | x −320…1440, y −704…1888 (55 × 81 m); the courtyard south of the chapel as now; a low parapet with posts around it all |
 | Nave | inside x 0…768, y 0…1280 (24 × 40 m), walls 32 thick and 10 m high; windows and buttresses along both long walls |
 | Apse | north of the nave, x 192…576, 8 m deep, with its own windows; the altar on a platform of three steps |

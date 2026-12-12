@@ -200,8 +200,10 @@ saved next to the map (`Maps/Chapel.lightmap`, not in git).
 **Chapel shell** (the walls, windows, buttresses and roof of the chapel),
 **Courtyard** (the island, steps, parapet, gate, the player start and the
 light sources outside), **Terrain** (the ground of the town around the
-lake, the bed of the lake and the rivers, the box of the sky) and **Shores**
-(the piers).
+lake, the bed of the lake and the rivers, the box of the sky), **Shores**
+(the piers), **Square** (the square of the battle south of the bridge),
+**Streets** and **Backdrop streets** (the streets where the player goes,
+luxel scale 2, and those beyond, scale 8).
 
 - **Terrain** is a grid of heights, a point every 8 m; every triangle is a
   brush: its top is the ground, its walls and bottom are `Common/NoDraw`

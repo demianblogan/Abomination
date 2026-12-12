@@ -100,6 +100,33 @@ public static class LevelBuilder
         return brush;
     }
 
+    // A column under a triangle: the triangle a, b, c (in any order) as its top, walls straight down from its edges and a
+    // flat bottom at bottom. The top has topTexture, laid on from above (see Face.IsProjectedFromAbove), so it runs on
+    // from one column to the next; the walls and the bottom have sideTexture. The ground of the town is made of them
+    // (see Terrain.cs), and the streets lying on it.
+    public static Brush TriangleColumn(Vec a, Vec b, Vec c, double bottom, string topTexture, string sideTexture)
+    {
+        Brush brush = new Brush();
+        Vec middle = (a + b + c) * (1.0 / 3);
+
+        Vec up = (b - a).Cross(c - a).Normalized();
+        if (up.Z < 0) up = -up;
+        brush.Faces.Add(new Face { Point = a, Normal = up, Texture = topTexture, IsProjectedFromAbove = true });
+
+        Vec[] corners = { a, b, c };
+        for (int k = 0; k < 3; k++)
+        {
+            Vec p = corners[k], q = corners[(k + 1) % 3];
+            // Level and at right angles to the edge, turned away from the middle of the triangle.
+            Vec side = new Vec(q.Y - p.Y, p.X - q.X, 0).Normalized();
+            if (side.Dot(middle - p) > 0) side = -side;
+            brush.Faces.Add(new Face { Point = p, Normal = side, Texture = sideTexture });
+        }
+
+        brush.Faces.Add(new Face { Point = new Vec(a.X, a.Y, bottom), Normal = new Vec(0, 0, -1), Texture = sideTexture });
+        return brush;
+    }
+
     // A pyramid: a base rectangle x0..x1, y0..y1 at height zBase, and four sloped sides meeting in a point at apexZ above
     // its middle (a spire). The normal of a side is perpendicular to its base edge and to the line from that edge up to
     // the apex: for the west side the line goes (middleX - x0) east and (apexZ - zBase) up, so the normal points

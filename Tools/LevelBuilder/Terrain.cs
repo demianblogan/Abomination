@@ -40,7 +40,7 @@ public static class Terrain
 
     // The heights of the island (its ground) and of the edge of the water, where the shores meet the bed (as in
     // Courtyard.cs; the stone of the island and the bridge goes down to Water - 32).
-    const double Ground = -48, Water = -128;
+    public const double Ground = -48, Water = -128;
 
     // How deep the bed goes under the edge of the water: in the lake and in the rivers; how far out it gets there (12 m);
     // how high the shoal at the foot of the island and the bridge stands over the edge of the water, and how wide it is.
@@ -69,10 +69,10 @@ public static class Terrain
     const double StairLeft = 800, StairRight = 992, StairSouth = 480, StairNorth = 800;
 
     // The stone standing in the water, { x0, y0, x1, y1 } in map units (see Courtyard.cs): the island (an L: the courtyard
-    // and the part north of it, wider to the east) and the bridge with the dock at its end.
+    // and the part north of it, wider to the east) and the bridge to the square, its cutwaters included.
     static readonly double[][] Island = {
         new double[] { -320, -704, 960, -176 }, new double[] { -320, -176, 1440, 1888 } };
-    static readonly double[][] Bridge = { new double[] { 192, -1344, 576, -704 } };
+    static readonly double[][] Bridge = { new double[] { 240, -1984, 528, -704 } };
 
     // The water of the plan, in meters: the lake round the island, the river from the east into it, the river out of it to
     // the west. Both rivers turn north behind the houses and leave the town there.
@@ -96,7 +96,7 @@ public static class Terrain
         new double[] { -86, 56 } };
 
     // The square of the battle south of the lake, in meters (see the plan).
-    static readonly double[][] Square = {
+    public static readonly double[][] Square = {
         new double[] { -9, -63 }, new double[] { 8, -61 }, new double[] { 22, -64 }, new double[] { 33, -62 },
         new double[] { 37, -74 }, new double[] { 33, -88 }, new double[] { 36, -97 }, new double[] { 20, -101 },
         new double[] { 2, -98 }, new double[] { -12, -95 }, new double[] { -10, -80 } };
@@ -129,23 +129,17 @@ public static class Terrain
         brushes.Add(LevelBuilder.Box(x0, StairSouth, z0, StairLeft, StairNorth, BedSlabTop, bed));
         brushes.Add(LevelBuilder.Box(StairRight, StairSouth, z0, x1, StairNorth, BedSlabTop, bed));
 
-        // The heights at the points of the grid, rounded to whole units (the map stays readable, and neighbouring
-        // triangles meet exactly).
-        int columns = (int)Math.Round((Right - Left) / Cell), rows = (int)Math.Round((North - South) / Cell);
-        double[,] heights = new double[columns + 1, rows + 1];
-        for (int i = 0; i <= columns; i++)
-            for (int j = 0; j <= rows; j++)
-                heights[i, j] = Math.Round(Height(Left + i * Cell, South + j * Cell));
-
-        // Two triangles per square. The square is cut along the diagonal whose ends differ less in height: the other
-        // diagonal would fold the ground into a ridge or a trough across it.
+        // Two triangles per square of the grid (see GridHeights). The square is cut along the diagonal whose ends differ
+        // less in height: the other diagonal would fold the ground into a ridge or a trough across it.
+        double[,] heights = GridHeights();
+        int columns = heights.GetLength(0) - 1, rows = heights.GetLength(1) - 1;
         int count = 0;
         for (int i = 0; i < columns; i++)
             for (int j = 0; j < rows; j++)
             {
                 LevelBuilder.Vec a = Corner(heights, i, j), b = Corner(heights, i + 1, j);
                 LevelBuilder.Vec c = Corner(heights, i + 1, j + 1), d = Corner(heights, i, j + 1);
-                bool alongAC = Math.Abs(a.Z - c.Z) <= Math.Abs(b.Z - d.Z);
+                bool alongAC = IsCutAlongAC(a.Z, b.Z, c.Z, d.Z);
                 LevelBuilder.Vec[][] triangles = alongAC
                     ? new LevelBuilder.Vec[][] { new[] { a, b, c }, new[] { a, c, d } }
                     : new LevelBuilder.Vec[][] { new[] { a, b, d }, new[] { b, c, d } };
@@ -165,6 +159,50 @@ public static class Terrain
     static LevelBuilder.Vec Corner(double[,] heights, int i, int j)
     {
         return new LevelBuilder.Vec(Left + i * Cell, South + j * Cell, heights[i, j]);
+    }
+
+    // The heights at the points of the grid, rounded to whole units (the map stays readable, and neighbouring triangles
+    // meet exactly). Worked out once: the streets ask for them too.
+    static double[,] gridHeights;
+    static double[,] GridHeights()
+    {
+        if (gridHeights != null) return gridHeights;
+        int columns = (int)Math.Round((Right - Left) / Cell), rows = (int)Math.Round((North - South) / Cell);
+        gridHeights = new double[columns + 1, rows + 1];
+        for (int i = 0; i <= columns; i++)
+            for (int j = 0; j <= rows; j++)
+                gridHeights[i, j] = Math.Round(Height(Left + i * Cell, South + j * Cell));
+        return gridHeights;
+    }
+
+    // Which diagonal a square of the grid is cut along, by the heights of its corners a (i, j), b (i + 1, j),
+    // c (i + 1, j + 1), d (i, j + 1): a to c, or b to d.
+    static bool IsCutAlongAC(double a, double b, double c, double d)
+    {
+        return Math.Abs(a - c) <= Math.Abs(b - d);
+    }
+
+    // The height of the ground as it is built (map units): on the triangle of the grid under (x, y), not of the smooth
+    // Height between the points. Whatever lies on the ground (the streets, see Streets.cs) takes its height from here, or
+    // it would float over the triangles or sink into them.
+    //
+    //    d ______ c     (fx, fy): where (x, y) lies in its square, 0..1 from a; cut along a-c, the triangle a b c
+    //     |    /|       holds the points with fx >= fy (below the diagonal), a c d the rest; on a triangle the height
+    //     |  /  |       changes evenly along each axis of the square
+    //     |/____|
+    //    a      b
+    public static double MeshHeight(double x, double y)
+    {
+        double[,] heights = GridHeights();
+        int columns = heights.GetLength(0) - 1, rows = heights.GetLength(1) - 1;
+        double gx = (x - Left) / Cell, gy = (y - South) / Cell;
+        int i = Math.Max(0, Math.Min(columns - 1, (int)Math.Floor(gx)));
+        int j = Math.Max(0, Math.Min(rows - 1, (int)Math.Floor(gy)));
+        double fx = gx - i, fy = gy - j;
+        double a = heights[i, j], b = heights[i + 1, j], c = heights[i + 1, j + 1], d = heights[i, j + 1];
+        if (IsCutAlongAC(a, b, c, d))
+            return fx >= fy ? a + (b - a) * fx + (c - b) * fy : a + (d - a) * fy + (c - d) * fx;
+        return fx + fy <= 1 ? a + (b - a) * fx + (d - a) * fy : c + (d - c) * (1 - fx) + (b - c) * (1 - fy);
     }
 
     // The height of the ground at (x, y), map units (the piers stand on it too, see Shores.cs).
@@ -219,29 +257,10 @@ public static class Terrain
     // ground is steeper than 35 degrees, dead grass elsewhere.
     static LevelBuilder.Brush GroundBrush(LevelBuilder.Vec a, LevelBuilder.Vec b, LevelBuilder.Vec c)
     {
-        LevelBuilder.Brush brush = new LevelBuilder.Brush();
-        LevelBuilder.Vec middle = (a + b + c) * (1.0 / 3);
-
         LevelBuilder.Vec up = (b - a).Cross(c - a).Normalized();
-        if (up.Z < 0) up = -up;
-        bool isBank = middle.Z < Ground - 24 || up.Z < 0.82;
-        brush.Faces.Add(new LevelBuilder.Face { Point = a, Normal = up, Texture = isBank ? Mud : DeadGrass,
-                                                IsProjectedFromAbove = true });
-
-        LevelBuilder.Vec[] corners = { a, b, c };
-        for (int k = 0; k < 3; k++)
-        {
-            LevelBuilder.Vec p = corners[k], q = corners[(k + 1) % 3];
-            // Level and at right angles to the edge, turned away from the middle of the triangle.
-            LevelBuilder.Vec side = new LevelBuilder.Vec(q.Y - p.Y, p.X - q.X, 0).Normalized();
-            if (side.Dot(middle - p) > 0) side = -side;
-            brush.Faces.Add(new LevelBuilder.Face { Point = p, Normal = side, Texture = NoDraw });
-        }
-
+        bool isBank = (a.Z + b.Z + c.Z) / 3 < Ground - 24 || Math.Abs(up.Z) < 0.82;
         double bottom = Math.Min(a.Z, Math.Min(b.Z, c.Z)) - 32;
-        brush.Faces.Add(new LevelBuilder.Face { Point = new LevelBuilder.Vec(a.X, a.Y, bottom),
-                                                Normal = new LevelBuilder.Vec(0, 0, -1), Texture = NoDraw });
-        return brush;
+        return LevelBuilder.TriangleColumn(a, b, c, bottom, isBank ? Mud : DeadGrass, NoDraw);
     }
 
     // --- Shapes and noise ---------------------------------------------------------------------------------------------

@@ -19,8 +19,6 @@ public static class Courtyard
     const string Gravel = "Episode1/Floor_Gravel";
     const string GraveEarth = "Episode1/Floor_GraveEarth";
     const string IronBand = "Episode1/Trim_IronBand";
-    const string Planks = "Episode1/Wall_RottenPlanks";
-    const string Floorboards = "Episode1/Floor_RottenPlanks";
     const string Clip = "Common/Clip";
     const string RustyIron = "Episode1/Metal_RustyIron";
     const string Sandstone = "Episode1/Wall_SandstoneAshlar";
@@ -45,14 +43,18 @@ public static class Courtyard
     // down to z -160, so the ground, the base of the island and the bed of the lake are all left out where it stands.
     const double StairLeft = 800, StairRight = 992, StairSouth = 480, StairNorth = 800;
 
-    // The bridge from the dock to the gate (its deck as wide as the path), and the dock where the player starts. The
-    // water (the bed of mud for now) lies 2.5 m below the island, so the arches of the bridge have room over it.
-    const double CausewaySouth = -1216, DockLeft = 192, DockRight = 576, DockSouth = -1344;
+    // The bridge from the square of the town (see Streets.cs) to the gate, its deck as wide as the path: 40 m over the
+    // lake, landing on the north edge of the square, where the square meets the water as a quay. The edge of the water
+    // lies 2.5 m below the island, so the arches have room over it.
+    const double CausewaySouth = -1984, ArchCount = 10;
+
+    // Where the player starts: on the square, before the bridge, facing it.
+    const double StartY = -2400;
 
     public static List<LevelBuilder.Brush> Build()
     {
         List<LevelBuilder.Brush> brushes = new List<LevelBuilder.Brush>();
-        LevelBuilder.TextureChooser blocks = LevelBuilder.All(Blocks), planks = LevelBuilder.All(Planks);
+        LevelBuilder.TextureChooser blocks = LevelBuilder.All(Blocks);
         LevelBuilder.TextureChooser iron = LevelBuilder.All(IronBand);
         Func<string, LevelBuilder.TextureChooser> topOf = top => (n => n.Z > 0.5 ? top : Blocks);
         Action<double, double, double, double, string> ground = (x0, y0, x1, y1, top) =>
@@ -132,18 +134,21 @@ public static class Courtyard
         ground(1136, northRowSouth, IslandRight, northRowNorth, DeadGrass);
         ground(lockedGate, northRowNorth, IslandRight, IslandNorth, DeadGrass);
 
-        // The bridge from the dock to the gate (x 264..504, y CausewaySouth..IslandSouth), of the blocks of the island:
-        //   - four arches across it, so the water passes under: flat and stepped as the doors of the chapel, 80 wide,
+        // The bridge from the square to the gate (x 264..504, y CausewaySouth..IslandSouth), of the blocks of the island:
+        //   - ArchCount arches across it, so the water passes under: flat and stepped as the doors of the chapel, 80 wide,
         //     straight up from below the bed (Water - 32) to z -104, then three steps of 8, each closing 10 more on both
         //     sides (20 wide at the top, z -80); the body is cut into layers at those heights and every layer into the
         //     pieces between the arches (as ChapelShell.AddWall cuts a wall);
-        //   - three piers 32 long between them, each with a cutwater on both sides (a triangle pointing 24 out, up to the
-        //     springing), and two abutments 48 long at the ends;
+        //   - piers 32 long between them, each with a cutwater on both sides (a triangle pointing 24 out, up to the
+        //     springing), an abutment 48 long at the island and a longer one at the square, where the arches end at the
+        //     water;
         //   - a string course of sandstone at the level of the deck (z -72..-64, 4 out); on it the wet flagstones of the
         //     path and on both sides a low parapet with posts and chains (see AddParapet), its last posts 4 short of the
         //     iron posts of the gate.
         double bridgeLeft = PathLeft - 24, bridgeRight = PathRight + 24, deckBottom = -72;
-        double[] arches = { CausewaySouth + 48, CausewaySouth + 160, CausewaySouth + 272, CausewaySouth + 384 };
+        // The arches counted from the island: the first ends 48 before it, every next one 112 further south.
+        double[] arches = new double[(int)ArchCount];
+        for (int k = 0; k < arches.Length; k++) arches[arches.Length - 1 - k] = IslandSouth - 128 - 112 * k;
         double[] archLevels = { Water - 32, -104, -96, -88, -80, deckBottom };
         for (int l = 0; l + 1 < archLevels.Length; l++)
         {
@@ -173,13 +178,6 @@ public static class Courtyard
         ground(PathLeft, CausewaySouth, PathRight, IslandSouth, WetFlagstone);
         foreach (double middle in new double[] { PathLeft - 8, PathRight + 8 })
             AddParapet(brushes, false, middle, CausewaySouth + 24, IslandSouth - 34, 8, Ground - 16, true, true, 22, 22);
-
-        // The dock: floorboards on four thick piles, level with the bridge.
-        brushes.Add(LevelBuilder.Box(DockLeft, DockSouth, Ground - 16, DockRight, CausewaySouth, Ground,
-                                     n => n.Z > 0.5 ? Floorboards : Planks));
-        foreach (double x in new double[] { DockLeft + 8, DockRight - 32 })
-            foreach (double y in new double[] { DockSouth + 8, CausewaySouth - 32 })
-                brushes.Add(LevelBuilder.Box(x, y, Water - 32, x + 24, y + 24, Ground - 16, planks));
 
         // The steps up to the door: a landing level with the floor of the chapel (z 0), and two steps of 16 down to the
         // ground; the landing reaches into the gap of the plinth in the doorway. A ramp of clip over them, so characters
@@ -288,7 +286,7 @@ public static class Courtyard
         }
     }
 
-    // The entities of the courtyard: the start of the player on the dock, facing the bridge, and the light sources
+    // The entities of the courtyard: the start of the player on the square, facing the bridge, and the light sources
     // that lead the player in (see the boxes of their models in Abomination.fgd: an origin is the middle of the model):
     //   - two torches on the iron posts of the gate (4 m, their south faces at IslandSouth - 8), 3 m above the ground,
     //     facing the bridge: the first light the player sees;
@@ -299,7 +297,7 @@ public static class Courtyard
     public static List<Dictionary<string, string>> Entities()
     {
         return new List<Dictionary<string, string>> {
-            LevelBuilder.Entity("info_player_start", 384, DockSouth + 64, Ground + 24, "angle", "90"),
+            LevelBuilder.Entity("info_player_start", 384, StartY, Ground + 24, "angle", "90"),
             LevelBuilder.Entity("torch", PathLeft, IslandSouth - 8 - 4.8, Ground + 96, "angle", "270"),
             LevelBuilder.Entity("torch", PathRight, IslandSouth - 8 - 4.8, Ground + 96, "angle", "270"),
             LevelBuilder.Entity("torch", 312, -44 - 4.8, 80, "angle", "270"),

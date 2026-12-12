@@ -17,8 +17,12 @@ using System.Collections.Generic;
 //        +-----+-----+-----+   in every square
 //
 // The heights are: the island level (Ground), plus waves of noise (a meter or so), plus the hills of the plan, falling
-// to the bed of the lake (Water) along the shores over BankWidth, and flattened round the square of the battle. Where
-// all three corners of a triangle are at the bed, no brush is made: the bed is one large slab under everything.
+// to the edge of the water (Water) along the shores over BankWidth, and flattened round the square of the battle.
+//
+// Under the water the bed goes on down: shallow at the shores, deepest (3 m in the lake, 2 m in the rivers) once 12 m
+// out, and uneven. Round the stone of the island and the bridge it rises again into a shoal of mud and stones at their
+// foot, so they stand on the bed and not over a pit. Inside the island there are no triangles: the island is there.
+// Under all of it lies one slab of mud, deeper than the deepest bed, so no gap ever opens into the void.
 //
 // The whole layer has a lightmap scale of 8: a luxel every meter instead of 12.5 cm (see World::MapBrush::lightmapScale),
 // or the ground would not fit into the lightmap.
@@ -34,12 +38,20 @@ public static class Terrain
     const string DeadGrass = "Episode1/Floor_DeadGrass";
     const string NoDraw = "Common/NoDraw";
 
-    // The heights of the island (its ground) and of the bed of the lake: as in Courtyard.cs.
+    // The heights of the island (its ground) and of the edge of the water, where the shores meet the bed (as in
+    // Courtyard.cs; the stone of the island and the bridge goes down to Water - 32).
     const double Ground = -48, Water = -128;
+
+    // How deep the bed goes under the edge of the water: in the lake and in the rivers; how far out it gets there (12 m);
+    // how high the shoal at the foot of the island and the bridge stands over the edge of the water, and how wide it is.
+    const double LakeDepth = 96, RiverDepth = 64, DeepAfter = 384, ShoalHeight = 16, ShoalWidth = 192;
+
+    // The slab of mud under everything: its top below the deepest bed.
+    const double BedSlabTop = Water - LakeDepth - 64;
 
     // The box of the sky round the whole town: walls at the edges of the land, its top 64 m up (the hills rise 14 m, the
     // houses and trees on them as much again).
-    const double Left = -8448, Right = 9728, South = -4864, North = 7168, SkyBottom = -192, SkyTop = 2048;
+    const double Left = -8448, Right = 9728, South = -4864, North = 7168, SkyBottom = BedSlabTop - 96, SkyTop = 2048;
 
     // The grid: a point every 8 m.
     const double Cell = 256;
@@ -55,6 +67,12 @@ public static class Terrain
 
     // The stair house of the crypt (see Courtyard.cs): its pit goes down below the bed, so the bed is left out there.
     const double StairLeft = 800, StairRight = 992, StairSouth = 480, StairNorth = 800;
+
+    // The stone standing in the water, { x0, y0, x1, y1 } in map units (see Courtyard.cs): the island (an L: the courtyard
+    // and the part north of it, wider to the east) and the bridge with the dock at its end.
+    static readonly double[][] Island = {
+        new double[] { -320, -704, 960, -176 }, new double[] { -320, -176, 1440, 1888 } };
+    static readonly double[][] Bridge = { new double[] { 192, -1344, 576, -704 } };
 
     // The water of the plan, in meters: the lake round the island, the river from the east into it, the river out of it to
     // the west. Both rivers turn north behind the houses and leave the town there.
@@ -102,14 +120,14 @@ public static class Terrain
         brushes.Add(LevelBuilder.Box(Left, South, SkyBottom, Right, South + 32, SkyTop, sky));
         brushes.Add(LevelBuilder.Box(Left, North - 32, SkyBottom, Right, North, SkyTop, sky));
 
-        // The bed of the lake and the rivers: dark mud under everything (water and its reflections come in their branch),
-        // in four slabs round the stair house of the crypt.
+        // The slab of dark mud under everything (water and its reflections come in their branch), in four pieces round the
+        // stair house of the crypt.
         LevelBuilder.TextureChooser bed = LevelBuilder.All(Mud);
         double x0 = Left + 32, y0 = South + 32, x1 = Right - 32, y1 = North - 32, z0 = SkyBottom + 32;
-        brushes.Add(LevelBuilder.Box(x0, y0, z0, x1, StairSouth, Water, bed));
-        brushes.Add(LevelBuilder.Box(x0, StairNorth, z0, x1, y1, Water, bed));
-        brushes.Add(LevelBuilder.Box(x0, StairSouth, z0, StairLeft, StairNorth, Water, bed));
-        brushes.Add(LevelBuilder.Box(StairRight, StairSouth, z0, x1, StairNorth, Water, bed));
+        brushes.Add(LevelBuilder.Box(x0, y0, z0, x1, StairSouth, BedSlabTop, bed));
+        brushes.Add(LevelBuilder.Box(x0, StairNorth, z0, x1, y1, BedSlabTop, bed));
+        brushes.Add(LevelBuilder.Box(x0, StairSouth, z0, StairLeft, StairNorth, BedSlabTop, bed));
+        brushes.Add(LevelBuilder.Box(StairRight, StairSouth, z0, x1, StairNorth, BedSlabTop, bed));
 
         // The heights at the points of the grid, rounded to whole units (the map stays readable, and neighbouring
         // triangles meet exactly).
@@ -121,7 +139,7 @@ public static class Terrain
 
         // Two triangles per square. The square is cut along the diagonal whose ends differ less in height: the other
         // diagonal would fold the ground into a ridge or a trough across it.
-        int land = 0;
+        int count = 0;
         for (int i = 0; i < columns; i++)
             for (int j = 0; j < rows; j++)
             {
@@ -133,13 +151,14 @@ public static class Terrain
                     : new LevelBuilder.Vec[][] { new[] { a, b, d }, new[] { b, c, d } };
                 foreach (LevelBuilder.Vec[] triangle in triangles)
                 {
-                    // Under water all round: the bed is there already.
-                    if (Math.Max(triangle[0].Z, Math.Max(triangle[1].Z, triangle[2].Z)) <= Water + 1) continue;
+                    // Inside the island all round: its stone is there.
+                    if (IsInside(Island, triangle[0]) && IsInside(Island, triangle[1]) && IsInside(Island, triangle[2]))
+                        continue;
                     brushes.Add(GroundBrush(triangle[0], triangle[1], triangle[2]));
-                    land++;
+                    count++;
                 }
             }
-        Console.WriteLine("Terrain: " + columns + " x " + rows + " squares of the grid, " + land + " triangles of land");
+        Console.WriteLine("Terrain: " + columns + " x " + rows + " squares of the grid, " + count + " triangles");
         return brushes;
     }
 
@@ -148,8 +167,8 @@ public static class Terrain
         return new LevelBuilder.Vec(Left + i * Cell, South + j * Cell, heights[i, j]);
     }
 
-    // The height of the ground at (x, y), map units.
-    static double Height(double x, double y)
+    // The height of the ground at (x, y), map units (the piers stand on it too, see Shores.cs).
+    public static double Height(double x, double y)
     {
         double xm = x / 32, ym = y / 32;
 
@@ -170,11 +189,28 @@ public static class Terrain
         double flat = SmoothStep(0, SquareMargin, Math.Max(SignedDistance(Square, x, y), 0));
         double landHeight = Math.Max(Ground + (waves + hills) * flat, Water + 32);
 
-        // Down to the bed along the shores: the distance from the nearest water decides (inside the water, the bed).
-        double toWater = Math.Min(SignedDistance(Lake, x, y), Math.Min(SignedDistance(RiverEast, x, y),
-                                                                         SignedDistance(RiverWest, x, y)));
-        if (toWater <= 0) return Water;
-        return Water + (landHeight - Water) * SmoothStep(0, BankWidth, toWater);
+        // Down to the edge of the water along the shores: the distance from the nearest water decides. The slope is
+        // BankWidth wide, or wider where the land is high (a river through a hill), so it is never steeper than about
+        // 35 degrees: a valley, not a cliff. The smooth step is steepest in its middle, 1.5 times its average slope, so
+        // 2.2 units across for every unit down give at most 1.5 / 2.2 = 0.68 there (34 degrees).
+        double toLake = SignedDistance(Lake, x, y);
+        double toRiver = Math.Min(SignedDistance(RiverEast, x, y), SignedDistance(RiverWest, x, y));
+        double toWater = Math.Min(toLake, toRiver);
+        double bankWidth = Math.Max(BankWidth, (landHeight - Water) * 2.2);
+        if (toWater > 0) return Water + (landHeight - Water) * SmoothStep(0, bankWidth, toWater);
+
+        // In the water: down from the edge to the depth of the lake or the river (the deeper where they meet), with bumps
+        // of half a meter, 6 m across.
+        double depth = Math.Max(toLake < 0 ? LakeDepth * SmoothStep(0, DeepAfter, -toLake) : 0,
+                                toRiver < 0 ? RiverDepth * SmoothStep(0, DeepAfter, -toRiver) : 0);
+        double bump = 16 * Noise(xm / 6 + 41, ym / 6 + 3) * SmoothStep(0, DeepAfter, -toWater);
+        double bedHeight = Water - depth + bump;
+
+        // Up again into the shoal at the foot of the stone: highest at the stone, down to the bed ShoalWidth away, its top
+        // uneven (stones and heaps of mud, up to half a meter).
+        double toStone = Math.Min(DistanceToRectangles(Island, x, y), DistanceToRectangles(Bridge, x, y));
+        double shoal = Water + ShoalHeight + 16 * Noise(xm / 3 + 7, ym / 3 + 29);
+        return bedHeight + (shoal - bedHeight) * (1 - SmoothStep(0, ShoalWidth, toStone));
     }
 
     // A brush of the ground: the triangle a, b, c (counter-clockwise or not) as its top, walls straight down from its
@@ -229,6 +265,23 @@ public static class Terrain
             nearest = Math.Min(nearest, Math.Sqrt(dx * dx + dy * dy));
         }
         return (isInside ? -nearest : nearest) * 32;
+    }
+
+    // How far (x, y) is from the nearest of the rectangles { x0, y0, x1, y1 } (map units); 0 inside one.
+    static double DistanceToRectangles(double[][] rectangles, double x, double y)
+    {
+        double nearest = double.MaxValue;
+        foreach (double[] r in rectangles)
+        {
+            double dx = Math.Max(Math.Max(r[0] - x, x - r[2]), 0), dy = Math.Max(Math.Max(r[1] - y, y - r[3]), 0);
+            nearest = Math.Min(nearest, Math.Sqrt(dx * dx + dy * dy));
+        }
+        return nearest;
+    }
+
+    static bool IsInside(double[][] rectangles, LevelBuilder.Vec point)
+    {
+        return DistanceToRectangles(rectangles, point.X, point.Y) == 0;
     }
 
     static double SmoothStep(double edge0, double edge1, double value)

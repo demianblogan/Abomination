@@ -1532,8 +1532,9 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   shingles on trusses, grates), its courtyard (an island in the water,
   steps, parapet, gate, the start and the light sources) and the ground of
   the town around the lake (`Terrain.cs`: a grid of heights, a point every
-  8 m, every triangle a brush of its own; the bed of the lake; the box of the
-  sky). Each part is written into its own layer of the map and
+  8 m, every triangle a brush of its own; under the water the bed goes down
+  to 3 m, with shoals at the foot of the island and the bridge; the box of
+  the sky) and its shores (`Shores.cs`: the wooden piers). Each part is written into its own layer of the map and
   replaced as a whole when the builder runs again; the rest of the map stays
   as drawn by hand. Running it twice gives the same file.
 - **Clip brushes** (`Common/Clip`, `IsClipBrush`): invisible brushes that

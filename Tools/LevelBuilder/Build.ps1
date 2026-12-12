@@ -7,7 +7,8 @@ $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 Add-Type -Path (Join-Path $PSScriptRoot "LevelBuilder.cs"), (Join-Path $PSScriptRoot "ChapelShell.cs"),
                (Join-Path $PSScriptRoot "ChapelInterior.cs"), (Join-Path $PSScriptRoot "BellTower.cs"),
                (Join-Path $PSScriptRoot "Graveyard.cs"), (Join-Path $PSScriptRoot "Courtyard.cs"),
-               (Join-Path $PSScriptRoot "Props.cs"), (Join-Path $PSScriptRoot "Terrain.cs")
+               (Join-Path $PSScriptRoot "Props.cs"), (Join-Path $PSScriptRoot "Terrain.cs"),
+               (Join-Path $PSScriptRoot "Shores.cs")
 $chapel = Join-Path $repositoryRoot "Assets\Maps\Chapel.map"
 [ChapelShell]::Run($chapel)
 [ChapelInterior]::Run($chapel)
@@ -16,3 +17,4 @@ $chapel = Join-Path $repositoryRoot "Assets\Maps\Chapel.map"
 [Courtyard]::Run($chapel)
 [Props]::Run($chapel)
 [Terrain]::Run($chapel)
+[Shores]::Run($chapel)

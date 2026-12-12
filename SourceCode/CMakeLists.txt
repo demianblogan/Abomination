@@ -250,6 +250,8 @@ set(LIBRARY_SOURCES
     Renderer/Bloom.cpp
     Renderer/ReflectionProbes.h
     Renderer/ReflectionProbes.cpp
+    Renderer/PlanarReflection.h
+    Renderer/PlanarReflection.cpp
     Renderer/Water.h
     Renderer/Water.cpp
     Renderer/ColorGrade.h

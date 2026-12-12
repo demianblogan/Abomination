@@ -37,6 +37,9 @@ layout(location = 3) uniform bool uniIsSkinned;
 layout(location = 33) uniform float uniWindSway;
 layout(location = 34) uniform float uniWindTime;
 
+// The plane of the water for its reflection (see gl_ClipDistance below).
+layout(location = 67) uniform vec4 uniClipPlane;
+
 // The skinning matrix of every joint of the skeleton: how far it has moved the space around it since the skin was bound
 // (see Renderer::CalculateSkinningMatrices). std430 lays the matrices out one after another, as in C++.
 layout(std430, binding = 0) readonly buffer JointMatrices
@@ -86,6 +89,10 @@ void main()
         worldPosition.xz += sway * (uniWindSway * gust * aTexCoord.y * aTexCoord.y);
     }
     vec4 viewPosition = uniView * worldPosition;
+
+    // In the reflection of the water, what is under the water is cut away (see Renderer::PlanarReflection): a negative
+    // distance to the plane drops the part of the triangle there.
+    gl_ClipDistance[0] = dot(worldPosition, uniClipPlane);
 
     WorldHeight = worldPosition.y;
     TexCoord = aTexCoord;

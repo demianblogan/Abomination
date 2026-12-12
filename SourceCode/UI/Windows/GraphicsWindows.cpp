@@ -72,6 +72,7 @@ namespace Abomination::UI
             // The world in shiny surfaces (see Renderer::ReflectionProbes).
             ImGui::SeparatorText("Reflections");
             ImGui::Checkbox("Reflection probes", &settings.reflections.isEnabled);
+            ImGui::Checkbox("Water reflection", &settings.reflections.isPlanarEnabled);
             ImGui::SetItemTooltip("Metal, wet stone and polished wood reflect the world, seen once from a few points of the\n"
                                   "level (env_reflection) when it loads and after every bake. Off: a metal reflects the\n"
                                   "light around it as one color, and nothing else reflects.");

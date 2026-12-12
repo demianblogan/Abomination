@@ -37,6 +37,11 @@ layout(binding = 4) uniform sampler2D uniShoreDistances;
 layout(location = 25) uniform vec2 uniShoreCorner;
 layout(location = 26) uniform vec2 uniShoreSize;
 
+// The world mirrored in the water this frame (see Renderer::PlanarReflection), at the same places of the screen as the
+// water that reflects it; without it (switched off) the reflection probes.
+layout(binding = 5) uniform sampler2D uniPlanarReflection;
+layout(location = 27) uniform bool uniHasPlanarReflection;
+
 // The fog, as in Lit.frag.
 layout(location = 7) uniform vec3 uniFogColor;
 layout(location = 8) uniform float uniFogDensity;
@@ -110,6 +115,9 @@ const float FoamLineReach = 3.0;
 const float MaxShoreDistance = 4.0;
 // Brighter than a matte surface of its color would be: next to the reflection of the sky, foam lit as it is hardly shows.
 const vec3 FoamColor = vec3(1.3, 1.33, 1.25);
+
+// How far the ripples shift the reflection of the world, a part of the screen per unit of slope.
+const float PlanarDistortion = 0.03;
 
 // How far the ripples shift the bed seen through them, a part of the screen per unit of slope.
 const float RefractionStrength = 0.03;
@@ -272,8 +280,18 @@ void main()
     // The reflection: the ray from the eyes bounced off the ripples, kept above the water.
     vec3 mirrored = reflect(-towardsEye, normal);
     mirrored.y = abs(mirrored.y);
-    vec4 probeReflection = ReadReflection(WorldPosition + vec3(0.0, 0.05, 0.0), mirrored, 0.05);
-    vec3 reflected = probeReflection.a > 0.0 ? probeReflection.rgb : CalculateFogColor(ViewDepth);
+    vec3 reflected;
+    if (uniHasPlanarReflection)
+    {
+        // The ripples shift the reflection sideways and up and down a little, as they tilt the mirror; less far away,
+        // where the ripples grow calm.
+        reflected = texture(uniPlanarReflection, screen + vec2(normal.x, normal.z) * PlanarDistortion).rgb;
+    }
+    else
+    {
+        vec4 probeReflection = ReadReflection(WorldPosition + vec3(0.0, 0.05, 0.0), mirrored, 0.05);
+        reflected = probeReflection.a > 0.0 ? probeReflection.rgb : CalculateFogColor(ViewDepth);
+    }
 
     // Fresnel (Schlick): 2% straight on, all at a grazing angle. pow of a negative number is NaN, hence the max.
     float cosine = clamp(dot(normal, towardsEye), 0.0, 1.0);

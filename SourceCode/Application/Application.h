@@ -142,6 +142,13 @@ namespace Abomination
         [[nodiscard]] const Renderer::ReflectionProbes* UpdateReflectionProbes(const Renderer::SceneLighting& frameLighting,
                                                                                bool hasClouds, float interpolationFactor);
 
+        // The world mirrored in the water for this frame (see Renderer::PlanarReflection), before the scene: the picture,
+        // or nullptr when it is not drawn (switched off, no water, the eyes under it, no water seen in the last frames).
+        [[nodiscard]] const Renderer::PlanarReflection* DrawWaterReflection(const Renderer::View& view,
+                                                                            const Renderer::SceneLighting& frameLighting,
+                                                                            bool hasClouds, float interpolationFactor,
+                                                                            int sceneWidth, int sceneHeight);
+
         // The settings files (see Core::SettingsFile), relative paths in the assets folder:
         //   LoadSettings          - in the constructor, once the player is there: the graphics, the color grade of the
         //                           episode, the player, the enemies and the world;
@@ -245,6 +252,7 @@ namespace Abomination
 
         // Draws the water of the level over the world and the sky (see Renderer::WaterRenderer).
         Renderer::WaterRenderer m_waterRenderer;
+        Renderer::PlanarReflection m_waterReflection;
         bool m_areReflectionsStale = true;
         int m_reflectionCaptureDelay = 0;
 

@@ -199,6 +199,7 @@ namespace Abomination::Renderer
             const ReflectionProbes* reflections = pass.lighting.reflections;
             const bool hasReflections = reflections != nullptr && reflections->IsCaptured();
             program.SetUniform(ReflectionProbeCountUniform, hasReflections ? reflections->GetCount() : 0);
+            program.SetUniform(ClipPlaneUniform, pass.lighting.clipPlane);
             if (hasReflections)
                 reflections->Bind(ReflectionProbesTextureUnit, ReflectionProbesStorageBinding);
 
@@ -419,7 +420,7 @@ namespace Abomination::Renderer
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
                                 const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
-                                bool drawsMovingModels)
+                                const MeshSelection& selection)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("World and models");
@@ -457,12 +458,16 @@ namespace Abomination::Renderer
             const auto meshEntities = registry.view<const Core::Transform, const MeshRenderer>();
             meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
             {
+                if (!selection.drawsSwayingMeshes && meshRenderer.windSway > 0.0f)
+                    return;
                 if (meshRenderer.boundsRadius > 0.0f)
                 {
                     if (!IsSphereInFrustum(frustum, meshRenderer.boundsCenter, meshRenderer.boundsRadius))
                         return;
                     const float distance = glm::distance(view.position, meshRenderer.boundsCenter) - meshRenderer.boundsRadius;
                     if (meshRenderer.drawDistance > 0.0f && distance > meshRenderer.drawDistance)
+                        return;
+                    if (selection.maximumDistance > 0.0f && distance > selection.maximumDistance)
                         return;
                 }
                 const glm::mat4 modelMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
@@ -479,10 +484,12 @@ namespace Abomination::Renderer
             const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
             modelEntities.each([&](entt::entity entity, const Core::Transform& transform, const ModelRenderer& modelRenderer)
             {
-                if (!drawsMovingModels && registry.all_of<ModelPose>(entity))
+                if (!selection.drawsMovingModels && registry.all_of<ModelPose>(entity))
                     return;
-                if (modelRenderer.drawDistance > 0.0f &&
-                    glm::distance(view.position, transform.position) > modelRenderer.drawDistance)
+                const float distance = glm::distance(view.position, transform.position);
+                if (modelRenderer.drawDistance > 0.0f && distance > modelRenderer.drawDistance)
+                    return;
+                if (selection.maximumDistance > 0.0f && distance > selection.maximumDistance)
                     return;
                 const glm::mat4 entityMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
                 DrawModel(pass, assets.models.Get(modelRenderer.model), modelRenderer.shaderProgram, entityMatrix,

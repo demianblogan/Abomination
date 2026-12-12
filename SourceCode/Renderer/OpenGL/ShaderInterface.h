@@ -188,6 +188,10 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t ReflectionProbesStorageBinding = 5;
     inline constexpr std::uint32_t ReflectionProbeCountUniform = 66;
 
+    // The plane that cuts the world for the reflection in the water (vec4 of the world: a point p is kept where
+    // dot(plane, vec4(p, 1)) >= 0; see Renderer::PlanarReflection). Read only while GL_CLIP_DISTANCE0 is on.
+    inline constexpr std::uint32_t ClipPlaneUniform = 67;
+
     // Parts of Lit.frag skipped (int, the bits of Renderer::LitShaderPart), for the render sweep; 0 in the game.
     inline constexpr std::uint32_t SkippedPartsUniform = 42;
 
@@ -274,6 +278,9 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t WaterShoreTextureUnit = 4;
     inline constexpr std::uint32_t WaterShoreCornerUniform = 25;
     inline constexpr std::uint32_t WaterShoreSizeUniform = 26;
+    // The world mirrored in the water (see PlanarReflection), and whether it was drawn this frame (bool).
+    inline constexpr std::uint32_t WaterPlanarReflectionTextureUnit = 5;
+    inline constexpr std::uint32_t WaterHasPlanarReflectionUniform = 27;
 
     // --- Sprite (see SpriteRenderer) ---
 

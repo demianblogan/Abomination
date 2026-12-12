@@ -29,6 +29,7 @@ namespace Abomination::Renderer
             layout(location = 1) uniform mat4 uniView;
             layout(location = 2) uniform mat4 uniProjection;
             layout(location = 3) uniform bool uniIsSkinned;
+            layout(location = 67) uniform vec4 uniClipPlane;
 
             layout(std430, binding = 0) readonly buffer JointMatrices
             {
@@ -43,7 +44,9 @@ namespace Abomination::Renderer
                     skin = aWeights.x * uniJointMatrices[aJoints.x] + aWeights.y * uniJointMatrices[aJoints.y] +
                            aWeights.z * uniJointMatrices[aJoints.z] + aWeights.w * uniJointMatrices[aJoints.w];
                 }
-                gl_Position = uniProjection * uniView * uniModel * skin * vec4(aPosition, 1.0);
+                vec4 worldPosition = uniModel * skin * vec4(aPosition, 1.0);
+                gl_ClipDistance[0] = dot(worldPosition, uniClipPlane);
+                gl_Position = uniProjection * uniView * worldPosition;
             }
         )";
 

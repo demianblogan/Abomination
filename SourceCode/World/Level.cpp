@@ -260,6 +260,7 @@ namespace Abomination::World
                 .mesh = assets.meshes.Add(mapPath + "#Water", water->mesh, Core::AssetLifetime::Level),
                 .normals = material.normal,
                 .color = material.baseColor,
+                .height = water->mesh.vertices.front().position.y,
                 .shoreDistances = Renderer::GLTexture::CreateByteGrid(shore.texels, shore.width, shore.height),
                 .shoreCorner = shore.corner,
                 .shoreSize = glm::vec2(shore.width, shore.height) * ShoreTexelSize,

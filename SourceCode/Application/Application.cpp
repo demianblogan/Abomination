@@ -36,6 +36,7 @@
 #include "Renderer/Light.h"
 #include "Renderer/OpenGL/DebugOutput.h"
 #include "Renderer/OpenGL/GLDebugGroup.h"
+#include "Renderer/OpenGL/GPUProfileZone.h"
 #include "Renderer/OpenGL/GPUProfiling.h"
 #include "Renderer/OpenGL/OpenGLLoader.h"
 #include "Renderer/OpenGL/RenderCommands.h"
@@ -857,7 +858,7 @@ namespace Abomination
                 lighting.fireLightmap = frameLighting.fireLightmap;
                 lighting.probes = frameLighting.probes;
                 Renderer::DrawMeshes(m_registry, faceView, interpolationFactor, m_renderAssets, m_systemShaders, settings,
-                                     lighting, m_skinningBuffer, false);
+                                     lighting, m_skinningBuffer, {.drawsMovingModels = false});
                 Renderer::DrawSky(m_registry, faceView, m_renderAssets, m_systemShaders, settings,
                                   hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
             };
@@ -869,6 +870,65 @@ namespace Abomination
                              static_cast<double>(m_reflectionProbes->GetVideoMemorySize()) / (1024.0 * 1024.0));
         }
         return m_reflectionProbes->IsCaptured() ? &*m_reflectionProbes : nullptr;
+    }
+
+    const Renderer::PlanarReflection* Application::DrawWaterReflection(const Renderer::View& view,
+                                                                       const Renderer::SceneLighting& frameLighting,
+                                                                       bool hasClouds, float interpolationFactor,
+                                                                       int sceneWidth, int sceneHeight)
+    {
+        PROFILE_ZONE();
+        if (!m_renderSettings.reflections.isPlanarEnabled || !m_waterRenderer.WasSeen())
+            return nullptr;
+        const auto surfaces = m_registry.view<const Renderer::WaterSurface>();
+        if (surfaces.begin() == surfaces.end())
+            return nullptr;
+        const float waterHeight = surfaces.get<const Renderer::WaterSurface>(*surfaces.begin()).height;
+        if (view.position.y <= waterHeight)
+            return nullptr;
+
+        Renderer::GLDebugGroup group("Water reflection");
+        PROFILE_GPU_ZONE("Water reflection");
+
+        // A quarter of the pixels of the scene: the ripples blur the reflection anyway.
+        const int width = std::max(sceneWidth / 2, 1);
+        const int height = std::max(sceneHeight / 2, 1);
+        m_waterReflection.Begin(width, height, Renderer::ConvertSRGBToLinear(BackgroundColor));
+
+        // The light as seen from the mirrored eyes (the directions of the camera are mirrored too), the baked light of
+        // the frame, no light of the screen (the fog volume, the ambient occlusion: pictures of the eyes, not of the
+        // mirror). The fog rises with the height of the eyes: the real eyes, not the mirrored ones under the water.
+        const Renderer::View mirrored = Renderer::MirrorView(view, waterHeight);
+        Renderer::SceneLighting lighting =
+            Renderer::CalculateSceneLighting(mirrored, m_renderSettings, m_level.GetSun(), m_level.GetFog());
+        lighting.cameraHeight = frameLighting.cameraHeight;
+        lighting.windTime = frameLighting.windTime;
+        lighting.lightmap = frameLighting.lightmap;
+        lighting.fireLightmap = frameLighting.fireLightmap;
+        lighting.fireCount = frameLighting.fireCount;
+        lighting.probes = frameLighting.probes;
+        lighting.reflections = frameLighting.reflections;
+        lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(width), static_cast<float>(height));
+        // Keeps what is over the water (a few centimeters under it too, so no gap opens at the shoreline).
+        lighting.clipPlane = glm::vec4(0.0f, 1.0f, 0.0f, -(waterHeight - 0.05f));
+
+        // The mirrored world turns its faces inside out: their front is clockwise now. The grass is too small to show in
+        // the reflection, what is farther than ReflectionReach is hidden by the fog. The distances are measured from the
+        // mirrored eyes, as far under the water as the eyes are over it: a house ReflectionReach meters away across the
+        // water is up to twice that height farther from them, so the limit grows with it (a fixed one emptied the
+        // reflection when the eyes rose high).
+        constexpr float ReflectionReach = 80.0f;
+        const float reflectionDistance = ReflectionReach + 2.0f * (view.position.y - waterHeight);
+        glFrontFace(GL_CW);
+        glEnable(GL_CLIP_DISTANCE0);
+        m_renderStatistics += Renderer::DrawMeshes(
+            m_registry, mirrored, interpolationFactor, m_renderAssets, m_systemShaders, m_renderSettings, lighting,
+            m_skinningBuffer, {.drawsSwayingMeshes = false, .maximumDistance = reflectionDistance});
+        glDisable(GL_CLIP_DISTANCE0);
+        m_renderStatistics += Renderer::DrawSky(m_registry, mirrored, m_renderAssets, m_systemShaders, m_renderSettings,
+                                                hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
+        glFrontFace(GL_CCW);
+        return &m_waterReflection;
     }
 
     void Application::UpdateLightmapBake()
@@ -1314,6 +1374,8 @@ namespace Abomination
                 }
             }
 
+            const Renderer::PlanarReflection* waterReflection =
+                DrawWaterReflection(view, lighting, hasClouds, interpolationFactor, sceneWidth, sceneHeight);
             m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
             lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
             {
@@ -1330,7 +1392,7 @@ namespace Abomination
             {
                 Renderer::GLDebugGroup group("Water");
                 m_renderStatistics += m_waterRenderer.Draw(m_registry, view, m_renderAssets, m_systemShaders, lighting,
-                                                           m_sceneFramebuffer, m_windTime);
+                                                           m_sceneFramebuffer, m_windTime, waterReflection);
             }
             {
                 Renderer::GLDebugGroup group("Effects");

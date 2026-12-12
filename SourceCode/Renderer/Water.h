@@ -8,6 +8,7 @@
 #include "Renderer/SceneFramebuffer.h"
 
 #include "Renderer/OpenGL/GLTexture.h"
+#include "Renderer/PlanarReflection.h"
 
 #include <entt/entt.hpp>
 #include <glm/vec2.hpp>
@@ -23,6 +24,9 @@ namespace Abomination::Renderer
         MeshHandle mesh;
         TextureHandle normals;
         TextureHandle color;
+
+        // The height of the surface in the world (meters): the plane its reflection is mirrored in (see PlanarReflection).
+        float height = 0.0f;
 
         // How far each point of the water is from the shores (see World::ShoreDistances): the texture, where its first
         // texel begins seen from above (east, north, meters) and how many meters it covers.
@@ -45,14 +49,24 @@ namespace Abomination::Renderer
         ~WaterRenderer();
 
         // Draws every WaterSurface of registry into scene, which is bound. time: seconds, the ripples run with it.
+        // reflection: the world mirrored in the water this frame (see PlanarReflection), or nullptr: then the water
+        // reflects the reflection probes.
         RenderStatistics Draw(const entt::registry& registry, const View& view, const RenderAssets& assets,
                               const SystemShaders& systemShaders, const SceneLighting& lighting,
-                              const SceneFramebuffer& scene, float time);
+                              const SceneFramebuffer& scene, float time, const PlanarReflection* reflection);
+
+        // Whether any pixel of the water was seen in the last frame whose answer the GPU has given (an occlusion query:
+        // the GPU counts the pixels of the water that pass the depth test). The reflection of the water is drawn only
+        // then: inside the chapel the lake is all around, in front of the eyes, but behind the walls.
+        [[nodiscard]] bool WasSeen() const noexcept { return m_wasSeen; }
 
     private:
         void Release() noexcept;
 
         std::uint32_t m_colorCopyID = 0;
+        std::uint32_t m_seenQueryID = 0;
+        bool m_isQueryPending = false;
+        bool m_wasSeen = true;
         std::uint32_t m_depthCopyID = 0;
         int m_width = 0;
         int m_height = 0;

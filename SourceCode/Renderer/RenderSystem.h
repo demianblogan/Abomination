@@ -84,6 +84,10 @@ namespace Abomination::Renderer
         // they are being captured: a probe does not see the reflections of the others).
         const ReflectionProbes* reflections = nullptr;
 
+        // The plane that cuts away what is under the water, in the reflection of the water (see PlanarReflection);
+        // ignored elsewhere (GL_CLIP_DISTANCE0 is off).
+        glm::vec4 clipPlane{0.0f};
+
         // The fog volume of the frame (see FogVolume), filled while the level has probes, and 1 / the size of the scene in
         // pixels, to find the column of a pixel in it.
         const GLTexture* fogVolume = nullptr;
@@ -173,14 +177,25 @@ namespace Abomination::Renderer
     // settings choose how to draw: filled, with the shader of every entity, or as a wireframe, with the wireframe shader
     // of systemShaders for every entity. A model with a skeleton is drawn in the pose of its Renderer::ModelPose, or at
     // rest without one; skinning holds the joint matrices of the skinned mesh being drawn. Only reads the registry:
-    // drawing never changes the game. lighting is the light of the frame (see CalculateSceneLighting). drawsMovingModels
-    // false leaves out the models that move (those with a ModelPose: the dogs): a reflection probe sees the level as it
-    // always is, not a dog that stood by it when the level loaded.
+    // drawing never changes the game. lighting is the light of the frame (see CalculateSceneLighting). selection can
+    // leave some out (see MeshSelection).
     // Returns how much was drawn.
+    struct MeshSelection
+    {
+        // False leaves out the models that move (those with a ModelPose: the dogs): a reflection probe sees the level as
+        // it always is, not a dog that stood by it when the level loaded.
+        bool drawsMovingModels = true;
+
+        // False leaves out the meshes that sway in the wind (the grass): too small to matter in a reflection.
+        bool drawsSwayingMeshes = true;
+
+        // Meters: what lies wholly farther from the eyes is left out (0: nothing is).
+        float maximumDistance = 0.0f;
+    };
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
                                 const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
-                                bool drawsMovingModels = true);
+                                const MeshSelection& selection = {});
 
     // What is drawn into a shadow map:
     //   Everything   - the level and every model (the flashlight: nothing of its shadows is baked);

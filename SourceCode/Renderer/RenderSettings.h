@@ -82,6 +82,9 @@ namespace Abomination::Renderer
     {
         // On or off: off, a metal reflects the light around it as before, and a stone nothing.
         bool isEnabled = true;
+
+        // The world mirrored in the water (see Renderer::PlanarReflection): off, the water reflects the probes only.
+        bool isPlanarEnabled = true;
     };
 
     // The darkening of corners and creases for the light that comes from everywhere (see Renderer::AmbientOcclusion).

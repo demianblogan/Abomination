@@ -87,6 +87,7 @@ set(TEST_SOURCES
     Renderer/CloudNoiseTests.cpp
     Renderer/BloomTests.cpp
     Renderer/ReflectionProbesTests.cpp
+    Renderer/PlanarReflectionTests.cpp
     Renderer/ColorGradeTests.cpp
     Renderer/RenderSettingsFileTests.cpp
     Renderer/MotionBlurTests.cpp

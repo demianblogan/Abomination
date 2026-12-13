@@ -21,7 +21,7 @@ namespace Abomination::Renderer
     //           \/
     //      mirrored eyes
     //
-    // Drawn at half the width and height of the scene (a quarter of its pixels): the ripples blur it anyway.
+    // Drawn at a third of the width and height of the scene (a ninth of its pixels): the ripples blur it anyway.
 
     // The matrix that mirrors the world in the level plane y = height (y of the world up): y goes to 2 * height - y.
     [[nodiscard]] glm::mat4 CalculateMirrorMatrix(float height);

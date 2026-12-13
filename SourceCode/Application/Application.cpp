@@ -890,9 +890,11 @@ namespace Abomination
         Renderer::GLDebugGroup group("Water reflection");
         PROFILE_GPU_ZONE("Water reflection");
 
-        // A quarter of the pixels of the scene: the ripples blur the reflection anyway.
-        const int width = std::max(sceneWidth / 2, 1);
-        const int height = std::max(sceneHeight / 2, 1);
+        // A third of the width and height of the scene (a ninth of its pixels): the ripples blur the reflection anyway.
+        // Measured on the Intel laptop at the south shore: half of each (a quarter of the pixels) cost 4.1 ms, a third
+        // with the parallax and the probes off and a reach of 50 m 2.6 ms, and looked the same.
+        const int width = std::max(sceneWidth / 3, 1);
+        const int height = std::max(sceneHeight / 3, 1);
         m_waterReflection.Begin(width, height, Renderer::ConvertSRGBToLinear(BackgroundColor));
 
         // The light as seen from the mirrored eyes (the directions of the camera are mirrored too), the baked light of
@@ -907,22 +909,26 @@ namespace Abomination
         lighting.fireLightmap = frameLighting.fireLightmap;
         lighting.fireCount = frameLighting.fireCount;
         lighting.probes = frameLighting.probes;
-        lighting.reflections = frameLighting.reflections;
         lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(width), static_cast<float>(height));
+
+        // What the ripples blur away anyway is left out: the reflections of the probes on metal and puddles, and the
+        // parallax of the stones (each pixel of it walks the height map in steps).
+        Renderer::RenderSettings settings = m_renderSettings;
+        settings.isParallaxEnabled = false;
         // Keeps what is over the water (a few centimeters under it too, so no gap opens at the shoreline).
         lighting.clipPlane = glm::vec4(0.0f, 1.0f, 0.0f, -(waterHeight - 0.05f));
 
         // The mirrored world turns its faces inside out: their front is clockwise now. The grass is too small to show in
-        // the reflection, what is farther than ReflectionReach is hidden by the fog. The distances are measured from the
-        // mirrored eyes, as far under the water as the eyes are over it: a house ReflectionReach meters away across the
-        // water is up to twice that height farther from them, so the limit grows with it (a fixed one emptied the
-        // reflection when the eyes rose high).
-        constexpr float ReflectionReach = 80.0f;
+        // the reflection, what is farther than ReflectionReach is lost in the fog (80 m cost 0.8 ms more, unseen). The
+        // distances are measured from the mirrored eyes, as far under the water as the eyes are over it: a house
+        // ReflectionReach meters away across the water is up to twice that height farther from them, so the limit grows
+        // with it (a fixed one emptied the reflection when the eyes rose high).
+        constexpr float ReflectionReach = 50.0f;
         const float reflectionDistance = ReflectionReach + 2.0f * (view.position.y - waterHeight);
         glFrontFace(GL_CW);
         glEnable(GL_CLIP_DISTANCE0);
         m_renderStatistics += Renderer::DrawMeshes(
-            m_registry, mirrored, interpolationFactor, m_renderAssets, m_systemShaders, m_renderSettings, lighting,
+            m_registry, mirrored, interpolationFactor, m_renderAssets, m_systemShaders, settings, lighting,
             m_skinningBuffer, {.drawsSwayingMeshes = false, .maximumDistance = reflectionDistance});
         glDisable(GL_CLIP_DISTANCE0);
         m_renderStatistics += Renderer::DrawSky(m_registry, mirrored, m_renderAssets, m_systemShaders, m_renderSettings,

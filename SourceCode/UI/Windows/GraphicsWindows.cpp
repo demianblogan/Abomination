@@ -76,7 +76,7 @@ namespace Abomination::UI
                                   "(env_reflection) when it loads and after every bake. Off: a metal reflects the light\n"
                                   "around it as one color, and nothing else reflects.");
             ImGui::Checkbox("Water reflection", &settings.reflections.isPlanarEnabled);
-            ImGui::SetItemTooltip("The town mirrored in the lake, drawn again each frame at a quarter of the pixels.\n"
+            ImGui::SetItemTooltip("The town mirrored in the lake, drawn again each frame at a ninth of the pixels.\n"
                                   "Off: the water reflects the probes.");
             ImGui::Checkbox("Screen reflections", &settings.reflections.isScreenSpaceEnabled);
             ImGui::SetItemTooltip("Puddles and other smooth surfaces reflect what is on the screen (the dogs, the fires, the\n"

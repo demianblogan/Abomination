@@ -508,12 +508,9 @@ vec4 TraceScreenReflection(vec3 origin, vec3 direction)
     return vec4(0.0);
 }
 
-// What the world reflects into direction at position (both in the world) on a surface of roughness, from the first probe
-// whose box holds position (rgb, and a = 1); a = 0 if no probe holds it.
-// Box projection: the probe saw its room from its own place, not from the surface. So the ray of the reflection is
-// followed from the surface to where it leaves the box (the nearest of the three walls it runs towards), and that point
-// is looked up from the probe: the reflection of a wall then lies where the wall really is.
-vec4 ReadReflection(vec3 position, vec3 direction, float roughness)
+// The probe that reflects the world at position (in the world): the first one whose box holds it (the boxes are sorted
+// smallest first), or one without a box; -1 if none. Found once for a pixel, read twice (see ReadReflection).
+int FindReflectionProbe(vec3 position)
 {
     for (int index = 0; index < uniReflectionProbeCount; ++index)
     {
@@ -526,21 +523,32 @@ vec4 ReadReflection(vec3 position, vec3 direction, float roughness)
         if (hasBox && (any(lessThan(position, probe.boxMinimum.xyz - ProbeBoxMargin)) ||
                        any(greaterThan(position, probe.boxMaximum.xyz + ProbeBoxMargin))))
             continue;
-
-        vec3 lookup = direction;
-        if (hasBox)
-        {
-            // The wall the ray runs towards on each axis, and how far along the ray it is (never a division by 0).
-            vec3 farWalls = mix(probe.boxMinimum.xyz, probe.boxMaximum.xyz, step(0.0, direction));
-            vec3 safeDirection = direction + mix(vec3(-1e-5), vec3(1e-5), step(0.0, direction));
-            vec3 distances = (farWalls - position) / safeDirection;
-            float distance = min(min(distances.x, distances.y), distances.z);
-            lookup = position + direction * distance - probe.positionAndLayer.xyz;
-        }
-        float level = roughness * (ReflectionLevelCount - 1.0);
-        return vec4(textureLod(uniReflections, vec4(lookup, probe.positionAndLayer.w), level).rgb, 1.0);
+        return index;
     }
-    return vec4(0.0);
+    return -1;
+}
+
+// What the world reflects into direction at position (both in the world) on a surface of roughness, seen by the probe
+// probeIndex (see FindReflectionProbe).
+// Box projection: the probe saw its room from its own place, not from the surface. So the ray of the reflection is
+// followed from the surface to where it leaves the box (the nearest of the three walls it runs towards), and that point
+// is looked up from the probe: the reflection of a wall then lies where the wall really is.
+vec3 ReadReflection(int probeIndex, vec3 position, vec3 direction, float roughness)
+{
+    ReflectionProbe probe = uniReflectionProbes[probeIndex];
+    bool hasBox = probe.boxMinimum.w > 0.5;
+    vec3 lookup = direction;
+    if (hasBox)
+    {
+        // The wall the ray runs towards on each axis, and how far along the ray it is (never a division by 0).
+        vec3 farWalls = mix(probe.boxMinimum.xyz, probe.boxMaximum.xyz, step(0.0, direction));
+        vec3 safeDirection = direction + mix(vec3(-1e-5), vec3(1e-5), step(0.0, direction));
+        vec3 distances = (farWalls - position) / safeDirection;
+        float distance = min(min(distances.x, distances.y), distances.z);
+        lookup = position + direction * distance - probe.positionAndLayer.xyz;
+    }
+    float level = roughness * (ReflectionLevelCount - 1.0);
+    return textureLod(uniReflections, vec4(lookup, probe.positionAndLayer.w), level).rgb;
 }
 
 // Roughness where a surface that is not a metal starts to reflect the world less, and where it reflects none of it.
@@ -944,7 +952,10 @@ void main()
     {
         vec3 bounce = reflect(-towardsView, normal);
         vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
-        vec4 seen = ReadReflection(worldPosition, normalize(mat3(uniViewToWorld) * bounce), roughness);
+        int probeIndex = FindReflectionProbe(worldPosition);
+        vec4 seen = probeIndex < 0 ? vec4(0.0)
+                                   : vec4(ReadReflection(probeIndex, worldPosition, normalize(mat3(uniViewToWorld) * bounce),
+                                                         roughness), 1.0);
         float aboveFace = clamp(1.0 + dot(bounce, normalize(ViewNormal)), 0.0, 1.0);
         float viewDotNormal = max(dot(normal, towardsView), 1e-4);
         vec3 share = ApproximateReflectionShare(reflectance, roughness, viewDotNormal) *
@@ -966,7 +977,8 @@ void main()
         // The light the probe itself received from the side the surface faces: its most blurred level, which is about
         // the average of what it saw there, times pi (the light arriving on a face from a half of the world that is
         // that bright everywhere).
-        probeLight = ReadReflection(worldPosition, normalize(mat3(uniViewToWorld) * normal), 1.0).rgb * Pi;
+        if (probeIndex >= 0)
+            probeLight = ReadReflection(probeIndex, worldPosition, normalize(mat3(uniViewToWorld) * normal), 1.0) * Pi;
     }
 
     vec3 color = vec3(0.0);

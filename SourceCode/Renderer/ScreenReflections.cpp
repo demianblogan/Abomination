@@ -1,5 +1,8 @@
 #include "Renderer/ScreenReflections.h"
 
+#include "Core/Profiling/ProfileZone.h"
+#include "Renderer/OpenGL/GPUProfileZone.h"
+
 #include <cassert>
 
 namespace Abomination::Renderer
@@ -15,6 +18,8 @@ namespace Abomination::Renderer
 
     void ScreenReflections::Capture(const SceneFramebuffer& scene, const glm::mat4& worldToClip)
     {
+        PROFILE_ZONE();
+        PROFILE_GPU_ZONE("Screen reflections history");
         const int width = Halve(scene.GetWidth());
         const int height = Halve(scene.GetHeight());
         if (width <= 0 || height <= 0)

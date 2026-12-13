@@ -69,6 +69,10 @@ namespace Abomination::Renderer
         // Connects the result (see AmbientOcclusionTextureUnit) to a texture unit.
         void BindTexture(std::uint32_t unit) const;
 
+        // Connects the depth it was computed from (half the size of the scene, the depth of the projection: 0..1) to a
+        // texture unit: the screen-space reflections walk their rays over it (see ScreenReflections).
+        void BindDepthTexture(std::uint32_t unit) const;
+
     private:
         AmbientOcclusion(GLShaderProgram occlusionProgram, GLShaderProgram blurProgram) noexcept;
 

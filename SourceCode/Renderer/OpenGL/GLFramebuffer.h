@@ -46,6 +46,9 @@ namespace Abomination::Renderer
         // Copies the colors and the depths into two textures of the same size and formats (RGBA16F, DEPTH_COMPONENT32F).
         void CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const;
 
+        // Writes the colors over the whole of target, stretched or shrunk to its size and blended smoothly (a blit).
+        void BlitColorTo(const GLFramebuffer& target) const;
+
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;
 

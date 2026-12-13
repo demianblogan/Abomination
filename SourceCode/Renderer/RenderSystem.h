@@ -23,6 +23,7 @@
 namespace Abomination::Renderer
 {
     class AmbientOcclusion;
+    class ScreenReflections;
 
     // What one call of DrawMeshes sent to the GPU, for the debug overlay.
     struct RenderStatistics
@@ -83,6 +84,11 @@ namespace Abomination::Renderer
         // The reflection probes of the level (see ReflectionProbes), nullptr without them (the reflections off, or while
         // they are being captured: a probe does not see the reflections of the others).
         const ReflectionProbes* reflections = nullptr;
+
+        // The screen-space reflections (see ScreenReflections), only for the world seen from the eyes: they walk over the
+        // depth of ambientOcclusion, which must be given too, and read the history of the last frame. nullptr elsewhere
+        // (the weapon, with its own projection; the reflection of the water; the probes), or off.
+        const ScreenReflections* screenReflections = nullptr;
 
         // The plane that cuts away what is under the water, in the reflection of the water (see PlanarReflection);
         // ignored elsewhere (GL_CLIP_DISTANCE0 is off).

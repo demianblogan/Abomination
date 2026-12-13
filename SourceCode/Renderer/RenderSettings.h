@@ -85,6 +85,10 @@ namespace Abomination::Renderer
 
         // The world mirrored in the water (see Renderer::PlanarReflection): off, the water reflects the probes only.
         bool isPlanarEnabled = true;
+
+        // What smooth surfaces (puddles, blood) reflect found on the screen itself (see Renderer::ScreenReflections),
+        // where it has it; the probes elsewhere. Needs the ambient occlusion on: the rays walk over its depth.
+        bool isScreenSpaceEnabled = true;
     };
 
     // The darkening of corners and creases for the light that comes from everywhere (see Renderer::AmbientOcclusion).

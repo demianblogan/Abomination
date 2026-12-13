@@ -198,6 +198,12 @@ namespace Abomination::Renderer
         m_framebuffer->CopyTo(colorTextureID, depthTextureID);
     }
 
+    void SceneFramebuffer::BlitColorTo(const GLFramebuffer& target) const
+    {
+        assert(m_framebuffer.has_value());
+        m_framebuffer->BlitColorTo(target);
+    }
+
     int SceneFramebuffer::GetWidth() const noexcept
     {
         return m_framebuffer.has_value() ? m_framebuffer->GetWidth() : 0;

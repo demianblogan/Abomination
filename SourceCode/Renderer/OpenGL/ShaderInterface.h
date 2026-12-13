@@ -192,6 +192,14 @@ namespace Abomination::Renderer
     // dot(plane, vec4(p, 1)) >= 0; see Renderer::PlanarReflection). Read only while GL_CLIP_DISTANCE0 is on.
     inline constexpr std::uint32_t ClipPlaneUniform = 67;
 
+    // The screen-space reflections (see Renderer::ScreenReflections): whether they are on this pass (bool), the depth of the
+    // frame at half its size (a sampler2D, 0..1 as the projection gives it), the picture of the last frame at half its size
+    // (sampler2D), and the matrix from the coordinates of the camera into the clip space of the last frame (mat4).
+    inline constexpr std::uint32_t HasScreenReflectionsUniform = 68;
+    inline constexpr std::uint32_t ScreenReflectionDepthTextureUnit = 21;
+    inline constexpr std::uint32_t ScreenReflectionHistoryTextureUnit = 22;
+    inline constexpr std::uint32_t ViewToHistoryUniform = 69;
+
     // Parts of Lit.frag skipped (int, the bits of Renderer::LitShaderPart), for the render sweep; 0 in the game.
     inline constexpr std::uint32_t SkippedPartsUniform = 42;
 

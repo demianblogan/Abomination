@@ -252,6 +252,8 @@ set(LIBRARY_SOURCES
     Renderer/ReflectionProbes.cpp
     Renderer/PlanarReflection.h
     Renderer/PlanarReflection.cpp
+    Renderer/ScreenReflections.h
+    Renderer/ScreenReflections.cpp
     Renderer/Water.h
     Renderer/Water.cpp
     Renderer/ColorGrade.h

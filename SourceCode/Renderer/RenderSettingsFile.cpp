@@ -28,6 +28,7 @@ namespace Abomination::Renderer
         file.Bind("ambient_occlusion.strength", occlusion.strength);
         file.Bind("reflections.enabled", settings.reflections.isEnabled);
         file.Bind("reflections.planar", settings.reflections.isPlanarEnabled);
+        file.Bind("reflections.screen_space", settings.reflections.isScreenSpaceEnabled);
         file.Bind("parallax.enabled", settings.isParallaxEnabled);
         file.Bind("parallax.depth_scale", settings.parallaxDepthScale);
         file.Bind("parallax.step_count", settings.parallaxStepCount);

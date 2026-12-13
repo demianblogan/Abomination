@@ -1379,6 +1379,14 @@ namespace Abomination
                 DrawWaterReflection(view, lighting, hasClouds, interpolationFactor, sceneWidth, sceneHeight);
             m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
             lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
+
+            // The reflections found on the screen: over the depth of the ambient occlusion, in the last frame's picture.
+            const bool usesScreenReflections = m_renderSettings.reflections.isEnabled &&
+                                               m_renderSettings.reflections.isScreenSpaceEnabled &&
+                                               lighting.ambientOcclusion != nullptr;
+            lighting.screenReflections = usesScreenReflections && m_screenReflections.HasHistory(sceneWidth, sceneHeight)
+                                             ? &m_screenReflections
+                                             : nullptr;
             {
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics += Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
@@ -1399,6 +1407,16 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Effects");
                 DrawEffects(view, lighting);
             }
+
+            // The picture so far is what the next frame's puddles reflect: before the motion blur smears it and before
+            // the weapon, which the depth of the scene does not hold.
+            if (usesScreenReflections)
+            {
+                Renderer::GLDebugGroup group("Screen reflections history");
+                m_screenReflections.Capture(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix);
+            }
+            else
+                m_screenReflections.Reset();
 
             // The world smeared along the motion of the camera, before what moves with the eyes: the weapon in the hands.
             if (m_motionBlur.has_value())
@@ -1423,6 +1441,7 @@ namespace Abomination
                 // The weapon reads its own occlusion (see above); the scene's is that of the wall behind it.
                 Renderer::SceneLighting weaponLighting = lighting;
                 weaponLighting.ambientOcclusion = isWeaponOccluded ? &*m_weaponAmbientOcclusion : nullptr;
+                weaponLighting.screenReflections = nullptr;
                 weaponLighting.weaponShadowMap = weaponShadowing.weaponShadowMap;
                 weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
                 weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;

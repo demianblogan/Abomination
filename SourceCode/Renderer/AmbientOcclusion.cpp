@@ -200,4 +200,9 @@ namespace Abomination::Renderer
     {
         glBindTextureUnit(unit, m_resultTextureID);
     }
+
+    void AmbientOcclusion::BindDepthTexture(std::uint32_t unit) const
+    {
+        glBindTextureUnit(unit, m_depthTextureID);
+    }
 }

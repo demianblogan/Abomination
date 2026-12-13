@@ -65,6 +65,9 @@ namespace Abomination::Renderer
         // Copies the colors and the depths of the scene into two textures of its size, RGBA16F and DEPTH_COMPONENT32F (see
         // WaterRenderer).
         void CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const;
+
+        // Writes the colors of the scene over the whole of target, shrunk to its size (see ScreenReflections).
+        void BlitColorTo(const GLFramebuffer& target) const;
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;
 

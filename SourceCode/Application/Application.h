@@ -34,6 +34,7 @@
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneFramebuffer.h"
+#include "Renderer/ScreenReflections.h"
 #include "Renderer/ShadowMap.h"
 #include "Renderer/SkinningBuffer.h"
 #include "Renderer/Sprites/SpriteBatch.h"
@@ -324,6 +325,9 @@ namespace Abomination
 
         // Camera motion blur (see Renderer::MotionBlur); none if its shader failed.
         std::optional<Renderer::MotionBlur> m_motionBlur;
+
+        // The last frame's picture for the reflections in puddles (see Renderer::ScreenReflections).
+        Renderer::ScreenReflections m_screenReflections;
 
         // The color table of the grade of the Renderer settings (see Renderer::BuildColorGradeTable), and the grade it was
         // made from: made again when they differ.

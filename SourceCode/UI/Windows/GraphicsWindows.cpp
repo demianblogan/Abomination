@@ -72,10 +72,15 @@ namespace Abomination::UI
             // The world in shiny surfaces (see Renderer::ReflectionProbes).
             ImGui::SeparatorText("Reflections");
             ImGui::Checkbox("Reflection probes", &settings.reflections.isEnabled);
+            ImGui::SetItemTooltip("Metal and smooth surfaces reflect the world, seen once from a few points of the level\n"
+                                  "(env_reflection) when it loads and after every bake. Off: a metal reflects the light\n"
+                                  "around it as one color, and nothing else reflects.");
             ImGui::Checkbox("Water reflection", &settings.reflections.isPlanarEnabled);
-            ImGui::SetItemTooltip("Metal, wet stone and polished wood reflect the world, seen once from a few points of the\n"
-                                  "level (env_reflection) when it loads and after every bake. Off: a metal reflects the\n"
-                                  "light around it as one color, and nothing else reflects.");
+            ImGui::SetItemTooltip("The town mirrored in the lake, drawn again each frame at a quarter of the pixels.\n"
+                                  "Off: the water reflects the probes.");
+            ImGui::Checkbox("Screen reflections", &settings.reflections.isScreenSpaceEnabled);
+            ImGui::SetItemTooltip("Puddles and other smooth surfaces reflect what is on the screen (the dogs, the fires, the\n"
+                                  "shots), the probes where it has nothing. Needs the ambient occlusion: off with it.");
 
             // The bake runs on threads of its own: the game goes on, and the faces turn baked when it is done.
             ImGui::SeparatorText("Baked light");

@@ -1,4 +1,5 @@
 #include "Renderer/RenderSystem.h"
+#include "Renderer/ScreenReflections.h"
 #include "Renderer/Camera/Frustum.h"
 
 #include "Core/Profiling/ProfileZone.h"
@@ -202,6 +203,19 @@ namespace Abomination::Renderer
             program.SetUniform(ClipPlaneUniform, pass.lighting.clipPlane);
             if (hasReflections)
                 reflections->Bind(ReflectionProbesTextureUnit, ReflectionProbesStorageBinding);
+
+            // The screen-space reflections: the depth of the frame they walk over, the last frame's picture and the
+            // matrix from the coordinates of the camera onto it (into the world, then as the last frame saw it).
+            const ScreenReflections* screenReflections = pass.lighting.screenReflections;
+            const bool hasScreenReflections = screenReflections != nullptr && pass.lighting.ambientOcclusion != nullptr;
+            program.SetUniform(HasScreenReflectionsUniform, hasScreenReflections);
+            if (hasScreenReflections)
+            {
+                pass.lighting.ambientOcclusion->BindDepthTexture(ScreenReflectionDepthTextureUnit);
+                screenReflections->BindHistory(ScreenReflectionHistoryTextureUnit);
+                program.SetUniform(ViewToHistoryUniform,
+                                   screenReflections->GetHistoryWorldToClip() * pass.lighting.viewToWorld);
+            }
 
             // The probes, once the level has them: they light everything without a lightmap (models, the weapon).
             const LightProbeVolume* probes = pass.lighting.probes;

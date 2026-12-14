@@ -248,7 +248,7 @@ A module may depend only on modules **below** it in this diagram.
   `Window::GetDisplayScale()` (the display scale of Windows: 2.0 on a 4K
   monitor at 200%, updated when the window moves to another monitor) times
   the UI scale chosen in *Display* (not saved between runs until
-  the Config module, 0.8). When the scale changes, `ImGuiLibrary::SetScale`
+  the options menu, 0.7). When the scale changes, `ImGuiLibrary::SetScale`
   rebuilds the style from the defaults (`ScaleAllSizes` multiplies, so it must
   start from the same base) and sets `FontScaleDpi`, which makes ImGui draw
   the font anew at the needed size, so text stays sharp. Sizes the overlay
@@ -264,11 +264,11 @@ A module may depend only on modules **below** it in this diagram.
   screen coordinates, so the result fits any resolution and display scale.
   `Platform::ScreenMode` is *Windowed*, *Borderless* (a frameless window over
   the whole monitor at the desktop resolution, the default) or *Fullscreen*
-  (exclusive, at the desktop resolution until the options menu, 0.8).
+  (exclusive, at the desktop resolution until the options menu, 0.7).
   `Window::SetScreenMode` switches between them; SDL remembers the windowed
   size and position, so leaving fullscreen restores them. The mode is chosen
   in *Display > Screen mode*, or with Alt+Enter (windowed ↔
-  borderless), and is not saved between runs until the Config module (0.8).
+  borderless), and is not saved between runs until the options menu (0.7).
 - **In-game console** (`UI::ConsoleWindow`, the <kbd>~</kbd> key or *Tools > Console*): the
   log as a strip along the bottom of the screen, like the console of Quake;
   it stays open while the rest of the overlay is hidden. A third spdlog sink
@@ -1088,7 +1088,7 @@ OS → [Platform] SDL events
   screenshots) are handled by `Application`; quitting asks the window to close
   (`Window::RequestClose`, the same path as its close button), so the frame
   ends normally and everything shuts down in order. Escape quits until the
-  pause menu (0.8) takes it over; **gameplay actions** (movement, later firing) by gameplay
+  pause menu (0.7) takes it over; **gameplay actions** (movement, later firing) by gameplay
   controllers and systems.
 
 **Ownership:** `Application` owns `Input::InputDevices`, `Input::InputBindings`
@@ -1102,8 +1102,8 @@ operation, so `Application` switches it when `LookAroundMode` starts/stops.
 | Layer                                         | When         |
 |-----------------------------------------------|--------------|
 | Keyboard and mouse state, actions and bindings| 0.1 — done   |
-| Gamepad (Xbox, DualSense), analog inputs      | 0.7          |
-| Bindings from settings, rebinding screen, input contexts (menu / game) | 0.8 |
+| Input contexts (menu / game)                  | 0.7          |
+| Gamepad, rebinding screen                     | not in the demo |
 
 ## 8. Camera and player
 
@@ -1387,7 +1387,7 @@ Renderer::RenderAssets                     all graphics stores, owned by Applica
   tuned once changes the sound everywhere. Every event belongs to a
   `SoundGroup` (Effects, Voice, Music) with its own volume, a miniaudio sound
   group: a sound plays at master × group × its own volume; the groups will be
-  the volume sliders of the options menu (0.8). A sound plays in 2D, "in the head" (the player's own body), or
+  the volume sliders of the options menu (0.7). A sound plays in 2D, "in the head" (the player's own body), or
   in 3D at a position; the listener is put at the eyes of the camera every
   frame. Without a sound card the game runs silently. A missing sound file
   becomes a short beep, the audible magenta texture. Audio window (Audio in
@@ -1436,9 +1436,9 @@ Renderer::RenderAssets                     all graphics stores, owned by Applica
 
 **Planned:**
 
-- Material files (0.6): variants of one material (the pillar stones without
-  parallax) instead of copies of textures; music is streamed, not loaded
-  whole (0.8); sound occlusion by walls and reverb zones (later).
+- Music is streamed, not loaded whole (0.7). Not in the demo: material
+  files (variants of one material instead of copies of textures), sound
+  occlusion by walls and reverb zones.
 - Hot reload of textures and maps (the same `FileWatcher`), packed archives
   with a virtual file system (near 1.0).
 
@@ -1743,7 +1743,7 @@ DogMind (decisions)     ─┘               jump, friction, accelerate,
   window shows a speedometer and the state of the player and has sliders
   for all of them; not saved yet (JSON configuration, 0.6).
 
-**Planned:** fall damage (0.5); swimming, ladders and moving platforms (0.6).
+**Not in the demo:** fall damage, swimming, ladders and moving platforms.
 Characters stay boxes that never turn, like in Quake.
 
 ## 13. Enemies and navigation
@@ -1830,7 +1830,7 @@ dog entity
   and the navmesh drawn as lines, freezing the dogs); the sounds of the dogs
   (bark, bite, land, hurt, death) in `GameplayState::dogSounds`.
 
-**Planned:** new monsters (0.7) share the movement, the navmesh, the
+**Planned:** the villagers (0.6) share the movement, the navmesh, the
 bodies and the gibs; each gets its own mind like `DogMind`.
 
 ## 14. Data-driven design — Planned
@@ -1840,9 +1840,10 @@ bodies and the gibs; each gets its own mind like `DogMind`.
 - User settings are stored separately in the user's folder
   (`%APPDATA%/AloneBull/Abomination/`), never in `Assets/`.
 
-## 15. Save system — Planned (0.8)
+## 15. Save system — Not in the demo
 
-Every gameplay component must be serializable. Rules to follow from 0.2:
+The demo is one level without saves. If the full game is ever made, every
+gameplay component must be serializable. The rules kept so far:
 
 - Components store **data, not pointers** — references to other entities are
   stored as entity IDs, references to resources as asset IDs/paths.

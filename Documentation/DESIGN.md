@@ -1,11 +1,30 @@
 # Game Design
 
-> **Draft.** The story, the episodes and the first level as they are planned
-> now. Names, places and details change when the game needs it. How things
-> look is in [ART_DIRECTION.md](ART_DIRECTION.md); when they are built is in
-> [ROADMAP.md](ROADMAP.md).
+> **Draft.** What the demo holds, and the story and the episodes of the full
+> game it comes from. Names, places and details change when the game needs
+> it. How things look is in [ART_DIRECTION.md](ART_DIRECTION.md); when they
+> are built is in [ROADMAP.md](ROADMAP.md).
+
+## The demo
+
+Abomination is made as a **demo**: one complete level, enough to show the
+renderer, the movement and the fights. Twenty levels, ten weapons and
+fifteen kinds of enemies are months of work; the full game below is kept as
+an idea only.
+
+| Part | What |
+|------|------|
+| Splash screen | A picture with a sound |
+| Main menu | A still view of the chapel from an angle chosen by the author, *Abomination* above, a small *Demo* at the bottom right; Start Demo, Options, Credits, Quit. Going from one item to another, the camera flies between views of the chapel placed by the author |
+| Level 1-1 | The finished level (below): the axe and the shotgun, dogs and villagers, health, armor and shells, music and the sounds of the place |
+| The end | A message that the demo level is complete and that the full game may come one day |
+
+The light of the level is a **foggy morning**, the first of the four levels
+of episode 1 (foggy morning, catacombs, a rainy evening, a night storm).
 
 ## Story
+
+The story of the full game. The demo does not tell it; it sets its mood.
 
 ### Before the game
 
@@ -59,6 +78,12 @@ before the final boss of episode 4.
 
 ### Level 1-1 · Outskirts of the Church
 
+> The first idea of the level, before the town around the lake was built.
+> The final layout (where the player wakes, where the axe and the shotgun
+> lie, where the monsters come from and how many, the health and the armor)
+> is drawn and described by the author when `feat/level-1-1` starts (0.6),
+> and replaces this list.
+
 1. The hero wakes in a back alley between houses, without a weapon.
 2. About 20 seconds through a narrow lane, and he sees the first weapon: the
    **axe**, the only melee weapon of the whole game.
@@ -73,16 +98,17 @@ before the final boss of episode 4.
 
 ## How the levels are built
 
-Twenty different levels are months of work for one person, so the game grows
-from **one complete level first** (a vertical slice): level 1-1 is made as
-close to its concept art as possible, and every version makes it bigger.
+Twenty different levels are months of work for one person, so the game grew
+from **one complete level** (a vertical slice), and that level is now the
+demo: level 1-1 is made as close to its concept art as possible, and every
+version made it bigger.
 
 | Version | Level 1-1 |
 |---------|-----------|
 | 0.4 | The nave of the flooded chapel |
 | 0.5 | The player starts outside: a causeway, a courtyard and a graveyard around the chapel, so the sun and the sky are seen outside and the fire inside; the chapel grown into the arena of the level; props (pews, graves, chains, lanterns, torches) |
 | 0.5 (later) | The town around the lake: crooked streets, houses, hills and forest close the view from the courtyard; the square before the bridge |
-| 0.6 | The whole level as described above: the alley, the axe, the streets south of the square, the fight on the square, the pickups and the enemies |
+| 0.6 | The final level after the author's drawing: the start, the axe and the shotgun, the pickups, the dogs and the villagers, the end of the demo |
 
 - **Concept art** comes from ChatGPT: the mood of every part of the level
   (the alley, the street, the church outside and inside).

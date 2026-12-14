@@ -86,6 +86,8 @@ set(TEST_SOURCES
     Renderer/ColorSpaceTests.cpp
     Renderer/CloudNoiseTests.cpp
     Renderer/BloomTests.cpp
+    Renderer/ReflectionProbesTests.cpp
+    Renderer/PlanarReflectionTests.cpp
     Renderer/ColorGradeTests.cpp
     Renderer/RenderSettingsFileTests.cpp
     Renderer/MotionBlurTests.cpp
@@ -117,6 +119,8 @@ set(TEST_SOURCES
     World/LightSourcesTests.cpp
     World/MapFilesTests.cpp
     World/MapLightsTests.cpp
+    World/MapReflectionProbesTests.cpp
+    World/LevelWaterTests.cpp
     World/MapCoordinatesTests.cpp
     World/MapParserTests.cpp
     World/PlayerStartTests.cpp

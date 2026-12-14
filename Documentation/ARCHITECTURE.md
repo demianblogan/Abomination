@@ -544,10 +544,13 @@ Inside the renderer:
 **The passes of a frame** (`Application::Render`; each one a `GLDebugGroup`):
 
 ```
+Water reflection          the world mirrored under the water, a third of the size, when the water was seen
 SceneFramebuffer::Begin   the HDR framebuffer of the scene (the window times the render scale), cleared
   World                   DrawMeshes: the level and the models
   Sky                     DrawSky: the faces of sky brushes
+  Water                   the surface of the lake and the rivers over a copy of the scene
   Effects                 sprites: marks, flames, particles
+  Screen reflections      the picture so far, at half its size: what the next frame's puddles reflect
   Motion blur             an option: the scene smeared along the motion of the camera
   Debug lines
   Weapon                  the weapon in the hands, after clearing the depth
@@ -989,6 +992,48 @@ shadows of everything that does not move; these are the rest:
   1.2, the flashlight shadows 0.9, the weapon occlusion 0.6, parallax 0.6,
   the weapon shadow 0.1. It was 34 ms before the opaque variants, the
   smaller flashlight map, the rim taps and the lamp lists.
+
+**Reflections and water** (`Renderer/ReflectionProbes`, `Water`,
+`PlanarReflection`, `ScreenReflections`, `World/LevelWater`):
+
+- **Reflection probes** (`env_reflection`, placed by
+  `Tools/LevelBuilder/Reflections.cs`): when a level loads (and after every
+  bake) each probe draws the world around it into a cube map of 128 texels a
+  face, blurred into 6 levels for rougher surfaces. A probe has the box of
+  its room; a surface takes the smallest box that holds it (10 cm of margin:
+  the floor lies on the face of the box) and follows its reflected ray to
+  the walls of that box (box projection), so the reflected room stands still
+  as the player walks. Only metal and what is as smooth as a puddle reflects
+  the world (roughness under 0.3): a rough stone got a grey sheen of the sky
+  the probe saw through a door. The reflection is scaled by the light at the
+  surface over the light the probe received from the same side (normalized
+  reflections), so a gun in a dark hall does not shine with that sky.
+- **Water** (`func_water`, `Water.frag`): the top faces of its brushes, not
+  part of the world (not solid, no lightmap). Ripples from two moving normal
+  maps and a long swell; the bed seen through it, shifted by the ripples
+  and lost in the murk by depth (Beer-Lambert); the reflection dimmed and
+  tinted by the scum, its Fresnel taken from a calmer surface so the clouds
+  are not torn into white blots. At load the grid of the distances to the
+  shores (`BuildShoreDistances`, 25 cm) gives the soft dirty foam at the
+  edges, and the same grid holds how much of the sky the piers and roofs
+  cover; the sun is shadowed by the map of the light shafts.
+- **The town in the water** (`PlanarReflection`): the world drawn again from
+  the eyes mirrored under the water (a clip plane cuts what is under it),
+  at a third of the width and height, without grass and parallax, up to 50 m
+  (more as the eyes rise); only when an occlusion query saw the water in
+  the frame before. 2.6 ms of the Intel GPU at the south shore (4.1 at half
+  the size with everything).
+- **Screen-space reflections** (`ScreenReflections`, `TraceScreenReflection`
+  in `Lit.frag`): the smoothest surfaces (the puddles) walk their reflected
+  ray in 24 growing steps over the half-size depth of the ambient occlusion,
+  refine a hit in 5 halvings and take its color from the last frame's
+  picture (copied at half size before the weapon, carried by the last
+  frame's matrix); faded at the edges of the screen and at the end of the
+  ray, the probes where it finds nothing. Off without the ambient
+  occlusion. 0.6 ms, nearly all of it the copy.
+- **Puddles** (`Tools/LevelBuilder/Streets.cs`, `PuddleTextures.cs`): flat
+  slabs of `Puddle_A..C` cut out by their alpha, tilted as the street under
+  them, in the ruts and on the square; nodraw sides.
 
 The executable exports `NvOptimusEnablement` and
 `AmdPowerXpressRequestHighPerformance`, so laptops with hybrid graphics run

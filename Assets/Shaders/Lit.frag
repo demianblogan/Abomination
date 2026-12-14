@@ -234,6 +234,7 @@ const int ShadingViewLightmapLuxels = 6;
 const int ShadingViewFireLayers = 7;
 const int ShadingViewLightOnly = 8;
 const int ShadingViewAmbientOcclusion = 9;
+const int ShadingViewNotANumber = 10;
 
 // The brightest light the lightmap of the fires holds (see Baking::LargestFireLight).
 const float LargestFireLight = 16.0;
@@ -282,7 +283,12 @@ mat3 CalculateTextureAxes()
 
     // Interpolated between the vertices, the tangent may lean out of the surface a little: the part along the normal
     // is removed (Gram-Schmidt), so the three axes stay at right angles.
-    vec3 tangent = normalize(ViewTangent.xyz - normal * dot(ViewTangent.xyz, normal));
+    // A mesh without tangents (or one along the normal) leaves nothing: any direction across the normal will do then,
+    // instead of the NaN of normalize(0).
+    vec3 tangent = ViewTangent.xyz - normal * dot(ViewTangent.xyz, normal);
+    if (dot(tangent, tangent) < 1e-12)
+        tangent = cross(normal, abs(normal.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0));
+    tangent = normalize(tangent);
     vec3 bitangent = cross(normal, tangent) * ViewTangent.w;
 
     return mat3(tangent, bitangent, normal);
@@ -387,7 +393,193 @@ float ShadowMicrofacets(float normalDotView, float normalDotLight, float roughne
 // under the feet it is not). reflectance is F0, the reflection straight on.
 vec3 Reflect(float viewDotHalf, vec3 reflectance)
 {
-    return reflectance + (1.0 - reflectance) * pow(1.0 - viewDotHalf, 5.0);
+    // pow of a negative number is NaN: a cosine a hair above 1 (rounding) would make 1 - it negative.
+    return reflectance + (1.0 - reflectance) * pow(max(1.0 - viewDotHalf, 0.0), 5.0);
+}
+
+// The reflection probes of the level (see Renderer::ReflectionProbes): the world seen from a few points into cube maps,
+// each in ReflectionLevelCount levels, sharp (a mirror) to blurred (a rough surface). A probe: where it stands and the
+// layer of its cube map (w), and the corners of its box (w of boxMinimum: 1 with a box, 0 without one: the open air).
+// The smallest boxes come first, the probes without a box last (see Renderer::SortReflectionProbes).
+struct ReflectionProbe
+{
+    vec4 positionAndLayer;
+    vec4 boxMinimum;
+    vec4 boxMaximum;
+};
+layout(std430, binding = 5) readonly buffer ReflectionProbes
+{
+    ReflectionProbe uniReflectionProbes[];
+};
+layout(binding = 20) uniform samplerCubeArray uniReflections;
+layout(location = 66) uniform int uniReflectionProbeCount;
+const float ReflectionLevelCount = 6.0;
+
+// Meters: how far outside its box a point still takes the probe of the box (see ReadReflection).
+const float ProbeBoxMargin = 0.1;
+
+// The screen-space reflections (see Renderer::ScreenReflections): whether they are on for this pass, the depth of the
+// frame at half its size (0..1, as uniProjection gives it), the last frame's picture at half its size, and the matrix
+// from the coordinates of the camera into the clip space of the last frame. uniProjection is the one of Lit.vert.
+layout(location = 2) uniform mat4 uniProjection;
+layout(location = 68) uniform bool uniHasScreenReflections;
+layout(binding = 21) uniform sampler2D uniScreenDepth;
+layout(binding = 22) uniform sampler2D uniHistory;
+layout(location = 69) uniform mat4 uniViewToHistory;
+
+// Only the smoothest surfaces look for their reflection on the screen (a puddle, blood): all of it up to ScreenRoughStart,
+// none from ScreenRoughEnd (a rough reflection is a blur of the whole room, which the probes give as well).
+const float ScreenRoughStart = 0.1;
+const float ScreenRoughEnd = 0.25;
+// How many steps a ray makes and how far it goes (meters). The steps grow with the distance (t = length * s^2): fine near
+// the surface, where the contact of a reflection with what it reflects shows, coarse far away.
+const int ScreenRayStepCount = 24;
+const float ScreenRayLength = 20.0;
+// Meters behind a surface that the ray may be and still have hit it (more for a longer step); beyond that it passed
+// behind it (under a fence, behind a dog), and goes on.
+const float ScreenRayThickness = 0.25;
+
+// How far from the eyes (meters along -z, the coordinates of the camera are negative in front) the surface at a place
+// of the screen is. The depth is 0..1; the normalized device depth -1..1 is (P22 z + P32) / -z, solved for z.
+float ReadScreenViewZ(vec2 screen)
+{
+    float depth = textureLod(uniScreenDepth, screen, 0.0).r * 2.0 - 1.0;
+    return -uniProjection[3][2] / (depth + uniProjection[2][2]);
+}
+
+// Where a point of the camera's coordinates is on the screen, 0..1 each way.
+vec2 ProjectToScreen(vec3 point)
+{
+    vec4 clip = uniProjection * vec4(point, 1.0);
+    return clip.xy / clip.w * 0.5 + 0.5;
+}
+
+// The reflection found on the screen for the ray from origin along direction (the coordinates of the camera, length 1):
+// the color of the last frame where the ray first goes behind a surface, and how far it can be trusted (0..1: less near
+// the edges of the screen, where a step more would have left it, and at the end of the ray). Nothing (0) if it leaves the
+// screen, comes back past the eyes or finds nothing.
+vec4 TraceScreenReflection(vec3 origin, vec3 direction)
+{
+    // Each pixel starts its steps a different part of a step along (interleaved gradient noise, Jimenez 2014), so the
+    // steps do not show as bands; the blur of the history and the murk of the puddles hide the noise.
+    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float previous = 0.0;
+    for (int index = 1; index <= ScreenRayStepCount; ++index)
+    {
+        float along = (float(index) - jitter) / float(ScreenRayStepCount);
+        float travelled = ScreenRayLength * along * along;
+        vec3 point = origin + direction * travelled;
+        if (point.z > -0.05)
+            return vec4(0.0);
+        vec2 screen = ProjectToScreen(point);
+        if (any(lessThan(screen, vec2(0.0))) || any(greaterThan(screen, vec2(1.0))))
+            return vec4(0.0);
+
+        // How far the ray is behind the surface on the screen there (the z of the camera grows towards the eyes).
+        float behind = ReadScreenViewZ(screen) - point.z;
+        if (behind > 0.0 && behind < ScreenRayThickness + (travelled - previous))
+        {
+            // A hit between the last step and this one: halved 5 times, to 1/32 of the step.
+            float near = previous;
+            float far = travelled;
+            for (int halving = 0; halving < 5; ++halving)
+            {
+                float middle = 0.5 * (near + far);
+                vec3 tried = origin + direction * middle;
+                if (ReadScreenViewZ(ProjectToScreen(tried)) - tried.z > 0.0)
+                    far = middle;
+                else
+                    near = middle;
+            }
+            point = origin + direction * far;
+            screen = ProjectToScreen(point);
+
+            // The hit in the last frame's picture: carried there by the last frame's matrix.
+            vec4 past = uniViewToHistory * vec4(point, 1.0);
+            if (past.w <= 0.0)
+                return vec4(0.0);
+            vec2 pastScreen = past.xy / past.w * 0.5 + 0.5;
+            vec2 edge = min(min(screen, 1.0 - screen), min(pastScreen, 1.0 - pastScreen));
+            float trust = smoothstep(0.0, 0.06, min(edge.x, edge.y)) * (1.0 - smoothstep(0.6, 1.0, far / ScreenRayLength));
+            return vec4(textureLod(uniHistory, clamp(pastScreen, 0.0, 1.0), 0.0).rgb, trust);
+        }
+        previous = travelled;
+    }
+    return vec4(0.0);
+}
+
+// The probe that reflects the world at position (in the world): the first one whose box holds it (the boxes are sorted
+// smallest first), or one without a box; -1 if none. Found once for a pixel, read twice (see ReadReflection).
+int FindReflectionProbe(vec3 position)
+{
+    for (int index = 0; index < uniReflectionProbeCount; ++index)
+    {
+        ReflectionProbe probe = uniReflectionProbes[index];
+        // The walls and the floor of a room lie on the faces of its box, and the position of their pixels, taken back
+        // from the eyes, is off by a little that changes with every step: tested exactly, a pixel of the floor would fall
+        // in the box of the room and out of it from frame to frame, its reflection jumping between two probes (the floor
+        // and the walls flickered). So a point is in the box up to ProbeBoxMargin outside it.
+        bool hasBox = probe.boxMinimum.w > 0.5;
+        if (hasBox && (any(lessThan(position, probe.boxMinimum.xyz - ProbeBoxMargin)) ||
+                       any(greaterThan(position, probe.boxMaximum.xyz + ProbeBoxMargin))))
+            continue;
+        return index;
+    }
+    return -1;
+}
+
+// What the world reflects into direction at position (both in the world) on a surface of roughness, seen by the probe
+// probeIndex (see FindReflectionProbe).
+// Box projection: the probe saw its room from its own place, not from the surface. So the ray of the reflection is
+// followed from the surface to where it leaves the box (the nearest of the three walls it runs towards), and that point
+// is looked up from the probe: the reflection of a wall then lies where the wall really is.
+vec3 ReadReflection(int probeIndex, vec3 position, vec3 direction, float roughness)
+{
+    ReflectionProbe probe = uniReflectionProbes[probeIndex];
+    bool hasBox = probe.boxMinimum.w > 0.5;
+    vec3 lookup = direction;
+    if (hasBox)
+    {
+        // The wall the ray runs towards on each axis, and how far along the ray it is (never a division by 0).
+        vec3 farWalls = mix(probe.boxMinimum.xyz, probe.boxMaximum.xyz, step(0.0, direction));
+        vec3 safeDirection = direction + mix(vec3(-1e-5), vec3(1e-5), step(0.0, direction));
+        vec3 distances = (farWalls - position) / safeDirection;
+        float distance = min(min(distances.x, distances.y), distances.z);
+        lookup = position + direction * distance - probe.positionAndLayer.xyz;
+    }
+    float level = roughness * (ReflectionLevelCount - 1.0);
+    return textureLod(uniReflections, vec4(lookup, probe.positionAndLayer.w), level).rgb;
+}
+
+// Roughness where a surface that is not a metal starts to reflect the world less, and where it reflects none of it.
+const float RoughStart = 0.2;
+const float RoughEnd = 0.3;
+
+// The reflection of a probe made as bright as the light at the surface. The probe saw the world from its own place:
+// a probe in the middle of the nave sees the open doors and the bright sky behind them, a pillar in a dim corner does
+// not, and a gun in the hands should not shine with the sky in a dark hall. So the reflection is scaled by the light
+// arriving at the surface (light: the lightmap or the light probes) over the light the probe received from the same side
+// (probeLight), by their brightness; never more than twice brighter (a probe sees the lamps only as the walls they lit,
+// not their flames). The usual way to fit one probe to many places (normalized reflections, Call of Duty).
+vec3 MatchReflectionToLight(vec3 reflection, vec3 light, vec3 probeLight)
+{
+    const vec3 Weights = vec3(0.2126, 0.7152, 0.0722);
+    float ratio = dot(light, Weights) / max(dot(probeLight, Weights), 1e-4);
+    return reflection * min(ratio, 2.0);
+}
+
+// How much of the light from one direction a surface reflects, on average over the facets of its roughness, seen at
+// viewDotNormal (the cosine between the eye and the surface): reflectance straight on, more at a grazing angle (Fresnel),
+// and less the rougher it is there, as the facets shade each other. An exact answer is a table (the split-sum of Karis,
+// Unreal Engine 4); this is the curve fitted to it that Call of Duty: Black Ops II used on mobile, close enough.
+vec3 ApproximateReflectionShare(vec3 reflectance, float roughness, float viewDotNormal)
+{
+    const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
+    const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+    vec4 r = roughness * c0 + c1;
+    float a004 = min(r.x * r.x, exp2(-9.28 * viewDotNormal)) * r.x + r.y;
+    vec2 scaleAndBias = vec2(-1.04, 1.04) * a004 + r.zw;
+    return reflectance * scaleAndBias.x + scaleAndBias.y;
 }
 
 // What a surface is, for the lights (see LightSurface): where it faces, where the eye is, its color and how it reflects.
@@ -405,13 +597,17 @@ struct Surface
 // light what arrives at the surface (its color and strength there).
 vec3 LightSurface(Surface surface, vec3 towardsLight, vec3 light)
 {
-    // The halfway vector lies between the directions to the eye and to the light.
-    vec3 halfway = normalize(surface.towardsView + towardsLight);
+    // The halfway vector lies between the directions to the eye and to the light. When the light is exactly behind the
+    // surface as seen from the eye (the flash of a shot in front of the barrel, looked at along the barrel) the two
+    // directions cancel out: normalize of a zero vector is NaN on NVIDIA and AMD (0 on Intel), and one NaN pixel spread
+    // by the bloom into a flickering rectangle. A zero halfway stays zero here and lights nothing.
+    vec3 halfway = surface.towardsView + towardsLight;
+    halfway *= inversesqrt(max(dot(halfway, halfway), 1e-12));
 
     float normalDotLight = max(dot(surface.normal, towardsLight), 0.0);
     float normalDotView = max(dot(surface.normal, surface.towardsView), 1e-4);
     float normalDotHalf = max(dot(surface.normal, halfway), 0.0);
-    float viewDotHalf = max(dot(surface.towardsView, halfway), 0.0);
+    float viewDotHalf = clamp(dot(surface.towardsView, halfway), 0.0, 1.0);
 
     vec3 fresnel = Reflect(viewDotHalf, surface.reflectance);
 
@@ -740,6 +936,51 @@ void main()
     vec3 reflectance = mix(DielectricReflectance, baseColor.rgb, metalness);
     Surface surface = Surface(normal, towardsView, baseColor.rgb, reflectance, roughness, metalness);
 
+    // The world reflected in the surface, from the reflection probes: the direction the eye ray bounces into, taken into
+    // the world, how much of it the surface reflects, darkened in corners (the occlusion) and where the bounce would go
+    // under the face itself (a normal map tilts the bounce into the face at a grazing angle: it would reflect the
+    // inside of a wall). Without a probe here, the metal below reflects the light around it as before.
+    //
+    // Only a metal or what is as smooth as a puddle reflects the world: on stone or wood, even wet flagstone, its few
+    // percent were a gray sheen over the colors of the texture (the plinths of the pillars looked polished). How bright the
+    // reflection is gets fixed below by the light at the surface (see MatchReflectionToLight).
+    vec4 mirrored = vec4(0.0);
+    vec4 onScreen = vec4(0.0);
+    vec3 probeLight = vec3(0.0);
+    float reflectsWorld = max(metalness, 1.0 - smoothstep(RoughStart, RoughEnd, roughness));
+    if (uniReflectionProbeCount > 0 && reflectsWorld > 0.0)
+    {
+        vec3 bounce = reflect(-towardsView, normal);
+        vec3 worldPosition = (uniViewToWorld * vec4(ViewPosition, 1.0)).xyz;
+        int probeIndex = FindReflectionProbe(worldPosition);
+        vec4 seen = probeIndex < 0 ? vec4(0.0)
+                                   : vec4(ReadReflection(probeIndex, worldPosition, normalize(mat3(uniViewToWorld) * bounce),
+                                                         roughness), 1.0);
+        float aboveFace = clamp(1.0 + dot(bounce, normalize(ViewNormal)), 0.0, 1.0);
+        float viewDotNormal = max(dot(normal, towardsView), 1e-4);
+        vec3 share = ApproximateReflectionShare(reflectance, roughness, viewDotNormal) *
+                      (aboveFace * aboveFace * occlusion * reflectsWorld);
+        mirrored = vec4(seen.rgb * share, seen.a);
+
+        // The smoothest surfaces look for what they reflect on the screen first: there it is as it is now (the dogs,
+        // the fires, the shots), the probes only where the screen has nothing. Not for a ray that goes back towards the
+        // eyes: what it would meet faces away from them, it is not on the screen. Started 3 cm off the surface, so it
+        // does not hit the surface itself.
+        float screenWeight = uniHasScreenReflections ? 1.0 - smoothstep(ScreenRoughStart, ScreenRoughEnd, roughness) : 0.0;
+        screenWeight *= 1.0 - smoothstep(0.4, 0.9, bounce.z);
+        if (screenWeight > 0.0)
+        {
+            onScreen = TraceScreenReflection(ViewPosition + normalize(ViewNormal) * 0.03, bounce);
+            onScreen = vec4(onScreen.rgb * share, onScreen.a * screenWeight);
+        }
+
+        // The light the probe itself received from the side the surface faces: its most blurred level, which is about
+        // the average of what it saw there, times pi (the light arriving on a face from a half of the world that is
+        // that bright everywhere).
+        if (probeIndex >= 0)
+            probeLight = ReadReflection(probeIndex, worldPosition, normalize(mat3(uniViewToWorld) * normal), 1.0) * Pi;
+    }
+
     vec3 color = vec3(0.0);
     if (uniUsesLightmap)
     {
@@ -796,10 +1037,13 @@ void main()
         if (occlusion < 1.0)
             baked = bakedSun + (baked - bakedSun) * occlusion;
 
-        // A metal scatters nothing, it reflects its surroundings, which are about as bright as the baked light, in its
-        // own color (as with the probes below). Without it the iron of a gate was black next to a torch, and only the
-        // spots of rust on it were lit.
-        color += baked / Pi * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+        // A metal scatters nothing, it reflects its surroundings in its own color: the reflection probes, or without
+        // them light about as bright as the baked light (as with the probes below). Without it the iron of a gate was
+        // black next to a torch, and only the spots of rust on it were lit. Anything else reflects a little too (4%,
+        // more at a grazing angle), which only the probes show.
+        color += baked / Pi * baseColor.rgb * (1.0 - metalness);
+        color += mirrored.a > 0.0 ? mix(MatchReflectionToLight(mirrored.rgb, baked, probeLight), onScreen.rgb, onScreen.a)
+                                  : baked / Pi * reflectance * metalness;
     }
     else if (uniHasProbes)
     {
@@ -827,7 +1071,9 @@ void main()
         vec4 blue = texture(uniProbesBlue, probeCoordinates);
         vec3 around = max(vec3(red.x + dot(red.yzw, worldNormal), green.x + dot(green.yzw, worldNormal),
                                blue.x + dot(blue.yzw, worldNormal)), 0.0) * occlusion;
-        color += around / Pi * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+        color += around / Pi * baseColor.rgb * (1.0 - metalness);
+        color += mirrored.a > 0.0 ? mix(MatchReflectionToLight(mirrored.rgb, around, probeLight), onScreen.rgb, onScreen.a)
+                                  : around / Pi * reflectance * metalness;
     }
     else
     {
@@ -930,6 +1176,15 @@ void main()
         float seen = CalculateFogTransmittance(length(ViewPosition), WorldHeight);
         color = mix(CalculateFogColor(-ViewPosition.z), color, seen);
     }
+
+    // A broken number (NaN, or infinity) never leaves the shader: the bloom would spread one such pixel over a rectangle
+    // of the screen, and the eye adaptation over all of it. The view of broken numbers paints them magenta instead, and
+    // dims the rest, so they are found.
+    bool isBroken = any(isnan(color)) || any(isinf(color));
+    if (uniShadingView == ShadingViewNotANumber)
+        color = isBroken ? vec3(1.0, 0.0, 1.0) : min(color, vec3(1.0)) * 0.2;
+    else if (isBroken)
+        color = vec3(0.0);
 
     FragColor = vec4(color, baseColor.a);
 }

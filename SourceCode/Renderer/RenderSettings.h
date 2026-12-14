@@ -57,6 +57,10 @@ namespace Abomination::Renderer
         // The ambient occlusion of the frame (see Renderer::AmbientOcclusion) as gray: white open, black a deep corner.
         // Black-and-white flat where it is off.
         AmbientOcclusion = 9,
+
+        // The pixels whose color is a broken number (NaN or infinity) in magenta, the rest dimmed: what made flickering
+        // rectangles on some video cards (see the end of Lit.frag; elsewhere such pixels are drawn black).
+        NotANumber = 10,
     };
 
     // Parts of the Lit shader that can be skipped to measure what each costs (the render sweep, see
@@ -71,6 +75,20 @@ namespace Abomination::Renderer
         Fog = 16,
         Lightmap = 32,
         SurfaceMaps = 64,
+    };
+
+    // The world reflected in shiny surfaces (see Renderer::ReflectionProbes).
+    struct ReflectionSettings
+    {
+        // On or off: off, a metal reflects the light around it as before, and a stone nothing.
+        bool isEnabled = true;
+
+        // The world mirrored in the water (see Renderer::PlanarReflection): off, the water reflects the probes only.
+        bool isPlanarEnabled = true;
+
+        // What smooth surfaces (puddles, blood) reflect found on the screen itself (see Renderer::ScreenReflections),
+        // where it has it; the probes elsewhere. Needs the ambient occlusion on: the rays walk over its depth.
+        bool isScreenSpaceEnabled = true;
     };
 
     // The darkening of corners and creases for the light that comes from everywhere (see Renderer::AmbientOcclusion).
@@ -285,6 +303,8 @@ namespace Abomination::Renderer
         ShadowSettings shadows;
 
         AmbientOcclusionSettings ambientOcclusion;
+
+        ReflectionSettings reflections;
 
         CloudSettings clouds;
 

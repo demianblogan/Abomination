@@ -22,6 +22,11 @@ namespace Abomination
         constexpr std::array Steps{
             RenderSweepStep{"parallax", "Parallax off", [](Settings& s) { s.isParallaxEnabled = false; }},
             RenderSweepStep{"ao", "Ambient occlusion off", [](Settings& s) { s.ambientOcclusion.isEnabled = false; }},
+            RenderSweepStep{"reflections", "Reflections off", [](Settings& s) { s.reflections.isEnabled = false; }},
+            RenderSweepStep{"water-reflection", "Water reflection off",
+                            [](Settings& s) { s.reflections.isPlanarEnabled = false; }},
+            RenderSweepStep{"screen-reflections", "Screen reflections off",
+                            [](Settings& s) { s.reflections.isScreenSpaceEnabled = false; }},
             RenderSweepStep{"fog", "Fog off", [](Settings& s) { s.isFogEnabled = false; }},
             RenderSweepStep{"shafts", "Light shafts off", [](Settings& s) { s.shadows.areLightShaftsEnabled = false; }},
             RenderSweepStep{"sunshadow", "Sun shadows of models off", [](Settings& s) { s.shadows.isSunEnabled = false; }},

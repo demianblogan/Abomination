@@ -10,10 +10,13 @@
 #include "Renderer/ModelRenderer.h"
 #include "Renderer/Sky.h"
 #include "Renderer/StainedGlass.h"
+#include "Renderer/Water.h"
 #include "World/LevelGrass.h"
+#include "World/LevelWater.h"
 #include "World/LightSources.h"
 #include "World/MapCoordinates.h"
 #include "World/MapLights.h"
+#include "World/MapReflectionProbes.h"
 #include "World/NavMeshGeometry.h"
 
 #include <glm/gtc/quaternion.hpp>
@@ -245,6 +248,29 @@ namespace Abomination::World
 
         finishStep("meshes and materials");
 
+        // The water: one mesh of all its surfaces, its own shader, no lightmap (see Renderer::WaterRenderer).
+        if (std::optional<WaterSurfaceData> water = BuildWaterSurface(map))
+        {
+            const Renderer::Material material = Renderer::LoadMaterialByFileNames(
+                assets.textures, MakeTexturePath(water->textureName), Core::AssetLifetime::Level);
+            const ShoreDistances shore = BuildShoreDistances(water->mesh, level.m_shotBrushes);
+            const entt::entity entity = registry.create();
+            registry.emplace<Core::Name>(entity, "Water");
+            registry.emplace<Renderer::WaterSurface>(entity, Renderer::WaterSurface{
+                .mesh = assets.meshes.Add(mapPath + "#Water", water->mesh, Core::AssetLifetime::Level),
+                .normals = material.normal,
+                .color = material.baseColor,
+                .height = water->mesh.vertices.front().position.y,
+                .shoreDistances = Renderer::GLTexture::CreateByteGrid(shore.texels, shore.width, shore.height),
+                .shoreCorner = shore.corner,
+                .shoreSize = glm::vec2(shore.width, shore.height) * ShoreTexelSize,
+                .cover = Renderer::GLTexture::CreateByteGrid(shore.cover, shore.width, shore.height),
+            });
+            level.m_entities.push_back(entity);
+        }
+
+        finishStep("water");
+
         // The grass: tufts scattered over the grassy ground (see BuildGrassMesh), one more mesh of the level lit by its
         // lightmap. The brushes that stop shots stand on the ground (walls, graves); clip does not, so grass grows
         // around the trunks of the trees.
@@ -327,6 +353,10 @@ namespace Abomination::World
                     registry.emplace<Renderer::Flame>(flame, placed.flame);
                     level.m_entities.push_back(flame);
                 }
+            }
+            else if (std::optional<Renderer::ReflectionProbePlacement> probe = ReadMapReflectionProbe(mapEntity))
+            {
+                level.m_reflectionProbes.push_back(*probe);
             }
             else if (*className == "smoke")
             {
@@ -486,6 +516,11 @@ namespace Abomination::World
     const std::optional<glm::dvec4>& Level::GetProbeArea() const noexcept
     {
         return m_probeArea;
+    }
+
+    const std::vector<Renderer::ReflectionProbePlacement>& Level::GetReflectionProbes() const noexcept
+    {
+        return m_reflectionProbes;
     }
 
     const LightmapAtlas& Level::GetLightmapAtlas() const noexcept

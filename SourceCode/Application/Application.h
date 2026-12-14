@@ -29,9 +29,12 @@
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/OpenGL/GPUFrameTimer.h"
+#include "Renderer/ReflectionProbes.h"
+#include "Renderer/Water.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/SceneFramebuffer.h"
+#include "Renderer/ScreenReflections.h"
 #include "Renderer/ShadowMap.h"
 #include "Renderer/SkinningBuffer.h"
 #include "Renderer/Sprites/SpriteBatch.h"
@@ -131,6 +134,22 @@ namespace Abomination
         void UpdateLightmapBake();
         [[nodiscard]] Baking::BakeScene CollectBakeScene() const;
 
+        // The reflection probes of the level (see Renderer::ReflectionProbes):
+        //   CreateReflectionProbes  - with the lightmap of a level: makes room for its probes, captured later;
+        //   UpdateReflectionProbes  - once per frame, before the scene: sees the world from every probe when they are
+        //                             stale (a new level or lightmap) and the clouds have filled the sky; the probes for
+        //                             the frame, or nullptr without them (none, off, not captured yet).
+        void CreateReflectionProbes();
+        [[nodiscard]] const Renderer::ReflectionProbes* UpdateReflectionProbes(const Renderer::SceneLighting& frameLighting,
+                                                                               bool hasClouds, float interpolationFactor);
+
+        // The world mirrored in the water for this frame (see Renderer::PlanarReflection), before the scene: the picture,
+        // or nullptr when it is not drawn (switched off, no water, the eyes under it, no water seen in the last frames).
+        [[nodiscard]] const Renderer::PlanarReflection* DrawWaterReflection(const Renderer::View& view,
+                                                                            const Renderer::SceneLighting& frameLighting,
+                                                                            bool hasClouds, float interpolationFactor,
+                                                                            int sceneWidth, int sceneHeight);
+
         // The settings files (see Core::SettingsFile), relative paths in the assets folder:
         //   LoadSettings          - in the constructor, once the player is there: the graphics, the color grade of the
         //                           episode, the player, the enemies and the world;
@@ -227,6 +246,17 @@ namespace Abomination
         Renderer::LevelSunShadow m_levelSunShadow;
         bool m_isLevelSunShadowStale = true;
 
+        // The reflection probes of the level (nothing if it has none or the filter shader could not be compiled), whether
+        // they must see the world again, and the frames to wait first: the clouds fill the sky over a few frames (a part
+        // of their map every frame, see Renderer::Clouds), and a probe captured at once would reflect a sky without them.
+        std::optional<Renderer::ReflectionProbes> m_reflectionProbes;
+
+        // Draws the water of the level over the world and the sky (see Renderer::WaterRenderer).
+        Renderer::WaterRenderer m_waterRenderer;
+        Renderer::PlanarReflection m_waterReflection;
+        bool m_areReflectionsStale = true;
+        int m_reflectionCaptureDelay = 0;
+
         // How the fires of the level flicker this frame, read by the Lit shader on the faces with a lightmap.
         Renderer::FireBuffer m_fireBuffer;
 
@@ -295,6 +325,9 @@ namespace Abomination
 
         // Camera motion blur (see Renderer::MotionBlur); none if its shader failed.
         std::optional<Renderer::MotionBlur> m_motionBlur;
+
+        // The last frame's picture for the reflections in puddles (see Renderer::ScreenReflections).
+        Renderer::ScreenReflections m_screenReflections;
 
         // The color table of the grade of the Renderer settings (see Renderer::BuildColorGradeTable), and the grade it was
         // made from: made again when they differ.

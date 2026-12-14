@@ -69,6 +69,19 @@ namespace Abomination::UI
             DrawSlider("Occlusion strength", settings.ambientOcclusion.strength, 0.0f, 4.0f, "%.2f",
                        "How deep the darkening is: 0 none, 1 as measured, more deepens the half-hidden places.");
 
+            // The world in shiny surfaces (see Renderer::ReflectionProbes).
+            ImGui::SeparatorText("Reflections");
+            ImGui::Checkbox("Reflection probes", &settings.reflections.isEnabled);
+            ImGui::SetItemTooltip("Metal and smooth surfaces reflect the world, seen once from a few points of the level\n"
+                                  "(env_reflection) when it loads and after every bake. Off: a metal reflects the light\n"
+                                  "around it as one color, and nothing else reflects.");
+            ImGui::Checkbox("Water reflection", &settings.reflections.isPlanarEnabled);
+            ImGui::SetItemTooltip("The town mirrored in the lake, drawn again each frame at a ninth of the pixels.\n"
+                                  "Off: the water reflects the probes.");
+            ImGui::Checkbox("Screen reflections", &settings.reflections.isScreenSpaceEnabled);
+            ImGui::SetItemTooltip("Puddles and other smooth surfaces reflect what is on the screen (the dogs, the fires, the\n"
+                                  "shots), the probes where it has nothing. Needs the ambient occlusion: off with it.");
+
             // The bake runs on threads of its own: the game goes on, and the faces turn baked when it is done.
             ImGui::SeparatorText("Baked light");
             const World::LevelMeshStatistics& level = context.levelStatistics;
@@ -395,7 +408,8 @@ namespace Abomination::UI
             ImGui::SeparatorText("Shading");
             constexpr const char* ShadingViewNames[] = {"Final",     "Base color", "Normals",        "Roughness",
                                                           "Metalness", "Height",     "Lightmap luxels",
-                                                          "Fire layers", "Light only", "Ambient occlusion"};
+                                                          "Fire layers", "Light only", "Ambient occlusion",
+                                                          "Broken numbers (NaN)"};
             int shadingView = static_cast<int>(settings.shadingView);
             if (ImGui::Combo("View", &shadingView, ShadingViewNames, IM_ARRAYSIZE(ShadingViewNames)))
                 settings.shadingView = static_cast<Renderer::ShadingView>(shadingView);
@@ -406,7 +420,8 @@ namespace Abomination::UI
                                   "the second green, the third blue, the fourth yellow.\n"
                                   "Light only: all the light on white matte surfaces, without textures: how much\n"
                                   "arrives where.\n"
-                                  "Ambient occlusion: how open every pixel is to the light from everywhere (white open).");
+                                  "Ambient occlusion: how open every pixel is to the light from everywhere (white open).\n"
+                                  "Broken numbers: pixels whose light could not be computed (NaN) in magenta.");
             DrawSlider("Sun preview", settings.sunPreview, 0.0f, 2.0f, "x %.2f",
                        "The sun of the map lighting the level directly, without shadows (also through roofs):\n"
                        "to look at its direction and color. Its real light comes with the lightmaps.");

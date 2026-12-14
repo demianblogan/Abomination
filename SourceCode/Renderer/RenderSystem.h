@@ -8,6 +8,7 @@
 #include "Renderer/LightBuffer.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/ModelPose.h"
+#include "Renderer/ReflectionProbes.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
 #include "Renderer/ShadowMap.h"
@@ -22,6 +23,7 @@
 namespace Abomination::Renderer
 {
     class AmbientOcclusion;
+    class ScreenReflections;
 
     // What one call of DrawMeshes sent to the GPU, for the debug overlay.
     struct RenderStatistics
@@ -78,6 +80,19 @@ namespace Abomination::Renderer
         const LightProbeVolume* probes = nullptr;
         glm::vec3 probeSunColor{0.0f};
         glm::mat4 viewToWorld{1.0f};
+
+        // The reflection probes of the level (see ReflectionProbes), nullptr without them (the reflections off, or while
+        // they are being captured: a probe does not see the reflections of the others).
+        const ReflectionProbes* reflections = nullptr;
+
+        // The screen-space reflections (see ScreenReflections), only for the world seen from the eyes: they walk over the
+        // depth of ambientOcclusion, which must be given too, and read the history of the last frame. nullptr elsewhere
+        // (the weapon, with its own projection; the reflection of the water; the probes), or off.
+        const ScreenReflections* screenReflections = nullptr;
+
+        // The plane that cuts away what is under the water, in the reflection of the water (see PlanarReflection);
+        // ignored elsewhere (GL_CLIP_DISTANCE0 is off).
+        glm::vec4 clipPlane{0.0f};
 
         // The fog volume of the frame (see FogVolume), filled while the level has probes, and 1 / the size of the scene in
         // pixels, to find the column of a pixel in it.
@@ -143,6 +158,8 @@ namespace Abomination::Renderer
 
         // Draws the faces of sky brushes as the sky (see DrawSky).
         ShaderHandle sky;
+        // Draws the surface of water (see WaterRenderer).
+        ShaderHandle water;
         // Draws the depth of every mesh into a shadow map (see DrawShadowCasters): shadowDepth for a surface that cuts
         // shapes out of itself (it reads the texture), shadowDepthOpaque for every other (it reads nothing, see OPAQUE in
         // ShadowDepth.frag).
@@ -166,11 +183,25 @@ namespace Abomination::Renderer
     // settings choose how to draw: filled, with the shader of every entity, or as a wireframe, with the wireframe shader
     // of systemShaders for every entity. A model with a skeleton is drawn in the pose of its Renderer::ModelPose, or at
     // rest without one; skinning holds the joint matrices of the skinned mesh being drawn. Only reads the registry:
-    // drawing never changes the game. lighting is the light of the frame (see CalculateSceneLighting).
+    // drawing never changes the game. lighting is the light of the frame (see CalculateSceneLighting). selection can
+    // leave some out (see MeshSelection).
     // Returns how much was drawn.
+    struct MeshSelection
+    {
+        // False leaves out the models that move (those with a ModelPose: the dogs): a reflection probe sees the level as
+        // it always is, not a dog that stood by it when the level loaded.
+        bool drawsMovingModels = true;
+
+        // False leaves out the meshes that sway in the wind (the grass): too small to matter in a reflection.
+        bool drawsSwayingMeshes = true;
+
+        // Meters: what lies wholly farther from the eyes is left out (0: nothing is).
+        float maximumDistance = 0.0f;
+    };
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
-                                const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning);
+                                const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
+                                const MeshSelection& selection = {});
 
     // What is drawn into a shadow map:
     //   Everything   - the level and every model (the flashlight: nothing of its shadows is baked);

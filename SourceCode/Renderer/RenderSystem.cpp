@@ -1,4 +1,5 @@
 #include "Renderer/RenderSystem.h"
+#include "Renderer/ScreenReflections.h"
 #include "Renderer/Camera/Frustum.h"
 
 #include "Core/Profiling/ProfileZone.h"
@@ -195,6 +196,27 @@ namespace Abomination::Renderer
             if (hasFireLightmap)
                 pass.lighting.fireLightmap->Bind(FireLightmapTextureUnit);
 
+            // The reflection probes, once they are captured: what shiny surfaces reflect.
+            const ReflectionProbes* reflections = pass.lighting.reflections;
+            const bool hasReflections = reflections != nullptr && reflections->IsCaptured();
+            program.SetUniform(ReflectionProbeCountUniform, hasReflections ? reflections->GetCount() : 0);
+            program.SetUniform(ClipPlaneUniform, pass.lighting.clipPlane);
+            if (hasReflections)
+                reflections->Bind(ReflectionProbesTextureUnit, ReflectionProbesStorageBinding);
+
+            // The screen-space reflections: the depth of the frame they walk over, the last frame's picture and the
+            // matrix from the coordinates of the camera onto it (into the world, then as the last frame saw it).
+            const ScreenReflections* screenReflections = pass.lighting.screenReflections;
+            const bool hasScreenReflections = screenReflections != nullptr && pass.lighting.ambientOcclusion != nullptr;
+            program.SetUniform(HasScreenReflectionsUniform, hasScreenReflections);
+            if (hasScreenReflections)
+            {
+                pass.lighting.ambientOcclusion->BindDepthTexture(ScreenReflectionDepthTextureUnit);
+                screenReflections->BindHistory(ScreenReflectionHistoryTextureUnit);
+                program.SetUniform(ViewToHistoryUniform,
+                                   screenReflections->GetHistoryWorldToClip() * pass.lighting.viewToWorld);
+            }
+
             // The probes, once the level has them: they light everything without a lightmap (models, the weapon).
             const LightProbeVolume* probes = pass.lighting.probes;
             program.SetUniform(HasProbesUniform, probes != nullptr);
@@ -373,6 +395,7 @@ namespace Abomination::Renderer
             .fsrUpscale = shaders.Load("Shaders/FsrUpscale"),
             .fsrSharpen = shaders.Load("Shaders/FsrSharpen"),
             .sky = shaders.Load("Shaders/Sky"),
+            .water = shaders.Load("Shaders/Water"),
             .shadowDepth = shaders.Load("Shaders/ShadowDepth"),
             .shadowDepthOpaque = shaders.Load("Shaders/ShadowDepth#OPAQUE"),
             .lit = shaders.Load("Shaders/Lit"),
@@ -410,7 +433,8 @@ namespace Abomination::Renderer
 
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
-                                const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning)
+                                const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
+                                const MeshSelection& selection)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("World and models");
@@ -448,12 +472,16 @@ namespace Abomination::Renderer
             const auto meshEntities = registry.view<const Core::Transform, const MeshRenderer>();
             meshEntities.each([&](entt::entity entity, const Core::Transform&, const MeshRenderer& meshRenderer)
             {
+                if (!selection.drawsSwayingMeshes && meshRenderer.windSway > 0.0f)
+                    return;
                 if (meshRenderer.boundsRadius > 0.0f)
                 {
                     if (!IsSphereInFrustum(frustum, meshRenderer.boundsCenter, meshRenderer.boundsRadius))
                         return;
                     const float distance = glm::distance(view.position, meshRenderer.boundsCenter) - meshRenderer.boundsRadius;
                     if (meshRenderer.drawDistance > 0.0f && distance > meshRenderer.drawDistance)
+                        return;
+                    if (selection.maximumDistance > 0.0f && distance > selection.maximumDistance)
                         return;
                 }
                 const glm::mat4 modelMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
@@ -470,8 +498,12 @@ namespace Abomination::Renderer
             const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
             modelEntities.each([&](entt::entity entity, const Core::Transform& transform, const ModelRenderer& modelRenderer)
             {
-                if (modelRenderer.drawDistance > 0.0f &&
-                    glm::distance(view.position, transform.position) > modelRenderer.drawDistance)
+                if (!selection.drawsMovingModels && registry.all_of<ModelPose>(entity))
+                    return;
+                const float distance = glm::distance(view.position, transform.position);
+                if (modelRenderer.drawDistance > 0.0f && distance > modelRenderer.drawDistance)
+                    return;
+                if (selection.maximumDistance > 0.0f && distance > selection.maximumDistance)
                     return;
                 const glm::mat4 entityMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
                 DrawModel(pass, assets.models.Get(modelRenderer.model), modelRenderer.shaderProgram, entityMatrix,

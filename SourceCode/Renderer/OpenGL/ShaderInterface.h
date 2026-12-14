@@ -181,6 +181,25 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t WeaponShadowLightUniform = 60;
     inline constexpr std::uint32_t ViewToWeaponShadowUniform = 61;
 
+    // The reflection probes of the level (see Renderer::ReflectionProbes): their cube maps (samplerCubeArray), where they
+    // are and their boxes (layout(std430, binding = 5) readonly buffer ReflectionProbes) and how many there are (int; 0
+    // until they are captured, or with the reflections off: then a metal reflects the light around it as before).
+    inline constexpr std::uint32_t ReflectionProbesTextureUnit = 20;
+    inline constexpr std::uint32_t ReflectionProbesStorageBinding = 5;
+    inline constexpr std::uint32_t ReflectionProbeCountUniform = 66;
+
+    // The plane that cuts the world for the reflection in the water (vec4 of the world: a point p is kept where
+    // dot(plane, vec4(p, 1)) >= 0; see Renderer::PlanarReflection). Read only while GL_CLIP_DISTANCE0 is on.
+    inline constexpr std::uint32_t ClipPlaneUniform = 67;
+
+    // The screen-space reflections (see Renderer::ScreenReflections): whether they are on this pass (bool), the depth of the
+    // frame at half its size (a sampler2D, 0..1 as the projection gives it), the picture of the last frame at half its size
+    // (sampler2D), and the matrix from the coordinates of the camera into the clip space of the last frame (mat4).
+    inline constexpr std::uint32_t HasScreenReflectionsUniform = 68;
+    inline constexpr std::uint32_t ScreenReflectionDepthTextureUnit = 21;
+    inline constexpr std::uint32_t ScreenReflectionHistoryTextureUnit = 22;
+    inline constexpr std::uint32_t ViewToHistoryUniform = 69;
+
     // Parts of Lit.frag skipped (int, the bits of Renderer::LitShaderPart), for the render sweep; 0 in the game.
     inline constexpr std::uint32_t SkippedPartsUniform = 42;
 
@@ -228,6 +247,54 @@ namespace Abomination::Renderer
     // (vec3, linear, see Renderer::SkyTopColor).
     inline constexpr std::uint32_t SkyHorizonColorUniform = 7;
     inline constexpr std::uint32_t SkyTopColorUniform = 8;
+
+    // --- Water (see WaterRenderer and Water.frag) ---
+
+    // The view and projection matrices are at ViewUniform - 1 and ProjectionUniform - 1 (0 and 1: no model matrix, the
+    // vertices are in the world). The ripples and the murk, the copies of the scene under the water.
+    inline constexpr std::uint32_t WaterViewUniform = 0;
+    inline constexpr std::uint32_t WaterProjectionUniform = 1;
+    inline constexpr std::uint32_t WaterNormalsTextureUnit = 0;
+    inline constexpr std::uint32_t WaterColorTextureUnit = 1;
+    inline constexpr std::uint32_t WaterSceneColorTextureUnit = 2;
+    inline constexpr std::uint32_t WaterSceneDepthTextureUnit = 3;
+    inline constexpr std::uint32_t WaterTimeUniform = 2;
+    inline constexpr std::uint32_t WaterInverseProjectionUniform = 3;
+    inline constexpr std::uint32_t WaterInverseScreenSizeUniform = 4;
+    inline constexpr std::uint32_t WaterSunDirectionUniform = 5;
+    inline constexpr std::uint32_t WaterSunColorUniform = 6;
+    // The fog as in Lit.frag (the fog volume at FogVolumeTextureUnit), and the light probes (at their units of Lit).
+    inline constexpr std::uint32_t WaterFogColorUniform = 7;
+    inline constexpr std::uint32_t WaterFogDensityUniform = 8;
+    inline constexpr std::uint32_t WaterFogHeightFalloffUniform = 9;
+    inline constexpr std::uint32_t WaterFogBaseHeightUniform = 10;
+    inline constexpr std::uint32_t WaterCameraHeightUniform = 11;
+    inline constexpr std::uint32_t WaterHasFogVolumeUniform = 12;
+    inline constexpr std::uint32_t WaterFogVolumeDepthsUniform = 13;
+    inline constexpr std::uint32_t WaterHasProbesUniform = 14;
+    inline constexpr std::uint32_t WaterProbeCornerUniform = 15;
+    inline constexpr std::uint32_t WaterProbeScaleUniform = 16;
+    inline constexpr std::uint32_t WaterProbeSunColorUniform = 17;
+    inline constexpr std::uint32_t WaterProbeCoarseCornerUniform = 18;
+    inline constexpr std::uint32_t WaterProbeCoarseScaleUniform = 19;
+    inline constexpr std::uint32_t WaterProbeFineSizeUniform = 20;
+    inline constexpr std::uint32_t WaterProbeCoarseSizeUniform = 21;
+    // The reflection probes (at ReflectionProbesTextureUnit and ReflectionProbesStorageBinding), and the eyes in the world.
+    inline constexpr std::uint32_t WaterReflectionProbeCountUniform = 22;
+    inline constexpr std::uint32_t WaterCameraPositionUniform = 23;
+    // The distances to the shores (see WaterSurface): the texture, and where it lies seen from above (vec2 corner, vec2 size).
+    inline constexpr std::uint32_t WaterShoreTextureUnit = 4;
+    inline constexpr std::uint32_t WaterShoreCornerUniform = 25;
+    inline constexpr std::uint32_t WaterShoreSizeUniform = 26;
+    // The world mirrored in the water (see PlanarReflection), and whether it was drawn this frame (bool).
+    inline constexpr std::uint32_t WaterPlanarReflectionTextureUnit = 5;
+    inline constexpr std::uint32_t WaterHasPlanarReflectionUniform = 27;
+    // How much of the sky the piers and bridges cover (see WaterSurface::cover), on the grid of the distances to the shores.
+    inline constexpr std::uint32_t WaterCoverTextureUnit = 10;
+    // The shadow of the sun of the level (its depth map at LevelSunDepthTextureUnit): whether it is drawn (bool), and the
+    // matrix from the world into it (mat4).
+    inline constexpr std::uint32_t WaterHasLevelSunShadowUniform = 28;
+    inline constexpr std::uint32_t WaterWorldToLevelSunUniform = 29;
 
     // --- Sprite (see SpriteRenderer) ---
 
@@ -459,6 +526,17 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t OcclusionRadiusUniform = 2;
     inline constexpr std::uint32_t OcclusionDirectionCountUniform = 3;
     inline constexpr std::uint32_t OcclusionStepCountUniform = 4;
+
+    // --- ReflectionFilter.comp (see Renderer::ReflectionProbes) ---
+
+    // It reads the cube map a probe saw (samplerCube) and writes one level of the array of cube maps
+    // (layout(binding = 0, rgba16f) uniform writeonly imageCubeArray). Uniforms: the layer of the probe (int), the
+    // roughness of the level (float, 0..1) and its side in pixels (int).
+    inline constexpr std::uint32_t ReflectionFilterSourceTextureUnit = 0;
+    inline constexpr std::uint32_t ReflectionFilterTargetImageUnit = 0;
+    inline constexpr std::uint32_t ReflectionFilterLayerUniform = 0;
+    inline constexpr std::uint32_t ReflectionFilterRoughnessUniform = 1;
+    inline constexpr std::uint32_t ReflectionFilterSizeUniform = 2;
 
     // --- LuminanceHistogram.comp (see Renderer::EyeAdaptation) ---
 

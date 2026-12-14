@@ -51,7 +51,7 @@ public static class Terrain
 
     // The box of the sky round the whole town: walls at the edges of the land, its top 64 m up (the hills rise 14 m, the
     // houses and trees on them as much again).
-    const double Left = -8448, Right = 9728, South = -4864, North = 7168, SkyBottom = BedSlabTop - 96, SkyTop = 2048;
+    public const double Left = -8448, Right = 9728, South = -4864, North = 7168, SkyBottom = BedSlabTop - 96, SkyTop = 2048;
 
     // The grid: a point every 8 m.
     const double Cell = 256;

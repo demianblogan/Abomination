@@ -36,9 +36,12 @@ vec3 AverageBox(vec3 a, vec3 b, vec3 c, vec3 d, out float weight)
     return average * weight;
 }
 
+// A broken number (NaN or infinity) read as black: one such pixel would spread over every level (each texel averages the
+// ones before), into a rectangle of the screen. Lit.frag writes none, but the sprites, the sky and the fog might.
 vec3 Read(vec2 coordinates, vec2 offset)
 {
-    return textureLod(uniSource, coordinates + offset * uniInverseSourceSize, float(uniSourceLevel)).rgb;
+    vec3 color = textureLod(uniSource, coordinates + offset * uniInverseSourceSize, float(uniSourceLevel)).rgb;
+    return any(isnan(color)) || any(isinf(color)) ? vec3(0.0) : color;
 }
 
 void main()

@@ -29,6 +29,12 @@ using System.Collections.Generic;
 // its walls and bottom are of nodraw. Where two streets cross, one lies a unit over the other (Lift), so their tops never
 // meet in one plane and flicker. Where a street would cross a river there is a gap for now: its bridge comes later.
 //
+// Puddles of rain lie on them (see BuildPuddles): long ones in the ruts of the streets, round ones on the square. A puddle
+// is a flat slab a little over the street, its top a picture of the water cut out by the alpha (Puddle_A..C, see
+// Tools/TextureGenerator/PuddleTextures.cs), its sides and bottom nodraw, so only the water shows. On a street its top
+// is tilted as the street under it (water on a slope of a few percent shows no slope), and it lies only where that
+// street is one plane under it (not over a bend of the hill, where it would float over one corner).
+//
 // Plan coordinates are meters (x east, y north); map units are 32 to the meter.
 public static class Streets
 {
@@ -200,6 +206,226 @@ public static class Streets
         return brushes;
     }
 
+    // ---------- puddles ----------
+
+    const string RoundPuddle = "Episode1/Puddle_A", OvalPuddle = "Episode1/Puddle_B", LongPuddle = "Episode1/Puddle_C";
+
+    // The top of a puddle lies PuddleRise units over the street; the street under its corners may bend from one plane by
+    // PuddleBend at most (so it floats at most a unit anywhere). Its slab goes PuddleDepth units below the lowest corner.
+    const double PuddleRise = 0.25, PuddleBend = 0.75, PuddleDepth = 2;
+
+    // The long puddle fills about 0.42 of its picture across (see PuddleTextures, its stretch): its slab is that much wider
+    // than the water seen.
+    const double LongPuddleFill = 0.42;
+
+    // A puddle: a slab of length x width (map units) with its middle at (x, y), turned by angle (radians from east) from
+    // bottom to top; its top shows texture fitted to it, the picture's width along its length.
+    static LevelBuilder.Brush Puddle(double x, double y, double angle, double length, double width, double bottom,
+                                     double top, string texture)
+    {
+        return Puddle(x, y, angle, length, width, bottom, top, texture, null);
+    }
+
+    // The corners of a puddle, in the order Puddle lays them (back left, back right, front right, front left).
+    static double[][] PuddleCorners(double x, double y, double angle, double length, double width)
+    {
+        double c = Math.Cos(angle), s = Math.Sin(angle);
+        double[][] signs = { new double[] { -1, -1 }, new double[] { 1, -1 }, new double[] { 1, 1 }, new double[] { -1, 1 } };
+        double[][] corners = new double[4][];
+        for (int i = 0; i < 4; i++)
+        {
+            double a = signs[i][0] * length / 2, b = signs[i][1] * width / 2;
+            corners[i] = new double[] { x + c * a - s * b, y + s * a + c * b };
+        }
+        return corners;
+    }
+
+    // The same with its top tilted: through the three points of topPlane (the first three corners at their heights).
+    static LevelBuilder.Brush Puddle(double x, double y, double angle, double length, double width, double bottom,
+                                     double top, string texture, LevelBuilder.Vec[] topPlane)
+    {
+        LevelBuilder.Vec along = new LevelBuilder.Vec(Math.Cos(angle), Math.Sin(angle), 0);
+        LevelBuilder.Vec across = new LevelBuilder.Vec(-Math.Sin(angle), Math.Cos(angle), 0);
+        LevelBuilder.Vec middle = new LevelBuilder.Vec(x, y, top);
+        double[] polygon = new double[8];
+        double[][] signs = { new double[] { -1, -1 }, new double[] { 1, -1 }, new double[] { 1, 1 }, new double[] { -1, 1 } };
+        for (int i = 0; i < 4; i++)
+        {
+            LevelBuilder.Vec corner = middle + along * (signs[i][0] * length / 2) + across * (signs[i][1] * width / 2);
+            polygon[i * 2] = corner.X;
+            polygon[i * 2 + 1] = corner.Y;
+        }
+        LevelBuilder.Brush brush = LevelBuilder.Prism('z', polygon, bottom, top, LevelBuilder.All(NoDraw));
+
+        // The texture on the top: U along the length, V across it (the axes of a floor, see TextureAxes, turned by angle),
+        // 64 pixels over each; pixel 0 at the back left corner: a pixel is dot(p, axis) / scale + offset.
+        foreach (LevelBuilder.Face face in brush.Faces)
+        {
+            if (face.Normal.Z < 0.5) continue;
+            if (topPlane != null)
+            {
+                face.Point = topPlane[0];
+                LevelBuilder.Vec normal = (topPlane[1] - topPlane[0]).Cross(topPlane[2] - topPlane[0]).Normalized();
+                face.Normal = normal.Z < 0 ? -normal : normal;
+            }
+            face.Texture = texture;
+            face.HasOwnAxes = true;
+            face.AxisU = along;
+            face.AxisV = -across;
+            face.ScaleU = length / 64;
+            face.ScaleV = width / 64;
+            face.OffsetU = -(middle - along * (length / 2)).Dot(face.AxisU) / face.ScaleU;
+            face.OffsetV = -(middle + across * (width / 2)).Dot(face.AxisV) / face.ScaleV;
+        }
+        return brush;
+    }
+
+    // The puddles: in the ruts of the streets where the player goes, and on the square. Placed by fixed seeds, so every run
+    // lays them in the same places.
+    static List<LevelBuilder.Brush> BuildPuddles()
+    {
+        List<LevelBuilder.Brush> brushes = new List<LevelBuilder.Brush>();
+
+        // The lines of the streets (map units), to keep the puddles away from where another street crosses (it lies a
+        // unit higher and would cover the water).
+        List<List<double[]>> lines = new List<List<double[]>>();
+        for (int index = 0; index < Plan.Length; index++)
+            lines.Add(Smooth(Plan[index].Points, 1.5));
+
+        for (int index = 0; index < Plan.Length; index++)
+        {
+            Street street = Plan[index];
+            if (street.IsBackdrop) continue;
+            Random random = new Random(1000 + index);
+            bool isMud = street.Width < 4;
+            double lift = Lift + index % 2, half = street.Width * 32 / 2;
+            List<double[]> line = lines[index];
+
+            // A puddle spans the strip from the point i to the point i + 2 (3 m), not at the ends (the crossings).
+            for (int i = 3; i + 5 < line.Count; i++)
+            {
+                if (random.NextDouble() > (isMud ? 0.22 : 0.12)) continue;
+
+                // The strip under it, as BuildStreets lays it: the corners left and right of the points i to i + 2, and
+                // its triangles.
+                List<LevelBuilder.Vec> left = new List<LevelBuilder.Vec>(), right = new List<LevelBuilder.Vec>();
+                for (int k = i; k <= i + 2; k++)
+                {
+                    double[] before = line[Math.Max(k - 1, 0)], after = line[Math.Min(k + 1, line.Count - 1)];
+                    double dx = after[0] - before[0], dy = after[1] - before[1], length = Math.Sqrt(dx * dx + dy * dy);
+                    double nx = -dy / length, ny = dx / length;
+                    left.Add(OnGround(line[k][0] * 32 + nx * half, line[k][1] * 32 + ny * half, lift));
+                    right.Add(OnGround(line[k][0] * 32 - nx * half, line[k][1] * 32 - ny * half, lift));
+                }
+                List<LevelBuilder.Vec[]> strip = new List<LevelBuilder.Vec[]>();
+                for (int k = 0; k + 1 < left.Count; k++)
+                {
+                    strip.Add(new[] { left[k], right[k], right[k + 1] });
+                    strip.Add(new[] { left[k], right[k + 1], left[k + 1] });
+                }
+
+                // Along the street, in a rut: a quarter of the width left or right of its middle.
+                double ax = line[i + 2][0] - line[i][0], ay = line[i + 2][1] - line[i][1];
+                double angle = Math.Atan2(ay, ax);
+                double rut = (random.NextDouble() < 0.5 ? -1 : 1) * street.Width * 32 * (0.15 + 0.12 * random.NextDouble());
+                double x = line[i + 1][0] * 32 - Math.Sin(angle) * rut, y = line[i + 1][1] * 32 + Math.Cos(angle) * rut;
+                if (IsNearAnotherStreet(lines, index, x, y)) continue;
+
+                // Long in a rut (0.4..0.55 m of water across), now and then an oval one; never wider than the street.
+                bool isLong = random.NextDouble() < 0.75;
+                double puddleLength = 32 * (1.2 + 1.4 * random.NextDouble());
+                double water = 32 * (0.4 + 0.15 * random.NextDouble());
+                double puddleWidth = Math.Min(isLong ? water / LongPuddleFill : water * 1.6, street.Width * 32 * 0.6);
+
+                // The height of the street under every corner (each must lie on the strip), and the plane through the
+                // first three: the fourth may be off it by PuddleBend at most.
+                double[][] corners = PuddleCorners(x, y, angle, puddleLength, puddleWidth);
+                LevelBuilder.Vec[] points = new LevelBuilder.Vec[4];
+                bool isOnStrip = true;
+                for (int k = 0; k < 4 && isOnStrip; k++)
+                {
+                    double? z = HeightOn(strip, corners[k][0], corners[k][1]);
+                    if (z == null || z.Value < Terrain.Water + lift + 8) isOnStrip = false;
+                    else points[k] = new LevelBuilder.Vec(corners[k][0], corners[k][1], z.Value + PuddleRise);
+                }
+                if (!isOnStrip) continue;
+                // The fourth corner on the plane of the other three: d = c + (a - b) in a parallelogram.
+                double fourth = points[2].Z + points[0].Z - points[1].Z;
+                if (Math.Abs(fourth - points[3].Z) > PuddleBend) continue;
+                // The plane is lifted where the fourth corner is higher, so no corner sinks.
+                double raise = Math.Max(0, points[3].Z - fourth);
+                for (int k = 0; k < 3; k++) points[k] = points[k] + new LevelBuilder.Vec(0, 0, raise);
+                double lowest = Math.Min(Math.Min(points[0].Z, points[1].Z), Math.Min(points[2].Z, points[3].Z));
+                double highest = Math.Max(Math.Max(points[0].Z, points[1].Z), Math.Max(points[2].Z, points[3].Z));
+                brushes.Add(Puddle(x, y, angle, puddleLength, puddleWidth, lowest - PuddleDepth, highest + 1,
+                                   isLong ? LongPuddle : OvalPuddle, new[] { points[0], points[1], points[2] }));
+                i += 4;
+            }
+        }
+
+        // The square: flat, so the puddles may lie anywhere on it a meter from its edge, round and oval, not on each other.
+        Random squareRandom = new Random(77);
+        List<double[]> placed = new List<double[]>();
+        double minimumX = double.MaxValue, maximumX = double.MinValue, minimumY = double.MaxValue, maximumY = double.MinValue;
+        foreach (double[] point in Terrain.Square)
+        {
+            minimumX = Math.Min(minimumX, point[0] * 32); maximumX = Math.Max(maximumX, point[0] * 32);
+            minimumY = Math.Min(minimumY, point[1] * 32); maximumY = Math.Max(maximumY, point[1] * 32);
+        }
+        for (int attempt = 0; attempt < 200 && placed.Count < 10; attempt++)
+        {
+            double size = 32 * (1.2 + 1.2 * squareRandom.NextDouble());
+            double x = minimumX + (maximumX - minimumX) * squareRandom.NextDouble();
+            double y = minimumY + (maximumY - minimumY) * squareRandom.NextDouble();
+            double angle = squareRandom.NextDouble() * Math.PI;
+            if (Terrain.DistanceToSquare(x, y) > -(size * 0.75 + 32)) continue;
+            bool overlaps = false;
+            foreach (double[] other in placed)
+                if (Math.Sqrt((x - other[0]) * (x - other[0]) + (y - other[1]) * (y - other[1])) < (size + other[2]) * 0.75)
+                    overlaps = true;
+            if (overlaps) continue;
+            placed.Add(new double[] { x, y, size });
+            bool isRound = squareRandom.NextDouble() < 0.5;
+            double top = SquareTop + PuddleRise;
+            brushes.Add(Puddle(x, y, angle, size, isRound ? size : size * 0.75, top - PuddleDepth, top,
+                               isRound ? RoundPuddle : OvalPuddle));
+        }
+        return brushes;
+    }
+
+    // The height of the triangles at (x, y) (map units), on the first one that holds it; null if none does. In a triangle
+    // a, b, c the point is a + u (b - a) + v (c - a) with u, v >= 0 and u + v <= 1 (its barycentric coordinates), and the
+    // height is found the same way.
+    static double? HeightOn(List<LevelBuilder.Vec[]> triangles, double x, double y)
+    {
+        foreach (LevelBuilder.Vec[] t in triangles)
+        {
+            double bx = t[1].X - t[0].X, by = t[1].Y - t[0].Y, cx = t[2].X - t[0].X, cy = t[2].Y - t[0].Y;
+            double px = x - t[0].X, py = y - t[0].Y, determinant = bx * cy - by * cx;
+            if (Math.Abs(determinant) < 1e-9) continue;
+            double u = (px * cy - py * cx) / determinant, v = (bx * py - by * px) / determinant;
+            if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6)
+                return t[0].Z + u * (t[1].Z - t[0].Z) + v * (t[2].Z - t[0].Z);
+        }
+        return null;
+    }
+
+    // Whether (x, y) (map units) is within 1 m of the side of a street other than index.
+    static bool IsNearAnotherStreet(List<List<double[]>> lines, int index, double x, double y)
+    {
+        for (int other = 0; other < lines.Count; other++)
+        {
+            if (other == index) continue;
+            double reach = (Plan[other].Width / 2 + 1) * 32;
+            foreach (double[] point in lines[other])
+            {
+                double dx = point[0] * 32 - x, dy = point[1] * 32 - y;
+                if (dx * dx + dy * dy < reach * reach) return true;
+            }
+        }
+        return false;
+    }
+
     // A corner of a street: lift units over the ground at (x, y), rounded to a hundredth of a unit.
     static LevelBuilder.Vec OnGround(double x, double y, double lift)
     {
@@ -244,7 +470,9 @@ public static class Streets
         scale8["_lightmap_scale"] = "8";
         LevelBuilder.WriteLayer(mapPath, "Streets", streets, null, null, null, scale2);
         LevelBuilder.WriteLayer(mapPath, "Backdrop streets", backdrop, null, null, null, scale8);
+        List<LevelBuilder.Brush> puddles = BuildPuddles();
+        LevelBuilder.WriteLayer(mapPath, "Puddles", puddles, null, null, null);
         Console.WriteLine("Streets: the square " + square.Count + " brushes, the streets " + streets.Count +
-                          ", the backdrop " + backdrop.Count);
+                          ", the backdrop " + backdrop.Count + ", puddles " + puddles.Count);
     }
 }

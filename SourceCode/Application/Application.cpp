@@ -36,6 +36,7 @@
 #include "Renderer/Light.h"
 #include "Renderer/OpenGL/DebugOutput.h"
 #include "Renderer/OpenGL/GLDebugGroup.h"
+#include "Renderer/OpenGL/GPUProfileZone.h"
 #include "Renderer/OpenGL/GPUProfiling.h"
 #include "Renderer/OpenGL/OpenGLLoader.h"
 #include "Renderer/OpenGL/RenderCommands.h"
@@ -788,6 +789,7 @@ namespace Abomination
         m_fireLightmapTexture.reset();
         m_lightProbes.reset();
         m_isLevelSunShadowStale = true;
+        CreateReflectionProbes();
         const std::filesystem::path mapPath = m_assetsDirectory / m_levelPath;
         // The bytes of the map are kept: a bake signs its lightmap with them and with the sun it was baked with.
         std::expected<std::vector<std::byte>, std::string> mapBytes = Core::ReadBinaryFile(mapPath);
@@ -805,8 +807,134 @@ namespace Abomination
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
         m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
         m_lightProbes = CreateLightProbeVolume(loaded->probes, loaded->coarseProbes, m_level.GetSun(),
-                                               m_level.GetCollisionBrushes().brushes);
+                                               m_level.GetShotBrushes().brushes);
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", m_levelPath);
+    }
+
+    void Application::CreateReflectionProbes()
+    {
+        m_reflectionProbes.reset();
+        m_areReflectionsStale = true;
+        const std::vector<Renderer::ReflectionProbePlacement>& placements = m_level.GetReflectionProbes();
+        if (placements.empty())
+            return;
+        std::expected<Renderer::ReflectionProbes, std::string> probes =
+            Renderer::ReflectionProbes::Create(m_assetsDirectory / "Shaders" / "ReflectionFilter.comp", placements);
+        if (!probes.has_value())
+        {
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Reflection probes not created: {}", probes.error());
+            return;
+        }
+        m_reflectionProbes = std::move(*probes);
+    }
+
+    const Renderer::ReflectionProbes* Application::UpdateReflectionProbes(const Renderer::SceneLighting& frameLighting,
+                                                                          bool hasClouds, float interpolationFactor)
+    {
+        if (!m_reflectionProbes.has_value() || !m_renderSettings.reflections.isEnabled)
+            return nullptr;
+
+        // Stale: wait for the clouds (about 16 frames fill their map), then see the world from every probe.
+        constexpr int CloudFillFrames = 20;
+        if (std::exchange(m_areReflectionsStale, false))
+            m_reflectionCaptureDelay = hasClouds ? CloudFillFrames : 1;
+        if (m_reflectionCaptureDelay > 0 && --m_reflectionCaptureDelay == 0)
+        {
+            Renderer::GLDebugGroup group("Reflection probes");
+            const auto start = std::chrono::steady_clock::now();
+
+            // The level as it always looks: the final picture of the materials (whatever the debug views show), without
+            // the lamps (their light is in the lightmap) and the dogs, the fires at their steady light.
+            Renderer::RenderSettings settings = m_renderSettings;
+            settings.isWireframeEnabled = false;
+            settings.shadingView = Renderer::ShadingView::Final;
+            settings.skippedLitParts = 0;
+            const auto drawWorld = [&](const Renderer::View& faceView)
+            {
+                Renderer::SceneLighting lighting =
+                    Renderer::CalculateSceneLighting(faceView, settings, m_level.GetSun(), m_level.GetFog());
+                lighting.windTime = frameLighting.windTime;
+                lighting.lightmap = frameLighting.lightmap;
+                lighting.fireLightmap = frameLighting.fireLightmap;
+                lighting.probes = frameLighting.probes;
+                Renderer::DrawMeshes(m_registry, faceView, interpolationFactor, m_renderAssets, m_systemShaders, settings,
+                                     lighting, m_skinningBuffer, {.drawsMovingModels = false});
+                Renderer::DrawSky(m_registry, faceView, m_renderAssets, m_systemShaders, settings,
+                                  hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
+            };
+            m_reflectionProbes->Capture(drawWorld, Renderer::ConvertSRGBToLinear(BackgroundColor));
+
+            const std::chrono::duration<double, std::milli> time = std::chrono::steady_clock::now() - start;
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Info, "Reflection probes: {} captured in {:.0f} ms, {:.1f} MB",
+                             m_reflectionProbes->GetCount(), time.count(),
+                             static_cast<double>(m_reflectionProbes->GetVideoMemorySize()) / (1024.0 * 1024.0));
+        }
+        return m_reflectionProbes->IsCaptured() ? &*m_reflectionProbes : nullptr;
+    }
+
+    const Renderer::PlanarReflection* Application::DrawWaterReflection(const Renderer::View& view,
+                                                                       const Renderer::SceneLighting& frameLighting,
+                                                                       bool hasClouds, float interpolationFactor,
+                                                                       int sceneWidth, int sceneHeight)
+    {
+        PROFILE_ZONE();
+        if (!m_renderSettings.reflections.isPlanarEnabled || !m_waterRenderer.WasSeen())
+            return nullptr;
+        const auto surfaces = m_registry.view<const Renderer::WaterSurface>();
+        if (surfaces.begin() == surfaces.end())
+            return nullptr;
+        const float waterHeight = surfaces.get<const Renderer::WaterSurface>(*surfaces.begin()).height;
+        if (view.position.y <= waterHeight)
+            return nullptr;
+
+        Renderer::GLDebugGroup group("Water reflection");
+        PROFILE_GPU_ZONE("Water reflection");
+
+        // A third of the width and height of the scene (a ninth of its pixels): the ripples blur the reflection anyway.
+        // Measured on the Intel laptop at the south shore: half of each (a quarter of the pixels) cost 4.1 ms, a third
+        // with the parallax and the probes off and a reach of 50 m 2.6 ms, and looked the same.
+        const int width = std::max(sceneWidth / 3, 1);
+        const int height = std::max(sceneHeight / 3, 1);
+        m_waterReflection.Begin(width, height, Renderer::ConvertSRGBToLinear(BackgroundColor));
+
+        // The light as seen from the mirrored eyes (the directions of the camera are mirrored too), the baked light of
+        // the frame, no light of the screen (the fog volume, the ambient occlusion: pictures of the eyes, not of the
+        // mirror). The fog rises with the height of the eyes: the real eyes, not the mirrored ones under the water.
+        const Renderer::View mirrored = Renderer::MirrorView(view, waterHeight);
+        Renderer::SceneLighting lighting =
+            Renderer::CalculateSceneLighting(mirrored, m_renderSettings, m_level.GetSun(), m_level.GetFog());
+        lighting.cameraHeight = frameLighting.cameraHeight;
+        lighting.windTime = frameLighting.windTime;
+        lighting.lightmap = frameLighting.lightmap;
+        lighting.fireLightmap = frameLighting.fireLightmap;
+        lighting.fireCount = frameLighting.fireCount;
+        lighting.probes = frameLighting.probes;
+        lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(width), static_cast<float>(height));
+
+        // What the ripples blur away anyway is left out: the reflections of the probes on metal and puddles, and the
+        // parallax of the stones (each pixel of it walks the height map in steps).
+        Renderer::RenderSettings settings = m_renderSettings;
+        settings.isParallaxEnabled = false;
+        // Keeps what is over the water (a few centimeters under it too, so no gap opens at the shoreline).
+        lighting.clipPlane = glm::vec4(0.0f, 1.0f, 0.0f, -(waterHeight - 0.05f));
+
+        // The mirrored world turns its faces inside out: their front is clockwise now. The grass is too small to show in
+        // the reflection, what is farther than ReflectionReach is lost in the fog (80 m cost 0.8 ms more, unseen). The
+        // distances are measured from the mirrored eyes, as far under the water as the eyes are over it: a house
+        // ReflectionReach meters away across the water is up to twice that height farther from them, so the limit grows
+        // with it (a fixed one emptied the reflection when the eyes rose high).
+        constexpr float ReflectionReach = 50.0f;
+        const float reflectionDistance = ReflectionReach + 2.0f * (view.position.y - waterHeight);
+        glFrontFace(GL_CW);
+        glEnable(GL_CLIP_DISTANCE0);
+        m_renderStatistics += Renderer::DrawMeshes(
+            m_registry, mirrored, interpolationFactor, m_renderAssets, m_systemShaders, settings, lighting,
+            m_skinningBuffer, {.drawsSwayingMeshes = false, .maximumDistance = reflectionDistance});
+        glDisable(GL_CLIP_DISTANCE0);
+        m_renderStatistics += Renderer::DrawSky(m_registry, mirrored, m_renderAssets, m_systemShaders, m_renderSettings,
+                                                hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
+        glFrontFace(GL_CCW);
+        return &m_waterReflection;
     }
 
     void Application::UpdateLightmapBake()
@@ -846,8 +974,9 @@ namespace Abomination
             m_lightmapTexture = Renderer::GLTexture::CreateLightmap(texels, World::LightmapAtlasSize);
             m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(fireTexels, World::LightmapAtlasSize);
             m_lightProbes = CreateLightProbeVolume(baked->probes, baked->coarseProbes, m_level.GetSun(),
-                                                   m_level.GetCollisionBrushes().brushes);
+                                                   m_level.GetShotBrushes().brushes);
             m_isLevelSunShadowStale = true;
+            m_areReflectionsStale = true;
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} baked in {:.1f} s", m_levelPath, seconds);
 
             // Started with --bake: the work is done.
@@ -1209,6 +1338,9 @@ namespace Abomination
                 m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
                                  Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
 
+            // What shiny surfaces reflect: seen from the probes once, after the clouds (they are in the sky it reflects).
+            lighting.reflections = UpdateReflectionProbes(lighting, hasClouds, interpolationFactor);
+
             // The shadow the weapon in the hands and the hands throw on each other (see Renderer/WeaponShadow.h), from the
             // light that lights them most: the sun, where the way to it from the eyes is open, or a lamp. Its map holds
             // the sphere around the weapon, seen along that light; drawn before the scene, which has its own framebuffer.
@@ -1222,10 +1354,11 @@ namespace Abomination
                 const float weaponRadius = glm::length(m_renderAssets.models.Get(weaponViewModel.model).size) * 0.5f *
                                            glm::length(glm::vec3(weaponMatrix[0])) * Renderer::WeaponShadowMargin;
 
-                // A ray from the eyes to the sun: open if it reaches the sky (or nothing) before 500 m.
+                // A ray from the eyes to the sun: open if it reaches the sky (or nothing) before 500 m. Light goes through
+                // clip, like shots.
                 const glm::dvec3 eyes(view.position);
                 const World::TraceResult towardsSun = World::TraceBox(
-                    m_level.GetCollisionBrushes(), eyes, eyes + glm::dvec3(m_level.GetSun().towardsSun) * 500.0,
+                    m_level.GetShotBrushes(), eyes, eyes + glm::dvec3(m_level.GetSun().towardsSun) * 500.0,
                     glm::dvec3(0.0));
                 const bool seesSun = towardsSun.fraction >= 1.0 || towardsSun.hasHitSky;
 
@@ -1248,8 +1381,18 @@ namespace Abomination
                 }
             }
 
+            const Renderer::PlanarReflection* waterReflection =
+                DrawWaterReflection(view, lighting, hasClouds, interpolationFactor, sceneWidth, sceneHeight);
             m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
             lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
+
+            // The reflections found on the screen: over the depth of the ambient occlusion, in the last frame's picture.
+            const bool usesScreenReflections = m_renderSettings.reflections.isEnabled &&
+                                               m_renderSettings.reflections.isScreenSpaceEnabled &&
+                                               lighting.ambientOcclusion != nullptr;
+            lighting.screenReflections = usesScreenReflections && m_screenReflections.HasHistory(sceneWidth, sceneHeight)
+                                             ? &m_screenReflections
+                                             : nullptr;
             {
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics += Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
@@ -1262,9 +1405,24 @@ namespace Abomination
                                       hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
             }
             {
+                Renderer::GLDebugGroup group("Water");
+                m_renderStatistics += m_waterRenderer.Draw(m_registry, view, m_renderAssets, m_systemShaders, lighting,
+                                                           m_sceneFramebuffer, m_windTime, waterReflection, levelSunShadow);
+            }
+            {
                 Renderer::GLDebugGroup group("Effects");
                 DrawEffects(view, lighting);
             }
+
+            // The picture so far is what the next frame's puddles reflect: before the motion blur smears it and before
+            // the weapon, which the depth of the scene does not hold.
+            if (usesScreenReflections)
+            {
+                Renderer::GLDebugGroup group("Screen reflections history");
+                m_screenReflections.Capture(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix);
+            }
+            else
+                m_screenReflections.Reset();
 
             // The world smeared along the motion of the camera, before what moves with the eyes: the weapon in the hands.
             if (m_motionBlur.has_value())
@@ -1289,6 +1447,7 @@ namespace Abomination
                 // The weapon reads its own occlusion (see above); the scene's is that of the wall behind it.
                 Renderer::SceneLighting weaponLighting = lighting;
                 weaponLighting.ambientOcclusion = isWeaponOccluded ? &*m_weaponAmbientOcclusion : nullptr;
+                weaponLighting.screenReflections = nullptr;
                 weaponLighting.weaponShadowMap = weaponShadowing.weaponShadowMap;
                 weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
                 weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;
@@ -1514,13 +1673,13 @@ namespace Abomination
             return nullptr;
 
         // The level never moves: drawn once, and again when the probes are new or the sun was moved (the Lighting window).
-        // The box is the box of the probes, so every point of the fog that has a probe has the shadow too (the corner plus
-        // 1 / scale: scale is 1 / its size on each axis, see LightProbeVolume).
+        // The box is the box of the fine probes (the area of the fights), so every point of the fog there has the shadow
+        // too: the corner plus its size in texels / scale (texels per meter, see LightProbeVolume).
         if (m_isLevelSunShadowStale || !m_levelSunShadow.IsDrawn() || m_levelSunShadow.GetTowardsSun() != sun.towardsSun)
         {
             Renderer::GLDebugGroup group("Level sun shadow");
             const glm::vec3 boxMinimum = m_lightProbes->corner;
-            const glm::vec3 boxMaximum = m_lightProbes->corner + 1.0f / m_lightProbes->scale;
+            const glm::vec3 boxMaximum = m_lightProbes->corner + m_lightProbes->fineSize / m_lightProbes->scale;
             m_levelSunShadow.Draw(m_registry, m_renderAssets, m_systemShaders, m_renderSettings, m_skinningBuffer,
                                   sun.towardsSun, boxMinimum, boxMaximum);
             m_isLevelSunShadowStale = false;

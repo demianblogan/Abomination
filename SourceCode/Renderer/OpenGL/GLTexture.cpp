@@ -113,6 +113,27 @@ namespace Abomination::Renderer
         return GLTexture(textureID, size, size);
     }
 
+    GLTexture GLTexture::CreateByteGrid(std::span<const std::uint8_t> texels, int width, int height)
+    {
+        assert(width > 0 && height > 0 && texels.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
+
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
+        glTextureStorage2D(textureID, 1, GL_R8, width, height);
+
+        // OpenGL expects every row to start at a multiple of 4 bytes by default; these rows are packed one after another.
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTextureSubImage2D(textureID, 0, 0, 0, width, height, GL_RED, GL_UNSIGNED_BYTE, texels.data());
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, width, height);
+    }
+
     GLTexture GLTexture::CreateFireLightmap(std::span<const std::uint32_t> texels, int size)
     {
         assert(size > 0 && texels.size() == static_cast<std::size_t>(size) * static_cast<std::size_t>(size));

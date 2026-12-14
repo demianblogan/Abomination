@@ -146,7 +146,7 @@ vec3 CalculateSunSeen(vec3 position)
 float CalculatePhase(float cosAngle)
 {
     float g = uniForwardScattering;
-    return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cosAngle, 1.5);
+    return (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * cosAngle, 1e-6), 1.5);
 }
 
 // The depth where slice k ends.

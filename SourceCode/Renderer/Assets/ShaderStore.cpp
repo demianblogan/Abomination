@@ -29,6 +29,7 @@ namespace Abomination::Renderer
             layout(location = 1) uniform mat4 uniView;
             layout(location = 2) uniform mat4 uniProjection;
             layout(location = 3) uniform bool uniIsSkinned;
+            layout(location = 67) uniform vec4 uniClipPlane;
 
             layout(std430, binding = 0) readonly buffer JointMatrices
             {
@@ -43,7 +44,9 @@ namespace Abomination::Renderer
                     skin = aWeights.x * uniJointMatrices[aJoints.x] + aWeights.y * uniJointMatrices[aJoints.y] +
                            aWeights.z * uniJointMatrices[aJoints.z] + aWeights.w * uniJointMatrices[aJoints.w];
                 }
-                gl_Position = uniProjection * uniView * uniModel * skin * vec4(aPosition, 1.0);
+                vec4 worldPosition = uniModel * skin * vec4(aPosition, 1.0);
+                gl_ClipDistance[0] = dot(worldPosition, uniClipPlane);
+                gl_Position = uniProjection * uniView * worldPosition;
             }
         )";
 
@@ -97,6 +100,7 @@ namespace Abomination::Renderer
             layout(location = 63) uniform vec3 uniProbeCoarseScale;
             layout(location = 64) uniform vec3 uniProbeFineSize;
             layout(location = 65) uniform vec3 uniProbeCoarseSize;
+            layout(location = 66) uniform int uniReflectionProbeCount;
 
             layout(location = 0) out vec4 FragColor;
 
@@ -114,7 +118,7 @@ namespace Abomination::Renderer
                             float(uniHasAmbientOcclusion) + uniAmbientOcclusionStrength + float(uniSkippedParts) +
                             float(uniLampListCount) + float(uniLampList[0]) + float(uniWeaponShadowLight) +
                             uniViewToWeaponShadow[0].x + uniProbeCoarseCorner.x + uniProbeCoarseScale.x +
-                            uniProbeFineSize.x + uniProbeCoarseSize.x;
+                            uniProbeFineSize.x + uniProbeCoarseSize.x + float(uniReflectionProbeCount);
                 FragColor = vec4(1.0, 0.0, 1.0, 1.0) + vec4(step(1e30, abs(sum)));
             }
         )";

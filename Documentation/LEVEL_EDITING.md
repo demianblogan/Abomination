@@ -203,7 +203,19 @@ light sources outside), **Terrain** (the ground of the town around the
 lake, the bed of the lake and the rivers, the box of the sky), **Shores**
 (the piers), **Square** (the square of the battle south of the bridge),
 **Streets** and **Backdrop streets** (the streets where the player goes,
-luxel scale 2, and those beyond, scale 8).
+luxel scale 2, and those beyond, scale 8), **Puddles** (rain water in the
+ruts of the streets and on the square), **Water** (`func_water`: the lake
+and the rivers) and **Reflection probes** (`env_reflection`).
+
+- **Water** is a brush entity `func_water`: the top faces of its brushes
+  (not `Common/NoDraw`) are the surface. It is not solid and not in the
+  lightmap; the game draws it with ripples, the bed seen through it and the
+  town mirrored in it, and finds its shores by itself.
+- **A reflection probe** (`env_reflection`) goes in the middle of a room or
+  a street at eye height, with `box` the room (`x0 y0 z0 x1 y1 z1`, map
+  units): metal and puddles inside the box reflect it. One without a box
+  serves everything no box holds (the open air). Rebuilt when the level
+  loads and after a bake.
 
 The houses of the town are nine templates in `Tools/LevelBuilder/Houses.cs`
 (A1..A3 of one storey, B1..B3 of two, C1..C3 of three), built in their own

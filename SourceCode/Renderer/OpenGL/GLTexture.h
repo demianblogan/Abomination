@@ -70,6 +70,10 @@ namespace Abomination::Renderer
         // Baking::PackFireLight), the light of each of the four fires of a face in a channel, read the same way.
         [[nodiscard]] static GLTexture CreateFireLightmap(std::span<const std::uint32_t> texels, int size);
 
+        // A grid of numbers of one byte each (0..255, read as 0..1), width x height, row by row, read smoothly and without
+        // mipmap levels: the distances to the shores of the water and its cover from the sky (see World::ShoreDistances).
+        [[nodiscard]] static GLTexture CreateByteGrid(std::span<const std::uint8_t> texels, int width, int height);
+
         // A 3D texture (a box of texels, read by a sampler3D) of width x height x depth texels of channelCount floats
         // (1 or 4), x changing fastest, then y, then z: the light probes of a level (see Renderer/LightProbeVolume.h).
         // Kept as half floats, read smoothly between the 8 nearest texels, without mipmap levels. No values (an empty span):

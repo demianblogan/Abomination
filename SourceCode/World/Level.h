@@ -4,6 +4,7 @@
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/Fog.h"
 #include "Renderer/Light.h"
+#include "Renderer/ReflectionProbes.h"
 #include "Core/Scene/Transform.h"
 #include "World/BrushGrid.h"
 #include "World/CollisionBrush.h"
@@ -88,6 +89,9 @@ namespace Abomination::World
         // see Baking::BakeScene::fineProbeArea).
         [[nodiscard]] const std::optional<glm::dvec4>& GetProbeArea() const noexcept;
 
+        // The reflection probes of the map (env_reflection, see World::ReadMapReflectionProbe), in the order of the map.
+        [[nodiscard]] const std::vector<Renderer::ReflectionProbePlacement>& GetReflectionProbes() const noexcept;
+
         // Where every face of the level (but the sky) lies in the lightmap (see BuildLightmapAtlas).
         [[nodiscard]] const LightmapAtlas& GetLightmapAtlas() const noexcept;
 
@@ -138,6 +142,7 @@ namespace Abomination::World
         Renderer::Sun m_sun;
         Renderer::Fog m_fog;
         std::optional<glm::dvec4> m_probeArea;
+        std::vector<Renderer::ReflectionProbePlacement> m_reflectionProbes;
 
         // Where every face lies in the lightmap, for the baker.
         LightmapAtlas m_lightmap;

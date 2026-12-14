@@ -44,7 +44,7 @@ transitions between them (grass to a wooden bridge, the bridge to stone).
   painted into a texture would fight them. Only slight darkening in crevices
   (between bricks, in cracks) is allowed.
 - **Slightly muted colors,** taken from the palette of the episode. The mood of
-  an episode is finished by its color grading (0.9); very bright textures
+  an episode is finished by its color grading; very bright textures
   would leave it no room.
 - **Dirt everywhere:** cracks, stains, rust, chips, moss. Nothing new or clean.
 

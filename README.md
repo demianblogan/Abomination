@@ -16,7 +16,7 @@ built from scratch with modern C++ and OpenGL 4.6.**
 <br>
 [![CI](https://img.shields.io/github/actions/workflow/status/demianblogan/Abomination/CI.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/demianblogan/Abomination/actions/workflows/CI.yml)
 [![Release](https://img.shields.io/github/v/release/demianblogan/Abomination?color=1f6feb)](https://github.com/demianblogan/Abomination/releases/latest)
-[![Status](https://img.shields.io/badge/status-early_development-orange)](Documentation/ROADMAP.md)
+[![Status](https://img.shields.io/badge/status-demo_in_development-orange)](Documentation/ROADMAP.md)
 [![Milestone](https://img.shields.io/badge/milestone-0.5_Lights-1f6feb)](Documentation/ROADMAP.md)
 [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0-1f6feb)](LICENSE.md)
 
@@ -38,15 +38,17 @@ built from scratch with modern C++ and OpenGL 4.6.**
 ## 🩸 About
 
 **Abomination** is a fast-paced, old-school shooter: no reloading, no
-cutscenes, no hand-holding — just you, a growing arsenal and whatever crawls,
-flies and teleports out of the dark.
+cutscenes, no hand-holding — an axe, a shotgun and whatever crawls out of the
+fog of a plague-struck town.
 
-The project is also a deep dive into graphics programming: the engine is
-written from the ground up, and every system — from the OpenGL renderer to
-the enemy AI — is built to be read and learned from.
+It is made as a **demo**: one complete level around a flooded chapel in an
+old town on a lake, with a main menu, music and the sounds of the place. The
+project is a deep dive into graphics programming: the engine is written from
+the ground up, and every system — from the OpenGL renderer to the enemy AI —
+is built to be read and learned from.
 
 > [!NOTE]
-> The game is in early development. **Version 0.4** is out: fight a pack of dogs in a ruined chapel with a shotgun
+> The demo is in development. **Version 0.4** is out: fight a pack of dogs in a ruined chapel with a shotgun
 > — follow the [roadmap](Documentation/ROADMAP.md) to see what is being built next.
 
 ## 🎯 Features
@@ -56,11 +58,11 @@ the enemy AI — is built to be read and learned from.
 <td width="50%" valign="top">
 
 ### 🕹️ Gameplay
-- **4 episodes × 5 levels**, a unique boss at the end of each episode
+- **One complete level** — a chapel on an island, a town around a lake
 - **Quake-style movement** — fast, fluid, skill-based
-- **Varied arsenal** — every weapon has its own model and feel
-- **Diverse enemies** — they run, crawl, jump, fly, climb walls and teleport
-- Doors, buttons, pressure plates, traps and secrets
+- **An axe and a shotgun** — each with its own model and feel
+- **Dogs and villagers** — packs that hunt you on a navmesh
+- Health, armor and shells to pick up; a main menu and options
 
 </td>
 <td width="50%" valign="top">
@@ -68,10 +70,10 @@ the enemy AI — is built to be read and learned from.
 ### 🎨 Presentation
 - **Retro look** — low-poly models, low-resolution pixel-crisp textures
 - **Modern lighting** — baked lightmaps, dynamic lights, HDR, bloom
-- Unique color palette for every episode
-- Full gamepad support, including **DualSense** haptics, adaptive triggers
-  and light bar
-- 5 languages: English, Español, Deutsch, Русский, Українська
+- **Light** — shadows, light shafts in the fog, volumetric clouds,
+  reflections in water and puddles, lens flares
+- A color grade of rot and plague, post-processing
+- Music, sounds of the place, footsteps by surface
 
 </td>
 </tr>
@@ -191,11 +193,9 @@ The same list, always in step with the key bindings, is in the debug overlay: *T
 | 0.3     | Boomstick              | ✅     |
 | 0.4     | It Moves               | ✅     |
 | 0.5     | Lights                 | 🔨     |
-| 0.6     | Game Loop              | ⏳     |
-| 0.7     | Arsenal & Bestiary     | ⏳     |
-| 0.8     | Menus & Saves          | ⏳     |
-| 0.9     | Content Complete       | ⏳     |
-| **1.0** | **Release**            | ⏳     |
+| 0.6     | Demo Level             | ⏳     |
+| 0.7     | Menus & Sound          | ⏳     |
+| **1.0** | **Demo**               | ⏳     |
 
 <sub>✅ done · 🔨 in progress · ⏳ planned — details in [ROADMAP.md](Documentation/ROADMAP.md)</sub>
 
@@ -203,13 +203,13 @@ The same list, always in step with the key bindings, is in the debug overlay: *T
 
 | Document                                   | What's inside                                         |
 |--------------------------------------------|-------------------------------------------------------|
-| 🗺️ [Roadmap](Documentation/ROADMAP.md)               | Milestones from 0.1 to 1.0 and the current plan       |
+| 🗺️ [Roadmap](Documentation/ROADMAP.md)               | Milestones from 0.1 to the demo and the current plan  |
 | 🔨 [Building](Documentation/BUILDING.md)           | Requirements and build instructions                   |
 | 🏛️ [Architecture](Documentation/ARCHITECTURE.md)     | Modules, dependency rules, main loop, renderer, ECS, world |
 | ✍️ [Code Style](Documentation/CODE_STYLE.md)         | Naming, formatting and C++/GLSL conventions           |
 | 🌿 [Git Conventions](Documentation/GIT_CONVENTIONS.md) | Branches, commits, pull requests, versions          |
 | 🧱 [Level Editing](Documentation/LEVEL_EDITING.md)  | Setting up TrenchBroom and building maps              |
-| 📖 [Game Design](Documentation/DESIGN.md)           | Story, endings, episodes and the first level          |
+| 📖 [Game Design](Documentation/DESIGN.md)           | The demo, its level, and the story of the full game   |
 | 🎨 [Art Direction](Documentation/ART_DIRECTION.md)  | Episodes, palettes and rules for textures             |
 | 📦 [Assets](Documentation/ASSETS.md)                 | Third-party assets and their licenses                 |
 | 🧩 [Third-Party](Documentation/THIRD_PARTY.md)     | Libraries and tools with their licenses               |

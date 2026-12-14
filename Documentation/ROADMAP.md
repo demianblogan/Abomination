@@ -6,13 +6,17 @@ we now* and *what comes next*.
 
 ## Principles
 
+- **The goal is a demo.** One complete level (1-1) with a splash screen and
+  a main menu, finished by the end of December 2026: the fourth project of
+  a portfolio, made to show the OpenGL renderer. The full game is only an
+  idea now (see [After the demo](#after-the-demo)).
 - **Every milestone adds something to play and something to see.** Constant
   gameplay and visual feedback keeps development motivating.
 - **Learning OpenGL comes first.** Rendering features are introduced one
   concept at a time and explained in depth.
 - **Architecture grows with need.** No speculative systems (YAGNI), but
   refactoring is done as soon as a need appears.
-- **Versions:** `0.1` … `0.9`, then `1.0` release — see
+- **Versions:** `0.1` … `0.7`, then `1.0` the demo — see
   [GIT_CONVENTIONS.md](GIT_CONVENTIONS.md#7-versions-and-releases).
 
 **Status legend:** ✅ done · 🔨 in progress · ⏳ planned
@@ -25,12 +29,10 @@ we now* and *what comes next*.
 | 0.2     | First Steps            | ✅     | Quake-style movement, collision with the level        | EnTT, resource manager, TrenchBroom map loading, brush texturing |
 | 0.3     | Boomstick              | ✅     | First hitscan weapon, damage, sound                   | View model with sway/bob/recoil, muzzle flash, particles, decals, glTF loading |
 | 0.4     | It Moves               | ✅     | First enemy: AI, navmesh, health, death, HUD          | Skeletal animation, game interface (RmlUi)               |
-| 0.5     | Lights                 | 🔨     | Light in combat (muzzle flash, fire), fall damage, a bigger chapel | Linear HDR, PBR materials, dynamic lights, sky and fog, lightmap baking, shadows, reflections and water, post-processing |
-| 0.6     | Game Loop              | ⏳     | Pickups, armor, doors, buttons, plates, level exit, stats screen, level transitions — first complete level | Moving brushes, data-driven configs |
-| 0.7     | Arsenal & Bestiary     | ⏳     | All weapons, projectiles, explosions, weapon switching (keys, wheel, mouse wheel), gamepad, new enemy types (incl. flying), first boss | Weapon effects, new models |
-| 0.8     | Menus & Saves          | ⏳     | Autosave, manual save, quicksave, load menu           | Animated main menu, pause menu, all options, key rebinding, 5 languages, logo screen, language selection |
-| 0.9     | Content Complete (Beta)| ⏳     | All 4 episodes, bosses, story texts, achievements, DualSense features | Episode palettes, polish, optimization |
-| 1.0     | Release                | ⏳     | Balance, bug fixes                                    | —                                                        |
+| 0.5     | Lights                 | 🔨     | Light in combat (muzzle flash, fire), the chapel in a town around a lake | Linear HDR, PBR materials, dynamic lights, sky and fog, lightmap baking, shadows, reflections and water, post-processing, lens flare |
+| 0.6     | Demo Level             | ⏳     | The axe, the villagers, pickups, the fights of level 1-1, the end of the demo | Models and animations of the axe and the villagers |
+| 0.7     | Menus & Sound          | ⏳     | Options, pause menu                                   | Splash screen, main menu with camera flights, music, sounds of the place, footsteps by surface |
+| 1.0     | Demo                   | ⏳     | Bug fixes                                             | Dead code removed, optimization, release             |
 
 ## 0.1 — Foundation ✅
 
@@ -164,7 +166,7 @@ Decisions:
   a render scale below 1; TAA was tried and dropped, because it blurred the
   pixel textures. A Vulkan backend is only an idea for after 1.0.
 - Every effect can be switched off in the Graphics windows of the debug
-  overlay until the options menu (0.8). Motion blur (camera only) and
+  overlay until the options menu (0.7). Motion blur (camera only) and
   chromatic aberration (on damage) are options.
 - The level grows with the graphics branches: level 1-1 (see `DESIGN.md`)
   now starts outside, in a courtyard before the entrance of the chapel, so
@@ -188,113 +190,71 @@ Decisions:
 | 11 | `feat/post-processing`         | ✅     | Bloom (up to 6 smaller copies of the frame added back up, no threshold: the light of torches, stained glass and the sun in the windows spreads softly); a color grade per episode (a 3D table of 32³ colors; purgatory for episode 1: colder, greener, less colorful); vignette and film grain; chromatic aberration after a blow; FXAA 3.11 (TAA tried and dropped: it blurred the pixel textures); FSR 1 (EASU and RCAS) for a render scale below 1, 7 ms saved at 0.75; camera motion blur, an option off by default; every effect a switch and a step of the render sweep (the frame 33 ms on the Intel GPU, the effects 3 ms of it). The developer console rebuilt: the Display, Levels, Graphics and Tools menus, the Renderer window split into six Graphics windows, the Player window with the movement and the weapon as tabs, the World window with physics, effects and shells, the Entities and Assets windows removed, the FPS counter and the performance panel over the game, adaptive V-Sync, settings files (`Assets/Settings`) saved from the windows, episodes (`Assets/Episodes`) and the Levels menu, a Controls window built from the bindings; the player no longer starts inside the floor; version 0.5.0-dev |
 | 12 | `feat/level-expansion`         | ✅     | The chapel in an old town that grew by itself (plan: `DESIGN.md`), all built by code (`Tools/LevelBuilder`): a lake around the island with shoals and piers, two rivers that turn away behind the houses, uneven ground from noise, the bridge lengthened to a square as large as the church; crooked streets with the houses along them at their own angles, sheds behind; nine house designs (three each of one, two and three floors: wood, stone, half-timber, wattle and daub), a shed, a stable, a smithy, a warehouse, a water mill, boathouses, stone bridges; the outside of the chapel (a deep portal, a rose window, pinnacles, an apse with flying buttresses); trees and bushes between the houses, flat trees in the backdrop; lampposts, braziers, bonfires and lit windows of a foggy morning; barrels, crates, sacks, woodpiles, carts, wells, benches and fences (11 models) along the houses, grass near the playable houses; a bake mode (the game pauses and draws only the progress) and `--bake=draft`; a draw distance for models; two grids of light probes (1 m over the area of the fights, 4 m over the town: the lightmap 164 MB instead of 617, the bake 18 minutes); about 26 FPS on the Intel laptop. Fall damage and the barricades of the south streets moved to 0.6 |
 | 13 | `feat/reflections`             | ✅     | Reflection probes (`env_reflection`): cube maps of 128 texels rendered on the GPU when a level loads, blurred into 6 levels by roughness, corrected by the box of their room (box projection, a margin of 10 cm so the floor and the walls on its faces do not flicker), placed by the level builder (the nave, the apse, the courtyard, the graveyard, the island, the square, the open air); only metal and what is as smooth as a puddle reflects, made as bright as the light at the surface (normalized reflections: no grey sheen on the gun or the stone); no broken numbers on NVIDIA and AMD; the lake and the rivers turned to murky water (`func_water`): ripples from two moving normal maps, swell, Fresnel, refraction of the bed, murk by depth, soft dirty foam at the shores, the shade of piers and bridges and the sharp shadow of the sun; the town mirrored in it (a planar reflection at a third of the width and height, without grass and parallax, 50 m, skipped when no water is seen); screen-space reflections over the depth of the ambient occlusion and the last frame's picture, the probes where the screen has nothing; puddles of three shapes in the ruts of the streets and on the square; measured on the Intel laptop: the water reflection 4.1 → 2.6 ms, the probes and the screen reflections under 1 ms each, the frame 42 → 40 ms. The pool dropped (the lake is the water), the shores stay open (in 0.6 the houses and fences keep the player from the water), blood keeps no reflection (sprites) |
-| 14 | `refactor/review-0.5`          | ⏳     | A review and a deep refactor of the project; measured optimization with professional techniques (the bigger level runs at about 25 FPS on the Intel laptop); a study plan of the whole project; docs, screenshots, release v0.5.0 |
+| 14 | `docs/demo-plan`               | ✅     | The project turned into a demo: one complete level with a main menu by the end of December; the roadmap, the design and the README rewritten; the review and the optimization moved to 1.0 |
+| 15 | `feat/lens-flare`              | ⏳     | Flares of the sun in the lens: ghosts along the line through the middle of the screen and a halo, faded when the sun is hidden; screenshots, release v0.5.0 |
 
-**Done when:** the courtyard, the chapel and the pool are lit by baked
+**Done when:** the courtyard, the chapel and the town are lit by baked
 light with soft shadows and bounced light; fire flickers and the shots light
 the walls; water reflects and refracts; the picture is HDR with tone mapping,
-bloom and anti-aliasing; eight dogs cost far less than today.
+bloom, lens flares and anti-aliasing; eight dogs cost far less than before.
 
-## Later milestones
+## 0.6 — Demo Level ⏳
 
-Detailed branch plans are written when a milestone starts. Notes collected so
-far:
+**Goal:** level 1-1 complete from the first step to the last door: the axe,
+the villagers next to the dogs, the pickups and the fights placed by hand.
 
-- **0.2** — collision is our own box trace against brushes (Quake 2 style);
-  a tree of brushes (BVH) only when large maps make checking every brush
-  measurably slow. Jolt Physics only for queries if it becomes necessary.
-  The free-fly camera becomes a debug noclip mode next to the player camera
-  (branch 10). A search field above the entity list of the inspector once a
-  map brings hundreds of entities.
-- **0.3 → later** — ammo counter and the HUD (0.4), ammo pickups (0.6); the
-  muzzle flash lights the walls (0.5); weapon animations such as drawing and
-  reloading with skeletal animation (0.4); the double-barreled shotgun with
-  weapon switching (0.7); tracers from the muzzle to the hit for weapons whose
-  bullets glow (machine gun, 0.7; a shotgun's pellets are not seen); a
-  different mark and impact per surface (stone, wood, metal) together with the
-  surface materials of the footsteps (backlog).
-- **0.4** — navmesh via Recast/Detour for ground enemies; flying enemies need
-  a separate approach. Frustum culling of entities (a bounding sphere tested
-  against the six planes of the view) once enemies, pickups and effects bring
-  many draw calls; measure first. Remove the target dummies of 0.3 when the
-  first enemy arrives: `Gameplay/Characters/TargetDummy.h/.cpp`, their use in
-  `WeaponSystem.cpp`, `GameplayState` and `Application`, `target_dummy` in
-  `Level` and the FGD, `Models/Enemies/Dummy.glb` and its line in
-  `ASSETS.md`. Move the crosshair from ImGui lines to the HUD.
-- **0.5** — own lightmap compiler as part of the level compiler; sRGB textures
-  and framebuffer (gamma correction) together with lighting; shader hot reload.
-  Visibility of level parts (BSP leaves and PVS, or portals) in the level
-  compiler, if measurements on large maps show that drawing the whole level
-  as one mesh is too slow. Fall damage for the player (none today: a jump
-  from the balcony of the chapel hurts nothing): above a safe fall speed the
-  landing takes health, with its own sound and a stronger landing dip, like
-  Quake (a long fall hurts, a jump down a flight of stairs does not).
-  Profile the cost of a monster: in a Debug build on a laptop, 8 dogs in the
-  chapel give about 80 FPS, 130 with all of them dead. Measure first (each
-  dog traces against every brush several times a tick: movement, ground
-  probes, ledge checks, sight; plus pathfinding and skinning), then cut the
-  biggest part — likely a tree of brushes or grid for traces, fewer probes,
-  less frequent sight checks.
-- **0.6** — level 1-1 finished from the alley to the cellar door of the
-  church and directed to play well from start to end: all its pickups, two
-  more kinds of enemies, the axe as the first weapon (described in detail by
-  the author when 0.6 starts). Pickups spin and bob in place, like in Quake (the `Spin`
-  component made for the old demo crates is kept for them).
-  Fall damage, and the streets south of the square and the bridges over the
-  rivers closed by barricades of carts, barrels and planks until the level
-  goes on there (both moved from `feat/level-expansion`).
-  Material files: variants of one material with their own settings (the
-  stones of the pillars without parallax) instead of copies of textures
-  (`Pillar_MossyBlocks`, `Pillar_WetFlagstone`).
-  Sound mixer in the Audio window of the debug overlay: a volume slider and a
-  play button for every sound event, saved to a data-driven config, so the
-  whole mix is balanced by ear (the bite of the dog is drowned by the blow
-  and the cry of the player, the yelp of a hit dog by the shotgun).
-- **0.8** — every gameplay component must be serializable; keep this in mind
-  from 0.2 onwards. Options menu, *Display > FPS limit*: a list of common
-  monitor refresh rates (30, 60, 75, 90, 100, 120, 144, 165, 180, 240, 280,
-  360, Unlimited) plus the refresh rate of the player's monitor detected
-  through SDL; a separate lower limit for menus and an unfocused window.
-  The debug menu keeps its own list of values chosen for testing.
-  The same settings file keeps the UI scale of the debug overlay and the
-  screen mode, which are not saved between runs before that (the files of
-  `Core::SettingsFile`, 0.5, are ready for it). *Display > Show FPS* and a
-  brightness slider for the player. *Display >
-  Resolution* for exclusive fullscreen (the desktop resolution until then).
-  *Gameplay > Weapon position*: right, center or left (the debug window has
-  it since 0.3).
+| # | Branch            | Status | Content                                                                 |
+|---|-------------------|--------|-------------------------------------------------------------------------|
+| 1 | `feat/axe`        | ⏳     | The axe, the only melee weapon: its model in the hands (approved first), a swing that hits what is in front within reach, its sounds and marks; weapon switching between the axe and the shotgun |
+| 2 | `feat/villagers`  | ⏳     | The second enemy: villagers who look like zombies, with scythes, sickles and clubs; a model with animations (walk, attack, pain, death), melee attacks on the navmesh of the dogs |
+| 3 | `feat/level-1-1`  | ⏳     | The final layout of the level after the author's drawing; pickups that spin and bob (health, armor, shells, the axe and the shotgun); monsters that appear in groups when the player reaches a place; the end of the level and the message that the demo is complete |
 
-## Backlog
+**Done when:** the level is played from the start to its end without the
+debug overlay, with both weapons and both enemies, and ends with the demo
+message.
 
-Ideas that are not assigned to a milestone yet.
+## 0.7 — Menus & Sound ⏳
 
-- **Weapon animations of the hands** (the hands themselves come in 0.4):
-  drawing, reloading and melee animations (pushing shells in one by one), made in
-  Blender and played with the skeletal animation of 0.4. Until then weapons have
-  no reload animation, like in Quake.
-- **The weapon pulls back near walls**: only a visual touch — close to a wall
-  the weapon in the hands slides a few centimeters back and down, while shots
-  still come from the middle of the screen (unlike Crysis, which raised the
-  weapon and stopped it from shooting). The weapon never goes into walls
-  anyway (it is drawn over the world); try it once shooting exists.
+**Goal:** the demo starts and sounds like a game.
 
-- **Developer tools window** (ImGui): buttons and checkboxes instead of typing —
-  list of levels to load, god mode, fly through walls, give weapons. Useful once
-  levels and gameplay exist (around 0.6).
-- **Developer commands** typed into the in-game console (branch 9), in the
-  style of Half-Life: readable long command names
-  (`load_level`, `toggle_god_mode`) with autocompletion while typing and
-  history. Only if the tools window is not enough.
-  Both would call the same **command registry**, so a button and a typed
-  command run the same code.
-- **Entity inspector growth**: filter the list by component ("only enemies"),
-  a hierarchy once entities have parents (a weapon attached to the player),
-  and a "save values to file" button once parameters live in JSON (0.6), so
-  numbers tuned in the running game become the game's settings.
-- **"Reset window positions"** in the View menu, for debug windows saved
-  outside a smaller game window.
-- **Footsteps that depend on the surface** (stone, wood, …): a table from
-  textures to surface materials, the material of every brush plane kept for
-  collision, traces report the material they hit, the character body keeps
-  the material under its feet; steps by the distance walked. Postponed in 0.3:
-  in a fast shooter steps may be more annoying than useful.
+| # | Branch            | Status | Content                                                                 |
+|---|-------------------|--------|-------------------------------------------------------------------------|
+| 1 | `feat/sound`      | ⏳     | Music of the menu and of the level; the sounds of the place (flies, far creaks and screams, the water, the fires); footsteps that depend on the surface (stone, wood, mud, grass); a mixer in the debug overlay to balance them by ear |
+| 2 | `feat/main-menu`  | ⏳     | A splash screen (a picture and a sound); the main menu over a still view of the chapel, "Abomination" above and a small "Demo" at the bottom right: Start Demo, Options, Credits, Quit; the camera flies between views of the chapel placed by the author when the menu changes; the options (volumes, mouse, display, a few graphics settings) saved to a file; the credits from `ASSETS.md`; a pause menu |
+
+**Done when:** the game opens on the splash screen, the menu leads into the
+level and back, and the options are kept between runs.
+
+## 1.0 — Demo ⏳
+
+**Goal:** a clean, fast and readable project, released as the demo.
+
+| # | Branch            | Status | Content                                                                 |
+|---|-------------------|--------|-------------------------------------------------------------------------|
+| 1 | `refactor/demo`   | ⏳     | Dead code removed (the debug tools no longer needed, old experiments); a review for bugs; measured optimization (ambient occlusion first: 7–8 ms on the Intel laptop); README, screenshots, release v1.0.0 |
+
+After the release the whole project is studied line by line: the main
+connections between the modules and a checklist of the classes.
+
+## After the demo
+
+The full game (four episodes of about five levels, ten weapons, fifteen kinds
+of enemies, bosses, the letters of the wife and two endings, saves,
+achievements, five languages, the gamepad) is not planned. These ideas stay
+here in case it is ever made:
+
+- **More weapons and enemies:** the double-barreled shotgun, a machine gun
+  with tracers, projectiles and explosions; flying enemies; bosses.
+- **Saves:** autosave, manual save and quicksave (every gameplay component
+  serializable).
+- **Languages and gamepad:** English, Español, Deutsch, Русский,
+  Українська; DualSense haptics, adaptive triggers and light bar.
+- **Weapon animations of the hands:** drawing and pushing shells in one by
+  one, made in Blender.
+- **The weapon pulls back near walls**, a visual touch only.
+- **Developer tools:** a window with a list of levels, god mode and weapons;
+  typed commands with autocompletion sharing one command registry.
+- **Material files:** variants of one material with their own settings
+  instead of copies of textures (`Pillar_MossyBlocks`, `Pillar_WetFlagstone`).
+- **Visibility of level parts** (BSP leaves and PVS, or portals) if a larger
+  level is ever too slow to draw as one mesh.

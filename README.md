@@ -71,7 +71,7 @@ is built to be read and learned from.
 - **Retro look** — low-poly models, low-resolution pixel-crisp textures
 - **Modern lighting** — baked lightmaps, dynamic lights, HDR, bloom
 - **Light** — shadows, light shafts in the fog, volumetric clouds,
-  reflections in water and puddles, lens flares
+  reflections in water and puddles
 - A color grade of rot and plague, post-processing
 - Music, sounds of the place, footsteps by surface
 

@@ -4,6 +4,7 @@ find_package(RmlUi CONFIG REQUIRED)  # StyleValuesTests runs RmlUi with a render
 
 # --- Unit tests: one executable for all tests, mirrors SourceCode/ ------------
 set(TEST_SOURCES
+    Application/BenchmarkRouteTests.cpp
     Application/LaunchOptionsTests.cpp
     Application/RenderSweepTests.cpp
     Audio/AudioEngineTests.cpp
@@ -32,6 +33,8 @@ set(TEST_SOURCES
     Core/Time/FrameLimiterTests.cpp
     Core/Time/FrameStatisticsTests.cpp
     Core/Time/FrameTimerTests.cpp
+    Core/Time/StepTimesTests.cpp
+    Core/Threading/ParallelForTests.cpp
 
     Gameplay/SpinTests.cpp
     Gameplay/GameplaySettingsFilesTests.cpp
@@ -102,6 +105,7 @@ set(TEST_SOURCES
     Renderer/OpenGL/CutOutMipmapsTests.cpp
     Renderer/OpenGL/GLShaderProgramTests.cpp
     Renderer/OpenGL/GLTextureTests.cpp
+    Renderer/OpenGL/OpenGLLoaderTests.cpp
 
     ThirdParty/EnTTTests.cpp
 

@@ -85,4 +85,8 @@ namespace Abomination::Baking
     // match atlas.
     [[nodiscard]] std::optional<LoadedLightmap> LoadLightmap(const std::filesystem::path& path,
                                                              const World::LightmapAtlas& atlas, std::uint64_t signature);
+
+    // The same from the bytes of a lightmap file already read (the game reads it while the level is built).
+    [[nodiscard]] std::optional<LoadedLightmap> LoadLightmap(std::span<const std::byte> bytes,
+                                                             const World::LightmapAtlas& atlas, std::uint64_t signature);
 }

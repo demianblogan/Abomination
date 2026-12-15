@@ -3,6 +3,7 @@
 #include "Core/Logging/Log.h"
 #include "Core/Scene/Name.h"
 #include "Core/Scene/Transform.h"
+#include "Core/Time/StepTimes.h"
 #include "Renderer/Assets/MaterialFiles.h"
 #include "Renderer/Fire.h"
 #include "Renderer/Light.h"
@@ -133,16 +134,8 @@ namespace Abomination::World
         level.m_playerStart = ReadPlayerStart(map);
 
         // How long every step of the loading takes, for the log: a level that loads slowly says where the time goes.
-        using LoadClock = std::chrono::steady_clock;
-        std::string loadSteps;
-        LoadClock::time_point stepStart = LoadClock::now();
-        const auto finishStep = [&loadSteps, &stepStart](std::string_view name)
-        {
-            const LoadClock::time_point now = LoadClock::now();
-            loadSteps += std::format("{}{} {:.0f} ms", loadSteps.empty() ? "" : ", ", name,
-                                     std::chrono::duration<double, std::milli>(now - stepStart).count());
-            stepStart = now;
-        };
+        using LoadClock = Core::Clock;
+        Core::StepTimes loadSteps;
         // The textures load while the level mesh is built (it needs their sizes): their time is counted apart.
         std::chrono::duration<double, std::milli> textureTime{0.0};
 
@@ -177,8 +170,8 @@ namespace Abomination::World
                 level.m_probeArea = corners;
         }
         LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize, ReadMapFires(map));
-        finishStep("level mesh and lightmap layout");
-        loadSteps += std::format(" (textures {:.0f} ms of it)", textureTime.count());
+        loadSteps.Finish("level mesh and lightmap layout");
+        loadSteps.AddNote(std::format("textures {:.0f} ms of it", textureTime.count()));
         level.m_statistics = levelMesh.statistics;
 
         // What characters bump into: the brushes of the world and the boxes of the light sources (torches, braziers),
@@ -197,7 +190,7 @@ namespace Abomination::World
         // the light sources too. It is built on a thread of its own from a copy of the triangles (the lambda owns them),
         // so the game starts without waiting for it; CollectNavMesh takes it when it is done. Until then the dogs run
         // straight at the player (see Gameplay::UpdateMonsters).
-        finishStep("collision brushes");
+        loadSteps.Finish("collision brushes");
         auto buildNavMesh = [geometry = BuildNavMeshGeometry(solidWorld), mapPath]
         {
             const auto start = std::chrono::steady_clock::now();
@@ -212,7 +205,7 @@ namespace Abomination::World
         // One entity per texture: every one is one draw call with its own material, found by the name of the texture (its
         // maps lie next to it, see Renderer::LoadMaterialByFileNames). The colors were loaded above, so their handles are
         // only returned now.
-        finishStep("navmesh geometry");
+        loadSteps.Finish("navmesh geometry");
         const Renderer::ShaderHandle shaderProgram = assets.shaders.Load("Shaders/Lit");
         for (const LevelMeshPart& part : levelMesh.parts)
         {
@@ -246,7 +239,7 @@ namespace Abomination::World
             level.m_entities.push_back(entity);
         }
 
-        finishStep("meshes and materials");
+        loadSteps.Finish("meshes and materials");
 
         // The water: one mesh of all its surfaces, its own shader, no lightmap (see Renderer::WaterRenderer).
         if (std::optional<WaterSurfaceData> water = BuildWaterSurface(map))
@@ -269,7 +262,7 @@ namespace Abomination::World
             level.m_entities.push_back(entity);
         }
 
-        finishStep("water");
+        loadSteps.Finish("water");
 
         // The grass: tufts scattered over the grassy ground (see BuildGrassMesh), one more mesh of the level lit by its
         // lightmap. The brushes that stop shots stand on the ground (walls, graves); clip does not, so grass grows
@@ -312,7 +305,7 @@ namespace Abomination::World
             }
         }
 
-        finishStep("grass");
+        loadSteps.Finish("grass");
 
         // Models standing in the level (like the textures and meshes, they belong to the Level lifetime group), lights,
         // and the places of the monsters.
@@ -408,8 +401,8 @@ namespace Abomination::World
             }
         }
 
-        finishStep("models, lights and monsters");
-        Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} load steps: {}", mapPath, loadSteps);
+        loadSteps.Finish("models, lights and monsters");
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} load steps: {}", mapPath, loadSteps.GetText());
         Core::Log::Write(LogCategory::World, LogLevel::Info,
                          "Level {} loaded: {} brushes, {} faces, {} triangles, {} textures, {} collision brushes, {} lights",
                          mapPath, level.m_statistics.brushCount, level.m_statistics.faceCount,

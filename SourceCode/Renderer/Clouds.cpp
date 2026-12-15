@@ -27,7 +27,7 @@ namespace Abomination::Renderer
             0, 10, 2, 8, 5, 15, 7, 13, 1, 11, 3, 9, 4, 14, 6, 12,
         };
 
-        static_assert(Clouds::MapWidth % (Clouds::BlockSize * WorkGroupSize) == 0 &&
+        static_assert((Clouds::MapWidth / 2) % (Clouds::BlockSize * WorkGroupSize) == 0 &&
                           Clouds::MapHeight % (Clouds::BlockSize * WorkGroupSize) == 0,
                       "the work groups must cover the map exactly");
     }
@@ -95,12 +95,17 @@ namespace Abomination::Renderer
         // 0.24, 0.85, ...), which never bunch up, so the walks of a texel over the frames fill its first step evenly.
         m_program.SetUniform(CloudsJitterUniform, std::fmod(static_cast<float>(m_frameIndex % 1024) * 0.618034f, 1.0f));
 
-        // The first time the whole map, nothing old kept (a block of one texel); then one texel of every block.
+        // The first time the whole map, nothing old kept (a block of one texel). Then one texel of every block of one
+        // half of the map, the left half one frame and the right one the next: the same texel of the block for both.
         const int blockSize = m_isReady ? BlockSize : 1;
+        const int columnCount = m_isReady ? MapWidth / 2 : MapWidth;
+        const std::uint32_t half = m_frameIndex % 2;
         m_program.SetUniform(CloudsBlockSizeUniform, blockSize);
-        m_program.SetUniform(CloudsBlockTexelUniform, m_isReady ? BlockOrder[m_frameIndex % BlockOrder.size()] : 0);
+        m_program.SetUniform(CloudsBlockTexelUniform,
+                             m_isReady ? BlockOrder[(m_frameIndex / 2) % BlockOrder.size()] : 0);
+        m_program.SetUniform(CloudsFirstColumnUniform, m_isReady ? static_cast<int>(half) * columnCount : 0);
         m_program.SetUniform(CloudsHistoryWeightUniform, m_isReady ? HistoryWeight : 0.0f);
-        glDispatchCompute(MapWidth / blockSize / WorkGroupSize, MapHeight / blockSize / WorkGroupSize, 1);
+        glDispatchCompute(columnCount / blockSize / WorkGroupSize, MapHeight / blockSize / WorkGroupSize, 1);
 
         // Sky.frag reads the map later in the frame: it must see what was written. And the next frame's shader reads the
         // old values back from the image.

@@ -28,6 +28,17 @@ namespace Abomination
         EXPECT_TRUE(options.unknownArguments.empty());
     }
 
+    TEST(LaunchOptions, RouteIsRecognized)
+    {
+        const std::array<std::string_view, 1> arguments{"--route"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_TRUE(options.isRoute);
+        EXPECT_FALSE(options.isBenchmark);
+        EXPECT_TRUE(options.unknownArguments.empty());
+    }
+
     TEST(LaunchOptions, BakeIsRecognized)
     {
         const std::array<std::string_view, 1> arguments{"--bake"};

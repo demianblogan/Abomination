@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Application/BenchmarkRoute.h"
 #include "Application/LaunchOptions.h"
 #include "Application/RenderSweep.h"
 #include "Audio/AudioEngine.h"
@@ -52,6 +53,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <future>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -132,7 +134,15 @@ namespace Abomination
         //   UpdateLightmapBake  - once per frame: starts or cancels a bake the Lighting window asked for, and when a bake is
         //                       done, saves it and lights the level with it;
         //   CollectBakeScene    - what a bake needs, from the level and its static lights.
-        void LoadLevelLightmap();
+        //   ReadLevelFiles      - the bytes of a map and of its lightmap, for LoadLevelLightmap; in a thread of its own,
+        //                         while the level is built (the lightmap is some 160 MB, half a second to read).
+        struct LevelFiles
+        {
+            std::expected<std::vector<std::byte>, std::string> map;
+            std::expected<std::vector<std::byte>, std::string> lightmap;
+        };
+        [[nodiscard]] static LevelFiles ReadLevelFiles(const std::filesystem::path& mapPath);
+        void LoadLevelLightmap(std::future<LevelFiles> files);
 
         // Whether a wall of the level stands between from and to (world positions, game meters): a model and a lamp
         // (see Renderer::SceneLighting::isLightBlocked). A ray through the brushes that stop shots (light goes through
@@ -215,6 +225,10 @@ namespace Abomination
         // After every frame of a sweep (--sweep): counts the frame, and once all steps are measured writes the report
         // (RenderSweepFileName next to the executable) and closes the game.
         void UpdateRenderSweep(float deltaTime);
+
+        // After every frame of the benchmark route (--route): measures the frame (not while the route warms up), and once
+        // the route is walked writes the report (RouteReportFileName next to the executable) and closes the game.
+        void UpdateRoute(float deltaTime);
 
         // Members are destroyed in reverse order of declaration: the overlay and the assets first (they use OpenGL),
         // then the window, then SDL, which the window needs.
@@ -412,5 +426,9 @@ namespace Abomination
         // Started with --sweep: the steps of the render sweep, and the timer of the GPU it measures frames with.
         std::optional<RenderSweep> m_renderSweep;
         std::optional<Renderer::GPUFrameTimer> m_GPUFrameTimer;
+
+        // Started with --route: the route the player walks and the frames measured on it (the GPU by m_GPUFrameTimer).
+        std::optional<BenchmarkRoute> m_route;
+        RouteMeasurement m_routeMeasurement;
     };
 }

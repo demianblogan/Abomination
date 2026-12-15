@@ -12,6 +12,7 @@
 #include "Core/Scene/TransformInterpolation.h"
 #include "Core/Time/FrameStatistics.h"
 #include "Core/Time/FrameTimer.h"
+#include "Core/Time/StepTimes.h"
 #include "Gameplay/Animation/Animator.h"
 #include "Gameplay/Camera/FreeFlyCameraSystem.h"
 #include "Gameplay/Camera/ViewSystem.h"
@@ -66,6 +67,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <future>
 #include <system_error>
 #include <thread>
 #include <unordered_map>
@@ -119,14 +121,29 @@ namespace Abomination
 
         // The brushes of the level sorted into cubes of ChunkSize meters over the grid of the probes, each cube with the
         // brushes that reach into it or within a probe spacing beyond it. A line from a probe to its neighbour stays in the
-        // box from the smaller of their corners one spacing on, so it is traced against the brushes of the cube of that
+        // box from the smaller of their corners one spacing on, so it is tested against the brushes of the cube of that
         // corner only: a few dozen instead of all of them (half a million lines took 19 s against all).
+        //
+        // A cube keeps, for each of its brushes, the box around it in floats and the number of the brush: 28 bytes, so the
+        // boxes of a cube of the town (up to 3300 brushes) fit into the cache of the processor, and a line looks at the
+        // planes of a brush (some 150 bytes away in memory) only when it passes through its box. All cubes in one list,
+        // each from its start in chunkStarts to the next (as BrushGrid keeps its cells): a few allocations, not thousands.
         struct BrushChunks
         {
-            static constexpr float ChunkSize = 8.0f;
+            static constexpr float ChunkSize = 4.0f;
+
+            struct Entry
+            {
+                glm::vec3 minimum{0.0f};
+                glm::vec3 maximum{0.0f};
+                std::uint32_t brush = 0;
+            };
+
+            std::span<const World::CollisionBrush> brushes;
             glm::vec3 origin{0.0f};
             glm::ivec3 count{0};
-            std::vector<std::vector<World::CollisionBrush>> brushes;
+            std::vector<std::uint32_t> chunkStarts;
+            std::vector<Entry> entries;
 
             // The cube a point (meters) is in, clamped to the grid.
             [[nodiscard]] glm::ivec3 FindChunk(const glm::vec3& position) const
@@ -134,31 +151,77 @@ namespace Abomination
                 return glm::clamp(glm::ivec3(glm::floor((position - origin) / ChunkSize)), glm::ivec3(0), count - 1);
             }
 
-            [[nodiscard]] const std::vector<World::CollisionBrush>& FindBrushes(const glm::vec3& position) const
+            [[nodiscard]] std::size_t GetChunkIndex(const glm::ivec3& chunk) const
             {
-                const glm::ivec3 chunk = FindChunk(position);
-                return brushes[(static_cast<std::size_t>(chunk.z) * count.y + chunk.y) * count.x + chunk.x];
+                return (static_cast<std::size_t>(chunk.z) * count.y + chunk.y) * count.x + chunk.x;
             }
+
+            // Whether a line from one probe to its neighbour hits a brush: it stops at the first one found.
+            [[nodiscard]] bool IsLineBlocked(const glm::vec3& from, const glm::vec3& to) const
+            {
+                const std::size_t chunk = GetChunkIndex(FindChunk(glm::min(from, to)));
+                const glm::vec3 lineMinimum = glm::min(from, to) - BoxMargin;
+                const glm::vec3 lineMaximum = glm::max(from, to) + BoxMargin;
+                for (std::uint32_t index = chunkStarts[chunk]; index < chunkStarts[chunk + 1]; ++index)
+                {
+                    // The box around the line first (a line between neighbours is at most a spacing long, so its box is
+                    // small and misses most boxes), then the brush itself.
+                    const Entry& entry = entries[index];
+                    if (glm::any(glm::lessThan(lineMaximum, entry.minimum)) ||
+                        glm::any(glm::greaterThan(lineMinimum, entry.maximum)))
+                        continue;
+                    const World::TraceResult trace = World::TraceBox(
+                        World::CollisionWorld(brushes.subspan(entry.brush, 1)), from, to, glm::dvec3(0.0));
+                    if (trace.startsInSolid || trace.fraction < 1.0)
+                        return true;
+                }
+                return false;
+            }
+
+            // The boxes are a little larger than the brushes, so a line that only grazes a face (where TraceBox, with its
+            // own small margin, still counts a hit) is not missed because the box was rounded to floats.
+            static constexpr float BoxMargin = 0.01f;
         };
 
         BrushChunks SortBrushesIntoChunks(std::span<const World::CollisionBrush> brushes,
                                           const Baking::LightProbeGrid& grid)
         {
             BrushChunks chunks;
+            chunks.brushes = brushes;
             chunks.origin = grid.origin;
             chunks.count = glm::max(glm::ivec3(glm::ceil(glm::vec3(grid.size) * grid.spacing / BrushChunks::ChunkSize)),
                                     glm::ivec3(1));
-            chunks.brushes.resize(static_cast<std::size_t>(chunks.count.x) * chunks.count.y * chunks.count.z);
-            for (const World::CollisionBrush& brush : brushes)
+            const std::size_t chunkCount = static_cast<std::size_t>(chunks.count.x) * chunks.count.y * chunks.count.z;
+
+            // Every cube the bounds of a brush, grown by a spacing towards the smaller side, reach.
+            const auto forEachChunk = [&](const World::CollisionBrush& brush, const auto& action)
             {
-                // Every cube the bounds of the brush, grown by a spacing towards the smaller side, reach.
                 const glm::ivec3 first = chunks.FindChunk(glm::vec3(brush.bounds.minimum) - grid.spacing);
                 const glm::ivec3 last = chunks.FindChunk(glm::vec3(brush.bounds.maximum));
                 for (int z = first.z; z <= last.z; ++z)
                     for (int y = first.y; y <= last.y; ++y)
                         for (int x = first.x; x <= last.x; ++x)
-                            chunks.brushes[(static_cast<std::size_t>(z) * chunks.count.y + y) * chunks.count.x + x]
-                                .push_back(brush);
+                            action(chunks.GetChunkIndex({x, y, z}));
+            };
+
+            // Two passes: count the brushes of every cube, then put them in, each cube at its start.
+            std::vector<std::uint32_t> counts(chunkCount, 0);
+            for (const World::CollisionBrush& brush : brushes)
+                forEachChunk(brush, [&counts](std::size_t chunk) { ++counts[chunk]; });
+            chunks.chunkStarts.resize(chunkCount + 1, 0);
+            for (std::size_t chunk = 0; chunk < chunkCount; ++chunk)
+                chunks.chunkStarts[chunk + 1] = chunks.chunkStarts[chunk] + counts[chunk];
+            chunks.entries.resize(chunks.chunkStarts.back());
+            std::vector<std::uint32_t> filled(chunks.chunkStarts.begin(), chunks.chunkStarts.end() - 1);
+            for (std::uint32_t index = 0; index < brushes.size(); ++index)
+            {
+                const World::CollisionBrush& brush = brushes[index];
+                const BrushChunks::Entry entry{
+                    .minimum = glm::vec3(brush.bounds.minimum) - BrushChunks::BoxMargin,
+                    .maximum = glm::vec3(brush.bounds.maximum) + BrushChunks::BoxMargin,
+                    .brush = index,
+                };
+                forEachChunk(brush, [&](std::size_t chunk) { chunks.entries[filled[chunk]++] = entry; });
             }
             return chunks;
         }
@@ -173,15 +236,13 @@ namespace Abomination
             for (const Baking::LightProbe& probe : grid.probes)
                 fogLights.push_back(Baking::CalculateProbeFogLight(probe, glm::vec3(0.0f)) / openAir);
             // No light of the courtyard through the walls (see SealProbeValuesAcrossWalls): a wall is where a line from probe
-            // to probe hits a brush of the level (a box of no size: a ray), traced against the brushes of its chunk only.
+            // to probe hits a brush of the level, tested against the brushes of its cube only.
             // Then smoothed over the neighbouring probes: no boxes of haze where the sun comes in (see BlurProbeValues). In
             // this order: the blur would carry the light through the walls again.
             const BrushChunks chunks = SortBrushesIntoChunks(brushes, grid);
             Baking::SealProbeValuesAcrossWalls(fogLights, grid, [&chunks](const glm::vec3& from, const glm::vec3& to)
             {
-                const World::CollisionWorld walls(chunks.FindBrushes(glm::min(from, to)));
-                const World::TraceResult trace = World::TraceBox(walls, from, to, glm::dvec3(0.0));
-                return trace.startsInSolid || trace.fraction < 1.0;
+                return chunks.IsLineBlocked(from, to);
             });
             Baking::BlurProbeValues(fogLights, grid.size);
             return fogLights;
@@ -309,9 +370,21 @@ namespace Abomination
                                                                 Core::LogHistory& logHistory,
                                                                 const LaunchOptions& options)
     {
+        // How long every step of the start takes, for the log (the constructor and the level write their own steps).
+        Core::StepTimes startSteps;
+
+        // The map is read in a thread of its own while SDL, the window and OpenGL start: it needs none of them, and it is
+        // the longest step here (30 MB of text, about a second). Its entities are created in the constructor, where the
+        // registry exists. The sound card starts in another thread for the same reason (half a second to open it).
+        std::future<std::expected<World::MapData, std::string>> mapLoading =
+            std::async(std::launch::async, [path = assetsDirectory / StartMapPath] { return World::LoadMapFile(path); });
+        std::future<Audio::AudioEngine> audioStarting =
+            std::async(std::launch::async, [&assetsDirectory] { return Audio::AudioEngine(assetsDirectory); });
+
         std::expected<Platform::SDLLibrary, std::string> SDLLibrary = Platform::SDLLibrary::Initialize();
         if (!SDLLibrary.has_value())
             return std::unexpected(SDLLibrary.error());
+        startSteps.Finish("SDL");
 
         std::expected<Platform::Window, std::string> window = Platform::Window::Create(Platform::WindowSettings{});
         if (!window.has_value())
@@ -326,10 +399,12 @@ namespace Abomination
             Renderer::EnableDebugOutput();
 
         Renderer::StartGPUProfiling();
+        startSteps.Finish("window and OpenGL");
 
         std::expected<Renderer::ShaderStore, std::string> shaders = Renderer::ShaderStore::Create(assetsDirectory);
         if (!shaders.has_value())
             return std::unexpected(shaders.error());
+        startSteps.Finish("shaders");
 
         Renderer::RenderAssets renderAssets{
             .textures = Renderer::TextureStore(assetsDirectory),
@@ -338,23 +413,28 @@ namespace Abomination
             .models = Renderer::ModelStore(assetsDirectory),
         };
 
-        // The map is only read here; its entities are created in the constructor, where the registry exists.
-        std::expected<World::MapData, std::string> map = World::LoadMapFile(assetsDirectory / StartMapPath);
-        if (!map.has_value())
-            return std::unexpected(map.error());
-
         // The overlay reads its font from the assets and keeps its window settings next to the executable, like the log.
         std::expected<UI::DebugOverlay, std::string> debugOverlay =
             UI::DebugOverlay::Create(*window, assetsDirectory, Platform::GetExecutableDirectory());
         if (!debugOverlay.has_value())
             return std::unexpected(debugOverlay.error());
+        startSteps.Finish("debug overlay");
 
         std::expected<UI::GameUI, std::string> gameUI = UI::GameUI::Create(*window, assetsDirectory);
         if (!gameUI.has_value())
             return std::unexpected(gameUI.error());
+        startSteps.Finish("game interface");
 
         // Without a sound card the engine still works, silently (see Audio::AudioEngine), so it cannot stop the start.
-        Audio::AudioEngine audio(assetsDirectory);
+        Audio::AudioEngine audio = audioStarting.get();
+        startSteps.Finish("waiting for the audio");
+
+        // The rest of the time the map took (see mapLoading above).
+        std::expected<World::MapData, std::string> map = mapLoading.get();
+        if (!map.has_value())
+            return std::unexpected(map.error());
+        startSteps.Finish("waiting for the map file");
+        Core::Log::Write(LogCategory::Core, LogLevel::Info, "Start-up steps: {}", startSteps.GetText());
 
         return Application(std::move(*SDLLibrary), std::move(*window), std::move(audio), std::move(renderAssets), *map,
                            std::move(*debugOverlay), std::move(*gameUI), assetsDirectory, logHistory, options);
@@ -374,6 +454,8 @@ namespace Abomination
         , m_debugOverlay(std::move(debugOverlay))
         , m_gameUI(std::move(gameUI))
     {
+        // How long every step takes, for the log (see Create).
+        Core::StepTimes steps;
         m_systemShaders = Renderer::LoadSystemShaders(m_renderAssets.shaders);
 
         // The fog volume, lit by the light probes once the level has them. Without it (its shader failed) the fog keeps the
@@ -450,9 +532,14 @@ namespace Abomination
         // m_renderAssets stay valid because they are numbers, not pointers. The level may show gameplay models (the shotgun
         // lying on the floor), so the store learns how they are split first.
         Gameplay::PrepareGameplayModels(m_renderAssets);
+        steps.Finish("effects of the renderer");
         m_levelPath = StartMapPath;
+        std::future<LevelFiles> levelFiles =
+            std::async(std::launch::async, &Application::ReadLevelFiles, m_assetsDirectory / m_levelPath);
         m_level = World::Level::Create(m_registry, m_renderAssets, map, m_levelPath);
-        LoadLevelLightmap();
+        steps.Finish("level");
+        LoadLevelLightmap(std::move(levelFiles));
+        steps.Finish("lightmap");
 
         // --start: somewhere else than the map says, placed like an info_player_start there.
         if (options.startPlace.has_value())
@@ -467,9 +554,10 @@ namespace Abomination
         }
 
         // The player appears where the map puts them. The free-fly camera waits at their eyes; F2 switches to it.
-        // The sweep measures a view that stays the same: no dogs running into it.
+        // The sweep measures a view that stays the same, and the route walks the same way every time: no dogs running into
+        // them.
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
-        if (!options.isSweep)
+        if (!options.isSweep && !options.isRoute)
             m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
 
@@ -480,6 +568,7 @@ namespace Abomination
             Core::Log::Write(LogCategory::World, LogLevel::Error, "Episode not read: {}", error);
 
         // The saved settings, now that the player and their weapon are there to take theirs.
+        m_renderSettings.isIntegratedGPU = Renderer::IsIntegratedGPU(Renderer::GetGraphicsDeviceInfo());
         LoadSettings();
 
         // --flashlight: the light is on from the start (UpdateFlashlight places it at the eyes in the first frame).
@@ -502,6 +591,19 @@ namespace Abomination
             m_GPUFrameTimer.emplace();
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep started, input is ignored");
         }
+
+        // The route: the player walks through the level by themself (see FixedUpdate and UpdateRoute).
+        if (options.isRoute)
+        {
+            m_gameplay.isPlayerInvulnerable = true;
+            m_route.emplace(GetChapelRoute(), m_level.GetPlayerStart().yaw);
+            m_GPUFrameTimer.emplace();
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark route started, input is ignored");
+        }
+
+        steps.Finish("gameplay and settings");
+        Core::Log::Write(LogCategory::Core, LogLevel::Info, "Game set up in {:.0f} ms: {}", steps.GetTotalMilliseconds(),
+                         steps.GetText());
 
         // The benchmark: the dogs attack a player who never dies, until the game closes itself (see FixedUpdate).
         if (options.isBenchmark)
@@ -535,7 +637,7 @@ namespace Abomination
 
             // The benchmark plays with nobody at the controls: a touched key or mouse would make two runs differ. The
             // window still closes from its close button, which is not input of the game.
-            if (m_benchmarkTicksLeft.has_value() || m_renderSweep.has_value())
+            if (m_benchmarkTicksLeft.has_value() || m_renderSweep.has_value() || m_route.has_value())
                 m_inputDevices = {};
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
@@ -579,6 +681,8 @@ namespace Abomination
             Render(frameStatistics, frameTimer.GetDeltaTime());
             if (m_renderSweep.has_value())
                 UpdateRenderSweep(frameTimer.GetDeltaTime());
+            if (m_route.has_value())
+                UpdateRoute(frameTimer.GetDeltaTime());
 
             // 5. With an FPS limit, the frame waits here until it has lasted 1 / limit seconds. The next frame then
             //    starts right on time, and its measured delta time includes this wait.
@@ -614,6 +718,36 @@ namespace Abomination
         file << report;
         if (!file)
             Core::Log::Write(LogCategory::Core, LogLevel::Error, "Render sweep report not saved: {}", Core::ToUTF8String(path));
+        m_window.RequestClose();
+    }
+
+    void Application::UpdateRoute(float deltaTime)
+    {
+        // The GPU timer is read every frame, so its answers do not pile up while the route warms up.
+        const std::optional<float> GPUMilliseconds = m_GPUFrameTimer->Collect();
+        if (!m_route->IsWarmingUp() && !m_route->IsDone())
+            m_routeMeasurement.AddFrame(m_route->GetSection(), deltaTime, GPUMilliseconds);
+        if (!m_route->IsDone() || m_window.IsCloseRequested())
+            return;
+
+        // Done: the report goes to the log and next to the executable, and the game closes.
+        const std::optional<std::size_t> stuckStop = m_route->GetStuckStop();
+        const std::string_view stuckSection = stuckStop.has_value() ? GetChapelRoute()[*stuckStop].section : "";
+        if (stuckStop.has_value())
+        {
+            // Where, in map units (x east, y north), to find what is in the way in TrenchBroom.
+            const glm::vec3 position = m_registry.get<Core::Transform>(m_gameplay.player).position;
+            Core::Log::Write(LogCategory::Core, LogLevel::Warning,
+                             "Benchmark route: the player got stuck at x {:.0f}, y {:.0f} on the way to stop {}",
+                             position.x * Core::UnitsPerMeter, -position.z * Core::UnitsPerMeter, *stuckStop);
+        }
+        const std::string report = m_routeMeasurement.FormatReport(stuckSection);
+        Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark route finished:\n{}", report);
+        const std::filesystem::path path = Platform::GetExecutableDirectory() / RouteReportFileName;
+        std::ofstream file(path, std::ios::binary);
+        file << report;
+        if (!file)
+            Core::Log::Write(LogCategory::Core, LogLevel::Error, "Route report not saved: {}", Core::ToUTF8String(path));
         m_window.RequestClose();
     }
 
@@ -720,6 +854,14 @@ namespace Abomination
         // Characters collide with clip; shots and sight go through it (see World::IsClipBrush).
         const World::BrushSet brushes = m_level.GetCollisionBrushes();
         const World::BrushSet shotBrushes = m_level.GetShotBrushes();
+        // The route walks the player: it looks where the route says and holds "forward" as a player would.
+        if (m_route.has_value())
+        {
+            const glm::vec3 position = m_registry.get<Core::Transform>(m_gameplay.player).position;
+            const RouteCommand command = m_route->Tick(position, tickDuration);
+            m_registry.get<Gameplay::LookAngles>(m_gameplay.player) = {.yaw = command.yaw, .pitch = command.pitch};
+            m_actionStates.SetActionActive(Input::Action::MoveForward, command.isWalking);
+        }
         Gameplay::UpdatePlayer(m_gameplay, m_registry, m_actionStates, brushes, tickDuration);
         Gameplay::UpdatePlayerSounds(m_gameplay, m_registry, m_audio);
         Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes, m_audio,
@@ -741,6 +883,13 @@ namespace Abomination
     void Application::UpdateVisuals(float deltaTime)
     {
         PROFILE_ZONE();
+
+        // On the route the view turns in ticks; drawn between the last two of them, it turns smoothly at any frame rate.
+        if (m_route.has_value())
+        {
+            const RouteCommand look = m_route->Interpolate(m_fixedTimestep.GetInterpolationFactor());
+            m_registry.get<Gameplay::LookAngles>(m_gameplay.player) = {.yaw = look.yaw, .pitch = look.pitch};
+        }
 
         // The dying player's view, the weapon in the hands, the shake and kick of the view.
         Gameplay::UpdatePlayerDeath(m_gameplay, m_registry, m_audio, deltaTime);
@@ -795,8 +944,10 @@ namespace Abomination
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
         m_lightmapBake.Cancel();
+        std::future<LevelFiles> levelFiles =
+            std::async(std::launch::async, &Application::ReadLevelFiles, m_assetsDirectory / m_levelPath);
         m_level = World::Level::Create(m_registry, m_renderAssets, *map, m_levelPath);
-        LoadLevelLightmap();
+        LoadLevelLightmap(std::move(levelFiles));
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
         return true;
@@ -832,22 +983,32 @@ namespace Abomination
         return isBlocked;
     }
 
-    void Application::LoadLevelLightmap()
+    Application::LevelFiles Application::ReadLevelFiles(const std::filesystem::path& mapPath)
+    {
+        return LevelFiles{.map = Core::ReadBinaryFile(mapPath),
+                          .lightmap = Core::ReadBinaryFile(Baking::GetLightmapPath(mapPath))};
+    }
+
+    void Application::LoadLevelLightmap(std::future<LevelFiles> files)
     {
         m_lightBlockedCache.clear();
         m_lightmapTexture.reset();
         m_fireLightmapTexture.reset();
         m_lightProbes.reset();
         m_isLevelSunShadowStale = true;
+        Core::StepTimes steps;
         CreateReflectionProbes();
-        const std::filesystem::path mapPath = m_assetsDirectory / m_levelPath;
+        steps.Finish("reflection probes");
         // The bytes of the map are kept: a bake signs its lightmap with them and with the sun it was baked with.
-        std::expected<std::vector<std::byte>, std::string> mapBytes = Core::ReadBinaryFile(mapPath);
-        m_mapFileBytes = mapBytes.has_value() ? std::move(*mapBytes) : std::vector<std::byte>{};
+        LevelFiles read = files.get();
+        steps.Finish("waiting for the files");
+        m_mapFileBytes = read.map.has_value() ? std::move(*read.map) : std::vector<std::byte>{};
 
         const std::uint64_t signature = Baking::CalculateLightmapSignature(m_mapFileBytes, m_level.GetSun());
-        const std::optional<Baking::LoadedLightmap> loaded =
-            Baking::LoadLightmap(Baking::GetLightmapPath(mapPath), m_level.GetLightmapAtlas(), signature);
+        std::optional<Baking::LoadedLightmap> loaded;
+        if (read.lightmap.has_value())
+            loaded = Baking::LoadLightmap(*read.lightmap, m_level.GetLightmapAtlas(), signature);
+        steps.Finish("file");
         if (!loaded.has_value())
         {
             Core::Log::Write(LogCategory::World, LogLevel::Info,
@@ -856,9 +1017,11 @@ namespace Abomination
         }
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
         m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
+        steps.Finish("textures");
         m_lightProbes = CreateLightProbeVolume(loaded->probes, loaded->coarseProbes, m_level.GetSun(),
                                                m_level.GetShotBrushes().brushes);
-        Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded", m_levelPath);
+        steps.Finish("light probes and the light of the fog");
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded: {}", m_levelPath, steps.GetText());
     }
 
     void Application::CreateReflectionProbes()
@@ -1330,7 +1493,7 @@ namespace Abomination
             // given in sRGB, the way it was picked (see Renderer::SceneFramebuffer).
             // At the render scale (see Renderer::RenderSettings::renderScale): everything until Present is drawn at
             // sceneWidth x sceneHeight.
-            const float renderScale = std::clamp(m_renderSettings.renderScale, 0.5f, 1.0f);
+            const float renderScale = std::clamp(Renderer::GetActiveRenderScale(m_renderSettings), 0.5f, 1.0f);
             const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
             const int sceneHeight =
                 std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));

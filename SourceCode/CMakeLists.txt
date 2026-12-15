@@ -21,6 +21,8 @@ configure_file(Core/Version.cpp.in ${GENERATED_DIR}/Core/Version.cpp @ONLY)
 set(LIBRARY_SOURCES
     Application/Application.h
     Application/Application.cpp
+    Application/BenchmarkRoute.h
+    Application/BenchmarkRoute.cpp
     Application/LaunchOptions.h
     Application/LaunchOptions.cpp
     Application/RenderSweep.h
@@ -93,6 +95,9 @@ set(LIBRARY_SOURCES
     Core/Time/FrameStatistics.cpp
     Core/Time/FrameTimer.h
     Core/Time/FrameTimer.cpp
+    Core/Time/StepTimes.h
+    Core/Time/StepTimes.cpp
+    Core/Threading/ParallelFor.h
 
     Gameplay/GameplayState.h
     Gameplay/GameplayState.cpp

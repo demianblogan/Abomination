@@ -8,7 +8,6 @@ namespace Abomination
 {
     namespace
     {
-        // Four numbers separated by commas ("384,-1280,-24,90"), or nothing.
         // Four or five numbers separated by commas (the fifth 0 when left out); nothing for anything else.
         std::optional<std::array<double, 5>> ParseStartNumbers(std::string_view text)
         {
@@ -39,6 +38,8 @@ namespace Abomination
         {
             if (argument == "--benchmark")
                 options.isBenchmark = true;
+            else if (argument == "--route")
+                options.isRoute = true;
             else if (argument == "--bake")
                 options.isBake = true;
             else if (argument == "--bake=draft")

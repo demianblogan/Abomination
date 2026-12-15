@@ -24,8 +24,10 @@ namespace Abomination::Renderer
     //
     // The map does not depend on where the eyes are: the clouds are kilometers away, and a few meters that the player
     // moves change nothing about them. So it is computed in a small part every frame: the texels are taken in blocks of
-    // BlockSize x BlockSize, and one texel of every block is computed a frame, a full map in 16 frames (a quarter of a
-    // second). The clouds drift slowly with the wind, a fraction of a texel in that time, so the slicing does not show.
+    // BlockSize x BlockSize, and one texel of every block of one half of the map (left or right, by turns) is computed a
+    // frame, a full map in 32 frames (half a second at 60 FPS; a whole map a frame cost 2.7 ms on an Intel UHD, 5.4 ms
+    // before the halves). The clouds drift slowly with the wind, a fraction of a texel in that time, so the slicing does
+    // not show.
     //
     // The map: u = the angle around (azimuth, 0..1 for the whole circle), v = the square root of the height of the
     // direction above the horizon (0 at the horizon, 1 straight up, as the fraction of 90 degrees). The square root gives
@@ -39,8 +41,8 @@ namespace Abomination::Renderer
 
         // How much of the old value of a texel stays when it is computed again (the rest is the new value). Every walk
         // begins at another place of its first step, so a single walk is grainy; kept over several walks, the grain
-        // averages out. 0.875: the clouds drawn are mostly the last 8 walks, two seconds (with the last 4 the edges of
-        // the clouds still shimmered).
+        // averages out. 0.875: the clouds drawn are mostly the last 8 walks, four seconds at 60 FPS (with the last 4 the
+        // edges of the clouds still shimmered).
         static constexpr float HistoryWeight = 0.875f;
 
         // Loads the compute shader from its file, creates the map and starts making the noise in the background (0.4 s on

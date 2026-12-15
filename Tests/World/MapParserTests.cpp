@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <format>
 #include <string>
 #include <string_view>
 
@@ -111,6 +112,39 @@ Wall [ -0.7071 -0.7071 0 -7.76 ] [ 0 0 -1 8 ] 0 0.5 2
 
         ASSERT_FALSE(map.has_value());
         EXPECT_EQ(map.error(), "Line 3: the entity is not closed with '}'");
+    }
+
+    TEST(MapParser, ReportsTheFirstOfTwoMistakes)
+    {
+        // A broken number in the brush on line 3, then a property without a value on line 5. The brushes are read after
+        // the properties (on all cores), but the mistake earlier in the file is the one reported.
+        const std::expected<MapData, std::string> map = ParseMap(
+            "{\n{\n( 0 0 zero ) ( 1 0 0 ) ( 0 1 0 ) Crate [ 1 0 0 0 ] [ 0 1 0 0 ] 0 1 1\n}\n\"classname\"\n}\n");
+
+        ASSERT_FALSE(map.has_value());
+        EXPECT_EQ(map.error(), "Line 3: expected a number but found 'zero'");
+    }
+
+    TEST(MapParser, ManyBrushesKeepTheirOrderAndLines)
+    {
+        // 300 brushes of one face each, the texture named by the number of the brush, a comment with braces before each
+        // ("// } {" must not end or open a block), and a broken brush last, on the line after them all.
+        std::string text = "{\n\"classname\" \"worldspawn\"\n";
+        constexpr int BrushCount = 300;
+        for (int brush = 0; brush < BrushCount; ++brush)
+            text += std::format("// }} {{ brush {}\n{{\n( 0 0 0 ) ( 1 0 0 ) ( 0 1 0 ) T{} [ 1 0 0 0 ] [ 0 1 0 0 ] 0 1 1\n}}\n",
+                                brush, brush);
+        const std::expected<MapData, std::string> map = ParseMap(text + "}\n");
+        ASSERT_TRUE(map.has_value()) << map.error();
+        ASSERT_EQ(map->entities[0].brushes.size(), static_cast<std::size_t>(BrushCount));
+        for (int brush = 0; brush < BrushCount; ++brush)
+            EXPECT_EQ(map->entities[0].brushes[brush].faces[0].textureName, std::format("T{}", brush));
+
+        // Two lines before the brushes, four for each: the broken one starts on line 2 + 4 * 300 + 1, its face one later.
+        const std::expected<MapData, std::string> broken =
+            ParseMap(text + "{\n( 0 0 ) ( 1 0 0 ) ( 0 1 0 ) T [ 1 0 0 0 ] [ 0 1 0 0 ] 0 1 1\n}\n}\n");
+        ASSERT_FALSE(broken.has_value());
+        EXPECT_EQ(broken.error(), "Line 1204: expected a number but found ')'");
     }
 
     TEST(MapParser, RejectsOldQuakeFormat)

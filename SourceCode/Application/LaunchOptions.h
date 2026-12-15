@@ -18,6 +18,11 @@ namespace Abomination
         // BenchmarkDuration.
         bool isBenchmark = false;
 
+        // --route: the benchmark route (see Application/BenchmarkRoute.h): the player walks through the level by themself
+        // (no dogs, nobody at the controls), the frames of every part of the way are measured, the report is written next
+        // to the executable (RouteReportFileName) and the game closes. Starts at the info_player_start of the map.
+        bool isRoute = false;
+
         // --bake: bakes the lightmap of the start map at the final quality as soon as the level is loaded, saves it as a
         // bake started from the Lighting window does (see Application::UpdateLightmapBake), and closes the game. For a
         // long bake that nobody has to start or wait for by hand.

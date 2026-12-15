@@ -369,9 +369,11 @@ namespace Abomination::UI
 
             // The scene drawn smaller and stretched over the screen (see Renderer::Upscaling).
             ImGui::SeparatorText("Render scale");
-            DrawSlider("Render scale", settings.renderScale, 0.5f, 1.0f, "x %.2f",
+            DrawSlider(settings.isIntegratedGPU ? "Render scale (built-in GPU)" : "Render scale",
+                       Renderer::GetActiveRenderScale(settings), 0.5f, 1.0f, "x %.2f",
                        "The scene is drawn this much smaller along each side and stretched over the screen:\n"
-                       "fewer pixels to light (0.75: 56%), a little softer picture. Not the game interface.");
+                       "fewer pixels to light (0.75: 56%), a little softer picture. Not the game interface.\n"
+                       "A video card built into the processor has a scale of its own, 0.75 at first.");
             if (ImGui::RadioButton("Bilinear", settings.upscaling == Renderer::Upscaling::Bilinear))
                 settings.upscaling = Renderer::Upscaling::Bilinear;
             ImGui::SetItemTooltip("The smaller scene stretched smoothly: soft, the stairs of the edges larger.");

@@ -214,6 +214,10 @@ void Composite(ivec2 pixel, ivec2 size)
             }
         }
     vec3 shafts = weights > 1e-4 ? sum / weights : nearest;
+    // No beam here (in the shade, indoors, out of the reach): the scene is left as it is, not read and written back, which
+    // is most of the cost of this stage on a picture of millions of pixels.
+    if (max(shafts.r, max(shafts.g, shafts.b)) <= 0.0)
+        return;
     vec4 scene = imageLoad(uniScene, pixel);
     imageStore(uniScene, pixel, vec4(scene.rgb + uniFogColor * shafts, scene.a));
 }

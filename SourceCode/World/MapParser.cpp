@@ -1,10 +1,12 @@
 #include "World/MapParser.h"
 
 #include "Core/Files/FileSystem.h"
+#include "Core/Threading/ParallelFor.h"
 
 #include <charconv>
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <system_error>
 #include <utility>
 
@@ -49,9 +51,53 @@ namespace Abomination::World
         class Tokenizer
         {
         public:
-            explicit Tokenizer(std::string_view text) noexcept
+            // firstLine: the line of the file the text starts on (a part of a file, see Parser::ParseBrushAt).
+            explicit Tokenizer(std::string_view text, int firstLine = 1) noexcept
                 : m_text(text)
+                , m_line(firstLine)
             {}
+
+            // Right after the '{' of a block was read: moves past its matching '}' without making tokens of what is
+            // inside (blocks inside it, strings and comments are followed, so their braces do not count). Much faster than
+            // reading the tokens, for the brushes that are read later (see Parser::ParseMap). False if the text ends first.
+            bool SkipBlock()
+            {
+                int depth = 1;
+                while (m_position < m_text.size())
+                {
+                    const char character = m_text[m_position];
+                    if (character == '\n')
+                        ++m_line;
+                    else if (character == '"')
+                    {
+                        // A string: up to its closing quote (or the end of the text).
+                        for (++m_position; m_position < m_text.size() && m_text[m_position] != '"'; ++m_position)
+                            if (m_text[m_position] == '\n')
+                                ++m_line;
+                    }
+                    else if (character == '/' && m_text.substr(m_position, 2) == "//")
+                    {
+                        // A comment: up to the end of its line; the line break itself is counted in the next round.
+                        while (m_position + 1 < m_text.size() && m_text[m_position + 1] != '\n')
+                            ++m_position;
+                    }
+                    else if (character == '{')
+                        ++depth;
+                    else if (character == '}' && --depth == 0)
+                    {
+                        ++m_position;
+                        return true;
+                    }
+                    ++m_position;
+                }
+                return false;
+            }
+
+            // Where a token starts in the text.
+            [[nodiscard]] std::size_t GetOffset(const Token& token) const noexcept
+            {
+                return static_cast<std::size_t>(token.text.data() - m_text.data());
+            }
 
             // Reads the next token. A string_view in the token points into the original text, so nothing is copied.
             Token Next()
@@ -142,30 +188,75 @@ namespace Abomination::World
         class Parser
         {
         public:
-            explicit Parser(std::string_view text)
-                : m_tokenizer(text)
+            explicit Parser(std::string_view text, int firstLine = 1)
+                : m_text(text)
+                , m_tokenizer(text, firstLine)
             {
                 Advance();
             }
 
+            // The map is read in two passes. The first reads the entities and their properties, but only notes where each
+            // brush is and steps over it (see Tokenizer::SkipBlock). The second reads the brushes, which are nearly all of
+            // the file (30 000 of them in 30 MB), on all cores at once: each from its own place in the text, by the same
+            // code, so a mistake is reported as before, with its line. When the file has more than one mistake, the first
+            // of them in the file is reported, as a reading from start to end would.
             std::expected<MapData, std::string> ParseMap()
             {
                 MapData map;
+                std::optional<std::string> entityError;
                 while (m_current.kind != TokenKind::End)
                 {
-                    std::expected<MapEntity, std::string> entity = ParseEntity();
+                    std::expected<MapEntity, std::string> entity = ParseEntity(map.entities.size());
                     if (!entity.has_value())
-                        return std::unexpected(entity.error());
+                    {
+                        entityError = entity.error();
+                        break;
+                    }
 
                     map.entities.push_back(std::move(*entity));
                 }
+
+                // The brushes noted are in the order of the file; a brush whose entity was not read (a mistake later in
+                // it) is still read, for its own mistakes, and then thrown away.
+                std::vector<std::optional<std::string>> brushErrors(m_brushes.size());
+                Core::ParallelFor(m_brushes.size(), 64, [&](std::size_t index)
+                {
+                    const BrushPlace& place = m_brushes[index];
+                    std::expected<MapBrush, std::string> brush = ParseBrushAt(place.offset, place.line);
+                    if (!brush.has_value())
+                        brushErrors[index] = std::move(brush.error());
+                    else if (place.entity < map.entities.size())
+                        map.entities[place.entity].brushes[place.brush] = std::move(*brush);
+                });
+                for (std::optional<std::string>& error : brushErrors)
+                    if (error.has_value())
+                        return std::unexpected(std::move(*error));
+                if (entityError.has_value())
+                    return std::unexpected(std::move(*entityError));
 
                 return map;
             }
 
         private:
-            // { "key" "value" ... { brush } ... }
-            std::expected<MapEntity, std::string> ParseEntity()
+            // Where a brush is in the text (from its '{'), the line it starts on, and where it goes: the entity (its index in
+            // the map) and its index among the brushes of the entity.
+            struct BrushPlace
+            {
+                std::size_t offset = 0;
+                int line = 1;
+                std::size_t entity = 0;
+                std::size_t brush = 0;
+            };
+
+            // Reads the brush whose '{' is at offset of the text, on line.
+            std::expected<MapBrush, std::string> ParseBrushAt(std::size_t offset, int line) const
+            {
+                Parser parser(m_text.substr(offset), line);
+                return parser.ParseBrush();
+            }
+
+            // { "key" "value" ... { brush } ... }; entityIndex: its place in the map, for its brushes (see ParseMap).
+            std::expected<MapEntity, std::string> ParseEntity(std::size_t entityIndex)
             {
                 if (std::expected<void, std::string> opening = ExpectSymbol("{"); !opening.has_value())
                     return std::unexpected(opening.error());
@@ -189,11 +280,19 @@ namespace Abomination::World
                     }
                     else if (IsCurrentSymbol("{"))
                     {
-                        std::expected<MapBrush, std::string> brush = ParseBrush();
-                        if (!brush.has_value())
-                            return std::unexpected(brush.error());
-
-                        entity.brushes.push_back(std::move(*brush));
+                        // A brush: only noted, and read later (see ParseMap). One that never ends is read now, so its
+                        // mistake is reported as the reading finds it.
+                        const BrushPlace place{.offset = m_tokenizer.GetOffset(m_current), .line = m_current.line,
+                                               .entity = entityIndex, .brush = entity.brushes.size()};
+                        if (!m_tokenizer.SkipBlock())
+                        {
+                            const std::expected<MapBrush, std::string> brush = ParseBrushAt(place.offset, place.line);
+                            return std::unexpected(brush.has_value() ? MakeError("the brush is not closed with '}'")
+                                                                     : brush.error());
+                        }
+                        m_brushes.push_back(place);
+                        entity.brushes.emplace_back();
+                        Advance();
                     }
                     else
                     {
@@ -371,7 +470,11 @@ namespace Abomination::World
                 return MakeError(std::format("expected {} but found '{}'", expected, m_current.text));
             }
 
+            std::string_view m_text;
             Tokenizer m_tokenizer;
+
+            // The brushes the first pass stepped over, in the order of the file (see ParseMap).
+            std::vector<BrushPlace> m_brushes;
 
             // The token the parser is looking at; Advance() moves to the next one.
             Token m_current;

@@ -16,6 +16,16 @@ namespace Abomination::Renderer
         constexpr std::array<std::string_view, 2> UpscalingNames = {"bilinear", "fsr"};
     }
 
+    float& GetActiveRenderScale(RenderSettings& settings) noexcept
+    {
+        return settings.isIntegratedGPU ? settings.integratedRenderScale : settings.renderScale;
+    }
+
+    float GetActiveRenderScale(const RenderSettings& settings) noexcept
+    {
+        return settings.isIntegratedGPU ? settings.integratedRenderScale : settings.renderScale;
+    }
+
     void BindRenderSettings(Core::SettingsFile& file, RenderSettings& settings)
     {
         // Lighting.
@@ -88,6 +98,7 @@ namespace Abomination::Renderer
         file.Bind("anti_aliasing", settings.antiAliasing, AntiAliasingNames);
         file.Bind("specular_anti_aliasing", settings.isSpecularAntiAliasingEnabled);
         file.Bind("render_scale", settings.renderScale);
+        file.Bind("render_scale_integrated", settings.integratedRenderScale);
         file.Bind("upscaling", settings.upscaling, UpscalingNames);
         file.Bind("fsr_sharpness_stops", settings.fsrSharpnessStops);
     }

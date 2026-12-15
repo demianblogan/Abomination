@@ -3,7 +3,6 @@
 #include "Core/Files/FileSystem.h"
 #include "Core/Files/Image.h"
 #include "Core/Logging/Log.h"
-#include "Renderer/OpenGL/GPUProfileZone.h"
 #include "Renderer/OpenGL/ShaderInterface.h"
 
 #include <glad/gl.h>
@@ -113,9 +112,9 @@ namespace Abomination::Renderer
         if (geometry == nullptr)
             return;
 
-        // One GPU zone per piece of the interface; the Statistics window of the profiler adds them up.
-        PROFILE_GPU_ZONE("Game interface");
-
+        // No GPU zone here: the interface is a dozen tiny draws, and a zone of the profiler around each of them cost the CPU
+        // 0.15 ms on the Intel laptop (2 ms a frame for the HUD, which itself takes 0.14 ms). Measured on the benchmark
+        // route; a build without the profiler (the release) never paid it.
         const GLTexture* texture = GetTexture(textureHandle);
 
         m_program->SetUniform(GameUITranslationUniform, glm::vec2(translation.x, translation.y));

@@ -21,4 +21,10 @@ namespace Abomination::Renderer
 
     // Asks the driver for the GPU name, vendor and versions. Requires loaded OpenGL functions.
     [[nodiscard]] GraphicsDeviceInfo GetGraphicsDeviceInfo();
+
+    // Whether the video card is the one built into the processor, by its name and maker: every Intel card but the Arc
+    // cards of their own ("Intel(R) Arc(TM) A770 Graphics"; the Arc built into a processor has no model number), and the
+    // AMD cards of processors ("AMD Radeon(TM) Graphics", "Radeon 780M Graphics", "Radeon(TM) Vega 8 Graphics"). Such a
+    // card shares the memory of the processor and draws the game about 3 times slower (see RenderSettings::renderScale).
+    [[nodiscard]] bool IsIntegratedGPU(const GraphicsDeviceInfo& info);
 }

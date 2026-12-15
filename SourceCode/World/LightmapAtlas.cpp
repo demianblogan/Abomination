@@ -1,5 +1,6 @@
 #include "World/LightmapAtlas.h"
 
+#include "Core/Threading/ParallelFor.h"
 #include "World/MapCoordinates.h"
 
 #include <glm/geometric.hpp>
@@ -192,18 +193,15 @@ namespace Abomination::World
 {
     void ChooseFaceFires(LightmapAtlas& atlas, std::span<const FireSource> fires)
     {
-        for (LightmapFace& face : atlas.faces)
+        // Every face on its own, writing only its own fires: the faces are shared among all cores (a hundred thousand
+        // faces of the town, half a second on one core).
+        const double luxelSize = atlas.luxelSize;
+        const auto chooseFires = [fires, luxelSize](LightmapFace& face)
         {
-            const glm::vec3 normal = glm::normalize(glm::vec3(ConvertMapDirection(face.normal)));
-            const int width = face.size.x - 2 * LightmapBorder, height = face.size.y - 2 * LightmapBorder;
+            face.fires.fill(NoFire);
 
-            // The middles of the luxels in game meters, found once for all the fires (finding one is not cheap: a point
-            // outside the face is moved onto it), and the box around them and the face.
-            std::vector<glm::vec3> luxels;
-            luxels.reserve(static_cast<std::size_t>(std::max(0, width * height)));
-            for (int t = 0; t < height; ++t)
-                for (int s = 0; s < width; ++s)
-                    luxels.push_back(ConvertMapPosition(CalculateLuxelPosition(face, atlas.luxelSize, s, t)));
+            // The box around the face. A luxel outside the face is moved onto it (see CalculateLuxelPosition), so every
+            // luxel is inside the box of its corners too.
             glm::vec3 boxMinimum(std::numeric_limits<float>::max());
             glm::vec3 boxMaximum(std::numeric_limits<float>::lowest());
             for (const glm::dvec3& corner : face.polygon)
@@ -211,29 +209,40 @@ namespace Abomination::World
                 boxMinimum = glm::min(boxMinimum, ConvertMapPosition(corner));
                 boxMaximum = glm::max(boxMaximum, ConvertMapPosition(corner));
             }
-            for (const glm::vec3& luxel : luxels)
+
+            // A fire whose range ends before the box lights none of its luxels (the falloff is 0 beyond the range). Most
+            // fires of a large level are far from most faces, and most faces have no fire near at all: those are done
+            // here, before a single luxel is found (finding them for every face took a second of the loading). The
+            // nearest point of the box to the fire is the fire clamped into the box.
+            std::vector<std::size_t> nearFires;
+            for (std::size_t index = 0; index < fires.size(); ++index)
             {
-                boxMinimum = glm::min(boxMinimum, luxel);
-                boxMaximum = glm::max(boxMaximum, luxel);
+                const FireSource& fire = fires[index];
+                const glm::vec3 toBox = fire.position - glm::clamp(fire.position, boxMinimum, boxMaximum);
+                if (glm::dot(toBox, toBox) < fire.light.range * fire.light.range)
+                    nearFires.push_back(index);
             }
+            if (nearFires.empty())
+                return;
+
+            // The middles of the luxels in game meters, found once for all the near fires.
+            const glm::vec3 normal = glm::normalize(glm::vec3(ConvertMapDirection(face.normal)));
+            const int width = face.size.x - 2 * LightmapBorder, height = face.size.y - 2 * LightmapBorder;
+            std::vector<glm::vec3> luxels;
+            luxels.reserve(static_cast<std::size_t>(std::max(0, width * height)));
+            for (int t = 0; t < height; ++t)
+                for (int s = 0; s < width; ++s)
+                    luxels.push_back(ConvertMapPosition(CalculateLuxelPosition(face, luxelSize, s, t)));
 
             // (strength, index) of every fire that reaches the face: how strongly it would light the middle of its
             // brightest luxel if nothing stood in the way (its intensity, the brightness of its color for the eye, which
             // sees green brightest and blue darkest, the distance and the angle).
             std::vector<std::pair<float, int>> reached;
-            for (std::size_t index = 0; index < fires.size(); ++index)
+            for (const std::size_t index : nearFires)
             {
                 const FireSource& fire = fires[index];
                 const glm::vec3 color = fire.light.color;
                 const float brightness = fire.light.intensity * (0.299f * color.r + 0.587f * color.g + 0.114f * color.b);
-
-                // A fire whose range ends before the box of the face lights none of its luxels (the falloff is 0 beyond
-                // the range): most fires of a large level are far from most faces, and are skipped without a look at a
-                // single luxel. The nearest point of the box to the fire is the fire clamped into the box.
-                const glm::vec3 nearest = glm::clamp(fire.position, boxMinimum, boxMaximum);
-                const glm::vec3 toBox = fire.position - nearest;
-                if (glm::dot(toBox, toBox) >= fire.light.range * fire.light.range)
-                    continue;
 
                 float strongest = 0.0f;
                 for (const glm::vec3& position : luxels)
@@ -257,9 +266,10 @@ namespace Abomination::World
             {
                 return a.first != b.first ? a.first > b.first : a.second < b.second;
             });
-            face.fires.fill(NoFire);
             for (std::size_t place = 0; place < face.fires.size() && place < reached.size(); ++place)
                 face.fires[place] = reached[place].second;
-        }
+        };
+
+        Core::ParallelFor(atlas.faces.size(), 256, [&](std::size_t index) { chooseFires(atlas.faces[index]); });
     }
 }

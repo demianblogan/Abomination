@@ -51,8 +51,11 @@ namespace Abomination
     {
     public:
         // Seconds the player stands still before the route starts: the first frames after loading are slow for reasons a
-        // player does not see again (shaders and textures reaching the GPU), and they are not measured.
-        static constexpr float WarmUpSeconds = 2.0f;
+        // player does not see again (shaders and textures reaching the GPU), and they are not measured. 5 s: about 4.4 s
+        // after a window shows its first frame, Windows changes how it shows them, and one frame waits for it (150 ms on
+        // the Intel laptop, in a window and in fullscreen alike; black frames shown now and then while loading did not
+        // move it). A game that starts in a menu has it there.
+        static constexpr float WarmUpSeconds = 5.0f;
 
         // A stop is reached this close (meters, along the ground): the player does not have to stand on its exact spot.
         static constexpr float ReachedDistance = 0.75f;

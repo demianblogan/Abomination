@@ -116,7 +116,8 @@ public static class Forest
             planned.Add(new double[] { x / 32, y / 32, kind });
             models.Add(LevelBuilder.Entity("misc_model", rx, ry, Math.Round(ground + Props.TreeHalfHeights[kind] - 2, 1),
                                            "model", "Models/Props/" + Props.TreeModels[kind] + ".glb", "angle",
-                                           angle.ToString(c), "drawdistance", DrawDistance.ToString(c)));
+                                           angle.ToString(c), "drawdistance", DrawDistance.ToString(c), "windsway",
+                                           Props.WindSways[kind].ToString(c)));
             double halfWidth = Props.TrunkHalfWidths[kind];
             if (halfWidth > 0)
                 clips.Add(LevelBuilder.Box(rx - halfWidth, ry - halfWidth, ground - 16, rx + halfWidth, ry + halfWidth,

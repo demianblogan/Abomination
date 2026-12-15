@@ -62,6 +62,9 @@ namespace Abomination::Renderer
         void BindDepthTexture(std::uint32_t unit) const;
         void CopyColorFrom(const GLTexture& picture);
 
+        // The picture of the scene for a compute shader that adds to it in place (see SunShafts). Only after Begin().
+        void BindColorAsImage(std::uint32_t unit) const;
+
         // Copies the colors and the depths of the scene into two textures of its size, RGBA16F and DEPTH_COMPONENT32F (see
         // WaterRenderer).
         void CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const;

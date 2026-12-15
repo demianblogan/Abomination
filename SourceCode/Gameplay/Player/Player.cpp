@@ -18,7 +18,7 @@ namespace Abomination::Gameplay
 
         registry.emplace<Core::Transform>(player, Core::Transform{.position = playerStart.boxCenter});
         registry.emplace<Physics::CharacterBody>(player, Physics::CharacterBody{.halfExtents = World::PlayerHalfExtents});
-        registry.emplace<LookAngles>(player, LookAngles{.yaw = playerStart.yaw});
+        registry.emplace<LookAngles>(player, LookAngles{.yaw = playerStart.yaw, .pitch = playerStart.pitch});
         registry.emplace<StepSmoothing>(player);
         registry.emplace<Renderer::CameraLens>(player);
         Core::EnableInterpolation(registry, player);

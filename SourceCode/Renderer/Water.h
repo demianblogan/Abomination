@@ -13,6 +13,7 @@
 
 #include <entt/entt.hpp>
 #include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 
 #include <cstdint>
 
@@ -62,10 +63,13 @@ namespace Abomination::Renderer
                               const SceneFramebuffer& scene, float time, const PlanarReflection* reflection,
                               const LevelSunShadow* levelSunShadow);
 
-        // Whether any pixel of the water was seen in the last frame whose answer the GPU has given (an occlusion query:
-        // the GPU counts the pixels of the water that pass the depth test). The reflection of the water is drawn only
-        // then: inside the chapel the lake is all around, in front of the eyes, but behind the walls.
-        [[nodiscard]] bool WasSeen() const noexcept { return m_wasSeen; }
+        // Whether the reflection of the water is worth drawing this frame: the water is in view, and the last answer of the
+        // GPU (an occlusion query: it counts the pixels of the water that pass the depth test) saw some of it. Inside the
+        // chapel the lake is all around, in front of the eyes, but behind the walls: no reflection then. The answer comes
+        // a few frames late, though: a "no" is believed only while the eyes are still where they were when it was asked
+        // (turned by under 2 degrees, moved by under 10 cm). Turning quickly to the lake, the old "no" was believed for
+        // those frames, and the reflection popped up in front of the eyes.
+        [[nodiscard]] bool ShouldDrawReflection(const entt::registry& registry, const View& view) const;
 
     private:
         void Release() noexcept;
@@ -74,6 +78,12 @@ namespace Abomination::Renderer
         std::uint32_t m_seenQueryID = 0;
         bool m_isQueryPending = false;
         bool m_wasSeen = true;
+        // Where the eyes were and which way they looked when the query of m_isQueryPending, and that of m_wasSeen, was
+        // asked (world coordinates).
+        glm::vec3 m_queryPosition{0.0f};
+        glm::vec3 m_queryForward{0.0f};
+        glm::vec3 m_answerPosition{0.0f};
+        glm::vec3 m_answerForward{0.0f};
         std::uint32_t m_depthCopyID = 0;
         int m_width = 0;
         int m_height = 0;

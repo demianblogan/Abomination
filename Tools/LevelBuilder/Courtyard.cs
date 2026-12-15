@@ -180,10 +180,10 @@ public static class Courtyard
             AddParapet(brushes, false, middle, CausewaySouth + 24, IslandSouth - 34, 8, Ground - 16, true, true, 22, 22);
 
         // The steps up to the door: a landing level with the floor of the chapel (z 0), and two steps of 16 down to the
-        // ground; the landing reaches into the gap of the plinth in the doorway. A ramp of clip over them, so characters
-        // walk up smoothly (see World::IsClipBrush).
-        brushes.Add(LevelBuilder.Box(StepsLeft, -112, Ground, StepsRight, -48, 0, topOf(WetFlagstone)));
-        brushes.Add(LevelBuilder.Box(320, -48, Ground, 448, -32, 0, topOf(WetFlagstone)));
+        // ground; the landing ends at the front of the portal (y -68, see ChapelExterior.cs), whose stones under the arches
+        // are its floor on to the door, at the same height. A ramp of clip over them, so characters walk up smoothly (see
+        // World::IsClipBrush).
+        brushes.Add(LevelBuilder.Box(StepsLeft, -112, Ground, StepsRight, -68, 0, topOf(WetFlagstone)));
         brushes.Add(LevelBuilder.Box(StepsLeft, -144, Ground, StepsRight, -112, -16, topOf(WetFlagstone)));
         brushes.Add(LevelBuilder.Box(StepsLeft, StepsSouth, Ground, StepsRight, -144, -32, topOf(WetFlagstone)));
         brushes.Add(LevelBuilder.Prism('x', new double[] { StepsSouth, Ground, -112, 0, -48, 0, -48, Ground },

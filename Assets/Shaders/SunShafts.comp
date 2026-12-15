@@ -1,0 +1,235 @@
+#version 460 core
+
+// The beams of the sun in the fog, for every pixel (see Renderer::SunShafts). The fog volume (FogVolume.comp) holds the
+// light of the fog in cells 12 pixels wide; a beam through a window has a sharp edge, and whatever its cells did, at a
+// middle distance the edge showed as a grid of squares. Here every pixel walks its own way from the eyes to what it
+// sees, through the shadow of the sun of the level (Renderer::LevelSunShadow, texels of 8 cm), as the games with good
+// beams do: the edge of a beam is where the shadow map has it, not where a cell ends.
+//
+// Four stages, one dispatch each (uniStage):
+//   0 march       at half the pixels of the scene each way: the light of the beams in front of the pixel, and its depth
+//   1, 2 blur     across and down, 13 texels each, only between texels of about the same depth: the walk begins at
+//                 another point of its first step in every pixel (noise), and the blur turns that noise into a smooth
+//                 whole without smearing a beam over the edge of a pillar in front of it
+//   3 composite   at every pixel of the scene: the 4 texels of the half picture around it, each as much as its depth
+//                 matches the pixel's, added to the color of the scene times the fog color
+//
+// What this adds is the part of the sun the fog volume leaves out when this pass runs (see uniPixelShafts of
+// FogVolume.comp): the beams, as sharp as the shadow map, uniShaftStrength of the sun in the fog. The rest of the sun (the
+// even haze the probes see, 1 - uniShaftStrength) and all of it beyond ShaftReach or outside the shadow map stay in the
+// volume. The fog of a pixel (Lit.frag) is color * seen + fog color * the light of the volume * (1 - seen): the light of
+// the volume is an average over the fog in front, so the light the walk sums up (each step as much as it is seen) goes
+// straight onto the pixel, times the fog color.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(location = 0) uniform int uniStage;
+
+// The depth of the scene (0..1 as the depth buffer has it), the picture of the beams (half size) read by the blur and the
+// composite, the picture written by the march and the blur, and the scene the composite adds to.
+layout(binding = 0) uniform sampler2D uniDepth;
+layout(binding = 1) uniform sampler2D uniShaftsIn;
+layout(binding = 0, rgba16f) uniform writeonly image2D uniShaftsOut;
+layout(binding = 1, rgba16f) uniform image2D uniScene;
+
+// The camera: from the screen into the coordinates of the camera, from those into the world.
+layout(location = 1) uniform mat4 uniInverseProjection;
+layout(location = 2) uniform mat4 uniViewToWorld;
+
+// The fog of the map (see Renderer::Fog): its density at its base height, how fast it thins out upwards, the base height,
+// its color (linear).
+layout(location = 3) uniform float uniFogDensity;
+layout(location = 4) uniform float uniFogHeightFalloff;
+layout(location = 5) uniform float uniFogBaseHeight;
+layout(location = 6) uniform vec3 uniFogColor;
+
+// The shadow of the sun of the level: the matrix from the world into its texture (all 0..1), the depth of everything
+// opaque, the depth of the stained glass and the color it lets through (white where there is no glass).
+layout(location = 7) uniform mat4 uniWorldToLevelSun;
+layout(binding = 2) uniform sampler2DShadow uniLevelSunDepth;
+layout(binding = 3) uniform sampler2D uniLevelGlassColor;
+layout(binding = 4) uniform sampler2DShadow uniLevelGlassDepth;
+
+// The sun in the fog (the same as FogVolume.comp): the way to it, its light on the scale of the probes, the g of the
+// phase function, how much of it the beams carry.
+layout(location = 8) uniform vec3 uniTowardsSun;
+layout(location = 9) uniform vec3 uniFogSunLight;
+layout(location = 10) uniform float uniForwardScattering;
+layout(location = 11) uniform float uniShaftStrength;
+
+// How far the beams reach (meters along the way of the pixel), as ShaftReach of FogVolume.comp: beyond, the volume holds
+// all of the sun.
+layout(location = 12) uniform float uniShaftReach;
+
+// The size of what this stage writes: the half picture, or the scene for the composite.
+layout(location = 13) uniform vec2 uniTargetSize;
+
+// How many steps a pixel walks. With the noise of the first step and the blur, 32 steps of at most 1.9 m (60 m of reach)
+// show no layers; a beam is wider than a step anyway.
+const int StepCount = 32;
+
+// The blur: 6 texels to each side, weighed by a Gaussian of this width (texels) and by how close their depth is.
+const int BlurRadius = 6;
+const float BlurSigma = 3.0;
+
+// A texel of another depth than the middle one by more than this part of its depth weighs nothing (the pillar in front
+// of a beam, the floor behind the edge of a bench).
+const float DepthTolerance = 0.08;
+
+// The sky: no surface, its depth is 1. The fog volume does not lie over it either.
+const float SkyDepth = 1e4;
+
+float CalculatePixelNoise(vec2 pixel)
+{
+    // Interleaved gradient noise (Jorge Jimenez 2014), as Present.frag and MotionBlur.comp have it.
+    return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
+}
+
+// The Henyey-Greenstein phase of FogVolume.comp (see CalculatePhase there): average 1 over all ways.
+float CalculatePhase(float cosAngle)
+{
+    float g = uniForwardScattering;
+    return (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * cosAngle, 1e-6), 1.5);
+}
+
+// How much of the sun a point sees, in color: 0 in a shadow, the color of the glass behind stained glass, 1 in the sun.
+// Outside the shadow map nothing: there the volume has all of the sun.
+vec3 CalculateSunSeen(vec3 position)
+{
+    vec3 onMap = (uniWorldToLevelSun * vec4(position, 1.0)).xyz;
+    if (any(lessThan(onMap, vec3(0.0))) || any(greaterThan(onMap, vec3(1.0))))
+        return vec3(0.0);
+    float lit = texture(uniLevelSunDepth, onMap);
+    if (lit <= 0.0)
+        return vec3(0.0);
+    vec3 glassColor = texture(uniLevelGlassColor, onMap.xy).rgb;
+    if (all(greaterThanEqual(glassColor, vec3(1.0))))
+        return vec3(lit);
+    float beforeGlass = texture(uniLevelGlassDepth, onMap);
+    return lit * mix(glassColor, vec3(1.0), beforeGlass);
+}
+
+// The point of the camera the pixel at coordinates (0..1) with depth (0..1) shows.
+vec3 FindViewPosition(vec2 coordinates, float depth)
+{
+    vec4 position = uniInverseProjection * vec4(coordinates * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+    return position.xyz / position.w;
+}
+
+void March(ivec2 texel, ivec2 size)
+{
+    // The pixel of the scene at the top left of the 2 x 2 this texel stands for: its depth, not a blend of four (a blend
+    // at the edge of a pillar is a point in the air between the pillar and the wall).
+    ivec2 sceneSize = textureSize(uniDepth, 0);
+    ivec2 scenePixel = min(texel * 2, sceneSize - 1);
+    float depth = texelFetch(uniDepth, scenePixel, 0).r;
+    vec2 coordinates = (vec2(scenePixel) + 0.5) / vec2(sceneSize);
+    if (depth >= 1.0)
+    {
+        imageStore(uniShaftsOut, texel, vec4(0.0, 0.0, 0.0, SkyDepth));
+        return;
+    }
+
+    vec3 viewPosition = FindViewPosition(coordinates, depth);
+    float distance = length(viewPosition);
+    vec3 direction = mat3(uniViewToWorld) * (viewPosition / distance);
+    vec3 eyes = uniViewToWorld[3].xyz;
+
+    // ShaftReach is a depth in front of the eyes, as the volume has it: along the way of the pixel that is farther towards
+    // the edges of the screen.
+    float reach = min(distance, uniShaftReach * distance / max(-viewPosition.z, 1e-3));
+    float stepLength = reach / float(StepCount);
+    float noise = CalculatePixelNoise(vec2(texel));
+
+    // As in FogVolume.comp: each step adds the sun it sees as much as its fog hides of what is behind (hidden), and as
+    // much of it as is still seen through the fog in front (seen).
+    vec3 light = vec3(0.0);
+    float seen = 1.0;
+    for (int index = 0; index < StepCount; ++index)
+    {
+        vec3 position = eyes + direction * ((float(index) + noise) * stepLength);
+        float density = uniFogDensity * exp(-uniFogHeightFalloff * (position.y - uniFogBaseHeight));
+        float hidden = 1.0 - exp(-density * stepLength);
+        light += seen * hidden * CalculateSunSeen(position);
+        seen *= 1.0 - hidden;
+    }
+    light *= uniFogSunLight * CalculatePhase(dot(direction, uniTowardsSun)) * uniShaftStrength;
+    imageStore(uniShaftsOut, texel, vec4(light, -viewPosition.z));
+}
+
+void Blur(ivec2 texel, ivec2 size, ivec2 along)
+{
+    vec4 middle = texelFetch(uniShaftsIn, texel, 0);
+    if (middle.a >= SkyDepth)
+    {
+        imageStore(uniShaftsOut, texel, middle);
+        return;
+    }
+    vec3 sum = vec3(0.0);
+    float weights = 0.0;
+    for (int offset = -BlurRadius; offset <= BlurRadius; ++offset)
+    {
+        ivec2 at = clamp(texel + along * offset, ivec2(0), size - 1);
+        vec4 other = texelFetch(uniShaftsIn, at, 0);
+        float closeness = max(1.0 - abs(other.a - middle.a) / (DepthTolerance * middle.a), 0.0);
+        float weight = exp(-float(offset * offset) / (2.0 * BlurSigma * BlurSigma)) * closeness;
+        sum += other.rgb * weight;
+        weights += weight;
+    }
+    imageStore(uniShaftsOut, texel, vec4(sum / max(weights, 1e-5), middle.a));
+}
+
+void Composite(ivec2 pixel, ivec2 size)
+{
+    float depth = texelFetch(uniDepth, pixel, 0).r;
+    if (depth >= 1.0)
+        return;
+    vec2 coordinates = (vec2(pixel) + 0.5) / vec2(size);
+    float pixelDepth = -FindViewPosition(coordinates, depth).z;
+
+    // The 4 texels of the half picture around the pixel, blended as a texture blends them, each only as much as its depth
+    // matches the pixel's; if none does (a thin railing), the nearest in depth.
+    vec2 halfSize = vec2(textureSize(uniShaftsIn, 0));
+    vec2 inTexels = coordinates * halfSize - 0.5;
+    ivec2 base = ivec2(floor(inTexels));
+    vec2 fraction = inTexels - vec2(base);
+    vec3 sum = vec3(0.0);
+    float weights = 0.0;
+    vec3 nearest = vec3(0.0);
+    float nearestDifference = 1e9;
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 2; ++x)
+        {
+            ivec2 at = clamp(base + ivec2(x, y), ivec2(0), ivec2(halfSize) - 1);
+            vec4 shaft = texelFetch(uniShaftsIn, at, 0);
+            float difference = abs(shaft.a - pixelDepth);
+            float bilinear = (x == 0 ? 1.0 - fraction.x : fraction.x) * (y == 0 ? 1.0 - fraction.y : fraction.y);
+            float weight = bilinear * max(1.0 - difference / (DepthTolerance * pixelDepth), 0.0);
+            sum += shaft.rgb * weight;
+            weights += weight;
+            if (difference < nearestDifference)
+            {
+                nearestDifference = difference;
+                nearest = shaft.rgb;
+            }
+        }
+    vec3 shafts = weights > 1e-4 ? sum / weights : nearest;
+    vec4 scene = imageLoad(uniScene, pixel);
+    imageStore(uniScene, pixel, vec4(scene.rgb + uniFogColor * shafts, scene.a));
+}
+
+void main()
+{
+    ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(uniTargetSize);
+    if (texel.x >= size.x || texel.y >= size.y)
+        return;
+    if (uniStage == 0)
+        March(texel, size);
+    else if (uniStage == 1)
+        Blur(texel, size, ivec2(1, 0));
+    else if (uniStage == 2)
+        Blur(texel, size, ivec2(0, 1));
+    else
+        Composite(texel, size);
+}

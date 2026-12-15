@@ -9,9 +9,10 @@ namespace Abomination
     namespace
     {
         // Four numbers separated by commas ("384,-1280,-24,90"), or nothing.
-        std::optional<std::array<double, 4>> ParseFourNumbers(std::string_view text)
+        // Four or five numbers separated by commas (the fifth 0 when left out); nothing for anything else.
+        std::optional<std::array<double, 5>> ParseStartNumbers(std::string_view text)
         {
-            std::array<double, 4> numbers{};
+            std::array<double, 5> numbers{};
             const char* position = text.data();
             const char* end = text.data() + text.size();
             for (std::size_t index = 0; index < numbers.size(); ++index)
@@ -20,14 +21,14 @@ namespace Abomination
                 if (result.ec != std::errc{})
                     return std::nullopt;
                 position = result.ptr;
-                // A comma between the numbers, the end after the last one.
-                const bool isLast = index + 1 == numbers.size();
-                if (isLast ? position != end : (position == end || *position != ','))
+                // The end after the fourth or the fifth number, else a comma before the next one.
+                if (position == end)
+                    return index >= 3 ? std::optional(numbers) : std::nullopt;
+                if (*position != ',' || index + 1 == numbers.size())
                     return std::nullopt;
-                if (!isLast)
-                    ++position;
+                ++position;
             }
-            return numbers;
+            return std::nullopt;
         }
     }
 
@@ -55,8 +56,8 @@ namespace Abomination
                         options.sweepSteps.emplace_back(std::string_view(key));
             }
             else if (constexpr std::string_view Start = "--start="; argument.starts_with(Start) &&
-                                                                     ParseFourNumbers(argument.substr(Start.size())))
-                options.startPlace = ParseFourNumbers(argument.substr(Start.size()));
+                                                                     ParseStartNumbers(argument.substr(Start.size())))
+                options.startPlace = ParseStartNumbers(argument.substr(Start.size()));
             else
                 options.unknownArguments.emplace_back(argument);
         }

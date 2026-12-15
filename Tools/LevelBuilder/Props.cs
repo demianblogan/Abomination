@@ -694,8 +694,10 @@ public static class Props
     //     the embers of the plague pyre: a light with no model, low over the middle of the crib (x 800..900,
     //     y -640..-540), dull red, short, and smoke rising from the ash under the crib through the logs (a smoke entity:
     //     puffs with no flame).
-    // The dead trees and dry bushes (models of Tools/Blender/MakeTrees.py, placed as misc_model): { kind, x, y, angle }.
-    // kind: 0 DeadTree (the big gnarled one), 1 DeadTreeSlender, 2 DeadTreeBroken, 3 DeadBush, 4 DeadBushLow. The
+    // The dead trees and the bushes (models of Tools/Blender/MakeTrees.py and MakeBushes.py, placed as misc_model):
+    // { kind, x, y, angle }. kind: 0 DeadTree (the big gnarled one), 1 DeadTreeSlender, 2 DeadTreeBroken, 3 DeadBush,
+    // 4 DeadBushLow, 5 BushRound and 6 BushTall (overgrown, in leaf: half of the bushes, so dry and green grow side by
+    // side). The
     // places were checked against the brushes of the map (graves, props, the parapet, the paths): every trunk keeps
     // clear of them by its roots. The same models turned by different angles do not look the same. In the courtyard in
     // its free corners and along the south parapet; south of the fence of the graveyard (none before its gate);
@@ -708,23 +710,26 @@ public static class Props
         new double[] { 1, 560, 1735, 60 }, new double[] { 2, 900, 1740, 190 }, new double[] { 0, -200, 1720, 120 },
         new double[] { 0, -200, 430, 215 }, new double[] { 1, -190, 800, 20 }, new double[] { 2, -170, 1250, 280 },
         new double[] { 1, -160, 1480, 160 },
-        new double[] { 4, -150, -642, 0 }, new double[] { 3, 110, -640, 70 }, new double[] { 3, 540, -640, 150 },
-        new double[] { 3, -150, -200, 230 }, new double[] { 4, 220, -110, 40 }, new double[] { 3, 560, -110, 310 },
-        new double[] { 4, 780, -120, 100 }, new double[] { 4, 850, 200, 200 }, new double[] { 3, 850, 1200, 20 },
-        new double[] { 4, 1100, 1740, 260 }, new double[] { 3, 1150, 1820, 120 }, new double[] { 4, 1160, 1600, 340 },
-        new double[] { 3, -150, 1000, 80 }, new double[] { 4, -250, 1060, 180 }, new double[] { 4, 320, 1800, 290 },
-        new double[] { 3, 704, 1800, 10 }, new double[] { 4, 32, 1800, 140 }, new double[] { 3, -250, 520, 250 },
-        new double[] { 4, 416, 1800, 60 } };
+        new double[] { 4, -150, -642, 0 }, new double[] { 5, 110, -640, 70 }, new double[] { 6, 540, -640, 150 },
+        new double[] { 3, -150, -200, 230 }, new double[] { 5, 220, -110, 40 }, new double[] { 3, 560, -110, 310 },
+        new double[] { 6, 780, -120, 100 }, new double[] { 4, 850, 200, 200 }, new double[] { 5, 850, 1200, 20 },
+        new double[] { 4, 1100, 1740, 260 }, new double[] { 6, 1150, 1820, 120 }, new double[] { 4, 1160, 1600, 340 },
+        new double[] { 3, -150, 1000, 80 }, new double[] { 5, -250, 1060, 180 }, new double[] { 4, 320, 1800, 290 },
+        new double[] { 6, 704, 1800, 10 }, new double[] { 4, 32, 1800, 140 }, new double[] { 5, -250, 520, 250 },
+        new double[] { 6, 416, 1800, 60 } };
 
     // Per kind: the model, half its height (its origin is the middle of its box, see MakeTrees.py: it stands 2 units
     // sunk into the ground), and the half width and height of the clip box round its trunk (models do not collide, so
     // an invisible box of clip stops the player and the dogs at the trunk; bushes are walked through).
     // The trees of the town use them too (see Forest.cs).
     public static readonly string[] TreeModels = { "DeadTree", "DeadTreeSlender", "DeadTreeBroken", "DeadBush",
-                                                   "DeadBushLow" };
-    public static readonly double[] TreeHalfHeights = { 105.4, 102.4, 48.0, 21.8, 12.8 };
-    public static readonly double[] TrunkHalfWidths = { 11, 8, 12, 0, 0 };
-    public static readonly double[] TrunkHeights = { 160, 160, 96, 0, 0 };
+                                                   "DeadBushLow", "BushRound", "BushTall" };
+    public static readonly double[] TreeHalfHeights = { 105.4, 102.4, 48.0, 21.8, 12.8, 24.4, 30.2 };
+    public static readonly double[] TrunkHalfWidths = { 11, 8, 12, 0, 0, 0, 0 };
+    public static readonly double[] TrunkHeights = { 160, 160, 96, 0, 0, 0, 0 };
+    // How far the wind sways the top of each kind (meters, the "windsway" of misc_model): the trees stand still, the
+    // bushes sway a little, the leafy ones more (their clumps of leaves catch the wind).
+    public static readonly double[] WindSways = { 0, 0, 0, 0.03, 0.03, 0.05, 0.05 };
 
     public static List<Dictionary<string, string>> Entities()
     {
@@ -748,9 +753,10 @@ public static class Props
         foreach (double[] tree in Trees)
         {
             int kind = (int)tree[0];
+            System.Globalization.CultureInfo c = System.Globalization.CultureInfo.InvariantCulture;
             entities.Add(LevelBuilder.Entity("misc_model", tree[1], tree[2], Ground + TreeHalfHeights[kind] - 2,
                                              "model", "Models/Props/" + TreeModels[kind] + ".glb", "angle",
-                                             tree[3].ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                                             tree[3].ToString(c), "windsway", WindSways[kind].ToString(c)));
         }
         return entities;
     }

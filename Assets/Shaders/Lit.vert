@@ -36,6 +36,8 @@ layout(location = 3) uniform bool uniIsSkinned;
 // grass) and the seconds it has blown.
 layout(location = 33) uniform float uniWindSway;
 layout(location = 34) uniform float uniWindTime;
+// A swaying model (a bush): the height of its foot in the world and its height (meters); a height of 0 for the grass.
+layout(location = 70) uniform vec2 uniWindHeights;
 
 // The plane of the water for its reflection (see gl_ClipDistance below).
 layout(location = 67) uniform vec4 uniClipPlane;
@@ -83,10 +85,16 @@ void main()
     // centimeters, the light would not change visibly.
     if (uniWindSway > 0.0)
     {
-        float phase = dot(worldPosition.xz, vec2(0.9, 0.6));
+        // A bush sways as one, by the place of its origin, with a little of the place of the vertex: its twigs rustle a
+        // little apart. A tuft of grass sways by its own place. The share of the sway: 0 at the foot, 1 at the top, squared
+        // (a bush bends, rather than tilts).
+        bool isModel = uniWindHeights.y > 0.0;
+        float phase = isModel ? dot(uniModel[3].xz, vec2(0.9, 0.6)) + dot(worldPosition.xz, vec2(0.25, 0.2))
+                              : dot(worldPosition.xz, vec2(0.9, 0.6));
+        float up = isModel ? clamp((worldPosition.y - uniWindHeights.x) / uniWindHeights.y, 0.0, 1.0) : aTexCoord.y;
         float gust = 0.75 + 0.25 * sin(uniWindTime * 0.4 + phase * 0.15);
         vec2 sway = vec2(sin(uniWindTime * 1.7 + phase), 0.5 * sin(uniWindTime * 1.1 + phase * 1.3));
-        worldPosition.xz += sway * (uniWindSway * gust * aTexCoord.y * aTexCoord.y);
+        worldPosition.xz += sway * (uniWindSway * gust * up * up);
     }
     vec4 viewPosition = uniView * worldPosition;
 

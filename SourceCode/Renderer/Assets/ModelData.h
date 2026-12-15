@@ -28,6 +28,10 @@ namespace Abomination::Renderer
         glm::vec4 baseColorFactor{1.0f};
         float roughnessFactor = 1.0f;
         float metalnessFactor = 1.0f;
+        // How strongly the normal map tilts the surface (the "scale" of its normalTexture): its x and y times this.
+        float normalScale = 1.0f;
+        // How much of the highlight the surface has (KHR_materials_specular: its specularFactor).
+        float specularFactor = 1.0f;
         glm::vec3 emissiveFactor{0.0f};
     };
 

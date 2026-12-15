@@ -25,6 +25,7 @@ namespace Abomination::Input
         bindings.Bind(Action::ToggleDebugOverlay, Key::F1);
         bindings.Bind(Action::ToggleConsole, Key::Grave);
         bindings.Bind(Action::ToggleFreeFlyCamera, Key::F2);
+        bindings.Bind(Action::CopyPlace, Key::F3);
 
         return bindings;
     }

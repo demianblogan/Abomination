@@ -330,7 +330,18 @@ public static class HouseTextures
     // damage says how broken it is: 0 whole, 1 two small holes (a few panes knocked out), 2 four big holes, most of the
     // panes gone. A pane is gone (black) when its middle lies in a hole; the holes are round, their edges ragged by the
     // random of the pane.
-    static Bitmap Window(int seed, int damage) { return Window(seed, damage, null); }
+    static Bitmap Window(int seed, int damage) { return Window(seed, damage, null, null); }
+
+    // The roughness of a window (its _MetalRough map: roughness in green, no metal), drawn with it: the glass smooth, so
+    // it mirrors the street and the sky (the reflection probes, the reflections of the screen), every pane a little
+    // differently tilted in its lead as old glass is; the lead and the wood rough; a hole matte black.
+    const double GlassRoughness = 0.06, LeadRoughness = 0.5, WoodRoughness = 0.8;
+
+    static Color RoughnessColor(double roughness)
+    {
+        int green = (int)Math.Round(Math.Max(0, Math.Min(1, roughness)) * 255);
+        return Color.FromArgb(255, 255, green, 0);
+    }
 
     // The panes of a lit window (Window_HouseLit) glow from a candle or a hearth inside, low in the middle of the room: a
     // pane is the brighter the nearer it is to (32, 74), and each a little different, as old glass is. The color map has
@@ -338,7 +349,7 @@ public static class HouseTextures
     static readonly double[] LitDim = Hex("#4A2A0E");
     static readonly double[] LitBright = Hex("#E0A050");
 
-    static Bitmap Window(int seed, int damage, Bitmap glow)
+    static Bitmap Window(int seed, int damage, Bitmap glow, Bitmap roughnessMap)
     {
         Random random = new Random(seed + 77);
         int holeCount = damage == 0 ? 0 : damage == 1 ? 2 : 4;
@@ -356,6 +367,7 @@ public static class HouseTextures
                 bool isMullion = Math.Abs(x - W / 2 + 0.5) < Bar / 2;
                 bool isTransom = Math.Abs(y - 36 + 0.5) < Bar / 2;
                 double[] color;
+                double roughness = WoodRoughness;
                 if (isFrame || isMullion || isTransom)
                 {
                     double grain = isFrame && (x < Frame || x >= W - Frame) || isMullion
@@ -390,10 +402,12 @@ public static class HouseTextures
                         double px = x - hole[0], py = y - hole[1];
                         if (Math.Sqrt(px * px + py * py) < hole[2] * 0.7) isLeadGone = true;
                     }
-                    if (isGone) color = Hex("#080A08");
-                    if (isLead && !isLeadGone) color = Iron;
+                    roughness = GlassRoughness + 0.06 * Rand(diamondA, diamondB, seed + 11);
+                    if (isGone) { color = Hex("#080A08"); roughness = 1.0; }
+                    if (isLead && !isLeadGone) { color = Iron; roughness = LeadRoughness; }
                 }
                 bitmap.SetPixel(x, y, ToColor(color));
+                if (roughnessMap != null) roughnessMap.SetPixel(x, y, RoughnessColor(roughness));
             }
         return bitmap;
     }
@@ -442,7 +456,9 @@ public static class HouseTextures
     {
         Bitmap glow = new Bitmap(64, 96);
         using (Graphics g = Graphics.FromImage(glow)) g.Clear(Color.Black);
-        Window(1601, 0, glow).Save(Path.Combine(episode1Directory, "Window_HouseLit.png"), ImageFormat.Png);
+        Bitmap roughness = new Bitmap(64, 96);
+        Window(1601, 0, glow, roughness).Save(Path.Combine(episode1Directory, "Window_HouseLit.png"), ImageFormat.Png);
+        roughness.Save(Path.Combine(episode1Directory, "Window_HouseLit_MetalRough.png"), ImageFormat.Png);
         glow.Save(Path.Combine(episode1Directory, "Window_HouseLit_Emissive.png"), ImageFormat.Png);
     }
 
@@ -455,5 +471,15 @@ public static class HouseTextures
                               Window(1611, 1), Window(1621, 2), Shutter(1701) };
         for (int i = 0; i < names.Length; i++)
             textures[i].Save(Path.Combine(episode1Directory, names[i] + ".png"), ImageFormat.Png);
+
+        // The roughness of the three windows, drawn again with them (the same seeds give the same windows).
+        string[] windows = { "Window_House", "Window_HouseCracked", "Window_HouseBroken" };
+        int[][] windowSeeds = { new[] { 1601, 0 }, new[] { 1611, 1 }, new[] { 1621, 2 } };
+        for (int i = 0; i < windows.Length; i++)
+        {
+            Bitmap roughness = new Bitmap(64, 96);
+            Window(windowSeeds[i][0], windowSeeds[i][1], null, roughness);
+            roughness.Save(Path.Combine(episode1Directory, windows[i] + "_MetalRough.png"), ImageFormat.Png);
+        }
     }
 }

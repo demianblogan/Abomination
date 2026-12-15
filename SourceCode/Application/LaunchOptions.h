@@ -36,10 +36,11 @@ namespace Abomination
         bool isSweep = false;
         std::vector<std::string> sweepSteps;
 
-        // --start=x,y,z,angle: the player starts here instead of at the info_player_start of the map, in map units and
-        // degrees like an entity in TrenchBroom (z of its origin, angle of its facing). For measuring one place again and
-        // again with --benchmark (the stairs of the chapel, its nave). An argument that is not four numbers is unknown.
-        std::optional<std::array<double, 4>> startPlace;
+        // --start=x,y,z,angle[,pitch]: the player starts here instead of at the info_player_start of the map, in map units
+        // and degrees like an entity in TrenchBroom (z of its origin, angle of its facing), looking up by pitch degrees
+        // (down below 0; 0 when left out). For measuring one place again and again with --benchmark (the stairs of the
+        // chapel, its nave), or looking at the sun. An argument that is not four or five numbers is unknown.
+        std::optional<std::array<double, 5>> startPlace;
 
         // Not from the command line: the Assets folder of the repository this executable was built from, when it is still
         // there (set by main(), empty on any other computer). A lightmap baked by a Release build is saved there too, so

@@ -260,6 +260,8 @@ set(LIBRARY_SOURCES
     Renderer/ColorGrade.cpp
     Renderer/MotionBlur.h
     Renderer/MotionBlur.cpp
+    Renderer/SunShafts.h
+    Renderer/SunShafts.cpp
     Renderer/ShadowMap.h
     Renderer/ShadowMap.cpp
     Renderer/LevelSunShadow.h
@@ -323,6 +325,8 @@ set(LIBRARY_SOURCES
     Renderer/OpenGL/GLShaderProgram.cpp
     Renderer/OpenGL/GLTexture.h
     Renderer/OpenGL/GLTexture.cpp
+    Renderer/OpenGL/CutOutMipmaps.h
+    Renderer/OpenGL/CutOutMipmaps.cpp
     Renderer/OpenGL/GLVertexArray.h
     Renderer/OpenGL/GLVertexArray.cpp
     Renderer/OpenGL/GPUFrameTimer.h

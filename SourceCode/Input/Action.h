@@ -45,6 +45,10 @@ namespace Abomination::Input
         // Switches between the player and the free-fly camera (a debug "noclip" view that flies through walls).
         ToggleFreeFlyCamera,
 
+        // Writes where the player stands and where they look, as the --start of the command line, into the log and the
+        // clipboard: to show the developer a place in the level.
+        CopyPlace,
+
         // Not an action: the number of actions above. Must stay the last value.
         Count,
     };

@@ -111,6 +111,8 @@ namespace Abomination::Renderer
                 .baseColor = getImageTexture(file.baseColorImage, TextureEncoding::SRGB),
                 .baseColorFactor = file.baseColorFactor,
                 .normal = getImageTexture(file.normalImage, TextureEncoding::Raw),
+                .normalScale = file.normalScale,
+                .specularFactor = file.specularFactor,
                 .metalRoughness = getImageTexture(file.metalRoughnessImage, TextureEncoding::Raw),
                 .roughnessFactor = file.roughnessFactor,
                 .metalnessFactor = file.metalnessFactor,

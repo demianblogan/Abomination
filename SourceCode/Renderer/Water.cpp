@@ -1,6 +1,7 @@
 #include "Renderer/Water.h"
 
 #include "Core/Profiling/ProfileZone.h"
+#include "Renderer/Camera/Frustum.h"
 #include "Renderer/FogVolume.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/OpenGL/GPUProfileZone.h"
@@ -8,6 +9,7 @@
 #include "Renderer/ReflectionProbes.h"
 
 #include <glad/gl.h>
+#include <glm/geometric.hpp>
 #include <glm/mat4x4.hpp>
 #include <glm/matrix.hpp>
 
@@ -60,6 +62,45 @@ namespace Abomination::Renderer
         m_depthCopyID = 0;
     }
 
+    namespace
+    {
+        // Whether the box of any water surface is in the view: seen from above the box of its shores (east and north,
+        // see WaterSurface::shoreCorner), half a meter up and down round its height (the waves).
+        bool IsAnyWaterInView(const entt::registry& registry, const View& view)
+        {
+            const Frustum frustum = CalculateFrustum(view.projectionMatrix * view.viewMatrix);
+            for (const auto [entity, surface] : registry.view<const WaterSurface>().each())
+            {
+                // North is -z in the world.
+                const glm::vec2 low = surface.shoreCorner;
+                const glm::vec2 high = surface.shoreCorner + surface.shoreSize;
+                if (IsBoxInFrustum(frustum, glm::vec3(low.x, surface.height - 0.5f, -high.y),
+                                   glm::vec3(high.x, surface.height + 0.5f, -low.y)))
+                    return true;
+            }
+            return false;
+        }
+
+        // Which way the eyes look, in the world: the camera looks along its -z, the third row of the view matrix (the
+        // rows of its rotation are the axes of the camera).
+        glm::vec3 GetForward(const View& view)
+        {
+            return -glm::vec3(view.viewMatrix[0][2], view.viewMatrix[1][2], view.viewMatrix[2][2]);
+        }
+    }
+
+    bool WaterRenderer::ShouldDrawReflection(const entt::registry& registry, const View& view) const
+    {
+        if (!IsAnyWaterInView(registry, view))
+            return false;
+        if (m_wasSeen)
+            return true;
+        // cos 2 degrees = 0.99939; 10 cm.
+        const bool hasTurned = glm::dot(GetForward(view), m_answerForward) < 0.99939f;
+        const bool hasMoved = glm::distance(view.position, m_answerPosition) > 0.1f;
+        return hasTurned || hasMoved;
+    }
+
     RenderStatistics WaterRenderer::Draw(const entt::registry& registry, const View& view, const RenderAssets& assets,
                                          const SystemShaders& systemShaders, const SceneLighting& lighting,
                                          const SceneFramebuffer& scene, float time,
@@ -84,6 +125,8 @@ namespace Abomination::Renderer
                 GLint anySeen = GL_FALSE;
                 glGetQueryObjectiv(m_seenQueryID, GL_QUERY_RESULT, &anySeen);
                 m_wasSeen = anySeen == GL_TRUE;
+                m_answerPosition = m_queryPosition;
+                m_answerForward = m_queryForward;
                 m_isQueryPending = false;
             }
         }
@@ -173,7 +216,11 @@ namespace Abomination::Renderer
             reflection->BindColorTexture(WaterPlanarReflectionTextureUnit);
         const bool startsQuery = !m_isQueryPending;
         if (startsQuery)
+        {
+            m_queryPosition = view.position;
+            m_queryForward = GetForward(view);
             glBeginQuery(GL_ANY_SAMPLES_PASSED, m_seenQueryID);
+        }
         glBindTextureUnit(WaterSceneDepthTextureUnit, m_depthCopyID);
         for (const auto [entity, surface] : surfaces.each())
         {

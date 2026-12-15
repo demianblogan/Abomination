@@ -28,6 +28,7 @@ namespace Abomination::Input
             {"Debug overlay", "Developer tools"},
             {"Console", "Developer tools"},
             {"Free camera (flies through walls)", "Developer tools"},
+            {"Copy the place (--start)", "Developer tools"},
         }};
         static_assert(ActionDescriptions.size() == ActionCount);
     }
@@ -67,6 +68,8 @@ namespace Abomination::Input
             return "F1";
         case Key::F2:
             return "F2";
+        case Key::F3:
+            return "F3";
         case Key::LeftShift:
             return "Left Shift";
         case Key::LeftAlt:

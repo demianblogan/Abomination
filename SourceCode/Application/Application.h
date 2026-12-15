@@ -18,6 +18,7 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/Bloom.h"
 #include "Renderer/MotionBlur.h"
+#include "Renderer/SunShafts.h"
 #include "Renderer/Clouds.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
@@ -54,6 +55,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace Abomination::Core
@@ -131,6 +133,14 @@ namespace Abomination
         //                       done, saves it and lights the level with it;
         //   CollectBakeScene    - what a bake needs, from the level and its static lights.
         void LoadLevelLightmap();
+
+        // Whether a wall of the level stands between from and to (world positions, game meters): a model and a lamp
+        // (see Renderer::SceneLighting::isLightBlocked). A ray through the brushes that stop shots (light goes through
+        // clip); one that starts inside a brush is not blocked (a model sunk into the ground), nor one that stops within
+        // LampClearance of the lamp (a lantern on a bracket touches its wall). The lamps and most models stand still, so
+        // every answer is kept (m_lightBlockedCache), by both ends rounded to 10 cm: a frame asks about a few hundred
+        // pairs, nearly all known; a moving dog or the player asks again only every 10 cm (a trace costs about 10 us).
+        bool IsLightBlocked(const glm::vec3& from, const glm::vec3& to);
         void UpdateLightmapBake();
         [[nodiscard]] Baking::BakeScene CollectBakeScene() const;
 
@@ -142,6 +152,9 @@ namespace Abomination
         void CreateReflectionProbes();
         [[nodiscard]] const Renderer::ReflectionProbes* UpdateReflectionProbes(const Renderer::SceneLighting& frameLighting,
                                                                                bool hasClouds, float interpolationFactor);
+
+        // F3: where the player stands and looks, as the --start of the command line, into the log and the clipboard.
+        void CopyPlayerPlace();
 
         // The world mirrored in the water for this frame (see Renderer::PlanarReflection), before the scene: the picture,
         // or nullptr when it is not drawn (switched off, no water, the eyes under it, no water seen in the last frames).
@@ -301,6 +314,7 @@ namespace Abomination
         // The color of the fog in front of every pixel, lit by the probes (see Renderer::FogVolume); nothing if its shader
         // could not be compiled.
         std::optional<Renderer::FogVolume> m_fogVolume;
+        std::optional<Renderer::SunShafts> m_sunShafts;
 
         // The volumetric clouds of the sky, a part of their map computed every frame (see Renderer::Clouds); nothing if
         // their shader could not be compiled (a clear sky).
@@ -315,6 +329,9 @@ namespace Abomination
         // (see Renderer/WeaponShadow.h).
         Renderer::ShadowMap m_weaponShadowMap;
         std::optional<int> m_weaponShadowLight;
+
+        // The answers of IsLightBlocked, by both ends rounded; emptied with every level (its walls).
+        std::unordered_map<std::uint64_t, bool> m_lightBlockedCache;
 
         // The exposure that follows the brightness of the frame (see Renderer::EyeAdaptation); nothing if its shaders
         // could not be compiled.

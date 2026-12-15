@@ -16,6 +16,7 @@
 #include "Renderer/WeaponShadow.h"
 
 #include <glm/mat4x4.hpp>
+#include <functional>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <entt/entt.hpp>
@@ -44,6 +45,8 @@ namespace Abomination::Renderer
 
     // The light of a frame, ready for the Lit shader: in the coordinates of the camera the scene is seen from, because
     // the shader lights there (the weapon in the hands is drawn in those coordinates directly, without the world).
+    class LevelSunShadow;
+
     struct SceneLighting
     {
         // Towards the sun (length 1), its light, and the light from everywhere (see RenderSettings::sunPreview).
@@ -59,6 +62,13 @@ namespace Abomination::Renderer
         // The same lights as the buffer holds them, in the coordinates of the camera: a model is given only the ones that
         // reach it (see GatherLampsReaching).
         std::span<const ShaderLight> lights;
+
+        // Whether a wall stands between from and to (the coordinates of the camera): the middle of a model and a lamp.
+        // The lamps light models without shadows (only the flashlight has a shadow map), so without this a lantern behind
+        // a wall lit the dogs, the props and the weapon in the hands on the other side of it. A lamp blocked from the
+        // middle of a model is left out of its lamps. Empty: nothing is blocked. The renderer does not know the walls of
+        // the level; the application does (see Application::IsLightBlocked).
+        std::function<bool(const glm::vec3& from, const glm::vec3& to)> isLightBlocked;
 
         // The fog of the frame (density 0 when it is off) and the height of the eyes in the world, where every way through
         // the fog starts (see CalculateFogTransmittance).
@@ -114,6 +124,16 @@ namespace Abomination::Renderer
         // without one; the matrix takes a point from the coordinates of the camera into its texture, as viewToShadow.
         const ShadowMap* sunShadowMap = nullptr;
         glm::mat4 viewToSunShadow{1.0f};
+
+        // The shadow of the sun of the whole level (see LevelSunShadow), for the sun on the models: the probes, a meter
+        // apart, saw the sun next to a prop in the shade of a roof and lit it. nullptr without one; the matrix takes a
+        // point from the coordinates of the camera into its texture.
+        const LevelSunShadow* levelSunShadow = nullptr;
+        glm::mat4 viewToLevelSun{1.0f};
+
+        // How much brighter the light from everywhere (the probes) is on what is drawn: 1 for the world; more for the
+        // weapon in the hands, which otherwise was a dark blur under a grey sky, its barrel and its wood one color.
+        float ambientScale = 1.0f;
 
         // The ambient occlusion of the frame (see AmbientOcclusion), nullptr without one (off, or for the weapon in the
         // hands, which is not in it), and how deep it darkens the light from everywhere (the power of the openness, see

@@ -145,7 +145,7 @@ namespace Abomination::Gameplay
         registry.replace<Core::Transform>(player, start);
         registry.replace<Core::PreviousTransform>(player, Core::PreviousTransform{.value = start});
         registry.replace<Physics::CharacterBody>(player, Physics::CharacterBody{.halfExtents = World::PlayerHalfExtents});
-        registry.replace<LookAngles>(player, LookAngles{.yaw = playerStart.yaw});
+        registry.replace<LookAngles>(player, LookAngles{.yaw = playerStart.yaw, .pitch = playerStart.pitch});
         registry.replace<StepSmoothing>(player);
         registry.replace<LandingDip>(player);
 

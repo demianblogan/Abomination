@@ -31,6 +31,13 @@ namespace Abomination::Renderer
         // Where the surface faces at every texel, in the axes of the texture (see MeshVertex::tangent): x along U, y along
         // V, z out of the surface, each from -1..1 stored as 0..1 (Raw). Without it the surface is flat.
         TextureHandle normal;
+        // How strongly the map tilts the surface: x and y of the map times this (the "scale" of a glTF normalTexture). The
+        // shotgun has 0.3: the fine scratches of its map, lit at a grazing angle (by the sun through a window of the
+        // chapel), crumpled the whole barrel into wavy stripes.
+        float normalScale = 1.0f;
+        // How much of the highlight (the light reflected off it, the Fresnel at a grazing angle too) the surface has: 1 all
+        // of it, 0 none (KHR_materials_specular). The hands have 0: skin, even rough, gleamed at the edges as they turned.
+        float specularFactor = 1.0f;
 
         // Green: roughness (0 a mirror .. 1 fully matte), blue: metalness (0 not a metal, 1 a metal), times the factors
         // below (Raw). Without it the factors alone are the roughness and the metalness.

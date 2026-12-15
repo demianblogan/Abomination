@@ -141,6 +141,11 @@ namespace Abomination::Renderer
         glBindTextureUnit(unit, m_depthTextureID);
     }
 
+    void GLFramebuffer::BindColorAsImage(std::uint32_t unit) const
+    {
+        glBindImageTexture(unit, m_colorTextureID, 0, GL_FALSE, 0, GL_READ_WRITE, GL_RGBA16F);
+    }
+
     void GLFramebuffer::CopyColorFrom(std::uint32_t textureID) const
     {
         glCopyImageSubData(textureID, GL_TEXTURE_2D, 0, 0, 0, 0, m_colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, m_width,

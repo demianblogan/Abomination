@@ -501,7 +501,24 @@ public static class LevelBuilder
             }
         }
 
-        File.WriteAllText(mapPath, text.ToString().Replace("\n", "\r\n"), new UTF8Encoding(false));
+        // Another program (the antivirus, reading the map just written) may hold the file for a moment: tried again a few
+        // times, half a second apart, before giving up.
+        string mapText = text.ToString().Replace("\n", "\r\n");
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.WriteAllText(mapPath, mapText, new UTF8Encoding(false));
+                break;
+            }
+            catch (IOException)
+            {
+                // C# 5 of Windows PowerShell has no exception filters: the last failure is thrown on by hand.
+                if (attempt >= 10)
+                    throw;
+                System.Threading.Thread.Sleep(500);
+            }
+        }
         return removed;
     }
 

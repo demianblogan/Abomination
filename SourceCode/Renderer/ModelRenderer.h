@@ -22,5 +22,9 @@ namespace Abomination::Renderer
         // of the town, hundreds of them, each a model of its own, are left out beyond it, where the fog hides them anyway.
         // Its baked shadow stays.
         float drawDistance = 0.0f;
+
+        // How far the wind sways the top of the model (meters, see MeshRenderer::windSway; 0: it stands still): the
+        // bushes, their foot fixed in the ground.
+        float windSway = 0.0f;
     };
 }

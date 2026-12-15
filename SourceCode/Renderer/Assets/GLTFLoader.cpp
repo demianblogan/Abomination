@@ -371,6 +371,9 @@ namespace Abomination::Renderer
                 result.metalnessFactor = surface.metallic_factor;
             }
             result.normalImage = GetImageIndex(data, material.normal_texture.texture);
+            result.normalScale = material.normal_texture.scale;
+            if (material.has_specular)
+                result.specularFactor = material.specular.specular_factor;
             result.emissiveImage = GetImageIndex(data, material.emissive_texture.texture);
             result.emissiveFactor = glm::make_vec3(material.emissive_factor);
 

@@ -29,8 +29,8 @@ we now* and *what comes next*.
 | 0.2     | First Steps            | ✅     | Quake-style movement, collision with the level        | EnTT, resource manager, TrenchBroom map loading, brush texturing |
 | 0.3     | Boomstick              | ✅     | First hitscan weapon, damage, sound                   | View model with sway/bob/recoil, muzzle flash, particles, decals, glTF loading |
 | 0.4     | It Moves               | ✅     | First enemy: AI, navmesh, health, death, HUD          | Skeletal animation, game interface (RmlUi)               |
-| 0.5     | Lights                 | 🔨     | Light in combat (muzzle flash, fire), the chapel in a town around a lake | Linear HDR, PBR materials, dynamic lights, sky and fog, lightmap baking, shadows, reflections and water, post-processing, lens flare |
-| 0.6     | Demo Level             | ⏳     | The axe, the villagers, pickups, the fights of level 1-1, the end of the demo | Models and animations of the axe and the villagers |
+| 0.5     | Lights                 | ✅     | Light in combat (muzzle flash, fire), the chapel in a town around a lake | Linear HDR, PBR materials, dynamic lights, sky and fog, lightmap baking, shadows, reflections and water, post-processing |
+| 0.6     | Demo Level             | 🔨     | The axe, the villagers, pickups, the fights of level 1-1, the end of the demo | Models and animations of the axe and the villagers |
 | 0.7     | Menus & Sound          | ⏳     | Options, pause menu                                   | Splash screen, main menu with camera flights, music, sounds of the place, footsteps by surface |
 | 1.0     | Demo                   | ⏳     | Bug fixes                                             | Dead code removed, optimization, release             |
 
@@ -147,7 +147,7 @@ feature arrives):
 around walls and strikes; the shotgun hurts it and kills it; the HUD shows
 the health of the player, who dies and restarts the level when it runs out.
 
-## 0.5 — Lights 🔨
+## 0.5 — Lights ✅
 
 **Goal:** the look of the game changes completely: real light instead of the
 made-up direction shading of 0.2. The biggest milestone so far; no hurry.
@@ -191,14 +191,14 @@ Decisions:
 | 12 | `feat/level-expansion`         | ✅     | The chapel in an old town that grew by itself (plan: `DESIGN.md`), all built by code (`Tools/LevelBuilder`): a lake around the island with shoals and piers, two rivers that turn away behind the houses, uneven ground from noise, the bridge lengthened to a square as large as the church; crooked streets with the houses along them at their own angles, sheds behind; nine house designs (three each of one, two and three floors: wood, stone, half-timber, wattle and daub), a shed, a stable, a smithy, a warehouse, a water mill, boathouses, stone bridges; the outside of the chapel (a deep portal, a rose window, pinnacles, an apse with flying buttresses); trees and bushes between the houses, flat trees in the backdrop; lampposts, braziers, bonfires and lit windows of a foggy morning; barrels, crates, sacks, woodpiles, carts, wells, benches and fences (11 models) along the houses, grass near the playable houses; a bake mode (the game pauses and draws only the progress) and `--bake=draft`; a draw distance for models; two grids of light probes (1 m over the area of the fights, 4 m over the town: the lightmap 164 MB instead of 617, the bake 18 minutes); about 26 FPS on the Intel laptop. Fall damage and the barricades of the south streets moved to 0.6 |
 | 13 | `feat/reflections`             | ✅     | Reflection probes (`env_reflection`): cube maps of 128 texels rendered on the GPU when a level loads, blurred into 6 levels by roughness, corrected by the box of their room (box projection, a margin of 10 cm so the floor and the walls on its faces do not flicker), placed by the level builder (the nave, the apse, the courtyard, the graveyard, the island, the square, the open air); only metal and what is as smooth as a puddle reflects, made as bright as the light at the surface (normalized reflections: no grey sheen on the gun or the stone); no broken numbers on NVIDIA and AMD; the lake and the rivers turned to murky water (`func_water`): ripples from two moving normal maps, swell, Fresnel, refraction of the bed, murk by depth, soft dirty foam at the shores, the shade of piers and bridges and the sharp shadow of the sun; the town mirrored in it (a planar reflection at a third of the width and height, without grass and parallax, 50 m, skipped when no water is seen); screen-space reflections over the depth of the ambient occlusion and the last frame's picture, the probes where the screen has nothing; puddles of three shapes in the ruts of the streets and on the square; measured on the Intel laptop: the water reflection 4.1 → 2.6 ms, the probes and the screen reflections under 1 ms each, the frame 42 → 40 ms. The pool dropped (the lake is the water), the shores stay open (in 0.6 the houses and fences keep the player from the water), blood keeps no reflection (sprites) |
 | 14 | `docs/demo-plan`               | ✅     | The project turned into a demo: one complete level with a main menu by the end of December; the roadmap, the design and the README rewritten; the review and the optimization moved to 1.0 |
-| 15 | `feat/lens-flare`              | ⏳     | Flares of the sun in the lens: ghosts along the line through the middle of the screen and a halo, faded when the sun is hidden; screenshots, release v0.5.0 |
+| 15 | `feat/polish-0.5`              | ✅     | The last look at the graphics before the release: no glow along the joints of the wet flagstones (they reflected the sky); grass that does not shimmer (mipmaps that keep the blades, thicker blades, far tufts sink into the ground) and grows only on earth; several kinds of grass and weeds instead of one tuft, and overgrown bushes that sway in the wind; lamps that no longer light models through walls, and the sun on the models from the shadow map of the level, so a cart under a roof stays in the shade; the light shafts drawn for every pixel (no grid of squares at middle distances, 4.9 ms of the Intel GPU) and the clouds read smoothly; the town in the lake drawn as soon as the eyes turn to it; no z-fighting on the threshold of the chapel; a new rusty iron for the fences, gates and crosses, in the colors of the courtyard gate; the shotgun brighter and without stripes on its barrel, the hands without any shine; house windows that reflect the street; `--start` takes the pitch of the eyes and F3 copies the place of the player in that form; screenshots, release v0.5.0. A lens flare of the sun was tried and dropped: its ghosts did not suit the foggy town; so were pixel-sized textures for the weapon and the hands |
 
 **Done when:** the courtyard, the chapel and the town are lit by baked
 light with soft shadows and bounced light; fire flickers and the shots light
 the walls; water reflects and refracts; the picture is HDR with tone mapping,
-bloom, lens flares and anti-aliasing; eight dogs cost far less than before.
+bloom and anti-aliasing; eight dogs cost far less than before.
 
-## 0.6 — Demo Level ⏳
+## 0.6 — Demo Level 🔨
 
 **Goal:** level 1-1 complete from the first step to the last door: the axe,
 the villagers next to the dogs, the pickups and the fights placed by hand.

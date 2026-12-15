@@ -392,6 +392,8 @@ namespace Abomination::World
                 modelRenderer.hasBakedShadow = true;
                 // "drawdistance": meters from the eyes it is still drawn within (0, the default: always).
                 modelRenderer.drawDistance = static_cast<float>(ReadNumberProperty(mapEntity, "drawdistance", 0.0));
+                // "windsway": how far the wind sways its top (meters; 0, the default: it stands still), a bush.
+                modelRenderer.windSway = static_cast<float>(ReadNumberProperty(mapEntity, "windsway", 0.0));
                 level.m_entities.push_back(model);
                 level.m_placedModels.push_back(PlacedModel{.modelPath = *modelPath, .transform = transform});
             }

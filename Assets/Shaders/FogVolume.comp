@@ -90,6 +90,11 @@ layout(location = 13) uniform float uniForwardScattering;
 // average the same, so the haze keeps its brightness; only the contrast of the beams changes).
 layout(location = 14) uniform float uniShaftStrength;
 
+// Whether the beams themselves are drawn for every pixel (see SunShafts.comp): then where the shadow map covers a point,
+// the volume holds only the even part of its sun (1 - uniShaftStrength of what the probes see), and the pass adds the
+// beams over the scene. Without it the volume holds the beams too, in its cells.
+layout(location = 22) uniform bool uniPixelShafts;
+
 // The light of the slices of the frames before (see Renderer::FogVolume::HistoryWeight): this frame writes the light of
 // its slices into uniHistoryOut and reads the last frame's from uniHistory, where the same point of the world was on the
 // screen of the last frame (uniPreviousWorldToScreen). uniJitter moves the points of this frame (x and y across the cell,
@@ -115,6 +120,13 @@ const float CellSpread = 1.25;
 // How far from the eyes (meters of depth) the shadow of the sun of the level is read; farther the probes say how much of
 // the sun a point sees. So far the fog hides the edges of the beams anyway, and a quarter of the slices lie beyond.
 const float ShaftReach = 60.0;
+
+// Whether the shadow of the sun of the level covers a point of the world (the beams are drawn there by SunShafts.comp).
+bool IsOnLevelSunMap(vec3 position)
+{
+    vec3 onMap = (uniWorldToLevelSun * vec4(position, 1.0)).xyz;
+    return uniHasLevelSunShadow && all(greaterThanEqual(onMap, vec3(0.0))) && all(lessThanEqual(onMap, vec3(1.0)));
+}
 
 // How much of the sun a point of the world sees, in color: 0 in a shadow, the color of the glass behind stained glass, 1 in
 // the open sun. The depth maps are read with comparison (sampler2DShadow): 1 if the point is nearer to the sun than what
@@ -231,8 +243,11 @@ void main()
             if (hasSun)
             {
                 float probeSun = texture(uniProbesSun, FindProbes(position)).r;
-                vec3 sunSeen = depth < ShaftReach ? mix(vec3(probeSun), CalculateSunSeen(position), uniShaftStrength)
-                                                  : vec3(probeSun);
+                vec3 sunSeen = vec3(probeSun);
+                if (depth < ShaftReach && uniPixelShafts && IsOnLevelSunMap(position))
+                    sunSeen = vec3(probeSun * (1.0 - uniShaftStrength));
+                else if (depth < ShaftReach)
+                    sunSeen = mix(vec3(probeSun), CalculateSunSeen(position), uniShaftStrength);
                 sliceLight += sunLight * sunSeen;
             }
         }

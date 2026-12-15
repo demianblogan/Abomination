@@ -24,6 +24,18 @@ namespace Abomination::Renderer
         return frustum;
     }
 
+    bool IsBoxInFrustum(const Frustum& frustum, const glm::vec3& minimum, const glm::vec3& maximum)
+    {
+        for (const glm::vec4& plane : frustum.planes)
+        {
+            const glm::vec3 furthest(plane.x >= 0.0f ? maximum.x : minimum.x, plane.y >= 0.0f ? maximum.y : minimum.y,
+                                     plane.z >= 0.0f ? maximum.z : minimum.z);
+            if (glm::dot(glm::vec3(plane), furthest) + plane.w < 0.0f)
+                return false;
+        }
+        return true;
+    }
+
     bool IsSphereInFrustum(const Frustum& frustum, const glm::vec3& center, float radius)
     {
         for (const glm::vec4& plane : frustum.planes)

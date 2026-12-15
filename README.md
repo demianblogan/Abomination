@@ -17,7 +17,7 @@ built from scratch with modern C++ and OpenGL 4.6.**
 [![CI](https://img.shields.io/github/actions/workflow/status/demianblogan/Abomination/CI.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/demianblogan/Abomination/actions/workflows/CI.yml)
 [![Release](https://img.shields.io/github/v/release/demianblogan/Abomination?color=1f6feb)](https://github.com/demianblogan/Abomination/releases/latest)
 [![Status](https://img.shields.io/badge/status-demo_in_development-orange)](Documentation/ROADMAP.md)
-[![Milestone](https://img.shields.io/badge/milestone-0.5_Lights-1f6feb)](Documentation/ROADMAP.md)
+[![Milestone](https://img.shields.io/badge/milestone-0.6_Demo_Level-1f6feb)](Documentation/ROADMAP.md)
 [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0-1f6feb)](LICENSE.md)
 
 [About](#-about) •
@@ -71,7 +71,7 @@ is built to be read and learned from.
 - **Retro look** — low-poly models, low-resolution pixel-crisp textures
 - **Modern lighting** — baked lightmaps, dynamic lights, HDR, bloom
 - **Light** — shadows, light shafts in the fog, volumetric clouds,
-  reflections in water and puddles, lens flares
+  reflections in water and puddles
 - A color grade of rot and plague, post-processing
 - Music, sounds of the place, footsteps by surface
 
@@ -82,6 +82,21 @@ is built to be read and learned from.
 ## 📸 Screenshots
 
 Every picture has the same size; click one to open it in full resolution.
+
+### 0.5 — Lights
+
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><a href="Documentation/Screenshots/v0.5.0/TownAroundTheLake.png"><img src="Documentation/Screenshots/v0.5.0/TownAroundTheLake.png" alt="The old town around the lake and the chapel on its island, seen from above" width="176" height="99"></a><br><sub>The town around the lake</sub></td>
+<td align="center" valign="top" width="33%"><a href="Documentation/Screenshots/v0.5.0/WaterReflections.png"><img src="Documentation/Screenshots/v0.5.0/WaterReflections.png" alt="The lake mirroring the houses on stilts, ripples and murky water" width="176" height="99"></a><br><sub>Water and its reflections</sub></td>
+<td align="center" valign="top" width="33%"><a href="Documentation/Screenshots/v0.5.0/GrassAndFog.png"><img src="Documentation/Screenshots/v0.5.0/GrassAndFog.png" alt="Dead grass, bushes and bare trees before the chapel in the fog" width="176" height="99"></a><br><sub>Grass, bushes and fog</sub></td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><a href="Documentation/Screenshots/v0.5.0/LightsAndBloom.png"><img src="Documentation/Screenshots/v0.5.0/LightsAndBloom.png" alt="Torches and braziers lighting the hall, ambient occlusion and bloom" width="176" height="99"></a><br><sub>Lights, GTAO and bloom</sub></td>
+<td align="center" valign="top" width="33%"><a href="Documentation/Screenshots/v0.5.0/SunShafts.png"><img src="Documentation/Screenshots/v0.5.0/SunShafts.png" alt="Beams of the sun through the windows of the nave" width="176" height="99"></a><br><sub>Sun shafts and eye adaptation</sub></td>
+<td align="center" valign="top" width="33%"><a href="Documentation/Screenshots/v0.5.0/CloudsAndScreenReflections.png"><img src="Documentation/Screenshots/v0.5.0/CloudsAndScreenReflections.png" alt="Volumetric clouds over the town and a puddle reflecting the street" width="176" height="99"></a><br><sub>Volumetric clouds and SSR</sub></td>
+</tr>
+</table>
 
 ### 0.4 — It Moves
 
@@ -192,8 +207,8 @@ The same list, always in step with the key bindings, is in the debug overlay: *T
 | 0.2     | First Steps            | ✅     |
 | 0.3     | Boomstick              | ✅     |
 | 0.4     | It Moves               | ✅     |
-| 0.5     | Lights                 | 🔨     |
-| 0.6     | Demo Level             | ⏳     |
+| 0.5     | Lights                 | ✅     |
+| 0.6     | Demo Level             | 🔨     |
 | 0.7     | Menus & Sound          | ⏳     |
 | **1.0** | **Demo**               | ⏳     |
 

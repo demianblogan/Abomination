@@ -39,8 +39,9 @@ namespace Abomination::Renderer
 
         // How much of the old value of a texel stays when it is computed again (the rest is the new value). Every walk
         // begins at another place of its first step, so a single walk is grainy; kept over several walks, the grain
-        // averages out. 0.75: the clouds drawn are mostly the last 4 walks, a second.
-        static constexpr float HistoryWeight = 0.75f;
+        // averages out. 0.875: the clouds drawn are mostly the last 8 walks, two seconds (with the last 4 the edges of
+        // the clouds still shimmered).
+        static constexpr float HistoryWeight = 0.875f;
 
         // Loads the compute shader from its file, creates the map and starts making the noise in the background (0.4 s on
         // 8 cores). Until the noise is made the sky has no clouds. On failure the compiler log.

@@ -99,6 +99,7 @@ set(TEST_SOURCES
     Renderer/AmbientOcclusionTests.cpp
     Renderer/Debug/DebugLinesTests.cpp
     Renderer/Debug/LightDebugLinesTests.cpp
+    Renderer/OpenGL/CutOutMipmapsTests.cpp
     Renderer/OpenGL/GLShaderProgramTests.cpp
     Renderer/OpenGL/GLTextureTests.cpp
 

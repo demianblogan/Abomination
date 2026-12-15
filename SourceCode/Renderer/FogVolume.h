@@ -54,9 +54,10 @@ namespace Abomination::Renderer
         // Fills the box for the frame seen through view: the fog of the frame lit by the probes of the level, and by the
         // sun (towardsSun, length 1) where levelSunShadow says it shines (nullptr: as much as the probes see of it, evenly).
         // forwardScattering is the g of the phase function of the sun, shaftStrength how sharply its beams stand out (see
-        // ShadowSettings).
+        // ShadowSettings). With pixelShafts the beams are left to SunShafts, which draws them for every pixel: the box holds
+        // only the even part of the sun where the shadow of the level covers the fog.
         void Update(const View& view, const LightProbeVolume& probes, const Fog& fog, const glm::vec3& towardsSun,
-                    const LevelSunShadow* levelSunShadow, float forwardScattering, float shaftStrength);
+                    const LevelSunShadow* levelSunShadow, float forwardScattering, float shaftStrength, bool pixelShafts);
 
         // The box, as Lit.frag and Sprite.frag read it (a sampler3D, smoothly between the cells).
         [[nodiscard]] const GLTexture& GetTexture() const noexcept;

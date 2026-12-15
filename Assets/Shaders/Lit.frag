@@ -131,6 +131,13 @@ layout(location = 41) uniform float uniAmbientOcclusionStrength;
 layout(early_fragment_tests) in;
 #endif
 
+// Defined LIGHTMAPPED too ("Shaders/Lit#OPAQUE#LIGHTMAPPED", which the render system draws a face of the level with, see
+// SystemShaders::litLevel) the shader leaves out what such a face never needs: the light probes and the plain sun of a
+// model, the list of lamps of a model, the shadow of the weapon, the views of the data. Not to save their work (a face
+// skips it anyway), but their size: an Intel video card runs a big shader for 8 pixels at once instead of 16, and every
+// pixel of the shader costs about twice as much. Measured on the route: 31.1 FPS -> 32.3 with the faces of the level in
+// the smaller shader. The views of the data draw the level with the full shader.
+
 // Parts of this shader skipped, to measure what each costs (the render sweep, see Renderer::LitShaderPart); 0 in the game.
 layout(location = 42) uniform int uniSkippedParts;
 const int SkipLamps = 1;
@@ -956,6 +963,7 @@ void main()
         discard;
 #endif
 
+#ifndef LIGHTMAPPED
     if (uniShadingView == ShadingViewBaseColor)
     {
         FragColor = vec4(baseColor.rgb, 1.0);
@@ -996,13 +1004,16 @@ void main()
         FragColor = vec4(ShowData(min(shown, 1.0)), 1.0);
         return;
     }
+#endif
 
     float occlusion = ReadAmbientOcclusion(-ViewPosition.z);
+#ifndef LIGHTMAPPED
     if (uniShadingView == ShadingViewAmbientOcclusion)
     {
         FragColor = vec4(ShowData(vec3(occlusion)), 1.0);
         return;
     }
+#endif
 
     // The light alone: every surface white and matte, so dark textures do not hide how much light arrives. The normal map
     // stays, so the relief still catches the light.
@@ -1126,6 +1137,7 @@ void main()
         color += mirrored.a > 0.0 ? mix(MatchReflectionToLight(mirrored.rgb, baked, probeLight), onScreen.rgb, onScreen.a)
                                   : baked / Pi * reflectance * metalness;
     }
+#ifndef LIGHTMAPPED
     else if (uniHasProbes)
     {
         // The light probes around the pixel: where the pixel is in the world, and which way its surface faces there
@@ -1164,6 +1176,7 @@ void main()
         // The sun: the same light everywhere, from one direction.
         color += LightSurface(surface, uniSunDirection, uniSunColor);
     }
+#endif
 
     // The lamps of the level, every one for every pixel (forward rendering). A lamp whose light does not reach the pixel
     // (out of its range) or that is behind the surface adds nothing, so its lighting is skipped: in a room most lamps
@@ -1172,8 +1185,13 @@ void main()
     // The static lights are already in the lightmap of a face of the level; they come after the dynamic ones in the
     // buffer, so such a face stops at the dynamic ones and does not even read the others.
     // A model goes only through the lights that reach it (see uniLampList).
+#ifdef LIGHTMAPPED
+    const bool hasLampList = false;
+    int lampCount = uniDynamicLightCount;
+#else
     bool hasLampList = uniLampListCount >= 0;
     int lampCount = hasLampList ? uniLampListCount : uniUsesLightmap ? uniDynamicLightCount : uniLightCount;
+#endif
     if (IsSkipped(SkipLamps))
         lampCount = 0;
     for (int index = 0; index < lampCount; ++index)
@@ -1198,9 +1216,11 @@ void main()
         if (lamp.innerCosine.y > 0.5)
             light *= CalculateShadow(ViewPosition, normalize(ViewNormal), towardsLight, length(toLamp));
 
+#ifndef LIGHTMAPPED
         // The lamp that lights the weapon in the hands most: the weapon and the hands shade each other from it.
         if (lampIndex == uniWeaponShadowLight)
             light *= CalculateWeaponShadow(towardsLight);
+#endif
 
         color += LightSurface(surface, towardsLight, light);
     }
@@ -1209,8 +1229,10 @@ void main()
     // color of its reflection (it would reflect its surroundings, which are about that bright).
     // A face of the level with a lightmap has the real light from everywhere baked into it (the sky it sees, the light
     // other faces reflect), so it takes none of this weak one; nor does a model lit by the probes, which hold it too.
+#ifndef LIGHTMAPPED
     if (!uniUsesLightmap && !uniHasProbes)
         color += uniAmbientColor * occlusion * (baseColor.rgb * (1.0 - metalness) + reflectance * metalness);
+#endif
 
     // The view of the light alone shows only what arrives: nothing the surface gives off, no fog in front of it.
     if (uniShadingView == ShadingViewLightOnly)

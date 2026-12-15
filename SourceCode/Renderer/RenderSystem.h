@@ -191,6 +191,10 @@ namespace Abomination::Renderer
         // pixel before it lights it, and skips the lighting of what is hidden behind nearer surfaces.
         ShaderHandle lit;
         ShaderHandle litOpaque;
+
+        // The variant of litOpaque for a face of the level lit by its lightmap, without what only models need (see
+        // LIGHTMAPPED in Lit.frag): smaller, so a video card built into the processor runs it faster.
+        ShaderHandle litLevel;
     };
 
     // Loads the system shaders. Called once at startup, after the stores are created.

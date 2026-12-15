@@ -55,6 +55,9 @@ layout(location = 6) uniform int uniBlockSize;
 layout(location = 7) uniform float uniHistoryWeight;
 layout(location = 8) uniform float uniJitter;
 
+// The first column of the map this frame computes: one half of the map a frame (see Renderer::Clouds).
+layout(location = 9) uniform int uniFirstColumn;
+
 const float Pi = 3.14159265;
 
 // The radius of the Earth the layer of cloud lies on: far away the layer curves down to the horizon, so the clouds there
@@ -191,7 +194,7 @@ float FindShellDistance(vec3 direction, float height)
 void main()
 {
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy) * uniBlockSize +
-                  ivec2(uniBlockTexel % uniBlockSize, uniBlockTexel / uniBlockSize);
+                  ivec2(uniBlockTexel % uniBlockSize + uniFirstColumn, uniBlockTexel / uniBlockSize);
 
     // The direction of the texel: u around the circle, v the square root of the height above the horizon (see
     // Renderer::Clouds), both at the middle of the texel.

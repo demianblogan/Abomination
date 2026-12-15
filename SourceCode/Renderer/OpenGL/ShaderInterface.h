@@ -502,7 +502,7 @@ namespace Abomination::Renderer
     // length 1) and its light (vec3, color times intensity), the colors of the horizon and of the top of the sky (vec3,
     // linear), which texel of every block of texels is computed this frame and the size of the block (int, see
     // Clouds::Update), how much of the old value of a texel is kept and where along its first step the walk begins
-    // (float).
+    // (float), and the first column of the map computed this frame (int: 0 or half the width, see Clouds::Update).
     inline constexpr std::uint32_t CloudsWindOffsetUniform = 0;
     inline constexpr std::uint32_t CloudsTowardsSunUniform = 1;
     inline constexpr std::uint32_t CloudsSunLightUniform = 2;
@@ -512,6 +512,7 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t CloudsBlockSizeUniform = 6;
     inline constexpr std::uint32_t CloudsHistoryWeightUniform = 7;
     inline constexpr std::uint32_t CloudsJitterUniform = 8;
+    inline constexpr std::uint32_t CloudsFirstColumnUniform = 9;
 
     // How far the small forms at the edges have drifted against the large ones (vec3, meters), and the look of the clouds
     // (float each, see CloudSettings): the coverage, the density, the bottom and the top of the layer (meters).

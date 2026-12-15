@@ -521,11 +521,14 @@ namespace Abomination::Renderer
             });
         }
 
-        // A model is drawn part by part (see DrawModel), in the pose its animation gives it, if it has one.
+        // A model is drawn part by part (see DrawModel), in the pose its animation gives it, if it has one. One wholly
+        // outside the view is skipped, like a mesh: a sphere around its box (the model is centered on its origin, see
+        // ModelStore), a quarter larger for the limbs an animation stretches out.
         {
             PROFILE_ZONE_NAMED("Models");
             PROFILE_GPU_ZONE("Models");
 
+            const Frustum frustum = CalculateFrustum(view.projectionMatrix * view.viewMatrix);
             const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
             modelEntities.each([&](entt::entity entity, const Core::Transform& transform, const ModelRenderer& modelRenderer)
             {
@@ -537,8 +540,16 @@ namespace Abomination::Renderer
                 if (selection.maximumDistance > 0.0f && distance > selection.maximumDistance)
                     return;
                 const glm::mat4 entityMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
-                DrawModel(pass, assets.models.Get(modelRenderer.model), modelRenderer.shaderProgram, entityMatrix,
-                          registry.try_get<ModelPose>(entity), {}, modelRenderer.windSway);
+                const Model& model = assets.models.Get(modelRenderer.model);
+                constexpr float AnimationMargin = 1.25f;
+                const float scale = std::max({glm::length(glm::vec3(entityMatrix[0])),
+                                              glm::length(glm::vec3(entityMatrix[1])),
+                                              glm::length(glm::vec3(entityMatrix[2]))});
+                if (!IsSphereInFrustum(frustum, glm::vec3(entityMatrix[3]),
+                                       glm::length(model.size) / 2.0f * scale * AnimationMargin))
+                    return;
+                DrawModel(pass, model, modelRenderer.shaderProgram, entityMatrix, registry.try_get<ModelPose>(entity), {},
+                          modelRenderer.windSway);
             });
         }
 

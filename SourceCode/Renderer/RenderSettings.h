@@ -172,6 +172,13 @@ namespace Abomination::Renderer
         float lightShaftStrength = 0.5f;
     };
 
+    struct RenderSettings;
+
+    // The render scale the game uses, on this video card (see RenderSettings::renderScale): the one the Graphics window
+    // changes too.
+    [[nodiscard]] float& GetActiveRenderScale(RenderSettings& settings) noexcept;
+    [[nodiscard]] float GetActiveRenderScale(const RenderSettings& settings) noexcept;
+
     // How a scene drawn smaller than the screen (RenderSettings::renderScale) is stretched over it.
     enum class Upscaling
     {
@@ -338,7 +345,12 @@ namespace Abomination::Renderer
         // How large the scene is drawn, as a part of the screen along each side (0.5..1), stretched over the screen then
         // (see SceneFramebuffer::Present). Lit.frag costs the same for every pixel, and an integrated video card spends
         // most of a frame on it: 0.75 draws 56% of the pixels. The game interface is drawn at the full size.
+        // On a video card built into the processor (see IsIntegratedGPU) integratedRenderScale is used instead: on the
+        // Intel UHD of the laptop the game is tried on, 0.75 through FSR gave about 15 ms of a 50 ms frame back, and looked
+        // nearly the same. Which one the game uses is isIntegratedGPU, found at the start (not saved).
         float renderScale = 1.0f;
+        float integratedRenderScale = 0.75f;
+        bool isIntegratedGPU = false;
 
         // How the smaller scene is stretched over the screen, and how sharp FSR leaves it: stops below the sharpest (0),
         // every stop half as sharp.

@@ -105,6 +105,7 @@ set(TEST_SOURCES
     Renderer/OpenGL/CutOutMipmapsTests.cpp
     Renderer/OpenGL/GLShaderProgramTests.cpp
     Renderer/OpenGL/GLTextureTests.cpp
+    Renderer/OpenGL/OpenGLLoaderTests.cpp
 
     ThirdParty/EnTTTests.cpp
 

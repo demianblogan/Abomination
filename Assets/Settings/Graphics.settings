@@ -52,5 +52,6 @@ film.chromatic_aberration_strength = 0.02
 anti_aliasing = fxaa
 specular_anti_aliasing = true
 render_scale = 1
+render_scale_integrated = 0.75
 upscaling = fsr
 fsr_sharpness_stops = 0.2

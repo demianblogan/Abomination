@@ -568,6 +568,7 @@ namespace Abomination
             Core::Log::Write(LogCategory::World, LogLevel::Error, "Episode not read: {}", error);
 
         // The saved settings, now that the player and their weapon are there to take theirs.
+        m_renderSettings.isIntegratedGPU = Renderer::IsIntegratedGPU(Renderer::GetGraphicsDeviceInfo());
         LoadSettings();
 
         // --flashlight: the light is on from the start (UpdateFlashlight places it at the eyes in the first frame).
@@ -1492,7 +1493,7 @@ namespace Abomination
             // given in sRGB, the way it was picked (see Renderer::SceneFramebuffer).
             // At the render scale (see Renderer::RenderSettings::renderScale): everything until Present is drawn at
             // sceneWidth x sceneHeight.
-            const float renderScale = std::clamp(m_renderSettings.renderScale, 0.5f, 1.0f);
+            const float renderScale = std::clamp(Renderer::GetActiveRenderScale(m_renderSettings), 0.5f, 1.0f);
             const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
             const int sceneHeight =
                 std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));

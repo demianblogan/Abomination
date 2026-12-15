@@ -6,17 +6,18 @@ we now* and *what comes next*.
 
 ## Principles
 
-- **The goal is a demo.** One complete level (1-1) with a splash screen and
-  a main menu, finished by the end of December 2026: the fourth project of
-  a portfolio, made to show the OpenGL renderer. The full game is only an
-  idea now (see [After the demo](#after-the-demo)).
+- **The demo first.** One complete level (1-1) with a splash screen and a
+  main menu, released as `0.6`: the fourth project of a portfolio, made to
+  show the OpenGL renderer. There is no date; the episodes after it are
+  sketches (see [After the demo](#after-the-demo)).
 - **Every milestone adds something to play and something to see.** Constant
   gameplay and visual feedback keeps development motivating.
 - **Learning OpenGL comes first.** Rendering features are introduced one
   concept at a time and explained in depth.
 - **Architecture grows with need.** No speculative systems (YAGNI), but
   refactoring is done as soon as a need appears.
-- **Versions:** `0.1` … `0.7`, then `1.0` the demo — see
+- **Versions:** `0.1` … `0.6` the demo, `0.7` … `0.9` the episodes, `1.0`
+  the full game — see
   [GIT_CONVENTIONS.md](GIT_CONVENTIONS.md#7-versions-and-releases).
 
 **Status legend:** ✅ done · 🔨 in progress · ⏳ planned
@@ -30,9 +31,11 @@ we now* and *what comes next*.
 | 0.3     | Boomstick              | ✅     | First hitscan weapon, damage, sound                   | View model with sway/bob/recoil, muzzle flash, particles, decals, glTF loading |
 | 0.4     | It Moves               | ✅     | First enemy: AI, navmesh, health, death, HUD          | Skeletal animation, game interface (RmlUi)               |
 | 0.5     | Lights                 | ✅     | Light in combat (muzzle flash, fire), the chapel in a town around a lake | Linear HDR, PBR materials, dynamic lights, sky and fog, lightmap baking, shadows, reflections and water, post-processing |
-| 0.6     | Demo Level             | 🔨     | The axe, the villagers, pickups, the fights of level 1-1, the end of the demo | Models and animations of the axe and the villagers |
-| 0.7     | Menus & Sound          | ⏳     | Options, pause menu                                   | Splash screen, main menu with camera flights, music, sounds of the place, footsteps by surface |
-| 1.0     | Demo                   | ⏳     | Bug fixes                                             | Dead code removed, optimization, release             |
+| 0.6     | Demo                   | 🔨     | The axe and weapon switching, dogs and villagers, pickups, level 1-1 from start to end, pause | Main menu, splash, loading and end screens, music and sounds of the place, faster frames |
+| 0.7     | Episode 1              | ⏳     | Four levels, saves, three new weapons, new enemies, the first boss | Rain, a storm, the night                                 |
+| 0.8     | Episode 2              | ⏳     | Four levels, new enemies                              | A new palette                                            |
+| 0.9     | Episode 3              | ⏳     | Its levels                                            | Cutscenes                                                |
+| 1.0     | The Full Game          | ⏳     | The last level, the story                             | The end credits                                          |
 
 ## 0.1 — Foundation ✅
 
@@ -166,7 +169,7 @@ Decisions:
   a render scale below 1; TAA was tried and dropped, because it blurred the
   pixel textures. A Vulkan backend is only an idea for after 1.0.
 - Every effect can be switched off in the Graphics windows of the debug
-  overlay until the options menu (0.7). Motion blur (camera only) and
+  overlay until the options menu (0.6). Motion blur (camera only) and
   chromatic aberration (on damage) are options.
 - The level grows with the graphics branches: level 1-1 (see `DESIGN.md`)
   now starts outside, in a courtyard before the entrance of the chapel, so
@@ -198,56 +201,46 @@ light with soft shadows and bounced light; fire flickers and the shots light
 the walls; water reflects and refracts; the picture is HDR with tone mapping,
 bloom and anti-aliasing; eight dogs cost far less than before.
 
-## 0.6 — Demo Level 🔨
+## 0.6 — Demo 🔨
 
-**Goal:** level 1-1 complete from the first step to the last door: the axe,
-the villagers next to the dogs, the pickups and the fights placed by hand.
+**Goal:** the demo, released as `0.6.0`: the game opens on a splash screen and a
+main menu, level 1-1 is played from the first step to the last door with both
+weapons and every enemy, and ends with the screens of the end. The order of the
+branches may change; each starts with its own plan.
 
-| # | Branch            | Status | Content                                                                 |
-|---|-------------------|--------|-------------------------------------------------------------------------|
-| 1 | `perf/frame-cost` | ✅     | Faster frames, measured on a walk. 1. The benchmark route (`--route`): the player walks the square, the bridge, the courtyard, the nave and the graveyard by themself in a minute; the report gives each part its average FPS and 1% low (19.8 and 12.8 FPS on the Intel laptop at the start). 2. The HUD measured: 0.14 ms of CPU (0.23 under the bites of the dogs); the 2–7 ms the profiler showed were its own GPU zone around each of the dozen draws of the HUD, now gone (a build without the profiler never paid them). 3. The collision traces measured: 0.3 ms a frame on the route (0.6–0.8 with the dogs); the "3500 a frame" were 1.2 million traces made while loading, for the light of the fog. So the loading made faster instead: 8.6 → 4 s from the start to the first frame (the map, the sound and the lightmap file read in threads of their own while the window and the level are made; the map, the faces near the fires, the shapes of the brushes, the fog and the shore of the water worked on all cores; the fog asks only the brushes near each line, by 4 m squares). The load steps are written to the log. 4. The models skipped outside the view (they were cut only by distance): 4.3 → 1.9 ms of CPU, 19.3 → 20.2 FPS; instancing left out, the game waits for the video card. 5. The grass measured: 1.3 ms of the video card, left as it is; the level itself takes 23 ms (Lit.frag for every pixel). 6. The clouds computed half of their map a frame (5.4 → 2.7 ms), 21.4 FPS; the sun shafts kept at half the size (their sharp edges), only the pixels without a beam no longer written. 7. A render scale of its own on a video card built into the processor, 0.75 through FSR (`render_scale_integrated`): 28.8 FPS, 1% low 20.2. In all 19.8 → 28.8 FPS on the route. Each step measured on the route before and after. The hitch of 150 ms 4.4 s into the game is Windows changing how it shows the frames of the window (a menu before the level will take it); the route waits 5 s before it measures |
-| 2 | `feat/axe`        | ⏳     | The axe, the only melee weapon: its model in the hands (approved first), a swing that hits what is in front within reach, its sounds and marks; weapon switching between the axe and the shotgun |
-| 3 | `feat/villagers`  | ⏳     | The second enemy: villagers who look like zombies, with scythes, sickles and clubs; a model with animations (walk, attack, pain, death), melee attacks on the navmesh of the dogs |
-| 4 | `feat/level-1-1`  | ⏳     | The final layout of the level after the author's drawing; pickups that spin and bob (health, armor, shells, the axe and the shotgun); monsters that appear in groups when the player reaches a place; the end of the level and the message that the demo is complete |
+| # | Branch                 | Status | Content                                                                 |
+|---|------------------------|--------|-------------------------------------------------------------------------|
+| 1 | `perf/frame-cost`      | ✅     | Faster frames, measured on a walk. 1. The benchmark route (`--route`): the player walks the square, the bridge, the courtyard, the nave and the graveyard by themself in a minute; the report gives each part its average FPS and 1% low (19.8 and 12.8 FPS on the Intel laptop at the start). 2. The HUD measured: 0.14 ms of CPU (0.23 under the bites of the dogs); the 2–7 ms the profiler showed were its own GPU zone around each of the dozen draws of the HUD, now gone (a build without the profiler never paid them). 3. The collision traces measured: 0.3 ms a frame on the route (0.6–0.8 with the dogs); the "3500 a frame" were 1.2 million traces made while loading, for the light of the fog. So the loading made faster instead: 8.6 → 4 s from the start to the first frame (the map, the sound and the lightmap file read in threads of their own while the window and the level are made; the map, the faces near the fires, the shapes of the brushes, the fog and the shore of the water worked on all cores; the fog asks only the brushes near each line, by 4 m squares). The load steps are written to the log. 4. The models skipped outside the view (they were cut only by distance): 4.3 → 1.9 ms of CPU, 19.3 → 20.2 FPS; instancing left out, the game waits for the video card. 5. The grass measured: 1.3 ms of the video card, left as it is; the level itself takes 23 ms (Lit.frag for every pixel). 6. The clouds computed half of their map a frame (5.4 → 2.7 ms), 21.4 FPS; the sun shafts kept at half the size (their sharp edges), only the pixels without a beam no longer written. 7. A render scale of its own on a video card built into the processor, 0.75 through FSR (`render_scale_integrated`): 28.8 FPS, 1% low 20.2. In all 19.8 → 28.8 FPS on the route. Each step measured on the route before and after. The hitch of 150 ms 4.4 s into the game is Windows changing how it shows the frames of the window (a menu before the level will take it); the route waits 5 s before it measures |
+| 2 | `docs/demo-in-0.6`     | ✅     | The demo becomes 0.6: its branches (the axe, the enemies, the pickups, the sound, the main menu, the pause, the loading screen, the level, the end screens, the clean-up), no date; the versions after it sketched (0.7–0.9 the episodes, 1.0 the full game); the roadmap, the design, the README and the git conventions |
+| 3 | `feat/axe`             | ⏳     | The axe: its model in the hands (approved first); two swings, idle, running and jumping with the axe; a swing hits what is in front within reach. Its sounds: a swing through the air and a hit on an enemy, each in a few variants. Weapon switching between the axe and the shotgun: the mouse wheel, <kbd>1</kbd> and <kbd>2</kbd>, and a weapon wheel while <kbd>Q</kbd> is held (the game slows down and darkens, a weapon is chosen by moving the mouse towards it; most of the wheel stays empty for the weapons to come) with 2D pixel icons of the axe and the shotgun. The ammunition of the HUD (the number and its cell) hides with the axe and comes back with the shotgun |
+| 4 | `feat/enemies`         | ⏳     | The enemies of level 1-1, two kinds by behavior: dogs (two breeds) and villagers who look like zombies (men and women, three kinds of clothes, never two alike side by side), with scythes, sickles and clubs; models with animations (walk, attack, pain, death), melee attacks on the navmesh of the dogs |
+| 5 | `feat/pickups`         | ⏳     | A health box, armor and shells for the shotgun: models that spin and bob, placed in the level or dropped by enemies (where and how often: with the level). Maybe several sizes of health and armor (+25, +50, +100) |
+| 6 | `feat/sound`           | ⏳     | Music of the menu and of the level; the sounds of the place (flies, far creaks and screams, the water, the fires); footsteps that depend on the surface (stone, wood, mud, grass); a mixer in the debug overlay to balance them by ear |
+| 7 | `feat/main-menu`       | ⏳     | The main menu after the author's description, with the splash screen and the options (saved to a file) |
+| 8 | `feat/pause-menu`      | ⏳     | The game stops on <kbd>Esc</kbd>: go on, the options, back to the main menu, quit |
+| 9 | `feat/loading-screen`  | ⏳     | A screen while the level loads (a few seconds) |
+| 10 | `feat/level-1-1`      | ⏳     | The final plan of the level after the author's drawing; the rest of it built, what is not needed removed (less work for the processor), the passages to other districts closed so the level is linear; every prop placed and new ones made; the pickups, the axe and the shotgun to pick up; the monsters, in groups that appear when the player reaches a place; the player start lifted out of the floor (it stands 2 units in brush 10164) |
+| 11 | `feat/level-complete` | ⏳     | Touching the door of the cellar under the church ends the level: a screen of the level complete, then the end of the demo with the credits (from `ASSETS.md`), then the main menu |
+| 12 | `refactor/demo`       | ⏳     | Dead code removed (the debug tools no longer needed, old experiments); a review for bugs; measured optimization (the lighting of the level first: 15 ms of the Intel laptop, measured setting by setting with `RenderSweep`; ambient occlusion, bloom); README, screenshots, release `0.6.0` |
 
-**Done when:** the level is played from the start to its end without the
-debug overlay, with both weapons and both enemies, and ends with the demo
-message.
-
-## 0.7 — Menus & Sound ⏳
-
-**Goal:** the demo starts and sounds like a game.
-
-| # | Branch            | Status | Content                                                                 |
-|---|-------------------|--------|-------------------------------------------------------------------------|
-| 1 | `feat/sound`      | ⏳     | Music of the menu and of the level; the sounds of the place (flies, far creaks and screams, the water, the fires); footsteps that depend on the surface (stone, wood, mud, grass); a mixer in the debug overlay to balance them by ear |
-| 2 | `feat/main-menu`  | ⏳     | A splash screen (a picture and a sound); the main menu over a still view of the chapel, "Abomination" above and a small "Demo" at the bottom right: Start Demo, Options, Credits, Quit; the camera flies between views of the chapel placed by the author when the menu changes; the options (volumes, mouse, display, a few graphics settings) saved to a file; the credits from `ASSETS.md`; a pause menu |
-
-**Done when:** the game opens on the splash screen, the menu leads into the
-level and back, and the options are kept between runs.
-
-## 1.0 — Demo ⏳
-
-**Goal:** a clean, fast and readable project, released as the demo.
-
-| # | Branch            | Status | Content                                                                 |
-|---|-------------------|--------|-------------------------------------------------------------------------|
-| 1 | `refactor/demo`   | ⏳     | Dead code removed (the debug tools no longer needed, old experiments); a review for bugs; measured optimization (ambient occlusion first: 7–8 ms on the Intel laptop); README, screenshots, release v1.0.0 |
-
-After the release the whole project is studied line by line: the main
-connections between the modules and a checklist of the classes.
+**Done when:** the demo opens on the splash screen, the menu leads into the
+level and back, the level is played to its end without the debug overlay, and
+the options are kept between runs.
 
 ## After the demo
 
-The full game (four episodes of about five levels, ten weapons, fifteen kinds
-of enemies, bosses, the letters of the wife and two endings, saves,
-achievements, five languages, the gamepad) is not planned. These ideas stay
-here in case it is ever made:
+There is no date: the game may grow for years. The versions after the demo
+are sketches, decided one at a time:
 
-- **More weapons and enemies:** the double-barreled shotgun, a machine gun
-  with tracers, projectiles and explosions; flying enemies; bosses.
-- **Saves:** autosave, manual save and quicksave (every gameplay component
-  serializable).
+| Version | Sketch |
+|---------|--------|
+| 0.7 | Episode 1 (four levels); saves (an autosave after a level, manual saves); the main menu grows (choose a level, continue, load); new enemies of episode 1; three new weapons, one a level; the first boss at the end of the episode; weather (rain, a storm, the night) |
+| 0.8 | Episode 2 (four levels), its enemies, a new palette |
+| 0.9 | Episode 3, cutscenes |
+| 1.0 | The last level, the story told, the end credits |
+
+Other ideas, not placed in a version yet:
+
 - **Languages and gamepad:** English, Español, Deutsch, Русский,
   Українська; DualSense haptics, adaptive triggers and light bar.
 - **Weapon animations of the hands:** drawing and pushing shells in one by
@@ -259,3 +252,4 @@ here in case it is ever made:
   instead of copies of textures (`Pillar_MossyBlocks`, `Pillar_WetFlagstone`).
 - **Visibility of level parts** (BSP leaves and PVS, or portals) if a larger
   level is ever too slow to draw as one mesh.
+- **Achievements.**

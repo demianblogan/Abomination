@@ -21,6 +21,8 @@ configure_file(Core/Version.cpp.in ${GENERATED_DIR}/Core/Version.cpp @ONLY)
 set(LIBRARY_SOURCES
     Application/Application.h
     Application/Application.cpp
+    Application/BenchmarkRoute.h
+    Application/BenchmarkRoute.cpp
     Application/LaunchOptions.h
     Application/LaunchOptions.cpp
     Application/RenderSweep.h

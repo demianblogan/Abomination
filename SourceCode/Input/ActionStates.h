@@ -20,6 +20,10 @@ namespace Abomination::Input
         // Recalculates all actions. Must be called once per frame, after the devices were filled with the frame's input.
         void Update(const InputDevices& devices, const InputBindings& bindings) noexcept;
 
+        // Holds or releases one action as if its key were held, for input that no device gives: the benchmark route walks
+        // the player with "forward" (see Application/BenchmarkRoute.h). Started and stopped follow as for a key.
+        void SetActionActive(Action action, bool isActive) noexcept;
+
         [[nodiscard]] bool IsActionActive(Action action) const noexcept;
         [[nodiscard]] bool WasActionStarted(Action action) const noexcept;
         [[nodiscard]] bool WasActionStopped(Action action) const noexcept;

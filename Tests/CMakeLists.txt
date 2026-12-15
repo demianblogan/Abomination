@@ -4,6 +4,7 @@ find_package(RmlUi CONFIG REQUIRED)  # StyleValuesTests runs RmlUi with a render
 
 # --- Unit tests: one executable for all tests, mirrors SourceCode/ ------------
 set(TEST_SOURCES
+    Application/BenchmarkRouteTests.cpp
     Application/LaunchOptionsTests.cpp
     Application/RenderSweepTests.cpp
     Audio/AudioEngineTests.cpp

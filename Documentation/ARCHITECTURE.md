@@ -1011,6 +1011,19 @@ shadows of everything that does not move; these are the rest:
   1.2, the flashlight shadows 0.9, the weapon occlusion 0.6, parallax 0.6,
   the weapon shadow 0.1. It was 34 ms before the opaque variants, the
   smaller flashlight map, the rim taps and the lamp lists.
+- **The route** (`--route`, `Tools/Profiling/Capture.ps1 -Route`,
+  `Application/BenchmarkRoute`): the player walks the level by themself, as
+  someone plays it: the square, the bridge, the courtyard, the nave, out of
+  the side door through the graveyard and back to the courtyard, looking
+  around once at five places, in about a minute. Only the ticks steer
+  ("forward" held, the view turned towards the next stop, at most 240° a
+  second), so every run walks the same way at any frame rate; the view is
+  drawn between the last two ticks. No dogs, nobody at the controls; the
+  first 2 s after loading are not measured. The report gives each part of
+  the level its average FPS, its 1% low (the slowest 1% of the frames: the
+  stutter the average hides), its slowest frame and its GPU time. A player
+  who comes no closer to the next stop in 3 s is stuck: the route ends and
+  the log says where.
 
 **Reflections and water** (`Renderer/ReflectionProbes`, `Water`,
 `PlanarReflection`, `ScreenReflections`, `World/LevelWater`):

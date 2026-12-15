@@ -467,9 +467,10 @@ namespace Abomination
         }
 
         // The player appears where the map puts them. The free-fly camera waits at their eyes; F2 switches to it.
-        // The sweep measures a view that stays the same: no dogs running into it.
+        // The sweep measures a view that stays the same, and the route walks the same way every time: no dogs running into
+        // them.
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
-        if (!options.isSweep)
+        if (!options.isSweep && !options.isRoute)
             m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
 
@@ -501,6 +502,15 @@ namespace Abomination
             m_renderSweep.emplace(m_renderSettings, options.sweepSteps);
             m_GPUFrameTimer.emplace();
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep started, input is ignored");
+        }
+
+        // The route: the player walks through the level by themself (see FixedUpdate and UpdateRoute).
+        if (options.isRoute)
+        {
+            m_gameplay.isPlayerInvulnerable = true;
+            m_route.emplace(GetChapelRoute(), m_level.GetPlayerStart().yaw);
+            m_GPUFrameTimer.emplace();
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark route started, input is ignored");
         }
 
         // The benchmark: the dogs attack a player who never dies, until the game closes itself (see FixedUpdate).
@@ -535,7 +545,7 @@ namespace Abomination
 
             // The benchmark plays with nobody at the controls: a touched key or mouse would make two runs differ. The
             // window still closes from its close button, which is not input of the game.
-            if (m_benchmarkTicksLeft.has_value() || m_renderSweep.has_value())
+            if (m_benchmarkTicksLeft.has_value() || m_renderSweep.has_value() || m_route.has_value())
                 m_inputDevices = {};
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
@@ -579,6 +589,8 @@ namespace Abomination
             Render(frameStatistics, frameTimer.GetDeltaTime());
             if (m_renderSweep.has_value())
                 UpdateRenderSweep(frameTimer.GetDeltaTime());
+            if (m_route.has_value())
+                UpdateRoute(frameTimer.GetDeltaTime());
 
             // 5. With an FPS limit, the frame waits here until it has lasted 1 / limit seconds. The next frame then
             //    starts right on time, and its measured delta time includes this wait.
@@ -614,6 +626,36 @@ namespace Abomination
         file << report;
         if (!file)
             Core::Log::Write(LogCategory::Core, LogLevel::Error, "Render sweep report not saved: {}", Core::ToUTF8String(path));
+        m_window.RequestClose();
+    }
+
+    void Application::UpdateRoute(float deltaTime)
+    {
+        // The GPU timer is read every frame, so its answers do not pile up while the route warms up.
+        const std::optional<float> GPUMilliseconds = m_GPUFrameTimer->Collect();
+        if (!m_route->IsWarmingUp() && !m_route->IsDone())
+            m_routeMeasurement.AddFrame(m_route->GetSection(), deltaTime, GPUMilliseconds);
+        if (!m_route->IsDone() || m_window.IsCloseRequested())
+            return;
+
+        // Done: the report goes to the log and next to the executable, and the game closes.
+        const std::optional<std::size_t> stuckStop = m_route->GetStuckStop();
+        const std::string_view stuckSection = stuckStop.has_value() ? GetChapelRoute()[*stuckStop].section : "";
+        if (stuckStop.has_value())
+        {
+            // Where, in map units (x east, y north), to find what is in the way in TrenchBroom.
+            const glm::vec3 position = m_registry.get<Core::Transform>(m_gameplay.player).position;
+            Core::Log::Write(LogCategory::Core, LogLevel::Warning,
+                             "Benchmark route: the player got stuck at x {:.0f}, y {:.0f} on the way to stop {}",
+                             position.x * Core::UnitsPerMeter, -position.z * Core::UnitsPerMeter, *stuckStop);
+        }
+        const std::string report = m_routeMeasurement.FormatReport(stuckSection);
+        Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark route finished:\n{}", report);
+        const std::filesystem::path path = Platform::GetExecutableDirectory() / RouteReportFileName;
+        std::ofstream file(path, std::ios::binary);
+        file << report;
+        if (!file)
+            Core::Log::Write(LogCategory::Core, LogLevel::Error, "Route report not saved: {}", Core::ToUTF8String(path));
         m_window.RequestClose();
     }
 
@@ -720,6 +762,14 @@ namespace Abomination
         // Characters collide with clip; shots and sight go through it (see World::IsClipBrush).
         const World::BrushSet brushes = m_level.GetCollisionBrushes();
         const World::BrushSet shotBrushes = m_level.GetShotBrushes();
+        // The route walks the player: it looks where the route says and holds "forward" as a player would.
+        if (m_route.has_value())
+        {
+            const glm::vec3 position = m_registry.get<Core::Transform>(m_gameplay.player).position;
+            const RouteCommand command = m_route->Tick(position, tickDuration);
+            m_registry.get<Gameplay::LookAngles>(m_gameplay.player) = {.yaw = command.yaw, .pitch = command.pitch};
+            m_actionStates.SetActionActive(Input::Action::MoveForward, command.isWalking);
+        }
         Gameplay::UpdatePlayer(m_gameplay, m_registry, m_actionStates, brushes, tickDuration);
         Gameplay::UpdatePlayerSounds(m_gameplay, m_registry, m_audio);
         Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes, m_audio,
@@ -741,6 +791,13 @@ namespace Abomination
     void Application::UpdateVisuals(float deltaTime)
     {
         PROFILE_ZONE();
+
+        // On the route the view turns in ticks; drawn between the last two of them, it turns smoothly at any frame rate.
+        if (m_route.has_value())
+        {
+            const RouteCommand look = m_route->Interpolate(m_fixedTimestep.GetInterpolationFactor());
+            m_registry.get<Gameplay::LookAngles>(m_gameplay.player) = {.yaw = look.yaw, .pitch = look.pitch};
+        }
 
         // The dying player's view, the weapon in the hands, the shake and kick of the view.
         Gameplay::UpdatePlayerDeath(m_gameplay, m_registry, m_audio, deltaTime);

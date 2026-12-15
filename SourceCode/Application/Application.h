@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Application/BenchmarkRoute.h"
 #include "Application/LaunchOptions.h"
 #include "Application/RenderSweep.h"
 #include "Audio/AudioEngine.h"
@@ -216,6 +217,10 @@ namespace Abomination
         // (RenderSweepFileName next to the executable) and closes the game.
         void UpdateRenderSweep(float deltaTime);
 
+        // After every frame of the benchmark route (--route): measures the frame (not while the route warms up), and once
+        // the route is walked writes the report (RouteReportFileName next to the executable) and closes the game.
+        void UpdateRoute(float deltaTime);
+
         // Members are destroyed in reverse order of declaration: the overlay and the assets first (they use OpenGL),
         // then the window, then SDL, which the window needs.
         Platform::SDLLibrary m_SDLLibrary;
@@ -412,5 +417,9 @@ namespace Abomination
         // Started with --sweep: the steps of the render sweep, and the timer of the GPU it measures frames with.
         std::optional<RenderSweep> m_renderSweep;
         std::optional<Renderer::GPUFrameTimer> m_GPUFrameTimer;
+
+        // Started with --route: the route the player walks and the frames measured on it (the GPU by m_GPUFrameTimer).
+        std::optional<BenchmarkRoute> m_route;
+        RouteMeasurement m_routeMeasurement;
     };
 }

@@ -55,6 +55,15 @@ namespace Abomination::Input
         }
     }
 
+    void ActionStates::SetActionActive(Action action, bool isActive) noexcept
+    {
+        const std::size_t index = std::to_underlying(action);
+        const bool wasActive = m_activeActions[index];
+        m_activeActions[index] = isActive;
+        m_startedActions[index] = isActive && !wasActive;
+        m_stoppedActions[index] = !isActive && wasActive;
+    }
+
     bool ActionStates::IsActionActive(Action action) const noexcept
     {
         return m_activeActions[std::to_underlying(action)];

@@ -5,7 +5,8 @@
 # 2. Starts tracy-capture, which waits for the game and writes everything it sends into a .tracy file.
 # 3. Runs the game with --benchmark: the start map, nobody at the controls, an invulnerable player the dogs attack, a
 #    screenshot halfway; the game closes itself after 20 s of game time (see Application/LaunchOptions.h), and the capture
-#    ends with it.
+#    ends with it. With -Route it runs --route instead: the player walks through the level by themself for about a minute
+#    (see Application/BenchmarkRoute.h), and the report of the route (FPS and 1% lows of every part) heads the summary.
 # 4. tracy-csvexport turns the capture into tables; the summary shows the frame rate and the cost of every zone per frame.
 #
 # Everything goes to Build/Profiles/<date>-<time>-<configuration>-<label>.*: the .tracy file opens in the Tracy profiler,
@@ -32,6 +33,10 @@ param(
 
     # Measure with the flashlight of the player on (see --flashlight in Application/LaunchOptions.h).
     [switch]$Flashlight,
+
+    # Walk the benchmark route instead of standing at one place (see --route in Application/LaunchOptions.h); -Start
+    # does not apply to it.
+    [switch]$Route,
 
     # Measure the game as it is built now.
     [switch]$NoBuild
@@ -84,9 +89,20 @@ $tracePath = Join-Path $profilesDirectory "$baseName.tracy"
 # tracy-capture keeps trying to connect until the game is up, and stops when the game closes. -f overwrites the file.
 $capture = Start-Process -FilePath $captureTool -ArgumentList @("-a", "127.0.0.1", "-o", "`"$tracePath`"", "-f") `
                          -PassThru -WindowStyle Hidden
-Write-Host "Running the benchmark ($Configuration, 20 s). Do not close the game window."
-$gameArguments = @("--benchmark")
-if ($Start -ne "") { $gameArguments += "--start=$Start" }
+$routeReport = Join-Path (Split-Path $game) "Route.txt"
+if ($Route)
+{
+    # A report left by an earlier run must not pass for this one.
+    Remove-Item $routeReport -ErrorAction SilentlyContinue
+    Write-Host "Walking the benchmark route ($Configuration, about a minute). Do not close the game window."
+    $gameArguments = @("--route")
+}
+else
+{
+    Write-Host "Running the benchmark ($Configuration, 20 s). Do not close the game window."
+    $gameArguments = @("--benchmark")
+    if ($Start -ne "") { $gameArguments += "--start=$Start" }
+}
 if ($Flashlight) { $gameArguments += "--flashlight" }
 $benchmark = Start-Process -FilePath $game -ArgumentList $gameArguments -WorkingDirectory (Split-Path $game) -PassThru -Wait
 if ($benchmark.ExitCode -ne 0) { throw "The game exited with code $($benchmark.ExitCode); see Abomination.log next to it." }
@@ -136,6 +152,13 @@ $lines = New-Object System.Collections.Generic.List[string]
 $lines.Add("Abomination $Configuration, $Label - $baseName")
 $lines.Add(("{0} frames, {1:N2} ms per frame, {2:N0} FPS" -f $frameCount, $frameMilliseconds, (1000.0 / $frameMilliseconds)))
 $lines.Add("")
+if ($Route)
+{
+    if (-not (Test-Path $routeReport)) { throw "The route wrote no report; see Abomination.log next to the game." }
+    Copy-Item $routeReport (Join-Path $profilesDirectory "$baseName-route.txt")
+    Get-Content $routeReport | ForEach-Object { $lines.Add($_) }
+    $lines.Add("")
+}
 $lines.Add("CPU zones, per frame: total = with the zones inside, self = without them")
 $lines.Add(("{0,-52} {1,8} {2,10} {3,10}" -f "Zone", "Calls", "Total ms", "Self ms"))
 Import-Csv $zonesPath |

@@ -1,6 +1,7 @@
 #include "World/LevelMesh.h"
 
 #include "Core/Math/Plane.h"
+#include "Core/Threading/ParallelFor.h"
 #include "World/BrushGeometry.h"
 #include "World/MapCoordinates.h"
 #include "World/TextureCoordinates.h"
@@ -34,19 +35,29 @@ namespace Abomination::World
         LevelMesh result;
         LevelMeshStatistics& counts = result.statistics;
 
+        // The shapes of the faces of every brush, one polygon per face in the order of brush.faces: polygons[b][i] is the
+        // shape of entity.brushes[b].faces[i]. Every brush on its own, so the brushes are shared among all cores (some
+        // 30 000 brushes of the town took 0.4 s on one); clip is never drawn, only characters feel it.
+        std::vector<std::vector<Core::ConvexPolygon>> brushPolygons(entity.brushes.size());
+        Core::ParallelFor(entity.brushes.size(), 64, [&](std::size_t index)
+        {
+            if (!IsClipBrush(entity.brushes[index]))
+                brushPolygons[index] = BuildBrushPolygons(entity.brushes[index]);
+        });
+
         // First every face that will be drawn, so the lightmap can lay them all out before any vertex is made.
         std::vector<FaceGeometry> faces;
         std::vector<LightmapFaceSource> lightmapSources;
-        for (const MapBrush& brush : entity.brushes)
+        for (std::size_t brushIndex = 0; brushIndex < entity.brushes.size(); ++brushIndex)
         {
+            const MapBrush& brush = entity.brushes[brushIndex];
             // Clip is never drawn: only characters feel it.
             if (IsClipBrush(brush))
                 continue;
 
             ++counts.brushCount;
 
-            // One polygon per face, in the order of brush.faces: polygons[i] is the shape of brush.faces[i].
-            std::vector<Core::ConvexPolygon> polygons = BuildBrushPolygons(brush);
+            std::vector<Core::ConvexPolygon>& polygons = brushPolygons[brushIndex];
             for (std::size_t faceIndex = 0; faceIndex < polygons.size(); ++faceIndex)
             {
                 const MapFace& face = brush.faces[faceIndex];

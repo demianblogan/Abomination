@@ -95,6 +95,9 @@ set(LIBRARY_SOURCES
     Core/Time/FrameStatistics.cpp
     Core/Time/FrameTimer.h
     Core/Time/FrameTimer.cpp
+    Core/Time/StepTimes.h
+    Core/Time/StepTimes.cpp
+    Core/Threading/ParallelFor.h
 
     Gameplay/GameplayState.h
     Gameplay/GameplayState.cpp

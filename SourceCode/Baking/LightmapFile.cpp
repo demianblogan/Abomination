@@ -287,9 +287,15 @@ namespace Abomination::Baking
         if (!bytes.has_value())
             return std::nullopt;
 
+        return LoadLightmap(*bytes, atlas, signature);
+    }
+
+    std::optional<LoadedLightmap> LoadLightmap(std::span<const std::byte> bytes, const World::LightmapAtlas& atlas,
+                                               std::uint64_t signature)
+    {
         std::size_t offset = 0;
         FileHeader header;
-        if (!ReadValue(*bytes, offset, header) || header.magic != FileMagic || header.version != FileVersion ||
+        if (!ReadValue(bytes, offset, header) || header.magic != FileMagic || header.version != FileVersion ||
             header.signature != signature || header.faceCount != atlas.faces.size())
             return std::nullopt;
 
@@ -297,19 +303,19 @@ namespace Abomination::Baking
         for (const World::LightmapFace& face : atlas.faces)
         {
             std::uint32_t width = 0, height = 0;
-            if (!ReadValue(*bytes, offset, width) || !ReadValue(*bytes, offset, height) ||
+            if (!ReadValue(bytes, offset, width) || !ReadValue(bytes, offset, height) ||
                 width != static_cast<std::uint32_t>(face.size.x) || height != static_cast<std::uint32_t>(face.size.y) ||
-                !ReadRectangle(*bytes, offset, face, texels))
+                !ReadRectangle(bytes, offset, face, texels))
                 return std::nullopt;
         }
 
         LoadedLightmap loaded{.texels = std::move(texels)};
-        if (!ReadProbeGrid(*bytes, offset, loaded.probes) || !ReadProbeGrid(*bytes, offset, loaded.coarseProbes))
+        if (!ReadProbeGrid(bytes, offset, loaded.probes) || !ReadProbeGrid(bytes, offset, loaded.coarseProbes))
             return std::nullopt;
 
         loaded.fireTexels.assign(static_cast<std::size_t>(World::LightmapAtlasSize) * World::LightmapAtlasSize, 0);
         for (const World::LightmapFace& face : atlas.faces)
-            if (!ReadRectangle(*bytes, offset, face, loaded.fireTexels))
+            if (!ReadRectangle(bytes, offset, face, loaded.fireTexels))
                 return std::nullopt;
         return loaded;
     }

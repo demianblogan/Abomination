@@ -33,6 +33,8 @@ set(TEST_SOURCES
     Core/Time/FrameLimiterTests.cpp
     Core/Time/FrameStatisticsTests.cpp
     Core/Time/FrameTimerTests.cpp
+    Core/Time/StepTimesTests.cpp
+    Core/Threading/ParallelForTests.cpp
 
     Gameplay/SpinTests.cpp
     Gameplay/GameplaySettingsFilesTests.cpp

@@ -53,6 +53,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <future>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -133,7 +134,15 @@ namespace Abomination
         //   UpdateLightmapBake  - once per frame: starts or cancels a bake the Lighting window asked for, and when a bake is
         //                       done, saves it and lights the level with it;
         //   CollectBakeScene    - what a bake needs, from the level and its static lights.
-        void LoadLevelLightmap();
+        //   ReadLevelFiles      - the bytes of a map and of its lightmap, for LoadLevelLightmap; in a thread of its own,
+        //                         while the level is built (the lightmap is some 160 MB, half a second to read).
+        struct LevelFiles
+        {
+            std::expected<std::vector<std::byte>, std::string> map;
+            std::expected<std::vector<std::byte>, std::string> lightmap;
+        };
+        [[nodiscard]] static LevelFiles ReadLevelFiles(const std::filesystem::path& mapPath);
+        void LoadLevelLightmap(std::future<LevelFiles> files);
 
         // Whether a wall of the level stands between from and to (world positions, game meters): a model and a lamp
         // (see Renderer::SceneLighting::isLightBlocked). A ray through the brushes that stop shots (light goes through

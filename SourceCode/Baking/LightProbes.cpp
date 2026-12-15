@@ -1,16 +1,15 @@
 #include "Baking/LightProbes.h"
 
+#include "Core/Threading/ParallelFor.h"
 #include "World/MapCoordinates.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <limits>
-#include <thread>
 #include <vector>
 
 namespace Abomination::Baking
@@ -148,16 +147,7 @@ namespace Abomination::Baking
                             }
                 }
         };
-        std::atomic<int> nextLayer{0};
-        const auto work = [&]()
-        {
-            for (int z = nextLayer++; z < size.z; z = nextLayer++)
-                sealLayer(z);
-        };
-        std::vector<std::jthread> workers;
-        const unsigned threadCount = std::max(1u, std::thread::hardware_concurrency());
-        for (unsigned i = 0; i < threadCount; ++i)
-            workers.emplace_back(work);
+        Core::ParallelFor(static_cast<std::size_t>(size.z), 1, [&](std::size_t z) { sealLayer(static_cast<int>(z)); });
     }
 
     glm::vec3 CalculateOpenAirFogLight(const LightProbeGrid& grid, const glm::vec3& sunLight)

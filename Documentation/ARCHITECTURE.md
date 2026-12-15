@@ -248,7 +248,7 @@ A module may depend only on modules **below** it in this diagram.
   `Window::GetDisplayScale()` (the display scale of Windows: 2.0 on a 4K
   monitor at 200%, updated when the window moves to another monitor) times
   the UI scale chosen in *Display* (not saved between runs until
-  the options menu, 0.7). When the scale changes, `ImGuiLibrary::SetScale`
+  the options menu, 0.6). When the scale changes, `ImGuiLibrary::SetScale`
   rebuilds the style from the defaults (`ScaleAllSizes` multiplies, so it must
   start from the same base) and sets `FontScaleDpi`, which makes ImGui draw
   the font anew at the needed size, so text stays sharp. Sizes the overlay
@@ -264,11 +264,11 @@ A module may depend only on modules **below** it in this diagram.
   screen coordinates, so the result fits any resolution and display scale.
   `Platform::ScreenMode` is *Windowed*, *Borderless* (a frameless window over
   the whole monitor at the desktop resolution, the default) or *Fullscreen*
-  (exclusive, at the desktop resolution until the options menu, 0.7).
+  (exclusive, at the desktop resolution until the options menu, 0.6).
   `Window::SetScreenMode` switches between them; SDL remembers the windowed
   size and position, so leaving fullscreen restores them. The mode is chosen
   in *Display > Screen mode*, or with Alt+Enter (windowed ↔
-  borderless), and is not saved between runs until the options menu (0.7).
+  borderless), and is not saved between runs until the options menu (0.6).
 - **In-game console** (`UI::ConsoleWindow`, the <kbd>~</kbd> key or *Tools > Console*): the
   log as a strip along the bottom of the screen, like the console of Quake;
   it stays open while the rest of the overlay is hidden. A third spdlog sink
@@ -1121,7 +1121,7 @@ OS → [Platform] SDL events
   screenshots) are handled by `Application`; quitting asks the window to close
   (`Window::RequestClose`, the same path as its close button), so the frame
   ends normally and everything shuts down in order. Escape quits until the
-  pause menu (0.7) takes it over; **gameplay actions** (movement, later firing) by gameplay
+  pause menu (0.6) takes it over; **gameplay actions** (movement, later firing) by gameplay
   controllers and systems.
 
 **Ownership:** `Application` owns `Input::InputDevices`, `Input::InputBindings`
@@ -1135,7 +1135,7 @@ operation, so `Application` switches it when `LookAroundMode` starts/stops.
 | Layer                                         | When         |
 |-----------------------------------------------|--------------|
 | Keyboard and mouse state, actions and bindings| 0.1 — done   |
-| Input contexts (menu / game)                  | 0.7          |
+| Input contexts (menu / game)                  | 0.6          |
 | Gamepad, rebinding screen                     | not in the demo |
 
 ## 8. Camera and player
@@ -1422,7 +1422,7 @@ Renderer::RenderAssets                     all graphics stores, owned by Applica
   tuned once changes the sound everywhere. Every event belongs to a
   `SoundGroup` (Effects, Voice, Music) with its own volume, a miniaudio sound
   group: a sound plays at master × group × its own volume; the groups will be
-  the volume sliders of the options menu (0.7). A sound plays in 2D, "in the head" (the player's own body), or
+  the volume sliders of the options menu (0.6). A sound plays in 2D, "in the head" (the player's own body), or
   in 3D at a position; the listener is put at the eyes of the camera every
   frame. Without a sound card the game runs silently. A missing sound file
   becomes a short beep, the audible magenta texture. Audio window (Audio in
@@ -1471,7 +1471,7 @@ Renderer::RenderAssets                     all graphics stores, owned by Applica
 
 **Planned:**
 
-- Music is streamed, not loaded whole (0.7). Not in the demo: material
+- Music is streamed, not loaded whole (0.6). Not in the demo: material
   files (variants of one material instead of copies of textures), sound
   occlusion by walls and reverb zones.
 - Hot reload of textures and maps (the same `FileWatcher`), packed archives

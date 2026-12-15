@@ -7,17 +7,19 @@
 
 ## The demo
 
-Abomination is made as a **demo**: one complete level, enough to show the
-renderer, the movement and the fights. Twenty levels, ten weapons and
-fifteen kinds of enemies are months of work; the full game below is kept as
-an idea only.
+Abomination is made as a **demo** first (version 0.6): one complete level,
+enough to show the renderer, the movement and the fights. The full game below
+may follow it, one episode a version, with no date (see the sketches at the
+end of [ROADMAP.md](ROADMAP.md#after-the-demo)).
 
 | Part | What |
 |------|------|
 | Splash screen | A picture with a sound |
-| Main menu | A still view of the chapel from an angle chosen by the author, *Abomination* above, a small *Demo* at the bottom right; Start Demo, Options, Credits, Quit. Going from one item to another, the camera flies between views of the chapel placed by the author |
-| Level 1-1 | The finished level (below): the axe and the shotgun, dogs and villagers, health, armor and shells, music and the sounds of the place |
-| The end | A message that the demo level is complete and that the full game may come one day |
+| Main menu | After the author's description (with the options); written here when its branch starts |
+| Loading screen | While the level loads, a few seconds |
+| Level 1-1 | The finished level (below): the axe and the shotgun, switched by the wheel, <kbd>1</kbd> and <kbd>2</kbd> or a weapon wheel on <kbd>Q</kbd>; two breeds of dogs and villagers (men and women in three kinds of clothes); health, armor and shells; music and the sounds of the place |
+| Pause | <kbd>Esc</kbd> stops the game: go on, the options, the main menu, quit |
+| The end | The door of the cellar under the church: a screen of the level complete, the end of the demo with the credits, then the main menu |
 
 The light of the level is a **foggy morning**, the first of the four levels
 of episode 1 (foggy morning, catacombs, a rainy evening, a night storm).

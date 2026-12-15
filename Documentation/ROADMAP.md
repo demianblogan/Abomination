@@ -205,9 +205,10 @@ the villagers next to the dogs, the pickups and the fights placed by hand.
 
 | # | Branch            | Status | Content                                                                 |
 |---|-------------------|--------|-------------------------------------------------------------------------|
-| 1 | `feat/axe`        | ⏳     | The axe, the only melee weapon: its model in the hands (approved first), a swing that hits what is in front within reach, its sounds and marks; weapon switching between the axe and the shotgun |
-| 2 | `feat/villagers`  | ⏳     | The second enemy: villagers who look like zombies, with scythes, sickles and clubs; a model with animations (walk, attack, pain, death), melee attacks on the navmesh of the dogs |
-| 3 | `feat/level-1-1`  | ⏳     | The final layout of the level after the author's drawing; pickups that spin and bob (health, armor, shells, the axe and the shotgun); monsters that appear in groups when the player reaches a place; the end of the level and the message that the demo is complete |
+| 1 | `perf/frame-cost` | 🔨     | Faster frames, measured on a walk. 1. The benchmark route (`--route`): the player walks the square, the bridge, the courtyard, the nave and the graveyard by themself in a minute; the report gives each part its average FPS and 1% low (19.8 and 12.8 FPS on the Intel laptop at the start). 2. The HUD drawn again only when what it shows changes (3–7 ms of CPU now). 3. Fewer collision traces (about 3500 a frame now). 4. The same props drawn together (instancing). 5. The grass measured, then made cheaper (cut-out tufts over each other light every pixel again). 6. The clouds and the sun shafts at a lower resolution, accumulated over frames (5–6 ms each now). 7. A smaller render scale by default on integrated GPUs (FSR at 0.75 saves about 15 ms). Each step measured on the route before and after |
+| 2 | `feat/axe`        | ⏳     | The axe, the only melee weapon: its model in the hands (approved first), a swing that hits what is in front within reach, its sounds and marks; weapon switching between the axe and the shotgun |
+| 3 | `feat/villagers`  | ⏳     | The second enemy: villagers who look like zombies, with scythes, sickles and clubs; a model with animations (walk, attack, pain, death), melee attacks on the navmesh of the dogs |
+| 4 | `feat/level-1-1`  | ⏳     | The final layout of the level after the author's drawing; pickups that spin and bob (health, armor, shells, the axe and the shotgun); monsters that appear in groups when the player reaches a place; the end of the level and the message that the demo is complete |
 
 **Done when:** the level is played from the start to its end without the
 debug overlay, with both weapons and both enemies, and ends with the demo

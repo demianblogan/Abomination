@@ -402,6 +402,8 @@ set(LIBRARY_SOURCES
     World/LevelMesh.cpp
     World/LevelGrass.h
     World/LevelGrass.cpp
+    World/MeshSquares.h
+    World/MeshSquares.cpp
     World/LightmapAtlas.h
     World/LightmapAtlas.cpp
     World/LightSources.h

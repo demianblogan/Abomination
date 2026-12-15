@@ -40,6 +40,10 @@ namespace Abomination::Renderer
         // The same for the depth texture (only a framebuffer made by Create has one).
         void BindDepthTexture(std::uint32_t unit) const;
 
+        // Connects the color texture to an image unit for reading and writing (four half floats), for a compute shader that
+        // adds to the picture in place (see SunShafts).
+        void BindColorAsImage(std::uint32_t unit) const;
+
         // Overwrites the color texture with a picture of the same size and format (GL_RGBA16F), texel for texel.
         void CopyColorFrom(std::uint32_t textureID) const;
 

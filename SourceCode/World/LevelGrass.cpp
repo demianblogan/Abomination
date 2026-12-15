@@ -13,7 +13,10 @@
 #include <utility>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <random>
+#include <span>
+#include <unordered_map>
 #include <vector>
 
 namespace Abomination::World
@@ -82,6 +85,103 @@ namespace Abomination::World
             return result;
         }
 
+        // The floors that grow no grass (paving, steps, wooden decks), sorted into squares of the map seen from above, so
+        // the floors near a point are found at once: a tuft at the edge of the grass must not hang over them.
+        class BareFloors
+        {
+        public:
+            BareFloors(std::span<const LightmapFace> faces, std::span<const GrassGround> grounds)
+                : m_faces(faces)
+            {
+                for (std::size_t index = 0; index < faces.size(); ++index)
+                {
+                    const LightmapFace& face = faces[index];
+                    if (face.normal.z < MinimumUpwardNormal || face.polygon.size() < 3 ||
+                        std::ranges::find(grounds, face.textureName, &GrassGround::textureName) != grounds.end())
+                        continue;
+                    glm::dvec2 low(face.polygon[0]), high(face.polygon[0]);
+                    for (const glm::dvec3& point : face.polygon)
+                    {
+                        low = glm::min(low, glm::dvec2(point));
+                        high = glm::max(high, glm::dvec2(point));
+                    }
+                    for (std::int64_t x = CellOf(low.x); x <= CellOf(high.x); ++x)
+                        for (std::int64_t y = CellOf(low.y); y <= CellOf(high.y); ++y)
+                            m_cells[Key(x, y)].push_back(index);
+                }
+            }
+
+            // Whether a bare floor lies under point (map units), its surface there less than MaximumStep above or below
+            // the point: a floor of the same level, not a roof far above or a cellar below.
+            [[nodiscard]] bool IsOver(const glm::dvec3& point) const
+            {
+                constexpr double MaximumStep = 12.0;
+                const auto cell = m_cells.find(Key(CellOf(point.x), CellOf(point.y)));
+                if (cell == m_cells.end())
+                    return false;
+                for (const std::size_t index : cell->second)
+                {
+                    const LightmapFace& face = m_faces[index];
+                    if (!IsInsideSeenFromAbove(face.polygon, point))
+                        continue;
+                    // The height of the plane of the face at the point: n . (p - p0) = 0, solved for z.
+                    const glm::dvec3& origin = face.polygon[0];
+                    const double z = origin.z - (face.normal.x * (point.x - origin.x) +
+                                                 face.normal.y * (point.y - origin.y)) / face.normal.z;
+                    if (std::abs(z - point.z) < MaximumStep)
+                        return true;
+                }
+                return false;
+            }
+
+        private:
+            static constexpr double CellSize = 128.0;
+
+            static std::int64_t CellOf(double coordinate)
+            {
+                return static_cast<std::int64_t>(std::floor(coordinate / CellSize));
+            }
+
+            static std::uint64_t Key(std::int64_t x, std::int64_t y)
+            {
+                return (static_cast<std::uint64_t>(x) << 32) ^ static_cast<std::uint32_t>(y);
+            }
+
+            // Inside a convex polygon seen from above: on the same side of every edge (the cross products of the edges
+            // and the point all have one sign, whichever way round the corners go).
+            static bool IsInsideSeenFromAbove(const Core::ConvexPolygon& polygon, const glm::dvec3& point)
+            {
+                bool hasPositive = false, hasNegative = false;
+                for (std::size_t i = 0; i < polygon.size(); ++i)
+                {
+                    const glm::dvec3& a = polygon[i];
+                    const glm::dvec3& b = polygon[(i + 1) % polygon.size()];
+                    const double cross = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
+                    hasPositive = hasPositive || cross > 1e-9;
+                    hasNegative = hasNegative || cross < -1e-9;
+                }
+                return !(hasPositive && hasNegative);
+            }
+
+            std::span<const LightmapFace> m_faces;
+            std::unordered_map<std::uint64_t, std::vector<std::size_t>> m_cells;
+        };
+
+        // Whether a tuft at root (map units), halfWidth to each side, would hang over a bare floor: eight points round
+        // the root at most of that distance are checked (the edges of the picture are mostly empty).
+        bool HangsOverBareFloor(const BareFloors& bareFloors, const glm::dvec3& root, double halfWidth)
+        {
+            constexpr int Directions = 8;
+            const double reach = halfWidth * 0.8;
+            for (int direction = 0; direction < Directions; ++direction)
+            {
+                const double angle = 2.0 * glm::pi<double>() * direction / Directions;
+                if (bareFloors.IsOver(root + glm::dvec3(std::cos(angle), std::sin(angle), 0.0) * reach))
+                    return true;
+            }
+            return false;
+        }
+
         // Adds one tuft standing at root (map units) on face.
         void AddTuft(Renderer::MeshData& mesh, const LightmapFace& face, double luxelSize, const glm::u8vec4& fires,
                      const glm::dvec3& root, double heightMeters, Random& random)
@@ -92,6 +192,11 @@ namespace Abomination::World
             const glm::vec3 up = ConvertMapDirection({0.0, 0.0, 1.0});
             const glm::dvec3 bottom = root - glm::dvec3(0.0, 0.0, RootDepth);
             const glm::dvec3 top = root + glm::dvec3(0.0, 0.0, height);
+
+            // The kind of the tuft: its square of the texture, from kindLeft to kindLeft + 1 / GrassKindCount across it.
+            const int kind = std::min(GrassKindCount - 1, static_cast<int>(random.Fraction() * GrassKindCount));
+            const float kindWidth = 1.0f / static_cast<float>(GrassKindCount);
+            const float kindLeft = static_cast<float>(kind) * kindWidth;
 
             // The turn of the first quad around the root; the others follow it a third of a half turn apart.
             const double firstAngle = random.Between(0.0, glm::pi<double>());
@@ -104,8 +209,8 @@ namespace Abomination::World
                 // Half of the quads show the picture mirrored, so the tufts do not all look alike. Images are loaded with
                 // their bottom row first (Core::LoadImageFile): v = 0 at the roots, 1 at the tips.
                 const bool isMirrored = random.Fraction() < 0.5;
-                const float leftU = isMirrored ? 1.0f : 0.0f;
-                const float rightU = 1.0f - leftU;
+                const float leftU = isMirrored ? kindLeft + kindWidth : kindLeft;
+                const float rightU = isMirrored ? kindLeft : kindLeft + kindWidth;
 
                 const auto first = static_cast<std::uint32_t>(mesh.vertices.size());
                 const glm::dvec3 corners[] = {bottom - side, bottom + side, top + side, top - side};
@@ -134,6 +239,7 @@ namespace Abomination::World
     {
         Renderer::MeshData mesh;
         Random random(settings.seed);
+        const BareFloors bareFloors(lightmap.faces, settings.grounds);
         for (const LightmapFace& face : lightmap.faces)
         {
             if (face.normal.z < MinimumUpwardNormal || face.polygon.size() < 3)
@@ -220,7 +326,8 @@ namespace Abomination::World
                             isCovered = true;
                             break;
                         }
-                    if (!isCovered)
+                    // As wide as it is high: half the height to each side.
+                    if (!isCovered && !HangsOverBareFloor(bareFloors, root, Core::MetersToMapUnits(height) / 2.0))
                         AddTuft(mesh, face, lightmap.luxelSize, fires, root, height, random);
                 }
             }

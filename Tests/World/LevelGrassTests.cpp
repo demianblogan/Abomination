@@ -5,6 +5,8 @@
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -153,6 +155,50 @@ namespace Abomination::World
                 EXPECT_EQ(mesh.vertices[vertex].normal, up);
             }
         }
+    }
+
+    TEST(LevelGrass, NoTuftHangsOverTheBareFloorBesideTheGrass)
+    {
+        // Dead grass from x 0 to 320 and paving beside it from 320 to 640, at the same height.
+        const std::vector<LightmapFaceSource> sources{
+            {.polygon = {{0.0, 0.0, 0.0}, {320.0, 0.0, 0.0}, {320.0, 320.0, 0.0}, {0.0, 320.0, 0.0}},
+             .textureName = DeadGrass},
+            {.polygon = {{320.0, 0.0, 0.0}, {640.0, 0.0, 0.0}, {640.0, 320.0, 0.0}, {320.0, 320.0, 0.0}},
+             .textureName = "Episode1/Floor_MossyFlagstone"},
+        };
+        const GrassSettings settings;
+        const Renderer::MeshData mesh = BuildGrassMesh(BuildLightmapAtlas(sources), {}, settings);
+        ASSERT_FALSE(mesh.vertices.empty());
+
+        // Every root keeps most of the half width of its tuft (half its height) away from the paving; the narrowest
+        // tufts may come as near as 80% of their own half width.
+        const double nearest = 32.0 * settings.minimumHeight / 2.0 * 0.8;
+        for (std::size_t first = 0; first < mesh.vertices.size(); first += VerticesPerTuft)
+        {
+            const glm::vec3 root = (mesh.vertices[first].position + mesh.vertices[first + 1].position) / 2.0f;
+            EXPECT_LT(root.x * 32.0, 320.0 - nearest + 1e-3);
+        }
+    }
+
+    TEST(LevelGrass, TuftsShowEveryKindOfTheTextureOneSquareEach)
+    {
+        const Renderer::MeshData mesh = BuildGrassMesh(BuildSquareFace(DeadGrass), {});
+        ASSERT_FALSE(mesh.vertices.empty());
+
+        std::array<int, GrassKindCount> counts{};
+        for (std::size_t first = 0; first < mesh.vertices.size(); first += 4)
+        {
+            // A quad spans exactly one square of the texture across, mirrored or not.
+            const float left = std::min(mesh.vertices[first].texCoord.x, mesh.vertices[first + 1].texCoord.x);
+            const float right = std::max(mesh.vertices[first].texCoord.x, mesh.vertices[first + 1].texCoord.x);
+            EXPECT_NEAR(right - left, 1.0f / GrassKindCount, 1e-6f);
+            const int kind = static_cast<int>(std::lround(left * GrassKindCount));
+            ASSERT_GE(kind, 0);
+            ASSERT_LT(kind, GrassKindCount);
+            ++counts[static_cast<std::size_t>(kind)];
+        }
+        for (const int count : counts)
+            EXPECT_GT(count, 0);
     }
 
     TEST(LevelGrass, ShadowOfATuftIsANarrowerLowerQuadOnItsRoot)

@@ -6,6 +6,7 @@
 #include "Core/Files/SettingsFile.h"
 #include "Core/Files/Image.h"
 #include "Core/Logging/Log.h"
+#include "Core/Math/Units.h"
 #include "Core/Profiling/ProfileZone.h"
 #include "Core/Scene/Transform.h"
 #include "Core/Scene/TransformInterpolation.h"
@@ -44,6 +45,7 @@
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Sky.h"
 #include "Renderer/StainedGlass.h"
+#include "Renderer/SunShafts.h"
 #include "World/CollisionTrace.h"
 #include "World/Episode.h"
 #include "World/Level.h"
@@ -62,6 +64,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <system_error>
 #include <thread>
@@ -106,6 +109,10 @@ namespace Abomination
 
         // The width of debug lines in pixels at 100% display scale.
         constexpr float DebugLineWidth = 2.5f;
+
+        // How much brighter the light of the probes is on the weapon in the hands (see Renderer::SceneLighting::ambientScale):
+        // under a grey sky its side away from the sun was a dark blur, the grey barrel and the brown wood one color.
+        constexpr float WeaponAmbientScale = 1.6f;
 
         // How often a Debug build looks for changed shader files (seconds); a saved shader is used 0.5-1 s later.
         constexpr float ShaderCheckInterval = 0.5f;
@@ -378,6 +385,14 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Fog volume not created: {}", fogVolume.error());
 
+        // The beams of the sun for every pixel. Without them (their shader failed) the fog volume holds the beams.
+        if (std::expected<Renderer::SunShafts, std::string> sunShafts =
+                Renderer::SunShafts::Create(m_assetsDirectory / "Shaders" / "SunShafts.comp");
+            sunShafts.has_value())
+            m_sunShafts = std::move(*sunShafts);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Sun shafts not created: {}", sunShafts.error());
+
         // The clouds of the sky; their noise is made in the background while the game starts.
         if (std::expected<Renderer::Clouds, std::string> clouds =
                 Renderer::Clouds::Create(m_assetsDirectory / "Shaders" / "Clouds.comp");
@@ -442,11 +457,12 @@ namespace Abomination
         // --start: somewhere else than the map says, placed like an info_player_start there.
         if (options.startPlace.has_value())
         {
-            const auto [x, y, z, angle] = *options.startPlace;
+            const auto [x, y, z, angle, pitch] = *options.startPlace;
             m_level.SetPlayerStart(World::PlayerStart{
                 .boxCenter = World::ConvertMapPosition(
                     {x, y, z + World::PlayerBoxCenterAboveOrigin + World::StartAboveFloor}),
                 .yaw = World::ConvertMapAngleToYaw(angle),
+                .pitch = glm::radians(static_cast<float>(pitch)),
             });
         }
 
@@ -657,6 +673,9 @@ namespace Abomination
         if (m_actionStates.WasActionStarted(Input::Action::ToggleFlashlight))
             Gameplay::ToggleFlashlight(m_gameplay);
 
+        if (m_actionStates.WasActionStarted(Input::Action::CopyPlace))
+            CopyPlayerPlace();
+
         // The mouse is captured (hidden, locked inside the window, reporting only movement) while it turns a view: always
         // while playing, unless the debug overlay or the console is open and needs the cursor; and while LookAroundMode
         // is active (the right mouse button), like in the Unity and Unreal editors. Capturing is done here because the
@@ -783,8 +802,39 @@ namespace Abomination
         return true;
     }
 
+    bool Application::IsLightBlocked(const glm::vec3& from, const glm::vec3& to)
+    {
+        // The key: both ends rounded to 10 cm, mixed into one number (FNV-1a over the six whole numbers). Two pairs that
+        // gave the same number would share an answer; with 2^64 numbers and a few thousand pairs it does not happen.
+        constexpr float Step = 0.1f;
+        std::uint64_t key = 14695981039346656037ull;
+        for (const float coordinate : {from.x, from.y, from.z, to.x, to.y, to.z})
+        {
+            key ^= static_cast<std::uint64_t>(static_cast<std::int64_t>(std::lround(coordinate / Step)));
+            key *= 1099511628211ull;
+        }
+        if (const auto known = m_lightBlockedCache.find(key); known != m_lightBlockedCache.end())
+            return known->second;
+
+        constexpr double LampClearance = 0.3;
+        const glm::dvec3 start(from);
+        const glm::dvec3 end(to);
+        const World::TraceResult trace = World::TraceBox(m_level.GetShotBrushes(), start, end, glm::dvec3(0.0));
+        const double length = glm::distance(start, end);
+        const bool isBlocked = !trace.startsInSolid && trace.fraction < 1.0 &&
+                               trace.fraction * length < length - LampClearance;
+        // The running dogs ask about new places all the time (a few dozen pairs a frame): past this many answers the cache
+        // starts over, so an hour of play does not fill the memory with places they have long left.
+        constexpr std::size_t MaximumCachedAnswers = 65536;
+        if (m_lightBlockedCache.size() >= MaximumCachedAnswers)
+            m_lightBlockedCache.clear();
+        m_lightBlockedCache.emplace(key, isBlocked);
+        return isBlocked;
+    }
+
     void Application::LoadLevelLightmap()
     {
+        m_lightBlockedCache.clear();
         m_lightmapTexture.reset();
         m_fireLightmapTexture.reset();
         m_lightProbes.reset();
@@ -872,13 +922,32 @@ namespace Abomination
         return m_reflectionProbes->IsCaptured() ? &*m_reflectionProbes : nullptr;
     }
 
+    void Application::CopyPlayerPlace()
+    {
+        // The other way than --start (see Initialize): the center of the box back into map units (x, y, z) <- game
+        // (x, -z, y), down to the origin of the entity; the yaw (radians counter-clockwise from -z, the map angle 90) back
+        // into the map angle; the pitch into degrees.
+        const glm::vec3 center = m_registry.get<Core::Transform>(m_gameplay.player).position;
+        const Gameplay::LookAngles& look = m_registry.get<Gameplay::LookAngles>(m_gameplay.player);
+        const double x = Core::MetersToMapUnits(static_cast<double>(center.x));
+        const double y = Core::MetersToMapUnits(-static_cast<double>(center.z));
+        const double z = Core::MetersToMapUnits(static_cast<double>(center.y)) - World::PlayerBoxCenterAboveOrigin -
+                         World::StartAboveFloor;
+        const double angle = 90.0 + glm::degrees(static_cast<double>(look.yaw));
+        const std::string place = std::format("{:.0f},{:.0f},{:.0f},{:.0f},{:.0f}", x, y, z,
+                                              angle - 360.0 * std::floor(angle / 360.0),
+                                              glm::degrees(static_cast<double>(look.pitch)));
+        Platform::CopyToClipboard(place);
+        Core::Log::Write(LogCategory::Gameplay, LogLevel::Info, "Place (--start, copied): {}", place);
+    }
+
     const Renderer::PlanarReflection* Application::DrawWaterReflection(const Renderer::View& view,
                                                                        const Renderer::SceneLighting& frameLighting,
                                                                        bool hasClouds, float interpolationFactor,
                                                                        int sceneWidth, int sceneHeight)
     {
         PROFILE_ZONE();
-        if (!m_renderSettings.reflections.isPlanarEnabled || !m_waterRenderer.WasSeen())
+        if (!m_renderSettings.reflections.isPlanarEnabled || !m_waterRenderer.ShouldDrawReflection(m_registry, view))
             return nullptr;
         const auto surfaces = m_registry.view<const Renderer::WaterSurface>();
         if (surfaces.begin() == surfaces.end())
@@ -1278,6 +1347,11 @@ namespace Abomination
             const entt::entity shadowedLight = DrawShadowMap(view, interpolationFactor, lighting);
             DrawSunShadowMap(view, interpolationFactor, lighting);
             const Renderer::LevelSunShadow* levelSunShadow = UpdateLevelSunShadow();
+            if (levelSunShadow != nullptr && levelSunShadow->IsDrawn())
+            {
+                lighting.levelSunShadow = levelSunShadow;
+                lighting.viewToLevelSun = levelSunShadow->GetWorldToTexture() * glm::inverse(view.viewMatrix);
+            }
 
             // The ambient occlusion needs the depth of the scene before the scene is drawn: it has its own framebuffer too.
             if (m_ambientOcclusion.has_value())
@@ -1318,17 +1392,27 @@ namespace Abomination
                 m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor, shadowedLight);
             lighting.lightCount = lightCounts.all;
             lighting.lights = m_lightBuffer.GetLights();
+            // The lights and the middles of the models are in the coordinates of the camera; the walls in the world.
+            const glm::mat4 cameraToWorld = glm::inverse(view.viewMatrix);
+            lighting.isLightBlocked = [this, cameraToWorld](const glm::vec3& from, const glm::vec3& to)
+            {
+                return IsLightBlocked(glm::vec3(cameraToWorld * glm::vec4(from, 1.0f)),
+                                      glm::vec3(cameraToWorld * glm::vec4(to, 1.0f)));
+            };
             lighting.dynamicLightCount = lightCounts.dynamic;
             lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
             lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
             lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
             lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
 
+            // The beams of the sun for every pixel (see Renderer::SunShafts), where the shadow of the level is drawn.
+            const bool drawsPixelShafts = m_sunShafts.has_value() && m_fogVolume.has_value() && lighting.probes != nullptr &&
+                                          levelSunShadow != nullptr && levelSunShadow->IsDrawn();
             if (m_fogVolume.has_value() && lighting.probes != nullptr)
             {
                 m_fogVolume->Update(view, *lighting.probes, lighting.fog, m_level.GetSun().towardsSun, levelSunShadow,
                                     m_renderSettings.shadows.forwardScattering,
-                                    m_renderSettings.shadows.lightShaftStrength);
+                                    m_renderSettings.shadows.lightShaftStrength, drawsPixelShafts);
                 lighting.fogVolume = &m_fogVolume->GetTexture();
             }
 
@@ -1413,6 +1497,13 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Effects");
                 DrawEffects(view, lighting);
             }
+            if (drawsPixelShafts)
+            {
+                Renderer::GLDebugGroup group("Sun shafts");
+                m_sunShafts->Apply(m_sceneFramebuffer, view, lighting.fog, *levelSunShadow, m_level.GetSun().towardsSun,
+                                   lighting.probes->fogSunLight, m_renderSettings.shadows.forwardScattering,
+                                   m_renderSettings.shadows.lightShaftStrength);
+            }
 
             // The picture so far is what the next frame's puddles reflect: before the motion blur smears it and before
             // the weapon, which the depth of the scene does not hold.
@@ -1448,6 +1539,7 @@ namespace Abomination
                 Renderer::SceneLighting weaponLighting = lighting;
                 weaponLighting.ambientOcclusion = isWeaponOccluded ? &*m_weaponAmbientOcclusion : nullptr;
                 weaponLighting.screenReflections = nullptr;
+                weaponLighting.ambientScale = WeaponAmbientScale;
                 weaponLighting.weaponShadowMap = weaponShadowing.weaponShadowMap;
                 weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
                 weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;

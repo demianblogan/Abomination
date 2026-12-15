@@ -171,6 +171,35 @@ float CalculateFogTransmittance(float distance, float pointHeight)
     return exp(-atEyes * distance * average);
 }
 
+// A smooth read of the fog volume across the screen (a cubic B-spline over 4 x 4 columns; along the depth linear). Read
+// linearly, between the columns 12 pixels apart, the light ran in straight ramps that met at the edges of the columns:
+// an edge of a beam, sharp in the volume, showed a grid of squares there. The B-spline bends smoothly through them.
+// The 16 texels are read with 4 linear reads: each between two texels of the 4, at the point where the linear mix of
+// the two is their two weights (g, the sum of the two weights, times the read).
+vec3 SampleFogVolume(vec3 at)
+{
+    vec2 size = vec2(textureSize(uniFogVolume, 0).xy);
+    vec2 coordinates = at.xy * size - 0.5;
+    vec2 base = floor(coordinates);
+    vec2 f = coordinates - base;
+
+    // The weights of the 4 texels in a row for a point f of the way from the second to the third.
+    vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+    vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+    vec2 w3 = f * f * f / 6.0;
+    vec2 w2 = 1.0 - w0 - w1 - w3;
+
+    vec2 g0 = w0 + w1;
+    vec2 g1 = w2 + w3;
+    vec2 low = (base - 0.5 + w1 / g0) / size;
+    vec2 high = (base + 1.5 + w3 / g1) / size;
+
+    return g0.y * (g0.x * texture(uniFogVolume, vec3(low.x, low.y, at.z)).rgb +
+                   g1.x * texture(uniFogVolume, vec3(high.x, low.y, at.z)).rgb) +
+           g1.y * (g0.x * texture(uniFogVolume, vec3(low.x, high.y, at.z)).rgb +
+                   g1.x * texture(uniFogVolume, vec3(high.x, high.y, at.z)).rgb);
+}
+
 // The same as in Lit.frag.
 vec3 CalculateFogColor(float depth)
 {
@@ -181,7 +210,7 @@ vec3 CalculateFogColor(float depth)
     float slice = log(max(depth, 1e-3) / uniFogVolumeDepths.x) / log(uniFogVolumeDepths.y / uniFogVolumeDepths.x) *
                   (sliceCount - 1.0) - 1.0;
     vec3 at = vec3(gl_FragCoord.xy * uniInverseScreenSize, (slice + 0.5) / sliceCount);
-    return uniFogColor * texture(uniFogVolume, at).rgb;
+    return uniFogColor * SampleFogVolume(at);
 }
 
 // The same as in Lit.frag: what the world reflects into direction at position, from the first probe whose box holds

@@ -27,4 +27,9 @@ namespace Abomination::Platform
     {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title.c_str(), message.c_str(), nullptr);
     }
+
+    void CopyToClipboard(const std::string& text)
+    {
+        SDL_SetClipboardText(text.c_str());
+    }
 }

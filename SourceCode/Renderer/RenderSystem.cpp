@@ -8,6 +8,7 @@
 #include "Renderer/AmbientOcclusion.h"
 #include "Renderer/DrawOffset.h"
 #include "Renderer/FogVolume.h"
+#include "Renderer/LevelSunShadow.h"
 #include "Renderer/Lightmap.h"
 #include "Renderer/MeshRenderer.h"
 #include "Renderer/ModelPose.h"
@@ -103,7 +104,7 @@ namespace Abomination::Renderer
         // factor is opaque) and lets no colored light through is drawn with the shader that reads nothing, so the GPU drops
         // its hidden pixels early (see OPAQUE in ShadowDepth.frag).
         void DrawShadowMesh(const MeshPass& pass, const Material& material, const Mesh& mesh, const glm::mat4& modelMatrix,
-                            bool isSkinned, float windSway)
+                            bool isSkinned, float windSway, glm::vec2 windHeights)
         {
             const GLTexture& baseColor = pass.assets.textures.Get(material.baseColor);
             const bool isOpaque = IsOpaque(pass.assets.textures, material) && pass.glassClarity == 0.0f;
@@ -116,6 +117,7 @@ namespace Abomination::Renderer
             program.SetUniform(IsSkinnedUniform, isSkinned && mesh.IsSkinned());
             program.SetUniform(WindSwayUniform, windSway);
             program.SetUniform(WindTimeUniform, pass.lighting.windTime);
+            program.SetUniform(WindHeightsUniform, windHeights);
             // The opaque shader has no such uniforms: setting one a program does not have is an OpenGL error.
             if (!isOpaque)
             {
@@ -143,6 +145,8 @@ namespace Abomination::Renderer
             program.SetUniform(BaseColorFactorUniform, material.baseColorFactor);
             program.SetUniform(RoughnessFactorUniform, material.roughnessFactor);
             program.SetUniform(MetalnessFactorUniform, material.metalnessFactor);
+            program.SetUniform(NormalScaleUniform, material.normalScale);
+            program.SetUniform(SpecularFactorUniform, material.specularFactor);
             program.SetUniform(EmissiveFactorUniform, material.emissiveFactor);
             program.SetUniform(TransmissionUniform, material.transmission);
 
@@ -156,6 +160,12 @@ namespace Abomination::Renderer
                 pass.lighting.sunShadowMap->BindTexture(SunShadowMapTextureUnit);
             program.SetUniform(HasSunShadowUniform, pass.lighting.sunShadowMap != nullptr);
             program.SetUniform(ViewToSunShadowUniform, pass.lighting.viewToSunShadow);
+            if (pass.lighting.levelSunShadow != nullptr)
+                pass.lighting.levelSunShadow->Bind(LevelSunDepthTextureUnit, LevelGlassColorTextureUnit,
+                                                   LevelGlassDepthTextureUnit);
+            program.SetUniform(HasLevelSunShadowUniform, pass.lighting.levelSunShadow != nullptr);
+            program.SetUniform(ViewToLevelSunUniform, pass.lighting.viewToLevelSun);
+            program.SetUniform(AmbientScaleUniform, pass.lighting.ambientScale);
 
             // The ambient occlusion, which darkens only the light from everywhere (the lightmap without the sun, the probes).
             const AmbientOcclusion* ambientOcclusion = pass.lighting.ambientOcclusion;
@@ -254,11 +264,12 @@ namespace Abomination::Renderer
         // In wireframe mode every mesh is drawn with the wireframe shader instead of its own, which reads no material.
         void DrawMesh(const MeshPass& pass, ShaderHandle shader, const Material& material, MeshHandle meshHandle,
                       const glm::mat4& modelMatrix, bool isSkinned = false, bool usesLightmap = false,
-                      float windSway = 0.0f)
+                      float windSway = 0.0f, glm::vec2 windHeights = glm::vec2(0.0f))
         {
             if (pass.isShadowPass)
             {
-                DrawShadowMesh(pass, material, pass.assets.meshes.Get(meshHandle), modelMatrix, isSkinned, windSway);
+                DrawShadowMesh(pass, material, pass.assets.meshes.Get(meshHandle), modelMatrix, isSkinned, windSway,
+                               windHeights);
                 return;
             }
 
@@ -289,6 +300,7 @@ namespace Abomination::Renderer
                 // Set for every mesh like IsSkinned: only the grass sways, the rest must not keep its sway.
                 shaderProgram.SetUniform(WindSwayUniform, windSway);
                 shaderProgram.SetUniform(WindTimeUniform, pass.lighting.windTime);
+                shaderProgram.SetUniform(WindHeightsUniform, windHeights);
             }
 
             mesh.Draw();
@@ -326,8 +338,13 @@ namespace Abomination::Renderer
         // or, without one, at rest: its skinned parts are bent by the joints, and a part held by a joint goes where that
         // joint is. partOffsets move parts by name in the coordinates of the model (the pump of the shotgun).
         void DrawModel(const MeshPass& outerPass, const Model& model, ShaderHandle shader, const glm::mat4& placement,
-                       const ModelPose* pose, std::span<const ModelPartOffset> partOffsets = {})
+                       const ModelPose* pose, std::span<const ModelPartOffset> partOffsets = {}, float windSway = 0.0f)
         {
+            // A model that sways in the wind: its foot in the world (the bottom of its box, which is centered on its
+            // origin) and its height, as placement scales it.
+            const float height = model.size.y * glm::length(glm::vec3(placement[1]));
+            const glm::vec2 windHeights(placement[3].y - height / 2.0f, windSway > 0.0f ? height : 0.0f);
+
             // The parts are lit only by the lights that reach the model (see GatherLampsReaching): the sphere around it
             // in the coordinates of the camera, where the lights are. Its middle is the origin of the model (the model is
             // centered on it, see Model::size); its radius half the diagonal of the box, scaled as placement scales the
@@ -341,7 +358,21 @@ namespace Abomination::Renderer
                 const float scale = std::max({glm::length(glm::vec3(placement[0])), glm::length(glm::vec3(placement[1])),
                                               glm::length(glm::vec3(placement[2]))});
                 const float radius = glm::length(model.size) / 2.0f * scale * AnimationMargin;
-                const int lampCount = GatherLampsReaching(pass.lighting.lights, center, radius, lamps);
+                int lampCount = GatherLampsReaching(pass.lighting.lights, center, radius, lamps);
+
+                // Without the lamps behind a wall. The light with a shadow map (the flashlight) casts its own shadows.
+                if (pass.lighting.isLightBlocked)
+                {
+                    int kept = 0;
+                    for (int index = 0; index < lampCount; ++index)
+                    {
+                        const ShaderLight& lamp = pass.lighting.lights[static_cast<std::size_t>(lamps[index])];
+                        const bool hasShadowMap = lamp.innerCosine.y > 0.5f;
+                        if (hasShadowMap || !pass.lighting.isLightBlocked(center, glm::vec3(lamp.positionAndRange)))
+                            lamps[kept++] = lamps[index];
+                    }
+                    lampCount = kept;
+                }
                 pass.hasLampList = true;
                 pass.lamps = std::span<const int>(lamps).first(static_cast<std::size_t>(lampCount));
             }
@@ -378,7 +409,7 @@ namespace Abomination::Renderer
                         partMatrix = glm::translate(glm::mat4(1.0f), partOffset.offset) * partMatrix;
 
                 DrawMesh(pass, shader, part.material, part.mesh, placement * partMatrix,
-                         part.isSkinned && model.skeleton.has_value());
+                         part.isSkinned && model.skeleton.has_value(), false, windSway, windHeights);
             }
         }
     }
@@ -507,7 +538,7 @@ namespace Abomination::Renderer
                     return;
                 const glm::mat4 entityMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
                 DrawModel(pass, assets.models.Get(modelRenderer.model), modelRenderer.shaderProgram, entityMatrix,
-                          registry.try_get<ModelPose>(entity));
+                          registry.try_get<ModelPose>(entity), {}, modelRenderer.windSway);
             });
         }
 
@@ -602,7 +633,7 @@ namespace Abomination::Renderer
                 const glm::mat4 entityMatrix =
                     Core::CalculateModelMatrix(CalculateEntityDrawnTransform(registry, entity, interpolationFactor));
                 DrawModel(pass, assets.models.Get(modelRenderer.model), modelRenderer.shaderProgram, entityMatrix,
-                          registry.try_get<ModelPose>(entity));
+                          registry.try_get<ModelPose>(entity), {}, modelRenderer.windSway);
             });
 
             glDisable(GL_POLYGON_OFFSET_FILL);

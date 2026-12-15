@@ -29,4 +29,9 @@ namespace Abomination::Renderer
     // (A sphere near a corner outside two planes but behind neither is called visible: drawn for nothing, never wrongly
     // left out.)
     [[nodiscard]] bool IsSphereInFrustum(const Frustum& frustum, const glm::vec3& center, float radius);
+
+    // Whether any part of the box (its lowest and highest corner) may be inside the frustum: false only when it lies
+    // wholly behind one of the planes. Of the eight corners only the one furthest along the normal of a plane needs
+    // checking against it: if even that one is behind, all are.
+    [[nodiscard]] bool IsBoxInFrustum(const Frustum& frustum, const glm::vec3& minimum, const glm::vec3& maximum);
 }

@@ -60,6 +60,10 @@ layout(location = 11) uniform int uniShadingView;
 
 // How deep the relief of parallax occlusion mapping goes, in texture coordinates; 0 for a flat surface (see FollowRelief).
 layout(location = 12) uniform float uniParallaxDepth;
+// How strongly the normal map tilts the surface (see Renderer::Material::normalScale).
+layout(location = 71) uniform float uniNormalScale;
+// How much of the highlight the surface has (see Renderer::Material::specularFactor).
+layout(location = 72) uniform float uniSpecularFactor;
 
 // Whether highlights are widened where the normal changes fast (see WidenRoughness), and how many steps parallax takes.
 layout(location = 13) uniform bool uniIsSpecularAntiAliasingEnabled;
@@ -89,6 +93,19 @@ layout(location = 37) uniform float uniShadowSoftness;
 layout(binding = 14) uniform sampler2DShadow uniSunShadowMap;
 layout(location = 38) uniform bool uniHasSunShadow;
 layout(location = 39) uniform mat4 uniViewToSunShadow;
+
+// The shadow of the sun of the whole level (see Renderer::LevelSunShadow): the depth of everything opaque that never
+// moves, the color the stained glass lets through and the depth of the glass; whether it is drawn, and the matrix from
+// the coordinates of the camera into it. For the sun on the models (see CalculateLevelSun).
+layout(binding = 15) uniform sampler2DShadow uniLevelSunDepth;
+layout(binding = 16) uniform sampler2D uniLevelGlassColor;
+layout(binding = 17) uniform sampler2DShadow uniLevelGlassDepth;
+layout(location = 73) uniform bool uniHasLevelSunShadow;
+layout(location = 74) uniform mat4 uniViewToLevelSun;
+
+// How much brighter the light of the probes is: 1 for the world, more for the weapon in the hands (see
+// Renderer::SceneLighting::ambientScale).
+layout(location = 75) uniform float uniAmbientScale;
 
 // The ambient occlusion of the frame (see Renderer::AmbientOcclusion): r how open the pixel is, g its depth in front of the
 // eyes (meters); whether there is one (not for the weapon in the hands, which is not in it) and how deep it darkens (the
@@ -351,6 +368,7 @@ vec2 FollowRelief(vec2 texCoord, vec3 viewInTexture, float depth)
 vec3 CalculateSurfaceNormal(mat3 textureAxes, vec2 texCoord)
 {
     vec3 mapped = Sample(uniNormalTexture, texCoord).xyz * 2.0 - 1.0;
+    mapped.xy *= uniNormalScale;
     return normalize(textureAxes * mapped);
 }
 
@@ -609,7 +627,7 @@ vec3 LightSurface(Surface surface, vec3 towardsLight, vec3 light)
     float normalDotHalf = max(dot(surface.normal, halfway), 0.0);
     float viewDotHalf = clamp(dot(surface.towardsView, halfway), 0.0, 1.0);
 
-    vec3 fresnel = Reflect(viewDotHalf, surface.reflectance);
+    vec3 fresnel = Reflect(viewDotHalf, surface.reflectance) * uniSpecularFactor;
 
     // The highlight: the light reflected by the microfacets towards the eye (Cook-Torrance).
     float alpha = surface.roughness * surface.roughness;
@@ -697,8 +715,6 @@ float CalculateShadow(vec3 position, vec3 faceNormal, vec3 towardsLight, float d
     return lit / 13.0;
 }
 
-// How much of the sun is not blocked by a model that moves (see uniSunShadowMap) at position (coordinates of the camera),
-// on a surface with the normal faceNormal (of the face): 1 nothing in the way, 0 a dog stands between it and the sun.
 // How much of the light of the weapon's shadow (see uniWeaponShadowLight) reaches this pixel of the weapon or the hands,
 // coming from towardsLight: 1 lit, 0 in the shadow of the stock, between on the soft edge. The map is seen along the
 // light (an orthographic projection), so a point needs no division by w; its texels are about a millimeter. The point
@@ -709,6 +725,10 @@ float CalculateWeaponShadow(vec3 towardsLight)
     vec3 faceNormal = normalize(ViewNormal);
     float offset = 0.002 * (2.0 - max(dot(faceNormal, towardsLight), 0.0));
     vec3 onMap = (uniViewToWeaponShadow * vec4(ViewPosition + faceNormal * offset, 1.0)).xyz * 0.5 + 0.5;
+    // The map holds the sphere round the weapon; the forearms reach out of it, and beyond its far side (z over 1) a
+    // pixel was further than even the empty texels (cleared to 1), so it was in shadow everywhere: a sharp line across the
+    // palm where the arm left the sphere. Brought back onto the far side, it is shaded only where the weapon is in front.
+    onMap.z = min(onMap.z, 1.0);
     float texel = 1.0 / float(textureSize(uniWeaponShadowMap, 0).x);
     float lit = 0.0;
     for (int index = 0; index < 12; ++index)
@@ -716,6 +736,38 @@ float CalculateWeaponShadow(vec3 towardsLight)
     return lit / 12.0;
 }
 
+// How much of the sun a point of a model sees through the level, in color (0 in a shadow, the color of the glass behind
+// stained glass), at position (coordinates of the camera) on a surface facing faceNormal; probeSun where the shadow of the
+// level does not reach. The probes are a meter apart: next to a cart in the shade of a roof one of them stands in the sun,
+// and the cart was lit through the roof. The shadow of the level has texels of 8 cm.
+vec3 CalculateLevelSun(vec3 position, vec3 faceNormal, float probeSun)
+{
+    if (!uniHasLevelSunShadow)
+        return vec3(probeSun);
+
+    // 12 cm off the surface (a texel and a half): the props are in the map themselves, and a point on one must not fall
+    // behind its own depth there.
+    vec3 onMap = (uniViewToLevelSun * vec4(position + faceNormal * 0.12, 1.0)).xyz;
+    if (any(lessThan(onMap, vec3(0.0))) || any(greaterThan(onMap, vec3(1.0))))
+        return vec3(probeSun);
+
+    // A soft edge of 5 reads a texel apart, as wide as the shadow of a roof blurs anyway.
+    float texel = 1.0 / float(textureSize(uniLevelSunDepth, 0).x);
+    float lit = texture(uniLevelSunDepth, onMap);
+    lit += texture(uniLevelSunDepth, onMap + vec3(texel, 0.0, 0.0));
+    lit += texture(uniLevelSunDepth, onMap - vec3(texel, 0.0, 0.0));
+    lit += texture(uniLevelSunDepth, onMap + vec3(0.0, texel, 0.0));
+    lit += texture(uniLevelSunDepth, onMap - vec3(0.0, texel, 0.0));
+    lit /= 5.0;
+    if (lit <= 0.0)
+        return vec3(0.0);
+    vec3 glassColor = texture(uniLevelGlassColor, onMap.xy).rgb;
+    float beforeGlass = texture(uniLevelGlassDepth, onMap);
+    return lit * mix(glassColor, vec3(1.0), beforeGlass);
+}
+
+// How much of the sun is not blocked by a model that moves (see uniSunShadowMap) at position (coordinates of the camera),
+// on a surface with the normal faceNormal (of the face): 1 nothing in the way, 0 a dog stands between it and the sun.
 // Outside the area of the map nothing is in the way, and the last tenth of it fades to that, so the end of the area is
 // not a line across the ground.
 float CalculateSunShadow(vec3 position, vec3 faceNormal)
@@ -765,6 +817,35 @@ float CalculateFogTransmittance(float distance, float pointHeight)
     return exp(-atEyes * distance * average);
 }
 
+// A smooth read of the fog volume across the screen (a cubic B-spline over 4 x 4 columns; along the depth linear). Read
+// linearly, between the columns 12 pixels apart, the light ran in straight ramps that met at the edges of the columns:
+// an edge of a beam, sharp in the volume, showed a grid of squares there. The B-spline bends smoothly through them.
+// The 16 texels are read with 4 linear reads: each between two texels of the 4, at the point where the linear mix of
+// the two is their two weights (g, the sum of the two weights, times the read).
+vec3 SampleFogVolume(vec3 at)
+{
+    vec2 size = vec2(textureSize(uniFogVolume, 0).xy);
+    vec2 coordinates = at.xy * size - 0.5;
+    vec2 base = floor(coordinates);
+    vec2 f = coordinates - base;
+
+    // The weights of the 4 texels in a row for a point f of the way from the second to the third.
+    vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+    vec2 w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+    vec2 w3 = f * f * f / 6.0;
+    vec2 w2 = 1.0 - w0 - w1 - w3;
+
+    vec2 g0 = w0 + w1;
+    vec2 g1 = w2 + w3;
+    vec2 low = (base - 0.5 + w1 / g0) / size;
+    vec2 high = (base + 1.5 + w3 / g1) / size;
+
+    return g0.y * (g0.x * texture(uniFogVolume, vec3(low.x, low.y, at.z)).rgb +
+                   g1.x * texture(uniFogVolume, vec3(high.x, low.y, at.z)).rgb) +
+           g1.y * (g0.x * texture(uniFogVolume, vec3(low.x, high.y, at.z)).rgb +
+                   g1.x * texture(uniFogVolume, vec3(high.x, high.y, at.z)).rgb);
+}
+
 // The color of the fog between the eyes and a pixel depth meters in front of them, from the fog volume of the frame (see
 // Renderer::FogVolume). Its column is where the pixel is on the screen; its slice where the depth is among the slices,
 // which end at depths growing by the same factor, so the number of the slice is the logarithm of the depth, scaled
@@ -785,7 +866,7 @@ vec3 CalculateFogColor(float depth)
     float slice = log(max(depth, 1e-3) / uniFogVolumeDepths.x) / log(uniFogVolumeDepths.y / uniFogVolumeDepths.x) *
                   (sliceCount - 1.0) - 1.0;
     vec3 at = vec3(gl_FragCoord.xy * uniInverseScreenSize, (slice + 0.5) / sliceCount);
-    return uniFogColor * texture(uniFogVolume, at).rgb;
+    return uniFogColor * SampleFogVolume(at);
 }
 
 // How open the pixel is to the light from everywhere (see uniAmbientOcclusion): 1 open, less in a corner, to the power of
@@ -1057,8 +1138,11 @@ void main()
         // The sun, sharp from its direction like a lamp, as much as the probes see it: none in the hall, all of it in
         // the courtyard (no shadows of its own: a dog half in a shadow is lit as the probes around it say).
         // A dog in the way of the sun shades the model (another dog, the body of one, its own legs).
-        float sunSeen = texture(uniProbesSun, probeCoordinates).r * CalculateSunShadow(ViewPosition, normalize(ViewNormal));
-        if (uniWeaponShadowLight == WeaponShadowFromSun && sunSeen > 0.0)
+        // Through the level its own shadow says, sharper than the probes (see CalculateLevelSun).
+        vec3 faceNormal = normalize(ViewNormal);
+        vec3 sunSeen = CalculateLevelSun(ViewPosition, faceNormal, texture(uniProbesSun, probeCoordinates).r) *
+                       CalculateSunShadow(ViewPosition, faceNormal);
+        if (uniWeaponShadowLight == WeaponShadowFromSun && any(greaterThan(sunSeen, vec3(0.0))))
             sunSeen *= CalculateWeaponShadow(uniSunDirection);
         color += LightSurface(surface, uniSunDirection, uniProbeSunColor * sunSeen);
 
@@ -1070,7 +1154,7 @@ void main()
         vec4 green = texture(uniProbesGreen, probeCoordinates);
         vec4 blue = texture(uniProbesBlue, probeCoordinates);
         vec3 around = max(vec3(red.x + dot(red.yzw, worldNormal), green.x + dot(green.yzw, worldNormal),
-                               blue.x + dot(blue.yzw, worldNormal)), 0.0) * occlusion;
+                               blue.x + dot(blue.yzw, worldNormal)), 0.0) * occlusion * uniAmbientScale;
         color += around / Pi * baseColor.rgb * (1.0 - metalness);
         color += mirrored.a > 0.0 ? mix(MatchReflectionToLight(mirrored.rgb, around, probeLight), onScreen.rgb, onScreen.a)
                                   : around / Pi * reflectance * metalness;

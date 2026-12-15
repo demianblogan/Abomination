@@ -16,8 +16,10 @@
 // one more mesh of the level, lit by its lightmap like the ground they stand on.
 namespace Abomination::World
 {
-    // The texture of the tufts (as the map writes textures).
-    inline constexpr const char* GrassTextureName = "Episode1/Grass_DeadTufts";
+    // The texture of the tufts (as the map writes textures): GrassKindCount kinds side by side, each a square of it (dry
+    // grass, a tussock, seed heads, weeds; see Tools/TextureGenerator/GrassTextures.cs). Every tuft shows one of them.
+    inline constexpr const char* GrassTextureName = "Episode1/Grass_Tufts";
+    inline constexpr int GrassKindCount = 4;
 
     // How far the wind sways the tips of the tufts, in meters (see Renderer::MeshRenderer::windSway): hardly, a light
     // breeze over dry grass.

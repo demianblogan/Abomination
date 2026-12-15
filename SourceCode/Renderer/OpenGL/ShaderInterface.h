@@ -139,6 +139,12 @@ namespace Abomination::Renderer
     // mesh but the grass), and the seconds it has blown (float), which move its waves.
     inline constexpr std::uint32_t WindSwayUniform = 33;
     inline constexpr std::uint32_t WindTimeUniform = 34;
+    // For a model that sways (a bush, see ModelRenderer::windSway): the height of its foot in the world and its height
+    // (vec2, meters). Its top sways most, its foot not at all. A height of 0: the mesh is grass, its tips at the top of
+    // its texture (v = 1).
+    inline constexpr std::uint32_t WindHeightsUniform = 70;
+    inline constexpr std::uint32_t NormalScaleUniform = 71;
+    inline constexpr std::uint32_t SpecularFactorUniform = 72;
 
     // Stained glass (see Material::transmission): how much of the light behind the surface comes through (float, 0 for
     // everything opaque).
@@ -158,12 +164,18 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t HasSunShadowUniform = 38;
     inline constexpr std::uint32_t ViewToSunShadowUniform = 39;
 
-    // The shadow of the sun of the whole level (see Renderer::LevelSunShadow), read only by the compute shader of the fog
-    // volume: the depth of the level (a sampler2DShadow), the color the stained glass lets through (a sampler2D) and the
+    // The shadow of the sun of the whole level (see Renderer::LevelSunShadow), read by the compute shader of the fog volume
+    // and by Lit.frag for the sun on the models (whether there is one, bool; the matrix from the coordinates of the camera
+    // into its texture, mat4): the depth of the level (a sampler2DShadow), the color the stained glass lets through (a sampler2D) and the
     // depth of the glass (a sampler2DShadow).
     inline constexpr std::uint32_t LevelSunDepthTextureUnit = 15;
     inline constexpr std::uint32_t LevelGlassColorTextureUnit = 16;
     inline constexpr std::uint32_t LevelGlassDepthTextureUnit = 17;
+    inline constexpr std::uint32_t HasLevelSunShadowUniform = 73;
+    inline constexpr std::uint32_t ViewToLevelSunUniform = 74;
+
+    // Lit.frag: how much brighter the light of the probes is (see SceneLighting::ambientScale).
+    inline constexpr std::uint32_t AmbientScaleUniform = 75;
     inline constexpr std::uint32_t FireLightmapTextureUnit = 12;
 
     // The ambient occlusion of the frame (see Renderer::AmbientOcclusion): a texture over the scene, r how open every pixel
@@ -570,4 +582,30 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t AdaptationIsResetUniform = 9;
     inline constexpr std::uint32_t AdaptationReferenceStopsUniform = 10;
     inline constexpr std::uint32_t AdaptationStrengthUniform = 11;
+
+    // SunShafts.comp (see Renderer::SunShafts).
+    inline constexpr std::uint32_t ShaftsDepthTextureUnit = 0;
+    inline constexpr std::uint32_t ShaftsInTextureUnit = 1;
+    inline constexpr std::uint32_t ShaftsLevelSunDepthTextureUnit = 2;
+    inline constexpr std::uint32_t ShaftsLevelGlassColorTextureUnit = 3;
+    inline constexpr std::uint32_t ShaftsLevelGlassDepthTextureUnit = 4;
+    inline constexpr std::uint32_t ShaftsOutImageUnit = 0;
+    inline constexpr std::uint32_t ShaftsSceneImageUnit = 1;
+    inline constexpr std::uint32_t ShaftsStageUniform = 0;
+    inline constexpr std::uint32_t ShaftsInverseProjectionUniform = 1;
+    inline constexpr std::uint32_t ShaftsViewToWorldUniform = 2;
+    inline constexpr std::uint32_t ShaftsFogDensityUniform = 3;
+    inline constexpr std::uint32_t ShaftsFogHeightFalloffUniform = 4;
+    inline constexpr std::uint32_t ShaftsFogBaseHeightUniform = 5;
+    inline constexpr std::uint32_t ShaftsFogColorUniform = 6;
+    inline constexpr std::uint32_t ShaftsWorldToLevelSunUniform = 7;
+    inline constexpr std::uint32_t ShaftsTowardsSunUniform = 8;
+    inline constexpr std::uint32_t ShaftsSunLightUniform = 9;
+    inline constexpr std::uint32_t ShaftsForwardScatteringUniform = 10;
+    inline constexpr std::uint32_t ShaftsStrengthUniform = 11;
+    inline constexpr std::uint32_t ShaftsReachUniform = 12;
+    inline constexpr std::uint32_t ShaftsTargetSizeUniform = 13;
+
+    // FogVolume.comp: whether SunShafts draws the beams for every pixel.
+    inline constexpr std::uint32_t FogVolumePixelShaftsUniform = 22;
 }

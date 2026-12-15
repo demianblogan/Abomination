@@ -32,6 +32,7 @@ namespace Abomination::Input
         // Function keys
         F1 = 58,
         F2 = 59,
+        F3 = 60,
 
         // Modifiers
         LeftShift = 225,

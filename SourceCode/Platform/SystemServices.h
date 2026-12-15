@@ -18,4 +18,7 @@ namespace Abomination::Platform
 
     // Shows a modal error dialog and waits until the user closes it. Used for fatal errors at startup.
     void ShowErrorDialog(const std::string& title, const std::string& message);
+
+    // Puts the text on the clipboard of the system, to be pasted anywhere (a chat, a command line).
+    void CopyToClipboard(const std::string& text);
 }

@@ -1,6 +1,7 @@
 #include "Renderer/OpenGL/GLTexture.h"
 
 #include "Core/Files/Image.h"
+#include "Renderer/OpenGL/CutOutMipmaps.h"
 
 #include <glad/gl.h>
 
@@ -46,8 +47,19 @@ namespace Abomination::Renderer
         // Copy the pixels into level 0 (the full-size picture). GL_RGBA + GL_UNSIGNED_BYTE describe our data in memory.
         glTextureSubImage2D(textureID, 0, 0, 0, image.width, image.height, GL_RGBA, GL_UNSIGNED_BYTE, image.pixels.data());
 
-        // Fill all smaller levels by repeatedly halving the picture.
-        glGenerateTextureMipmap(textureID);
+        // Fill all smaller levels by repeatedly halving the picture. A texture with cut-out texels gets levels made on the
+        // CPU that keep as many texels as the picture (see CutOutMipmaps.h): the GPU's own would thin the grass away.
+        const bool hasCutOuts = FindCutOuts(image);
+        if (hasCutOuts)
+        {
+            const std::vector<MipmapLevel> levels =
+                MakeCutOutMipmaps(image, encoding == TextureEncoding::SRGB, CutOutAlpha);
+            for (std::size_t level = 0; level < levels.size() && static_cast<GLsizei>(level) + 1 < mipmapLevelCount; ++level)
+                glTextureSubImage2D(textureID, static_cast<GLint>(level) + 1, 0, 0, levels[level].width,
+                                    levels[level].height, GL_RGBA, GL_UNSIGNED_BYTE, levels[level].pixels.data());
+        }
+        else
+            glGenerateTextureMipmap(textureID);
 
         // Filtering decides the color when a texel (a pixel of the texture) does not match a screen pixel 1:1.
         //   Magnification - the texture is close and one texel covers many screen pixels.
@@ -67,7 +79,7 @@ namespace Abomination::Renderer
         glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
         GLTexture texture(textureID, image.width, image.height);
-        texture.m_hasCutOuts = FindCutOuts(image);
+        texture.m_hasCutOuts = hasCutOuts;
         return texture;
     }
 

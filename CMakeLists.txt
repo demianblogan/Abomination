@@ -25,7 +25,7 @@ include(CMake/CompilerOptions.cmake)
 
 # Added to the version the game shows while the version is being made ("0.5.0-dev"). Emptied for the release, so the
 # game shows "0.5.0"; the Release workflow refuses a tag while it is not empty.
-set(ABOMINATION_VERSION_SUFFIX "-dev")
+set(ABOMINATION_VERSION_SUFFIX "")
 
 # --- Options -----------------------------------------------------------------
 # Tracy zones in the code (see ThirdParty/Tracy). On for development builds; the Release workflow turns it off, so the

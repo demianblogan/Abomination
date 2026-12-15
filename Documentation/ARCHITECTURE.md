@@ -673,7 +673,9 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   system binds a built-in 1×1 texture instead (`BuiltInTexture`: White, Black,
   FlatNormal), so one shader draws every material.
 - **Where materials come from.** A model: its glTF materials (with
-  `KHR_materials_emissive_strength`); every image is uploaded once, with the
+  `KHR_materials_emissive_strength`, `KHR_materials_specular` for a surface
+  that must not shine at all — the hands — and the `scale` of the normal
+  map, 0.3 on the shotgun, whose baked normals striped the barrel); every image is uploaded once, with the
   encoding and filtering of its role. A brush texture: maps found by file
   name next to the color (`LoadMaterialByFileNames`): `Wall_MossyBrick.png`
   + `_Normal`, `_MetalRough`, `_Emissive`, `_Height`; a missing file is no
@@ -969,6 +971,20 @@ shadows of everything that does not move; these are the rest:
   g 0.35). The points move a little every frame and every cell keeps 90% of
   its light of the frames before, found where the same point of the world
   was on the last screen: the beams no longer flicker at middle distances.
+  The cells are 12 pixels wide, and a sharp edge of a beam showed as a grid
+  of squares in them, so the beams themselves are drawn for every pixel
+  (`SunShafts`, `SunShafts.comp`): at half the pixels each way every pixel
+  walks 32 steps from the eyes to what it sees through the shadow map
+  (the first step shifted by a noise per pixel), the noise blurred away
+  across and down only between texels of about the same depth, and the
+  result added over the scene by the 4 texels around each pixel that match
+  its depth. The volume then keeps only the even part of the sun there
+  (`uniPixelShafts`). 4.9 ms of the Intel GPU in the nave.
+- **The sun on the models** comes from the same shadow map of the level
+  (`CalculateLevelSun` in `Lit.frag`, 12 cm off the surface, 5 reads),
+  colored behind the glass; the probes only outside it. The probes are a
+  meter apart, and a cart in the shade of a roof was lit by the one next to
+  it in the sun.
 - **Ambient occlusion** (GTAO, Jimenez et al. 2016): from the depth of the
   scene at half the pixels each way, 2 directions × 4 steps per pixel turned
   by a 4 × 4 pattern, then a 4 × 4 blur of the same surface. It darkens only
@@ -982,6 +998,9 @@ shadows of everything that does not move; these are the rest:
   lights it most (`ChooseWeaponShadowLight`: the sun if the way from the
   eyes to the sky is open, else the brightest static lamp; another one takes
   over only when 1.5 times brighter). The other lights reach it unshadowed.
+  The light from everywhere on it is 1.6 times brighter
+  (`SceneLighting::ambientScale`): under a grey sky its side away from the
+  sun was a dark blur, the barrel and the wood one color.
   Screen-space contact shadows were tried first: without TAA they left a
   grain or stripes on the hand.
 - **Measuring** (`--sweep[=keys]`, `Tools/Profiling/Sweep.ps1`): a fixed
@@ -1020,8 +1039,9 @@ shadows of everything that does not move; these are the rest:
 - **The town in the water** (`PlanarReflection`): the world drawn again from
   the eyes mirrored under the water (a clip plane cuts what is under it),
   at a third of the width and height, without grass and parallax, up to 50 m
-  (more as the eyes rise); only when an occlusion query saw the water in
-  the frame before. 2.6 ms of the Intel GPU at the south shore (4.1 at half
+  (more as the eyes rise); only when water is in the frustum and an
+  occlusion query saw it in the frame before, or the eyes have turned or
+  moved since that answer (a quick turn to the lake made it pop up). 2.6 ms of the Intel GPU at the south shore (4.1 at half
   the size with everything).
 - **Screen-space reflections** (`ScreenReflections`, `TraceScreenReflection`
   in `Lit.frag`): the smoothest surfaces (the puddles) walk their reflected
@@ -1118,6 +1138,8 @@ gameplay systems in order, which are free functions like every other system:
 the view transform and lens). **F2** switches; the free-fly camera then jumps
 to the eyes of the player, and the player is drawn as a green box (it has no
 model yet). The player keeps moving (falling) while the free-fly camera looks.
+**F3** copies the place of the player as `x,y,z,angle,pitch` in map units, the
+form `--start` takes, to the clipboard (and the log): a spot to look at again.
 
 ```
 player entity                                free-fly camera entity

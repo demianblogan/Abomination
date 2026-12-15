@@ -52,10 +52,16 @@ public static partial class ChapelShell
             AddWall(layer, true, front, front + 12, PortalLeft, PortalRight, Ground, PortalTop, +1, new List<Opening> {
                 new Opening { Along0 = 384 - width / 2, Along1 = 384 + width / 2, Bottom = 0, Springing = 104 - 8 * k,
                               Steps = 6, StepHeight = 12, HasGrate = false } }, stone);
-            // All of it the weathered stone (AddWall gives the outside sandstone above OutsideWeatheredTop).
+            // All of it the weathered stone (AddWall gives the outside sandstone above OutsideWeatheredTop); the tops of the
+            // stones under the arches (z 0), the floor of the portal, the wet flagstones of the landing before it (see
+            // Courtyard.cs), which ends at the front of the portal: laid over these tops, at the same height, the two
+            // floors flickered through each other.
             foreach (LevelBuilder.Brush brush in layer)
                 foreach (LevelBuilder.Face face in brush.Faces)
+                {
                     if (face.Texture == Sandstone) face.Texture = Weathered;
+                    if (face.Normal.Z > 0.5 && Math.Abs(face.Point.Z) < 0.01) face.Texture = "Episode1/Floor_WetFlagstone";
+                }
             brushes.AddRange(layer);
         }
         // The wimperg, and the pinnacles on both sides of the portal, standing out of it.

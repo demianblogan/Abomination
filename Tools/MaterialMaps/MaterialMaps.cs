@@ -60,6 +60,10 @@ public static class MaterialMaps
         // stones whose joints are the darkest thing in the picture, with a light rim along their edges that the comparison
         // with the texels around would mistake for the stone being higher than its middle.
         public bool FindsJointsByContrast = true;
+
+        // The roughness map is drawn with the color by the generator that knows which texel is what (the glass of the house
+        // windows, see Tools/TextureGenerator/HouseTextures.cs): only the normal map is written here, Roughness unused.
+        public bool HasOwnMetalRough = false;
     }
 
     // The settings of every texture of Episode 1, by the name of its file.
@@ -73,8 +77,11 @@ public static class MaterialMaps
                            HasJoints = true };
         settings["Floor_Mud"] = new Settings { Relief = 1.5, Roughness = 0.55, RoughnessFromDarkness = -0.2 };
         settings["Floor_RottenPlanks"] = new Settings { Relief = 2.0, Roughness = 0.9 };
+        // The wet flagstones: the stones a little glossy, the joints rough with dirt. Joints smoother than the stones (water
+        // standing in them) were thin lines as smooth as a puddle: they reflected the bright sky of the probes and glowed
+        // along every joint.
         settings["Floor_WetFlagstone"] =
-            new Settings { Relief = 2.5, Roughness = 0.35, RoughnessFromDarkness = -0.2, HasParallax = true,
+            new Settings { Relief = 2.5, Roughness = 0.4, RoughnessFromDarkness = 0.15, HasParallax = true,
                            ParallaxStrength = 0.5, HasJoints = true, FindsJointsByContrast = false,
                            JointShare = 0.15, JointBevel = 2 };
         settings["Trim_Arches"] = new Settings { Relief = 3.0, Roughness = 0.85, HasParallax = true };
@@ -94,7 +101,7 @@ public static class MaterialMaps
         // its own relief, cut off at its edges like a picture behind glass. (A variant of the material without a copy of the
         // picture comes with material files, 0.6.)
         settings["Pillar_MossyBlocks"] = new Settings { Relief = 3.0, Roughness = 0.85 };
-        settings["Pillar_WetFlagstone"] = new Settings { Relief = 2.5, Roughness = 0.35, RoughnessFromDarkness = -0.2 };
+        settings["Pillar_WetFlagstone"] = new Settings { Relief = 2.5, Roughness = 0.4, RoughnessFromDarkness = 0.15 };
 
         // The shingles of the roof of the chapel: seen from far below, so no parallax.
         settings["Roof_Shingles"] = new Settings { Relief = 2.5, Roughness = 0.9 };
@@ -140,10 +147,10 @@ public static class MaterialMaps
         settings["Wall_Daub"] = new Settings { Relief = 2.5, Roughness = 0.95, RoughnessFromDarkness = 0.0 };
         settings["Roof_Thatch"] = new Settings { Relief = 2.5, Roughness = 1.0, RoughnessFromDarkness = 0.0 };
         settings["Roof_Slate"] = new Settings { Relief = 2.5, Roughness = 0.7 };
-        settings["Window_House"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
-        settings["Window_HouseCracked"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
-        settings["Window_HouseBroken"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
-        settings["Window_HouseLit"] = new Settings { Relief = 1.5, Roughness = 0.35, RoughnessFromDarkness = 0.0 };
+        settings["Window_House"] = new Settings { Relief = 1.5, HasOwnMetalRough = true };
+        settings["Window_HouseCracked"] = new Settings { Relief = 1.5, HasOwnMetalRough = true };
+        settings["Window_HouseBroken"] = new Settings { Relief = 1.5, HasOwnMetalRough = true };
+        settings["Window_HouseLit"] = new Settings { Relief = 1.5, HasOwnMetalRough = true };
         settings["Shutter_Planks"] = new Settings { Relief = 2.0, Roughness = 0.9 };
         return settings;
     }
@@ -402,7 +409,8 @@ public static class MaterialMaps
 
         Directory.CreateDirectory(outputDirectory);
         SavePixels(normals, width, height, Path.Combine(outputDirectory, name + "_Normal.png"));
-        SavePixels(metalRough, width, height, Path.Combine(outputDirectory, name + "_MetalRough.png"));
+        if (!settings.HasOwnMetalRough)
+            SavePixels(metalRough, width, height, Path.Combine(outputDirectory, name + "_MetalRough.png"));
         if (settings.HasParallax)
             SavePixels(heights, width, height, Path.Combine(outputDirectory, name + "_Height.png"));
     }

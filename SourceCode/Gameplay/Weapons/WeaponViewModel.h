@@ -3,6 +3,7 @@
 #include "Gameplay/GameplayState.h"
 #include "Gameplay/Weapons/PumpAction.h"
 #include "Gameplay/Weapons/WeaponHands.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponViewModelMotion.h"
 #include "Renderer/Assets/ModelStore.h"
 #include "Renderer/Assets/ShaderStore.h"
@@ -39,6 +40,23 @@ namespace Abomination::Gameplay
         // Where the middle of the model is relative to the eyes when held on the right: meters to the right, up (negative:
         // down) and forward (negative: in front, the eyes look along -Z). The model points forward along -Z.
         glm::vec3 offset{0.082f, -0.176f, -0.355f};
+
+        // How the model is turned where it is held (radians): around the x axis of the eyes (up: the front of the model
+        // rises), around y (to the left) and around its own length (z: the right side up), the last first.
+        glm::vec3 rotation{0.0f};
+
+        // The model, the offset and the rotation of every weapon (see WeaponSwitch): model, offset and rotation above are
+        // those of the one in the hands, taken from here when it changes (and the offset and the rotation given back, so
+        // what the Player window changes stays with the weapon). Whether the hands are drawn on it: the axe has no pose of
+        // the hands yet.
+        std::array<Renderer::ModelHandle, WeaponSlotCount> slotModels{};
+        std::array<glm::vec3, WeaponSlotCount> slotOffsets{};
+        std::array<glm::vec3, WeaponSlotCount> slotRotations{};
+        std::array<bool, WeaponSlotCount> slotHasHands{};
+        bool hasHands = true;
+
+        // How far below the weapon is while it is put away or taken out (meters, see CalculateWeaponSwitchDrop).
+        float switchDrop = 0.0f;
 
         // How far below that it is, lowered out of sight (meters; the dying player lowers it, see PlayerDeath).
         float lowered = 0.0f;
@@ -80,8 +98,13 @@ namespace Abomination::Gameplay
     // The model itself is not mirrored on the left: a mirrored weapon would have its parts on the wrong side.
     [[nodiscard]] glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel);
 
-    // Once per frame (deltaTime, seconds): moves the motion of the player.s weapon with what the player does (see
-    // UpdateWeaponViewModelMotion) and works the pump after a shot, with its sound.
+    // Puts the weapon of slot into the hands of weaponViewModel: its model, offset, rotation and hands (the offset and the
+    // rotation of the one in the hands, from, kept for it).
+    void SwapWeaponViewModel(WeaponViewModel& weaponViewModel, WeaponSlot from, WeaponSlot to);
+
+    // Once per frame (deltaTime, seconds): moves the weapon switch (see WeaponSwitch), moves the motion of the weapon of
+    // the player with what the player does (see UpdateWeaponViewModelMotion) and works the pump after a shot, with its
+    // sound.
     void UpdateWeaponViewModel(const GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio,
                                float deltaTime);
 }

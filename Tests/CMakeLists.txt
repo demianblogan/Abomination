@@ -59,6 +59,7 @@ set(TEST_SOURCES
     Gameplay/Weapons/CrosshairTests.cpp
     Gameplay/Weapons/MuzzleLightTests.cpp
     Gameplay/Weapons/PumpActionTests.cpp
+    Gameplay/Weapons/WeaponSwitchTests.cpp
     Gameplay/Weapons/WeaponTests.cpp
     Gameplay/Weapons/WeaponViewModelMotionTests.cpp
     Gameplay/Weapons/WeaponViewModelTests.cpp

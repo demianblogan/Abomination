@@ -9,7 +9,8 @@
 #      axe points forward, and the hands hold it as they are posed on it (see WeaponHands).
 #   3. Paints over the brand of the maker burnt into the handle (a real trademark) with the wood of the handle next to
 #      it, along the grain.
-#   4. Scales the textures from 1024 x 1024 down to 256 x 256, like the shotgun's: the blocky look of the level.
+#   4. Scales the textures from 1024 x 1024 down to 128 x 128: the blocky look of the level. Half the shotgun's 256, as the
+#      axe is held farther from the eyes: its pixels look as big as the shotgun's.
 # With --preview it also renders the axe beside the shotgun of the game (the same scale and light) and saves the color
 # texture, so both can be compared before the axe is used.
 
@@ -27,7 +28,7 @@ PREVIEW = os.path.abspath(arguments[arguments.index("--preview") + 1]) if "--pre
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 TARGET = os.path.join(ROOT, "Assets", "Models", "Weapons", "Axe.glb")
 SHOTGUN = os.path.join(ROOT, "Assets", "Models", "Weapons", "Shotgun.glb")
-TEXTURE_SIZE = 256
+TEXTURE_SIZE = 128
 
 # The brand on the color texture (pixels of the 1024 x 1024 original, from its top left corner), and where the wood that
 # covers it is taken from: further up the handle, along its grain (the handle runs diagonally across the texture).

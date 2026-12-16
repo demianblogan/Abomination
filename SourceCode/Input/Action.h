@@ -31,6 +31,10 @@ namespace Abomination::Input
         // Turns the flashlight on and off (see Gameplay::Flashlight).
         ToggleFlashlight,
 
+        // Takes the weapon of a slot into the hands (see Gameplay::WeaponSwitch); the mouse wheel steps through them too.
+        SelectWeapon1,
+        SelectWeapon2,
+
         // Application
         // Closes the game. Escape for now; from 0.8 Escape opens the pause menu, and quitting moves to a button there.
         Quit,

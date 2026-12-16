@@ -19,6 +19,8 @@ namespace Abomination::Input
         bindings.Bind(Action::Jump, Key::Space);
         bindings.Bind(Action::Fire, MouseButton::Left);
         bindings.Bind(Action::ToggleFlashlight, Key::F);
+        bindings.Bind(Action::SelectWeapon1, Key::Digit1);
+        bindings.Bind(Action::SelectWeapon2, Key::Digit2);
         bindings.Bind(Action::Quit, Key::Escape);
         bindings.Bind(Action::ToggleScreenMode, KeyCombination{.modifier = Key::LeftAlt, .key = Key::Enter});
         bindings.Bind(Action::ToggleScreenMode, KeyCombination{.modifier = Key::RightAlt, .key = Key::Enter});

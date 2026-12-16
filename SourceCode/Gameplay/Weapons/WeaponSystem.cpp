@@ -12,6 +12,7 @@
 #include "Gameplay/Weapons/MuzzleLight.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Input/ActionStates.h"
 #include "Physics/CharacterBody.h"
@@ -187,11 +188,20 @@ namespace Abomination::Gameplay
     }
 
     void CollectWeaponInput(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
-                            bool canShoot)
+                            bool canShoot, float wheelNotches)
     {
         Weapon* weapon = registry.try_get<Weapon>(state.player);
         if (weapon != nullptr && canShoot && actions.WasActionStarted(Input::Action::Fire))
             weapon->isFireRequested = true;
+
+        WeaponSwitch* weaponSwitch = registry.try_get<WeaponSwitch>(state.player);
+        if (weaponSwitch == nullptr || !canShoot)
+            return;
+        if (actions.WasActionStarted(Input::Action::SelectWeapon1))
+            RequestWeapon(*weaponSwitch, WeaponSlot::Axe);
+        if (actions.WasActionStarted(Input::Action::SelectWeapon2))
+            RequestWeapon(*weaponSwitch, WeaponSlot::Shotgun);
+        TurnWeaponWheel(*weaponSwitch, wheelNotches);
     }
 
     bool UpdateWeapon(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions, bool canShoot,
@@ -205,6 +215,14 @@ namespace Abomination::Gameplay
 
         weapon->cooldown -= tickDuration;
         weapon->secondsSinceLastShot += tickDuration;
+
+        // The shotgun shoots only while it is in the hands and up (the axe swings, see feat/axe step 5).
+        if (const WeaponSwitch* weaponSwitch = registry.try_get<WeaponSwitch>(state.player);
+            weaponSwitch != nullptr && (weaponSwitch->held != WeaponSlot::Shotgun || !IsWeaponReady(*weaponSwitch)))
+        {
+            weapon->isFireRequested = false;
+            return false;
+        }
 
         // Holding Fire keeps shooting at the rhythm of the weapon; a press between two ticks counts too.
         const bool wasFirePressed = weapon->isFireRequested;

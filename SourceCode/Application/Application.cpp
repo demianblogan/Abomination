@@ -838,7 +838,8 @@ namespace Abomination
 
         // The player shoots only while playing (and alive): a click on the debug overlay or in the console is not a shot.
         m_canPlayerShoot = isPlaying && !Gameplay::IsPlayerDead(m_gameplay);
-        Gameplay::CollectWeaponInput(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot);
+        Gameplay::CollectWeaponInput(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot,
+                                     m_inputDevices.mouse.GetWheelMovement());
     }
 
     void Application::FixedUpdate(float tickDuration)
@@ -2040,7 +2041,7 @@ namespace Abomination
             drawsDepthOnly);
 
         // The hands, posed for the weapon as it is now and drawn with it (its depth kept, so they hold it, not cover it).
-        if (weaponViewModel->hands.isVisible)
+        if (weaponViewModel->hands.isVisible && weaponViewModel->hasHands)
         {
             const Renderer::Model& handsModel = m_renderAssets.models.Get(weaponViewModel->hands.model);
             Gameplay::CalculateWeaponHandsPose(*weaponViewModel, handsModel);

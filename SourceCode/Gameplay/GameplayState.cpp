@@ -9,10 +9,12 @@
 #include "Gameplay/Weapons/Ammo.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "World/PlayerStart.h"
 
+#include <glm/trigonometric.hpp>
 #include <glm/vec3.hpp>
 
 #include <algorithm>
@@ -25,6 +27,14 @@ namespace Abomination::Gameplay
     namespace
     {
         constexpr std::string_view ShotgunPath = "Models/Weapons/Shotgun.glb";
+        constexpr std::string_view AxePath = "Models/Weapons/Axe.glb";
+
+        // Where the axe is held relative to the eyes (see WeaponViewModel::offset) and how it is turned there: the model
+        // lies along -Z with the edge up (see Tools/Blender/PrepareAxe.py); turned over on its length (the edge down),
+        // then its front raised (75 degrees), the head stands up at the right with the edge forward, turned 25 degrees to
+        // the left to show the side of the blade. For now, until the hands hold it (feat/axe step 4).
+        constexpr glm::vec3 AxeOffset{0.22f, -0.24f, -0.60f};
+        constexpr glm::vec3 AxeRotation{glm::radians(75.0f), glm::radians(25.0f), glm::radians(180.0f)};
         constexpr std::string_view ShotgunBoltPartName = "Bolt";
 
         // The window of the shotgun that spent shells fly out of: on the right side of its body (the receiver), above the
@@ -86,15 +96,16 @@ namespace Abomination::Gameplay
             return sounds;
         }
 
-        // The shotgun in the hands of the player, for the whole game (the pickups and weapon switching of later versions
-        // will change which model it is), and what it shoots and how it sounds.
-        void GiveShotgun(entt::registry& registry, entt::entity player, Audio::AudioEngine& audio,
+        // The weapons of the player: the axe in the hands at the start, the shotgun in slot 2 (see WeaponSwitch), and what
+        // the shotgun shoots and how it sounds.
+        void GiveWeapons(entt::registry& registry, entt::entity player, Audio::AudioEngine& audio,
                          Renderer::RenderAssets& renderAssets)
         {
             const Renderer::ModelHandle shotgun =
                 renderAssets.LoadModel(std::string(ShotgunPath), Core::AssetLifetime::Global);
             const Renderer::Model& shotgunModel = renderAssets.models.Get(shotgun);
-            registry.emplace<WeaponViewModel>(player, WeaponViewModel{
+            const Renderer::ModelHandle axe = renderAssets.LoadModel(std::string(AxePath), Core::AssetLifetime::Global);
+            WeaponViewModel& weaponViewModel = registry.emplace<WeaponViewModel>(player, WeaponViewModel{
                 .model = shotgun,
                 .shaderProgram = renderAssets.shaders.Load("Shaders/Lit"),
 
@@ -115,6 +126,19 @@ namespace Abomination::Gameplay
                     .model = renderAssets.LoadModel("Models/Weapons/Hands.glb", Core::AssetLifetime::Global),
                 },
             });
+
+            // The slots, the axe in the hands.
+            constexpr auto AxeIndex = static_cast<std::size_t>(WeaponSlot::Axe);
+            constexpr auto ShotgunIndex = static_cast<std::size_t>(WeaponSlot::Shotgun);
+            weaponViewModel.slotModels[AxeIndex] = axe;
+            weaponViewModel.slotOffsets[AxeIndex] = AxeOffset;
+            weaponViewModel.slotRotations[AxeIndex] = AxeRotation;
+            weaponViewModel.slotModels[ShotgunIndex] = shotgun;
+            weaponViewModel.slotOffsets[ShotgunIndex] = weaponViewModel.offset;
+            weaponViewModel.slotRotations[ShotgunIndex] = weaponViewModel.rotation;
+            weaponViewModel.slotHasHands[ShotgunIndex] = true;
+            registry.emplace<WeaponSwitch>(player);
+            SwapWeaponViewModel(weaponViewModel, WeaponSlot::Shotgun, WeaponSlot::Axe);
 
             // One recording of the shot, its pitch changed by up to 5% every shot.
             Weapon& weapon = registry.emplace<Weapon>(player);
@@ -174,7 +198,7 @@ namespace Abomination::Gameplay
         registry.emplace<Armor>(state.player);
         Ammo& ammo = registry.emplace<Ammo>(state.player);
         AddAmmo(ammo, AmmoType::Shells, StartingShells);
-        GiveShotgun(registry, state.player, audio, renderAssets);
+        GiveWeapons(registry, state.player, audio, renderAssets);
 
         return state;
     }

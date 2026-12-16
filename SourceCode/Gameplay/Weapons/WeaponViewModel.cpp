@@ -27,7 +27,7 @@ namespace Abomination::Gameplay
         }
 
         position += CalculateWeaponViewModelMotionOffset(weaponViewModel.motion, weaponViewModel.motionSettings);
-        position.y -= weaponViewModel.lowered;
+        position.y -= weaponViewModel.lowered + weaponViewModel.switchDrop;
 
         // The matrices apply from the right (the last one first): the model is tilted on its side around its barrel (+Z:
         // a positive angle turns the right side up, counter-clockwise as the player sees it); turned around a point along
@@ -39,6 +39,9 @@ namespace Abomination::Gameplay
         constexpr glm::vec3 Back(0.0f, 0.0f, 1.0f);
         glm::mat4 matrix = glm::translate(glm::mat4(1.0f), position);
         matrix = glm::rotate(matrix, weaponViewModel.motion.recoilPitch, Right);
+        matrix = glm::rotate(matrix, weaponViewModel.rotation.x, Right);
+        matrix = glm::rotate(matrix, weaponViewModel.rotation.y, Up);
+        matrix = glm::rotate(matrix, weaponViewModel.rotation.z, Back);
         const glm::vec3 pivot(0.0f, 0.0f, (0.5f - pump.turnPivot) * pump.modelLength);
         matrix = glm::translate(matrix, pivot);
         matrix = glm::rotate(matrix, pump.turn, Up);
@@ -52,12 +55,43 @@ namespace Abomination::Gameplay
         return glm::vec3(CalculateWeaponViewModelMatrix(weaponViewModel) * glm::vec4(weaponViewModel.muzzle, 1.0f));
     }
 
+    void SwapWeaponViewModel(WeaponViewModel& weaponViewModel, WeaponSlot from, WeaponSlot to)
+    {
+        const auto fromIndex = static_cast<std::size_t>(from);
+        const auto toIndex = static_cast<std::size_t>(to);
+        weaponViewModel.slotOffsets[fromIndex] = weaponViewModel.offset;
+        weaponViewModel.slotRotations[fromIndex] = weaponViewModel.rotation;
+        weaponViewModel.model = weaponViewModel.slotModels[toIndex];
+        weaponViewModel.offset = weaponViewModel.slotOffsets[toIndex];
+        weaponViewModel.rotation = weaponViewModel.slotRotations[toIndex];
+        weaponViewModel.hasHands = weaponViewModel.slotHasHands[toIndex];
+        weaponViewModel.flashTimeLeft = 0.0f;
+
+        // A shot just before the switch leaves the shotgun at the chest with the pump back: the cycle is ended, so the next
+        // weapon does not come up turned to the chest (and the pump does not clack in its hands).
+        weaponViewModel.pump.secondsSinceShot = PumpAction{}.secondsSinceShot;
+        weaponViewModel.pump.progress = 0.0f;
+        weaponViewModel.pump.travel = 0.0f;
+        weaponViewModel.pump.turn = 0.0f;
+        weaponViewModel.pump.lift = 0.0f;
+        weaponViewModel.pump.tilt = 0.0f;
+    }
+
     void UpdateWeaponViewModel(const GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio,
                                float deltaTime)
     {
         WeaponViewModel* weaponViewModel = registry.try_get<WeaponViewModel>(state.player);
         if (weaponViewModel == nullptr)
             return;
+
+        // Down, swapped at the bottom, up.
+        if (WeaponSwitch* weaponSwitch = registry.try_get<WeaponSwitch>(state.player); weaponSwitch != nullptr)
+        {
+            const WeaponSlot before = weaponSwitch->held;
+            if (UpdateWeaponSwitch(*weaponSwitch, deltaTime))
+                SwapWeaponViewModel(*weaponViewModel, before, weaponSwitch->held);
+            weaponViewModel->switchDrop = CalculateWeaponSwitchDrop(*weaponSwitch);
+        }
 
         weaponViewModel->flashTimeLeft -= deltaTime;
 

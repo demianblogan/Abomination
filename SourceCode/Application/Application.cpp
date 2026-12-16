@@ -1583,7 +1583,8 @@ namespace Abomination
             const bool hasClouds = m_clouds.has_value() && m_renderSettings.clouds.isEnabled;
             if (hasClouds)
                 m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
-                                 Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
+                                 Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB),
+                                 m_renderSettings.isIntegratedGPU ? 4 : 2);
 
             // What shiny surfaces reflect: seen from the probes once, after the clouds (they are in the sky it reflects).
             lighting.reflections = UpdateReflectionProbes(lighting, hasClouds, interpolationFactor);

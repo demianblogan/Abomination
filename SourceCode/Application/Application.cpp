@@ -1583,7 +1583,8 @@ namespace Abomination
             const bool hasClouds = m_clouds.has_value() && m_renderSettings.clouds.isEnabled;
             if (hasClouds)
                 m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
-                                 Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB));
+                                 Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB),
+                                 m_renderSettings.isIntegratedGPU ? 4 : 2);
 
             // What shiny surfaces reflect: seen from the probes once, after the clouds (they are in the sky it reflects).
             lighting.reflections = UpdateReflectionProbes(lighting, hasClouds, interpolationFactor);
@@ -1665,7 +1666,7 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Sun shafts");
                 m_sunShafts->Apply(m_sceneFramebuffer, view, lighting.fog, *levelSunShadow, m_level.GetSun().towardsSun,
                                    lighting.probes->fogSunLight, m_renderSettings.shadows.forwardScattering,
-                                   m_renderSettings.shadows.lightShaftStrength);
+                                   m_renderSettings.shadows.lightShaftStrength, m_renderSettings.isIntegratedGPU ? 4 : 2);
             }
 
             // The picture so far is what the next frame's puddles reflect: before the motion blur smears it and before

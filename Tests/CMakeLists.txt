@@ -119,6 +119,7 @@ set(TEST_SOURCES
     World/CollisionTraceTests.cpp
     World/EpisodeTests.cpp
     World/LevelGrassTests.cpp
+    World/MeshSquaresTests.cpp
     World/LevelMeshTests.cpp
     World/LightmapAtlasTests.cpp
     World/LightSourcesTests.cpp

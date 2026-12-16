@@ -374,15 +374,21 @@ namespace Abomination::UI
                        "The scene is drawn this much smaller along each side and stretched over the screen:\n"
                        "fewer pixels to light (0.75: 56%), a little softer picture. Not the game interface.\n"
                        "A video card built into the processor has a scale of its own, 0.75 at first.");
-            if (ImGui::RadioButton("Bilinear", settings.upscaling == Renderer::Upscaling::Bilinear))
-                settings.upscaling = Renderer::Upscaling::Bilinear;
+            Renderer::Upscaling& upscaling = Renderer::GetActiveUpscaling(settings);
+            if (ImGui::RadioButton("Bilinear", upscaling == Renderer::Upscaling::Bilinear))
+                upscaling = Renderer::Upscaling::Bilinear;
             ImGui::SetItemTooltip("The smaller scene stretched smoothly: soft, the stairs of the edges larger.");
             ImGui::SameLine();
-            if (ImGui::RadioButton("FSR", settings.upscaling == Renderer::Upscaling::FSR))
-                settings.upscaling = Renderer::Upscaling::FSR;
+            if (ImGui::RadioButton("FSR", upscaling == Renderer::Upscaling::FSR))
+                upscaling = Renderer::Upscaling::FSR;
             ImGui::SetItemTooltip("AMD FidelityFX Super Resolution 1: stretched along the edges, then sharpened.\n"
                                   "Only below the render scale of 1.");
-            if (settings.upscaling == Renderer::Upscaling::FSR)
+            ImGui::SameLine();
+            if (ImGui::RadioButton("Sharpened", upscaling == Renderer::Upscaling::Sharpened))
+                upscaling = Renderer::Upscaling::Sharpened;
+            ImGui::SetItemTooltip("Stretched smoothly, then sharpened as FSR sharpens: cheaper than FSR, a little softer.\n"
+                                  "Only below the render scale of 1.");
+            if (upscaling != Renderer::Upscaling::Bilinear)
                 DrawSlider("FSR sharpness", settings.fsrSharpnessStops, 0.0f, 2.0f, "%.1f stops",
                            "Stops below the sharpest (0): every stop half as sharp.");
         }

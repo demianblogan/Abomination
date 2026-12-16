@@ -59,12 +59,15 @@ namespace Abomination::Renderer
         // written, so not cleared. Else into a framebuffer of its own, for FXAA and FSR to read.
         const int sceneWidth = m_framebuffer->GetWidth();
         const int sceneHeight = m_framebuffer->GetHeight();
-        const bool usesFsr = settings.upscaling == Upscaling::FSR &&
-                             (sceneWidth < screenWidthInPixels || sceneHeight < screenHeightInPixels);
+        const bool isSmaller = sceneWidth < screenWidthInPixels || sceneHeight < screenHeightInPixels;
+        const Upscaling upscaling = GetActiveUpscaling(settings);
+        const bool usesFsr = upscaling == Upscaling::FSR && isSmaller;
+        const bool usesSharpened = upscaling == Upscaling::Sharpened && isSmaller;
+        const bool usesSharpen = usesFsr || usesSharpened;
         const bool usesFxaa = settings.antiAliasing == AntiAliasing::FXAA;
-        const int pictureWidth = usesFsr ? sceneWidth : screenWidthInPixels;
-        const int pictureHeight = usesFsr ? sceneHeight : screenHeightInPixels;
-        if (usesFxaa || usesFsr)
+        const int pictureWidth = usesSharpen ? sceneWidth : screenWidthInPixels;
+        const int pictureHeight = usesSharpen ? sceneHeight : screenHeightInPixels;
+        if (usesFxaa || usesSharpen)
             BindDisplayFramebuffer(m_displayFramebuffer, pictureWidth, pictureHeight, "Display");
         else
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -112,7 +115,7 @@ namespace Abomination::Renderer
         const float grainStrength = film.isGrainEnabled && !isPropertyShown ? film.grainStrength : 0.0f;
         const int frame = static_cast<int>(m_frameIndex++ % 1000000u);
         // The grain comes with the last pass, after the smoothing and the stretching.
-        program.SetUniform(PresentGrainStrengthUniform, usesFxaa || usesFsr ? 0.0f : grainStrength);
+        program.SetUniform(PresentGrainStrengthUniform, usesFxaa || usesSharpen ? 0.0f : grainStrength);
         program.SetUniform(PresentFrameUniform, frame);
         program.SetUniform(PresentIsForFxaaUniform, usesFxaa);
         const float aberration = std::max(blowAberration, film.chromaticAberrationTest);
@@ -133,40 +136,52 @@ namespace Abomination::Renderer
         if (usesFxaa)
         {
             PROFILE_GPU_ZONE("FXAA");
-            if (usesFsr)
+            if (usesSharpen)
                 BindDisplayFramebuffer(m_smoothedFramebuffer, pictureWidth, pictureHeight, "Smoothed");
             else
                 glBindFramebuffer(GL_FRAMEBUFFER, 0);
             shaders.fxaa.Use();
             shaders.fxaa.SetUniform(FxaaInverseSizeUniform, 1.0f / pictureSize);
-            shaders.fxaa.SetUniform(FxaaGrainStrengthUniform, usesFsr ? 0.0f : grainStrength);
+            shaders.fxaa.SetUniform(FxaaGrainStrengthUniform, usesSharpen ? 0.0f : grainStrength);
             shaders.fxaa.SetUniform(FxaaFrameUniform, frame);
             picture->BindColorTexture(FxaaPictureTextureUnit);
             glDrawArrays(GL_TRIANGLES, 0, 3);
-            if (usesFsr)
+            if (usesSharpen)
                 picture = &*m_smoothedFramebuffer;
         }
 
         // FSR: the picture stretched over the screen along its edges (EASU), then sharpened onto the screen with the
-        // grain (RCAS).
-        if (usesFsr)
+        // grain (RCAS). Upscaling::Sharpened leaves EASU out: RCAS stretches the picture itself as it reads it.
+        if (usesSharpen)
         {
             PROFILE_GPU_ZONE("FSR");
-            BindDisplayFramebuffer(m_upscaledFramebuffer, screenWidthInPixels, screenHeightInPixels, "Upscaled");
-            SetViewport(screenWidthInPixels, screenHeightInPixels);
-            shaders.fsrUpscale.Use();
-            shaders.fsrUpscale.SetUniform(FsrUpscaleScaleUniform, pictureSize / screenSize);
-            picture->BindColorTexture(FsrUpscalePictureTextureUnit);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            if (usesFsr)
+            {
+                PROFILE_GPU_ZONE("FSR stretch");
+                BindDisplayFramebuffer(m_upscaledFramebuffer, screenWidthInPixels, screenHeightInPixels, "Upscaled");
+                SetViewport(screenWidthInPixels, screenHeightInPixels);
+                shaders.fsrUpscale.Use();
+                shaders.fsrUpscale.SetUniform(FsrUpscaleScaleUniform, pictureSize / screenSize);
+                picture->BindColorTexture(FsrUpscalePictureTextureUnit);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
 
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            shaders.fsrSharpen.Use();
-            // Stops become a factor: 0 stops the sharpest (1), every stop half as sharp.
-            shaders.fsrSharpen.SetUniform(FsrSharpenSharpnessUniform, std::exp2(-settings.fsrSharpnessStops));
-            shaders.fsrSharpen.SetUniform(FsrSharpenGrainStrengthUniform, grainStrength);
-            shaders.fsrSharpen.SetUniform(FsrSharpenFrameUniform, frame);
-            m_upscaledFramebuffer->BindColorTexture(FsrSharpenPictureTextureUnit);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            {
+                PROFILE_GPU_ZONE("FSR sharpen");
+                glBindFramebuffer(GL_FRAMEBUFFER, 0);
+                SetViewport(screenWidthInPixels, screenHeightInPixels);
+                shaders.fsrSharpen.Use();
+                // Stops become a factor: 0 stops the sharpest (1), every stop half as sharp.
+                shaders.fsrSharpen.SetUniform(FsrSharpenSharpnessUniform, std::exp2(-settings.fsrSharpnessStops));
+                shaders.fsrSharpen.SetUniform(FsrSharpenGrainStrengthUniform, grainStrength);
+                shaders.fsrSharpen.SetUniform(FsrSharpenFrameUniform, frame);
+                shaders.fsrSharpen.SetUniform(FsrSharpenInverseScreenSizeUniform, 1.0f / screenSize);
+                if (usesFsr)
+                    m_upscaledFramebuffer->BindColorTexture(FsrSharpenPictureTextureUnit);
+                else
+                    picture->BindColorTexture(FsrSharpenPictureTextureUnit);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
         }
 
         // The other passes expect the depth test on (the game interface switches it off for itself).

@@ -26,8 +26,9 @@ namespace Abomination::Renderer
     // moves change nothing about them. So it is computed in a small part every frame: the texels are taken in blocks of
     // BlockSize x BlockSize, and one texel of every block of one half of the map (left or right, by turns) is computed a
     // frame, a full map in 32 frames (half a second at 60 FPS; a whole map a frame cost 2.7 ms on an Intel UHD, 5.4 ms
-    // before the halves). The clouds drift slowly with the wind, a fraction of a texel in that time, so the slicing does
-    // not show.
+    // before the halves). On a video card built into the processor a quarter of the map a frame, a full map in 64 frames
+    // (the Intel laptop: 1.3 ms instead of 2.6). The clouds drift slowly with the wind, a fraction of a texel in that
+    // time, so the slicing does not show.
     //
     // The map: u = the angle around (azimuth, 0..1 for the whole circle), v = the square root of the height of the
     // direction above the horizon (0 at the horizon, 1 straight up, as the fraction of 90 degrees). The square root gives
@@ -51,9 +52,10 @@ namespace Abomination::Renderer
 
         // Computes this frame's part of the map: the clouds as settings say, carried by the wind since the last Update
         // (time: seconds since the game started), lit by sun, between the sky colors horizonColor and topColor (linear).
-        // The first frame after the noise is made computes the whole map at once.
+        // The first frame after the noise is made computes the whole map at once. parts: how many bands of columns the
+        // map is cut into, one computed a frame: 2, or 4 (on a video card built into the processor: half the cost).
         void Update(float time, const CloudSettings& settings, const Sun& sun, const glm::vec3& horizonColor,
-                    const glm::vec3& topColor);
+                    const glm::vec3& topColor, int parts);
 
         // Where the wind blows (along x and z of the world), and how the small forms at the edges drift against the large
         // ones (times the speed of the wind): slower and another way, so the edges boil slowly.

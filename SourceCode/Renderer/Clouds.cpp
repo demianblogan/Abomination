@@ -27,7 +27,7 @@ namespace Abomination::Renderer
             0, 10, 2, 8, 5, 15, 7, 13, 1, 11, 3, 9, 4, 14, 6, 12,
         };
 
-        static_assert((Clouds::MapWidth / 2) % (Clouds::BlockSize * WorkGroupSize) == 0 &&
+        static_assert((Clouds::MapWidth / 4) % (Clouds::BlockSize * WorkGroupSize) == 0 &&
                           Clouds::MapHeight % (Clouds::BlockSize * WorkGroupSize) == 0,
                       "the work groups must cover the map exactly");
     }
@@ -49,7 +49,7 @@ namespace Abomination::Renderer
     }
 
     void Clouds::Update(float time, const CloudSettings& settings, const Sun& sun, const glm::vec3& horizonColor,
-                        const glm::vec3& topColor)
+                        const glm::vec3& topColor, int parts)
     {
         PROFILE_ZONE();
 
@@ -96,14 +96,15 @@ namespace Abomination::Renderer
         m_program.SetUniform(CloudsJitterUniform, std::fmod(static_cast<float>(m_frameIndex % 1024) * 0.618034f, 1.0f));
 
         // The first time the whole map, nothing old kept (a block of one texel). Then one texel of every block of one
-        // half of the map, the left half one frame and the right one the next: the same texel of the block for both.
+        // part of the map (a band of columns), the parts by turns: the same texel of the block for all of them.
+        parts = (parts == 4) ? 4 : 2;
         const int blockSize = m_isReady ? BlockSize : 1;
-        const int columnCount = m_isReady ? MapWidth / 2 : MapWidth;
-        const std::uint32_t half = m_frameIndex % 2;
+        const int columnCount = m_isReady ? MapWidth / parts : MapWidth;
+        const auto part = static_cast<int>(m_frameIndex % static_cast<std::uint32_t>(parts));
         m_program.SetUniform(CloudsBlockSizeUniform, blockSize);
-        m_program.SetUniform(CloudsBlockTexelUniform,
-                             m_isReady ? BlockOrder[(m_frameIndex / 2) % BlockOrder.size()] : 0);
-        m_program.SetUniform(CloudsFirstColumnUniform, m_isReady ? static_cast<int>(half) * columnCount : 0);
+        const std::size_t round = m_frameIndex / static_cast<std::uint32_t>(parts);
+        m_program.SetUniform(CloudsBlockTexelUniform, m_isReady ? BlockOrder[round % BlockOrder.size()] : 0);
+        m_program.SetUniform(CloudsFirstColumnUniform, m_isReady ? part * columnCount : 0);
         m_program.SetUniform(CloudsHistoryWeightUniform, m_isReady ? HistoryWeight : 0.0f);
         glDispatchCompute(columnCount / blockSize / WorkGroupSize, MapHeight / blockSize / WorkGroupSize, 1);
 

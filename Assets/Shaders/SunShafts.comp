@@ -7,11 +7,11 @@
 // beams do: the edge of a beam is where the shadow map has it, not where a cell ends.
 //
 // Four stages, one dispatch each (uniStage):
-//   0 march       at half the pixels of the scene each way: the light of the beams in front of the pixel, and its depth
+//   0 march       at a half (or a quarter) of the pixels each way: the light of the beams in front of the pixel, and its depth
 //   1, 2 blur     across and down, 13 texels each, only between texels of about the same depth: the walk begins at
 //                 another point of its first step in every pixel (noise), and the blur turns that noise into a smooth
 //                 whole without smearing a beam over the edge of a pillar in front of it
-//   3 composite   at every pixel of the scene: the 4 texels of the half picture around it, each as much as its depth
+//   3 composite   at every pixel of the scene: the 4 texels of the smaller picture around it, each as much as its depth
 //                 matches the pixel's, added to the color of the scene times the fog color
 //
 // What this adds is the part of the sun the fog volume leaves out when this pass runs (see uniPixelShafts of
@@ -61,7 +61,7 @@ layout(location = 11) uniform float uniShaftStrength;
 // all of the sun.
 layout(location = 12) uniform float uniShaftReach;
 
-// The size of what this stage writes: the half picture, or the scene for the composite.
+// The size of what this stage writes: the smaller picture, or the scene for the composite.
 layout(location = 13) uniform vec2 uniTargetSize;
 
 // How many steps a pixel walks. With the noise of the first step and the blur, 32 steps of at most 1.9 m (60 m of reach)
@@ -118,10 +118,12 @@ vec3 FindViewPosition(vec2 coordinates, float depth)
 
 void March(ivec2 texel, ivec2 size)
 {
-    // The pixel of the scene at the top left of the 2 x 2 this texel stands for: its depth, not a blend of four (a blend
-    // at the edge of a pillar is a point in the air between the pillar and the wall).
+    // The pixel of the scene at the top left of the 2 x 2 (or 4 x 4, see Renderer::SunShafts::Apply) this texel stands
+    // for: its depth, not a blend of four (a blend at the edge of a pillar is a point in the air between the pillar and the
+    // wall).
     ivec2 sceneSize = textureSize(uniDepth, 0);
-    ivec2 scenePixel = min(texel * 2, sceneSize - 1);
+    int factor = max(int(round(float(sceneSize.x) / float(size.x))), 1); // 2 or 4
+    ivec2 scenePixel = min(texel * factor, sceneSize - 1);
     float depth = texelFetch(uniDepth, scenePixel, 0).r;
     vec2 coordinates = (vec2(scenePixel) + 0.5) / vec2(sceneSize);
     if (depth >= 1.0)
@@ -187,7 +189,7 @@ void Composite(ivec2 pixel, ivec2 size)
     vec2 coordinates = (vec2(pixel) + 0.5) / vec2(size);
     float pixelDepth = -FindViewPosition(coordinates, depth).z;
 
-    // The 4 texels of the half picture around the pixel, blended as a texture blends them, each only as much as its depth
+    // The 4 texels of the smaller picture around the pixel, blended as a texture blends them, each only as much as its depth
     // matches the pixel's; if none does (a thin railing), the nearest in depth.
     vec2 halfSize = vec2(textureSize(uniShaftsIn, 0));
     vec2 inTexels = coordinates * halfSize - 0.5;

@@ -277,6 +277,10 @@ namespace Abomination::Renderer
             // SystemShaders::litOpaque).
             if (shader == pass.systemShaders.lit && IsOpaque(pass.assets.textures, material))
                 shader = pass.systemShaders.litOpaque;
+            // A face of the level with its lightmap, the smaller variant of that (see SystemShaders::litLevel); not in the
+            // views of the data, which it leaves out.
+            if (shader == pass.systemShaders.litOpaque && usesLightmap && pass.settings.shadingView == ShadingView::Final)
+                shader = pass.systemShaders.litLevel;
 
             // The handles are turned into objects at the moment of use (see AssetCache::Get).
             const bool isWireframe = pass.settings.isWireframeEnabled;
@@ -431,6 +435,7 @@ namespace Abomination::Renderer
             .shadowDepthOpaque = shaders.Load("Shaders/ShadowDepth#OPAQUE"),
             .lit = shaders.Load("Shaders/Lit"),
             .litOpaque = shaders.Load("Shaders/Lit#OPAQUE"),
+            .litLevel = shaders.Load("Shaders/Lit#OPAQUE#LIGHTMAPPED"),
         };
     }
 

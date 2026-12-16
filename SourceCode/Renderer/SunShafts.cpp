@@ -45,15 +45,16 @@ namespace Abomination::Renderer
 
     void SunShafts::Apply(SceneFramebuffer& scene, const View& view, const Fog& fog, const LevelSunShadow& levelSunShadow,
                           const glm::vec3& towardsSun, const glm::vec3& fogSunLight, float forwardScattering,
-                          float shaftStrength)
+                          float shaftStrength, int divisor)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Sun shafts");
 
         const int width = scene.GetWidth();
         const int height = scene.GetHeight();
-        const int halfWidth = std::max((width + 1) / 2, 1);
-        const int halfHeight = std::max((height + 1) / 2, 1);
+        divisor = std::max(divisor, 1);
+        const int halfWidth = std::max((width + divisor - 1) / divisor, 1);
+        const int halfHeight = std::max((height + divisor - 1) / divisor, 1);
         if (!m_shafts.has_value() || m_shafts->GetWidth() != halfWidth || m_shafts->GetHeight() != halfHeight)
         {
             m_shafts = GLTexture::CreateColorImage(halfWidth, halfHeight);
@@ -77,7 +78,7 @@ namespace Abomination::Renderer
         m_program.SetUniform(ShaftsStrengthUniform, shaftStrength);
         m_program.SetUniform(ShaftsReachUniform, Reach);
 
-        // The walk into the half picture; blurred across into the second one, down back into the first.
+        // The walk into the smaller picture; blurred across into the second one, down back into the first.
         m_shafts->BindAsReadWriteImage(ShaftsOutImageUnit);
         Dispatch(m_program, MarchStage, halfWidth, halfHeight);
         m_shafts->Bind(ShaftsInTextureUnit);

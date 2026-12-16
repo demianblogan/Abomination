@@ -13,6 +13,7 @@
 #include "Renderer/StainedGlass.h"
 #include "Renderer/Water.h"
 #include "World/LevelGrass.h"
+#include "World/MeshSquares.h"
 #include "World/LevelWater.h"
 #include "World/LightSources.h"
 #include "World/MapCoordinates.h"
@@ -40,6 +41,11 @@ namespace Abomination::World
 
     namespace
     {
+        // The size of the squares the meshes of the level are cut into (meters, see SplitMeshIntoSquares). Measured on the
+        // route on the Intel laptop: 16 m made so many draws that the processor took 18 ms a frame to give them; 32 m and
+        // 64 m freed the video card alike (31 FPS instead of 29), 64 m with half the draws of 32 m.
+        constexpr float LevelSquareSize = 64.0f;
+
         // The texture of a face is a file in Assets/Textures, named in the map by its path there without the extension:
         // "Episode1/Wall_MossyBrick" -> "Textures/Episode1/Wall_MossyBrick.png".
         std::string MakeTexturePath(const std::string& textureName)
@@ -228,15 +234,24 @@ namespace Abomination::World
             if (Renderer::IsStainedGlass(part.textureName))
                 material.transmission = Renderer::GlassGlowClarity;
 
-            const entt::entity entity = registry.create();
-            registry.emplace<Core::Name>(entity, "World geometry: " + part.textureName);
-            registry.emplace<Core::Transform>(entity);
-            registry.emplace<Renderer::MeshRenderer>(entity, Renderer::MeshRenderer{
-                .mesh = assets.meshes.Add(mapPath + "#" + part.textureName, part.data, Core::AssetLifetime::Level),
-                .material = material,
-                .shaderProgram = shaderProgram,
-            });
-            level.m_entities.push_back(entity);
+            // In squares (see SplitMeshIntoSquares), each drawn only when in view.
+            std::vector<MeshSquare> squares = SplitMeshIntoSquares(part.data, LevelSquareSize);
+            for (std::size_t index = 0; index < squares.size(); ++index)
+            {
+                const MeshSquare& square = squares[index];
+                const entt::entity entity = registry.create();
+                registry.emplace<Core::Name>(entity, std::format("World geometry: {} {}", part.textureName, index));
+                registry.emplace<Core::Transform>(entity);
+                registry.emplace<Renderer::MeshRenderer>(entity, Renderer::MeshRenderer{
+                    .mesh = assets.meshes.Add(std::format("{}#{}#{}", mapPath, part.textureName, index), square.mesh,
+                                              Core::AssetLifetime::Level),
+                    .material = material,
+                    .shaderProgram = shaderProgram,
+                    .boundsCenter = square.center,
+                    .boundsRadius = square.radius,
+                });
+                level.m_entities.push_back(entity);
+            }
         }
 
         loadSteps.Finish("meshes and materials");

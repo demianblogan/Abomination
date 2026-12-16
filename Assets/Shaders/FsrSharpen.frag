@@ -6,6 +6,10 @@
 // (a plus: above, left, right, below), as much as it can be without any channel going beyond 0..1. So a pixel among
 // similar ones (a smooth wall) is sharpened fully, and one beside a hard edge only a little: no bright halos.
 //
+// With Renderer::Upscaling::Sharpened the picture is still the size of the scene, smaller than the screen: the reads blend
+// the 4 texels nearest to the pixel and its neighbours (bilinear), so the picture is stretched and sharpened in one pass.
+// After EASU the picture is the size of the screen, and the same reads hit the centers of its texels: each reads one.
+//
 // Then the film grain (see Present.frag), which must not be stretched or sharpened.
 
 layout(binding = 0) uniform sampler2D uniPicture;
@@ -17,6 +21,9 @@ layout(location = 0) uniform float uniSharpness;
 // The film grain: its strength (0 none) and the number of the frame.
 layout(location = 1) uniform float uniGrainStrength;
 layout(location = 2) uniform int uniFrame;
+
+// 1 / the size of the screen in pixels: where a pixel and its neighbours are on the picture (0..1 across it).
+layout(location = 3) uniform vec2 uniInverseScreenSize;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -38,17 +45,17 @@ float CalculateGrainNoise(uvec2 pixel, uint frame)
 
 void main()
 {
-    ivec2 pixel = ivec2(gl_FragCoord.xy);
-    ivec2 last = textureSize(uniPicture, 0) - 1;
-
+    // The pixel and its neighbours a pixel of the screen apart (the edge of the picture repeats its last texels):
     //    b
     //  d e f
     //    h
-    vec3 b = texelFetch(uniPicture, clamp(pixel + ivec2(0, 1), ivec2(0), last), 0).rgb;
-    vec3 d = texelFetch(uniPicture, clamp(pixel + ivec2(-1, 0), ivec2(0), last), 0).rgb;
-    vec3 e = texelFetch(uniPicture, pixel, 0).rgb;
-    vec3 f = texelFetch(uniPicture, clamp(pixel + ivec2(1, 0), ivec2(0), last), 0).rgb;
-    vec3 h = texelFetch(uniPicture, clamp(pixel + ivec2(0, -1), ivec2(0), last), 0).rgb;
+    vec2 at = gl_FragCoord.xy * uniInverseScreenSize;
+    vec2 step = uniInverseScreenSize;
+    vec3 b = texture(uniPicture, at + vec2(0.0, step.y)).rgb;
+    vec3 d = texture(uniPicture, at - vec2(step.x, 0.0)).rgb;
+    vec3 e = texture(uniPicture, at).rgb;
+    vec3 f = texture(uniPicture, at + vec2(step.x, 0.0)).rgb;
+    vec3 h = texture(uniPicture, at - vec2(0.0, step.y)).rgb;
 
     // The result is (e + w (b + d + f + h)) / (1 + 4 w) with a negative weight w. The largest w (most negative) that keeps
     // every channel inside 0..1: towards 0, the darkest neighbour limits it (lowest / (4 highest)); towards 1, the

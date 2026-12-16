@@ -410,12 +410,14 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FsrUpscalePictureTextureUnit = 0;
     inline constexpr std::uint32_t FsrUpscaleScaleUniform = 0;
 
-    // FsrSharpen reads the stretched picture (sampler2D), with how sharp (float, 1 the most), the strength of the film
-    // grain (float) and the number of the frame (int).
+    // FsrSharpen reads the stretched picture (sampler2D), or the smaller one it stretches itself (Upscaling::Sharpened),
+    // with how sharp (float, 1 the most), the strength of the film grain (float), the number of the frame (int) and 1 / the
+    // size of the screen (vec2).
     inline constexpr std::uint32_t FsrSharpenPictureTextureUnit = 0;
     inline constexpr std::uint32_t FsrSharpenSharpnessUniform = 0;
     inline constexpr std::uint32_t FsrSharpenGrainStrengthUniform = 1;
     inline constexpr std::uint32_t FsrSharpenFrameUniform = 2;
+    inline constexpr std::uint32_t FsrSharpenInverseScreenSizeUniform = 3;
 
     // --- BloomDownsample.comp and BloomUpsample.comp (see Renderer::Bloom) ---
 

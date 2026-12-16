@@ -51,13 +51,26 @@ namespace Abomination
             RenderSweepStep{"nolight", "No lighting (base color)",
                             [](Settings& s) { s.shadingView = Renderer::ShadingView::BaseColor; }},
             // A quarter of the pixels: if the frame gets much faster, the pixels are what costs, not the geometry.
-            RenderSweepStep{"half", "Half resolution", [](Settings& s) { s.renderScale = 0.5f; }},
-            RenderSweepStep{"scale", "Scale 0.75 through FSR", [](Settings& s) { s.renderScale = 0.75f; }},
+            // The scale and the stretching this video card uses (on one built into the processor its own, see
+            // Renderer::GetActiveRenderScale).
+            RenderSweepStep{"half", "Half resolution", [](Settings& s) { Renderer::GetActiveRenderScale(s) = 0.5f; }},
+            RenderSweepStep{"scale", "Scale 0.75 through FSR",
+                            [](Settings& s)
+                            {
+                                Renderer::GetActiveRenderScale(s) = 0.75f;
+                                Renderer::GetActiveUpscaling(s) = Renderer::Upscaling::FSR;
+                            }},
+            RenderSweepStep{"sharpened", "Scale 0.75 stretched and sharpened",
+                            [](Settings& s)
+                            {
+                                Renderer::GetActiveRenderScale(s) = 0.75f;
+                                Renderer::GetActiveUpscaling(s) = Renderer::Upscaling::Sharpened;
+                            }},
             RenderSweepStep{"bilinear", "Scale 0.75 stretched bilinearly",
                             [](Settings& s)
                             {
-                                s.renderScale = 0.75f;
-                                s.upscaling = Renderer::Upscaling::Bilinear;
+                                Renderer::GetActiveRenderScale(s) = 0.75f;
+                                Renderer::GetActiveUpscaling(s) = Renderer::Upscaling::Bilinear;
                             }},
             // The parts of the Lit shader, each skipped alone (the picture is wrong meanwhile).
             RenderSweepStep{"lamps", "Shader: no lamps", SkipLitPart<Part::Lamps>},

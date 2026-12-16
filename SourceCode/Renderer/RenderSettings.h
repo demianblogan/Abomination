@@ -179,6 +179,11 @@ namespace Abomination::Renderer
     [[nodiscard]] float& GetActiveRenderScale(RenderSettings& settings) noexcept;
     [[nodiscard]] float GetActiveRenderScale(const RenderSettings& settings) noexcept;
 
+    // The same for the way the scene is stretched (see RenderSettings::upscaling).
+    enum class Upscaling;
+    [[nodiscard]] Upscaling& GetActiveUpscaling(RenderSettings& settings) noexcept;
+    [[nodiscard]] Upscaling GetActiveUpscaling(const RenderSettings& settings) noexcept;
+
     // How a scene drawn smaller than the screen (RenderSettings::renderScale) is stretched over it.
     enum class Upscaling
     {
@@ -188,6 +193,11 @@ namespace Abomination::Renderer
         // AMD FidelityFX Super Resolution 1 (FsrUpscale.frag, FsrSharpen.frag): stretched along the edges, so they stay
         // sharp across, then sharpened. Close to the full size at 0.75.
         FSR = 1,
+
+        // Stretched smoothly like Bilinear, then sharpened by the second pass of FSR (FsrSharpen.frag) in the same pass: about
+        // as sharp across the edges as FSR at a fraction of its cost (its stretching, 12 reads and the shape of the edges
+        // for every pixel of the screen, took 2.2 ms of the 33 of a frame of the Intel laptop, this about 0.9).
+        Sharpened = 2,
     };
 
     // How the stairs of the edges are smoothed (anti-aliasing), after Present.
@@ -353,8 +363,10 @@ namespace Abomination::Renderer
         bool isIntegratedGPU = false;
 
         // How the smaller scene is stretched over the screen, and how sharp FSR leaves it: stops below the sharpest (0),
-        // every stop half as sharp.
+        // every stop half as sharp. On a video card built into the processor integratedUpscaling is used instead (like
+        // integratedRenderScale): on the Intel laptop FSR took 3.1 ms of a frame, Sharpened 0.8, and looked nearly the same.
         Upscaling upscaling = Upscaling::FSR;
+        Upscaling integratedUpscaling = Upscaling::Sharpened;
         float fsrSharpnessStops = 0.2f;
 
         // Parallax occlusion mapping of the materials that have a height map (see Renderer::Material::height), and a

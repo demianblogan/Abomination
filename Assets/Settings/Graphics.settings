@@ -54,4 +54,5 @@ specular_anti_aliasing = true
 render_scale = 1
 render_scale_integrated = 0.75
 upscaling = fsr
+upscaling_integrated = sharpened
 fsr_sharpness_stops = 0.2

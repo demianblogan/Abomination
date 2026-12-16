@@ -13,7 +13,7 @@ namespace Abomination::Renderer
         // The names of the choices in the file, in the order of the values of their enums (0, 1, 2, ...).
         constexpr std::array<std::string_view, 4> ToneMappingNames = {"none", "aces", "aces_hill", "agx"};
         constexpr std::array<std::string_view, 2> AntiAliasingNames = {"none", "fxaa"};
-        constexpr std::array<std::string_view, 2> UpscalingNames = {"bilinear", "fsr"};
+        constexpr std::array<std::string_view, 3> UpscalingNames = {"bilinear", "fsr", "sharpened"};
     }
 
     float& GetActiveRenderScale(RenderSettings& settings) noexcept
@@ -24,6 +24,16 @@ namespace Abomination::Renderer
     float GetActiveRenderScale(const RenderSettings& settings) noexcept
     {
         return settings.isIntegratedGPU ? settings.integratedRenderScale : settings.renderScale;
+    }
+
+    Upscaling& GetActiveUpscaling(RenderSettings& settings) noexcept
+    {
+        return settings.isIntegratedGPU ? settings.integratedUpscaling : settings.upscaling;
+    }
+
+    Upscaling GetActiveUpscaling(const RenderSettings& settings) noexcept
+    {
+        return settings.isIntegratedGPU ? settings.integratedUpscaling : settings.upscaling;
     }
 
     void BindRenderSettings(Core::SettingsFile& file, RenderSettings& settings)
@@ -100,6 +110,7 @@ namespace Abomination::Renderer
         file.Bind("render_scale", settings.renderScale);
         file.Bind("render_scale_integrated", settings.integratedRenderScale);
         file.Bind("upscaling", settings.upscaling, UpscalingNames);
+        file.Bind("upscaling_integrated", settings.integratedUpscaling, UpscalingNames);
         file.Bind("fsr_sharpness_stops", settings.fsrSharpnessStops);
     }
 }

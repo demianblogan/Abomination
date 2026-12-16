@@ -1665,7 +1665,7 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Sun shafts");
                 m_sunShafts->Apply(m_sceneFramebuffer, view, lighting.fog, *levelSunShadow, m_level.GetSun().towardsSun,
                                    lighting.probes->fogSunLight, m_renderSettings.shadows.forwardScattering,
-                                   m_renderSettings.shadows.lightShaftStrength);
+                                   m_renderSettings.shadows.lightShaftStrength, m_renderSettings.isIntegratedGPU ? 4 : 2);
             }
 
             // The picture so far is what the next frame's puddles reflect: before the motion blur smears it and before

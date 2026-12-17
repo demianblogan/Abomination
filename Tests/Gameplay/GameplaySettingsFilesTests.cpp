@@ -43,7 +43,7 @@ namespace Abomination::Gameplay
         saved.gameplay.movementSettings.maxSpeed = 9.5f;
         saved.registry.get<Weapon>(saved.gameplay.player).settings.spreadAngle = glm::radians(6.0f);
         saved.registry.get<Weapon>(saved.gameplay.player).crosshair.killMarker.thickness = 3.5f;
-        saved.registry.get<WeaponViewModel>(saved.gameplay.player).side = WeaponViewModelSide::Center;
+        saved.registry.get<WeaponViewModel>(saved.gameplay.player).slots[0].offset = {0.25f, -0.3f, -0.7f};
         Core::SettingsFile savedFile;
         BindPlayerSettings(savedFile, saved.gameplay, saved.registry);
         const std::string text = savedFile.Write();
@@ -57,7 +57,8 @@ namespace Abomination::Gameplay
         EXPECT_FLOAT_EQ(loaded.gameplay.movementSettings.maxSpeed, 9.5f);
         EXPECT_NEAR(loaded.registry.get<Weapon>(loaded.gameplay.player).settings.spreadAngle, glm::radians(6.0f), 1e-6f);
         EXPECT_FLOAT_EQ(loaded.registry.get<Weapon>(loaded.gameplay.player).crosshair.killMarker.thickness, 3.5f);
-        EXPECT_EQ(loaded.registry.get<WeaponViewModel>(loaded.gameplay.player).side, WeaponViewModelSide::Center);
+        EXPECT_EQ(loaded.registry.get<WeaponViewModel>(loaded.gameplay.player).slots[0].offset, glm::vec3(0.25f, -0.3f, -0.7f))
+            << "every weapon is held its own way";
     }
 
     TEST(GameplaySettingsFiles, EnemiesAndWorldReadBackWhatTheyWrite)

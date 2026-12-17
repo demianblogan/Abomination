@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace Abomination::Gameplay
 {
@@ -12,6 +14,9 @@ namespace Abomination::Gameplay
         Shotgun,
     };
     inline constexpr std::size_t WeaponSlotCount = 2;
+
+    // The names of the slots, in their order: for the debug overlay and the settings files.
+    inline constexpr std::array<std::string_view, WeaponSlotCount> WeaponSlotNames = {"Axe", "Shotgun"};
 
     // How a weapon is put away and the next one taken out: down out of sight, then the other one up.
     struct WeaponSwitchSettings

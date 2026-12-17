@@ -14,18 +14,7 @@ namespace Abomination::Gameplay
     glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel)
     {
         glm::vec3 position = weaponViewModel.offset;
-        switch (weaponViewModel.side)
-        {
-        case WeaponViewModelSide::Right:
-            break;
-        case WeaponViewModelSide::Center:
-            position.x = 0.0f;
-            break;
-        case WeaponViewModelSide::Left:
-            position.x = -position.x;
-            break;
-        }
-
+        const glm::vec3& rotation = weaponViewModel.rotation;
         position += CalculateWeaponViewModelMotionOffset(weaponViewModel.motion, weaponViewModel.motionSettings);
         position.y -= weaponViewModel.lowered + weaponViewModel.switchDrop;
 
@@ -39,9 +28,9 @@ namespace Abomination::Gameplay
         constexpr glm::vec3 Back(0.0f, 0.0f, 1.0f);
         glm::mat4 matrix = glm::translate(glm::mat4(1.0f), position);
         matrix = glm::rotate(matrix, weaponViewModel.motion.recoilPitch, Right);
-        matrix = glm::rotate(matrix, weaponViewModel.rotation.x, Right);
-        matrix = glm::rotate(matrix, weaponViewModel.rotation.y, Up);
-        matrix = glm::rotate(matrix, weaponViewModel.rotation.z, Back);
+        matrix = glm::rotate(matrix, rotation.x, Right);
+        matrix = glm::rotate(matrix, rotation.y, Up);
+        matrix = glm::rotate(matrix, rotation.z, Back);
         const glm::vec3 pivot(0.0f, 0.0f, (0.5f - pump.turnPivot) * pump.modelLength);
         matrix = glm::translate(matrix, pivot);
         matrix = glm::rotate(matrix, pump.turn, Up);
@@ -55,16 +44,20 @@ namespace Abomination::Gameplay
         return glm::vec3(CalculateWeaponViewModelMatrix(weaponViewModel) * glm::vec4(weaponViewModel.muzzle, 1.0f));
     }
 
-    void SwapWeaponViewModel(WeaponViewModel& weaponViewModel, WeaponSlot from, WeaponSlot to)
+    void ShowWeaponSlot(WeaponViewModel& weaponViewModel, WeaponSlot slot)
     {
-        const auto fromIndex = static_cast<std::size_t>(from);
-        const auto toIndex = static_cast<std::size_t>(to);
-        weaponViewModel.slotOffsets[fromIndex] = weaponViewModel.offset;
-        weaponViewModel.slotRotations[fromIndex] = weaponViewModel.rotation;
-        weaponViewModel.model = weaponViewModel.slotModels[toIndex];
-        weaponViewModel.offset = weaponViewModel.slotOffsets[toIndex];
-        weaponViewModel.rotation = weaponViewModel.slotRotations[toIndex];
-        weaponViewModel.hasHands = weaponViewModel.slotHasHands[toIndex];
+        const WeaponInHands& weapon = weaponViewModel.slots[static_cast<std::size_t>(slot)];
+        weaponViewModel.slot = slot;
+        weaponViewModel.model = weapon.model;
+        weaponViewModel.offset = weapon.offset;
+        weaponViewModel.rotation = weapon.rotation;
+        weaponViewModel.verticalFOV = weapon.verticalFOV;
+        weaponViewModel.hasHands = weapon.hasHands;
+    }
+
+    void SwapWeaponViewModel(WeaponViewModel& weaponViewModel, WeaponSlot slot)
+    {
+        ShowWeaponSlot(weaponViewModel, slot);
         weaponViewModel.flashTimeLeft = 0.0f;
 
         // A shot just before the switch leaves the shotgun at the chest with the pump back: the cycle is ended, so the next
@@ -87,9 +80,10 @@ namespace Abomination::Gameplay
         // Down, swapped at the bottom, up.
         if (WeaponSwitch* weaponSwitch = registry.try_get<WeaponSwitch>(state.player); weaponSwitch != nullptr)
         {
-            const WeaponSlot before = weaponSwitch->held;
             if (UpdateWeaponSwitch(*weaponSwitch, deltaTime))
-                SwapWeaponViewModel(*weaponViewModel, before, weaponSwitch->held);
+                SwapWeaponViewModel(*weaponViewModel, weaponSwitch->held);
+            else
+                ShowWeaponSlot(*weaponViewModel, weaponSwitch->held);
             weaponViewModel->switchDrop = CalculateWeaponSwitchDrop(*weaponSwitch);
         }
 
@@ -112,16 +106,15 @@ namespace Abomination::Gameplay
             if (previous < backTime && pump.secondsSinceShot >= backTime)
                 pump.isShellEjectRequested = true;
 
-            // To the chest means towards the middle of the body: to the left (positive angles) for a weapon held on the right
-            // or in the middle, to the right for one held on the left.
-            const float towardsBody = weaponViewModel->side == WeaponViewModelSide::Left ? -1.0f : 1.0f;
+            // To the chest means towards the middle of the body: to the left (positive angles), the weapon is held on the
+            // right.
             const float pose = CalculateChestPose(settings, pump.secondsSinceShot);
             pump.progress = CalculatePumpProgress(settings, pump.secondsSinceShot);
             pump.travel = pump.progress * settings.travel;
-            pump.turn = pose * towardsBody * settings.turnAngle;
+            pump.turn = pose * settings.turnAngle;
             pump.lift = pose * settings.liftAngle;
             pump.turnPivot = settings.turnPivot;
-            pump.tilt = pose * towardsBody * settings.tiltAngle;
+            pump.tilt = pose * settings.tiltAngle;
         }
 
         const Physics::CharacterBody& body = registry.get<Physics::CharacterBody>(state.player);

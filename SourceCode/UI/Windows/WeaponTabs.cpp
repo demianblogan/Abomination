@@ -8,8 +8,12 @@
 
 #include <imgui.h>
 
+#include <glm/trigonometric.hpp>
+
 #include <cmath>
 #include <cstddef>
+#include <format>
+#include <string>
 
 namespace Abomination::UI
 {
@@ -148,26 +152,49 @@ namespace Abomination::UI
 
         void DrawInHandsTab(Gameplay::WeaponViewModel& weaponViewModel)
         {
-            ImGui::SeparatorText("Side");
-            for (std::size_t index = 0; index < Gameplay::WeaponViewModelSideNames.size(); ++index)
-            {
-                if (index > 0)
-                    ImGui::SameLine();
-
-                const auto side = static_cast<Gameplay::WeaponViewModelSide>(index);
-                if (ImGui::RadioButton(Gameplay::WeaponViewModelSideNames[index].data(), weaponViewModel.side == side))
-                    weaponViewModel.side = side;
-            }
-
-            ImGui::SeparatorText("Position from the eyes");
+            // Every weapon is held its own way: the sliders change the one in the hands (its slot; the view model takes it
+            // from there every frame, see Gameplay::ShowWeaponSlot).
+            Gameplay::WeaponInHands& held = weaponViewModel.slots[static_cast<std::size_t>(weaponViewModel.slot)];
+            const char* heldName = Gameplay::WeaponSlotNames[static_cast<std::size_t>(weaponViewModel.slot)].data();
+            ImGui::SeparatorText(std::format("Position from the eyes: {}", heldName).c_str());
             // Not called "Right": ImGui makes the ID of an item from its label, and a radio button above is "Right" already.
-            DrawCentimeterSlider("Sideways", weaponViewModel.offset.x, 0.0f, 50.0f,
+            DrawCentimeterSlider("Sideways", held.offset.x, 0.0f, 50.0f,
                                  "How far to the side the middle of the weapon is. For the left side it goes to the left,\n"
                                  "in the center it is ignored.");
-            DrawCentimeterSlider("Up", weaponViewModel.offset.y, -50.0f, 10.0f, "Negative: below the eyes.");
-            DrawCentimeterSlider("Forward", weaponViewModel.offset.z, -100.0f, 0.0f,
+            DrawCentimeterSlider("Up", held.offset.y, -50.0f, 10.0f, "Negative: below the eyes.");
+            DrawCentimeterSlider("Forward", held.offset.z, -100.0f, 0.0f,
                                  "Negative: in front of the eyes. The middle of the shotgun: it is 1.1 m long, so at -35 cm\n"
                                  "its muzzle is about 90 cm in front of the eyes and its stock behind them.");
+
+            ImGui::SeparatorText(std::format("Turn: {}", heldName).c_str());
+            DrawDegreeSlider("Pitch", held.rotation.x, -180.0f, 180.0f, "%.1f deg",
+                             "Around the axis to the right of the eyes: positive raises the front of the model.");
+            DrawDegreeSlider("Yaw", held.rotation.y, -180.0f, 180.0f, "%.1f deg",
+                             "Around the axis up: positive turns the front of the model to the left.");
+            DrawDegreeSlider("Roll", held.rotation.z, -180.0f, 180.0f, "%.1f deg",
+                             "Around the length of the model, turned first: positive turns its right side up.");
+
+            ImGui::SeparatorText(std::format("Lens: {}", heldName).c_str());
+            DrawDegreeSlider("Vertical FOV", held.verticalFOV, 20.0f, 90.0f, "%.0f deg",
+                             "The field of view the weapon in the hands alone is drawn with (each weapon has its own).\n"
+                             "Smaller: the weapon looks bigger and flatter; larger: smaller and more stretched in depth.\n"
+                             "The world is not affected.");
+
+            // The lines of Gameplay/GameplayState.cpp that hold these numbers, to be pasted there.
+            if (ImGui::Button("Copy"))
+            {
+                const std::string name(heldName);
+                ImGui::SetClipboardText(
+                    std::format("constexpr glm::vec3 {0}Offset{{{1:.3f}f, {2:.3f}f, {3:.3f}f}};\n"
+                                "constexpr glm::vec3 {0}Rotation{{glm::radians({4:.1f}f), glm::radians({5:.1f}f), "
+                                "glm::radians({6:.1f}f)}};\n"
+                                "constexpr float {0}VerticalFOV = glm::radians({7:.1f}f);\n",
+                                name, held.offset.x, held.offset.y, held.offset.z, glm::degrees(held.rotation.x),
+                                glm::degrees(held.rotation.y), glm::degrees(held.rotation.z),
+                                glm::degrees(held.verticalFOV))
+                        .c_str());
+            }
+            ImGui::SetItemTooltip("Copies the position, the turn and the FOV of the weapon in the hands as lines of code.");
 
             // Found from the model (the middle of the end of its barrel); fine-tuned here if the flash is off.
             ImGui::SeparatorText("Muzzle (in the model)");
@@ -177,11 +204,6 @@ namespace Abomination::UI
             DrawCentimeterSlider("Up", weaponViewModel.muzzle.y, -20.0f, 20.0f, MuzzleTooltip);
             DrawCentimeterSlider("Forward", weaponViewModel.muzzle.z, -80.0f, 0.0f, MuzzleTooltip);
             ImGui::PopID();
-
-            ImGui::SeparatorText("Lens");
-            DrawDegreeSlider("Vertical FOV", weaponViewModel.verticalFOV, 30.0f, 90.0f, "%.0f deg",
-                             "The field of view the weapon alone is drawn with. Smaller: the weapon looks bigger and\n"
-                             "flatter; larger: smaller and more stretched in depth. The world is not affected.");
 
             Gameplay::WeaponViewModelMotionSettings& motion = weaponViewModel.motionSettings;
             ImGui::SeparatorText("Idle (standing)");
@@ -220,12 +242,11 @@ namespace Abomination::UI
             ImGui::Separator();
             if (ImGui::Button("Reset"))
             {
-                // Only the settings of this tab go back to the defaults; the model, the shader, the muzzle found in the
-                // model, the recoil (Recoil tab) and the current motion stay.
+                // Only the settings of this tab go back to the defaults (the position, the turn and the FOV: of the weapon in
+                // the hands); the model, the shader, the muzzle found in the model, the recoil (Recoil tab) and the current
+                // motion stay.
                 const Gameplay::WeaponViewModel defaults;
-                weaponViewModel.offset = defaults.offset;
-                weaponViewModel.side = defaults.side;
-                weaponViewModel.verticalFOV = defaults.verticalFOV;
+                held = weaponViewModel.slotDefaults[static_cast<std::size_t>(weaponViewModel.slot)];
 
                 const Gameplay::WeaponViewModelMotionSettings recoil = motion;
                 motion = defaults.motionSettings;

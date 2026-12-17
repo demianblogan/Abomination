@@ -31,10 +31,11 @@ namespace Abomination::Gameplay
 
         // Where the axe is held relative to the eyes (see WeaponViewModel::offset) and how it is turned there: the model
         // lies along -Z with the edge up (see Tools/Blender/PrepareAxe.py); turned over on its length (the edge down),
-        // then its front raised (75 degrees), the head stands up at the right with the edge forward, turned 25 degrees to
-        // the left to show the side of the blade. For now, until the hands hold it (feat/axe step 4).
-        constexpr glm::vec3 AxeOffset{0.22f, -0.24f, -0.60f};
-        constexpr glm::vec3 AxeRotation{glm::radians(75.0f), glm::radians(25.0f), glm::radians(180.0f)};
+        // then its front raised (63 degrees), the head stands up at the right with the edge forward, turned 12 degrees to
+        // the left to show the side of the blade. Tuned in the Player window (In hands tab), Copy gives these lines.
+        constexpr glm::vec3 AxeOffset{0.200f, -0.230f, -0.588f};
+        constexpr glm::vec3 AxeRotation{glm::radians(63.4f), glm::radians(11.9f), glm::radians(180.0f)};
+        constexpr float AxeVerticalFOV = glm::radians(33.0f);
         constexpr std::string_view ShotgunBoltPartName = "Bolt";
 
         // The window of the shotgun that spent shells fly out of: on the right side of its body (the receiver), above the
@@ -128,17 +129,18 @@ namespace Abomination::Gameplay
             });
 
             // The slots, the axe in the hands.
-            constexpr auto AxeIndex = static_cast<std::size_t>(WeaponSlot::Axe);
-            constexpr auto ShotgunIndex = static_cast<std::size_t>(WeaponSlot::Shotgun);
-            weaponViewModel.slotModels[AxeIndex] = axe;
-            weaponViewModel.slotOffsets[AxeIndex] = AxeOffset;
-            weaponViewModel.slotRotations[AxeIndex] = AxeRotation;
-            weaponViewModel.slotModels[ShotgunIndex] = shotgun;
-            weaponViewModel.slotOffsets[ShotgunIndex] = weaponViewModel.offset;
-            weaponViewModel.slotRotations[ShotgunIndex] = weaponViewModel.rotation;
-            weaponViewModel.slotHasHands[ShotgunIndex] = true;
+            weaponViewModel.slots[static_cast<std::size_t>(WeaponSlot::Axe)] = {
+                .model = axe, .offset = AxeOffset, .rotation = AxeRotation, .verticalFOV = AxeVerticalFOV};
+            weaponViewModel.slots[static_cast<std::size_t>(WeaponSlot::Shotgun)] = {
+                .model = shotgun,
+                .offset = weaponViewModel.offset,
+                .rotation = weaponViewModel.rotation,
+                .verticalFOV = weaponViewModel.verticalFOV,
+                .hasHands = true,
+            };
+            weaponViewModel.slotDefaults = weaponViewModel.slots;
             registry.emplace<WeaponSwitch>(player);
-            SwapWeaponViewModel(weaponViewModel, WeaponSlot::Shotgun, WeaponSlot::Axe);
+            SwapWeaponViewModel(weaponViewModel, WeaponSlot::Axe);
 
             // One recording of the shot, its pitch changed by up to 5% every shot.
             Weapon& weapon = registry.emplace<Weapon>(player);

@@ -11,6 +11,7 @@
 #include <entt/entt.hpp>
 
 #include <array>
+#include <cstddef>
 #include <string>
 #include <string_view>
 
@@ -18,8 +19,7 @@ namespace Abomination::Gameplay
 {
     namespace
     {
-        // The names of the sides in the file, in the order of WeaponViewModelSide.
-        constexpr std::array<std::string_view, 3> SideNames = {"left", "center", "right"};
+        constexpr std::array<std::string_view, WeaponSlotCount> WeaponSlotSettingsNames = {"axe", "shotgun"};
 
         // A hit marker of the crosshair, its names starting with prefix ("hit_marker.color").
         void BindHitMarker(Core::SettingsFile& file, const std::string& prefix, HitMarkerSettings& marker)
@@ -99,10 +99,18 @@ namespace Abomination::Gameplay
         file.Bind("recoil.weapon_stiffness", motion.recoilStiffness);
 
         // The weapon in the hands: where it is held (meters from the eyes) and how it moves.
-        file.Bind("in_hands.side", viewModel.side, SideNames);
-        file.Bind("in_hands.offset", viewModel.offset);
         file.Bind("in_hands.muzzle", viewModel.muzzle);
-        file.BindDegrees("in_hands.vertical_fov", viewModel.verticalFOV);
+        // Every weapon held its own way: in_hands.axe.offset, in_hands.shotgun.offset, ...
+        for (std::size_t index = 0; index < WeaponSlotCount; ++index)
+        {
+            WeaponInHands& inHands = viewModel.slots[index];
+            const std::string prefix = "in_hands." + std::string(WeaponSlotSettingsNames[index]) + ".";
+            file.Bind(prefix + "offset", inHands.offset);
+            file.BindDegrees(prefix + "rotation_x", inHands.rotation.x);
+            file.BindDegrees(prefix + "rotation_y", inHands.rotation.y);
+            file.BindDegrees(prefix + "rotation_z", inHands.rotation.z);
+            file.BindDegrees(prefix + "vertical_fov", inHands.verticalFOV);
+        }
         file.Bind("in_hands.idle_amount", motion.idleAmount);
         file.Bind("in_hands.idle_breath_duration", motion.idleBreathDuration);
         file.Bind("in_hands.bob_amount", motion.bobAmount);

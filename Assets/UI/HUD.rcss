@@ -87,9 +87,19 @@ body
     height: 0;
 }
 
-#crosshair-circle, #crosshair-dot
+#crosshair-circle, #crosshair-dot, .corner-part, .pellet
 {
     position: absolute;
+}
+
+/* A corner mark of the shotgun: a point on a diagonal of the crosshair, turned by its transform around itself (its arms
+   are placed from it by code). */
+.corner
+{
+    position: absolute;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
 }
 
 /* A line of a hit marker: it starts at the middle of the screen and is turned and pushed outwards by its transform. */
@@ -111,4 +121,41 @@ body
     top: -28dp;
     transform-origin: 50% 50%;
     opacity: 0;
+}
+
+/* The weapon wheel: everything in it is placed and sized by code over the ring the game draws (see UI::HUD), in pixels
+   of the screen; the numbers in the font of the HUD, small, the ammunition in the middle an icon and its number. */
+#wheel
+{
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.wheel-icon, .wheel-number, #wheel-ammo
+{
+    position: absolute;
+}
+
+.wheel-number
+{
+    text-align: center;
+    color: #dccdb4;
+    font-effect: outline(2dp #0c0a08);
+}
+
+#wheel-ammo
+{
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    font-effect: outline(3dp #0c0a08);
+}
+
+#wheel-ammo img
+{
+    margin-right: 6dp;
 }

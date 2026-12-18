@@ -9,8 +9,11 @@
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/PlayerDeath.h"
 #include "Gameplay/Weapons/Ammo.h"
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/Crosshair.h"
 #include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
+#include "Gameplay/Weapons/WeaponWheel.h"
 #include "Renderer/Camera/CameraLens.h"
 #include "UI/StyleValues.h"
 
@@ -58,6 +61,9 @@ namespace Abomination::UI
         constexpr float BlinkPeriod = 0.2f;
         constexpr int BlinkCount = 2;
         constexpr float BlinkOpacity = 0.15f;
+
+        // How far the ammunition sinks while it hides with a weapon that has none (the axe), in dp at its bottom.
+        constexpr float AmmoHideDrop = 40.0f;
 
         // The pulse of the health with a beat of the heart: how much bigger its icon and number get at the beat, and how fast
         // it shrinks back (pulse per second).
@@ -111,6 +117,28 @@ namespace Abomination::UI
             hud.m_markers[index] = document.GetElementById(std::format("marker-{}", index));
         for (std::size_t index = 0; index < hud.m_damageArcs.size(); ++index)
             hud.m_damageArcs[index].element = document.GetElementById(std::format("damage-arc-{}", index));
+        hud.m_crosshair = document.GetElementById("crosshair");
+        for (std::size_t index = 0; index < hud.m_corners.size(); ++index)
+        {
+            Corner& corner = hud.m_corners[index];
+            corner.element = document.GetElementById(std::format("corner-{}", index));
+            for (std::size_t arm = 0; arm < 2; ++arm)
+            {
+                corner.outlines[arm] = document.GetElementById(std::format("corner-{}-outline-{}", index, arm));
+                corner.bars[arm] = document.GetElementById(std::format("corner-{}-bar-{}", index, arm));
+            }
+        }
+        for (std::size_t index = 0; index < hud.m_pelletDots.size(); ++index)
+            hud.m_pelletDots[index].element = document.GetElementById(std::format("pellet-{}", index));
+        hud.m_wheel = document.GetElementById("wheel");
+        for (std::size_t index = 0; index < hud.m_wheelIcons.size(); ++index)
+        {
+            hud.m_wheelIcons[index] = document.GetElementById(std::format("wheel-icon-{}", index));
+            hud.m_wheelNumbers[index] = document.GetElementById(std::format("wheel-number-{}", index));
+        }
+        hud.m_wheelAmmo = document.GetElementById("wheel-ammo");
+        hud.m_wheelAmmoIcon = document.GetElementById("wheel-ammo-icon");
+        hud.m_wheelAmmoNumber = document.GetElementById("wheel-ammo-number");
 
         return hudPointer;
     }
@@ -138,14 +166,25 @@ namespace Abomination::UI
         }
 
         UpdateReactions(gameplay, registry, viewportSize, deltaTime);
+        UpdateWeaponWheel(gameplay, registry, viewportSize);
 
-        // The circle is exactly as wide as the spread on the screen (it shows where the pellets land), widened by the
-        // pulse of a shot; the other sizes are in dp and follow the height of the window.
+        // With the shotgun the circle is exactly as wide as the spread on the screen (it shows where the pellets land),
+        // widened by the pulse of a shot. With the axe it is a small ring, shown only while something is within reach.
+        // The other sizes are in dp and follow the height of the window.
         const auto& weapon = registry.get<Gameplay::Weapon>(gameplay.player);
+        const float pixelsPerDp = viewportSize.y / ReferenceHeight;
+        const auto* weaponSwitch = registry.try_get<Gameplay::WeaponSwitch>(gameplay.player);
+        const auto* axe = registry.try_get<Gameplay::Axe>(gameplay.player);
+        if (weaponSwitch != nullptr && weaponSwitch->held == Gameplay::WeaponSlot::Axe && axe != nullptr)
+        {
+            UpdateCrosshair(gameplay, registry, weapon.crosshair.axeRingRadius * pixelsPerDp, axe->hasTargetInReach, false,
+                            pixelsPerDp, deltaTime);
+            return;
+        }
         const float verticalFOV = registry.get<Renderer::CameraLens>(gameplay.player).verticalFOV;
         const float spreadRadius =
             Gameplay::CalculateSpreadRadiusOnScreen(weapon.settings.spreadAngle, verticalFOV, viewportSize.y);
-        UpdateCrosshair(gameplay, registry, spreadRadius * (1.0f + m_pulse), viewportSize.y / ReferenceHeight, deltaTime);
+        UpdateCrosshair(gameplay, registry, spreadRadius * (1.0f + m_pulse), false, true, pixelsPerDp, deltaTime);
     }
 
     void HUD::UpdateValues(const Gameplay::GameplayState& gameplay, const entt::registry& registry)
@@ -259,17 +298,117 @@ namespace Abomination::UI
         if (m_healthCounter != nullptr)
             SetProperty(m_healthCounter, "transform", std::format("scale({:.3f})", 1.0f + HeartPulseScale * m_heartPulse));
 
+        // The ammunition goes with the weapon that uses it: with the axe in the hands it is hidden. It sinks and fades as
+        // the weapon goes down and comes back as the shotgun comes up (see WeaponSwitch::lowering), so it changes with
+        // the weapon, not before it.
+        float ammoShown = 1.0f;
+        if (const auto* weaponSwitch = registry.try_get<Gameplay::WeaponSwitch>(gameplay.player); weaponSwitch != nullptr)
+            ammoShown = weaponSwitch->held == Gameplay::WeaponSlot::Axe ? 0.0f : 1.0f - weaponSwitch->lowering;
+
         // The blinking of the ammunition: nearly invisible in the first half of every blink period.
         m_secondsSinceEmptyClick += deltaTime;
         if (m_ammoCounter != nullptr)
         {
             const bool isBlinking = m_secondsSinceEmptyClick < BlinkPeriod * BlinkCount;
             const bool isDim = isBlinking && std::fmod(m_secondsSinceEmptyClick, BlinkPeriod) < BlinkPeriod * 0.5f;
-            SetOpacity(m_ammoCounter, isDim ? BlinkOpacity : 1.0f);
+            SetOpacity(m_ammoCounter, (isDim ? BlinkOpacity : 1.0f) * ammoShown);
+            SetProperty(m_ammoCounter, "transform", std::format("translateY({:.1f}dp)", (1.0f - ammoShown) * AmmoHideDrop));
         }
 
         UpdateDamageArcs(registry.get<Gameplay::LookAngles>(gameplay.player).yaw, viewportSize.y * DamageArcRadius,
                          deltaTime);
+    }
+
+    void HUD::UpdateWeaponWheel(const Gameplay::GameplayState& gameplay, const entt::registry& registry,
+                                glm::vec2 viewportSize)
+    {
+        const auto* wheel = registry.try_get<Gameplay::WeaponWheel>(gameplay.player);
+        const float openness = wheel != nullptr ? wheel->openness : 0.0f;
+        SetOpacity(m_crosshair, 1.0f - openness);
+        SetVisible(m_wheel, openness > 0.0f);
+        if (openness <= 0.0f)
+            return;
+        SetOpacity(m_wheel, openness);
+
+        // Placed as the ring is (see WeaponWheel.frag): it grows from 85% as it opens; the chosen segment slides out by
+        // 7 pixels of the art and its icon grows a little, briefly more when the wheel closes with it taken.
+        const Gameplay::WeaponWheelLayout layout = Gameplay::CalculateWeaponWheelLayout(viewportSize);
+        const float scale = 0.85f + 0.15f * openness;
+        const float pixel = layout.pixelSize * scale;
+        const float middleRadius = (layout.outerRadius + layout.innerRadius) * 0.5f * scale;
+        const bool isTaken = !wheel->isOpen && wheel->secondsSinceTaken < wheel->settings.closeDuration;
+        const auto place = [](Rml::Element* element, glm::vec2 center, float size)
+        {
+            SetProperty(element, "left", std::format("{:.1f}px", center.x - size * 0.5f));
+            SetProperty(element, "top", std::format("{:.1f}px", center.y - size * 0.5f));
+            SetProperty(element, "width", std::format("{:.1f}px", size));
+            SetProperty(element, "height", std::format("{:.1f}px", size));
+        };
+        for (int segment = 0; segment < Gameplay::WeaponWheelSegmentCount; ++segment)
+        {
+            const auto index = static_cast<std::size_t>(segment);
+            const float lift = wheel->lifts[index];
+            const float reveal = Gameplay::CalculateSegmentReveal(*wheel, segment);
+            const glm::vec2 direction = Gameplay::CalculateSegmentDirection(segment);
+            const Gameplay::WeaponWheelSegmentState state = Gameplay::FindSegmentState(registry, gameplay.player, segment);
+
+            // The icon of the weapon, grey without ammunition.
+            if (Rml::Element* icon = m_wheelIcons[index]; icon != nullptr)
+            {
+                const std::optional<Gameplay::WeaponSlot> slot = Gameplay::FindWeaponOfSegment(segment);
+                SetVisible(icon, slot.has_value());
+                if (slot.has_value())
+                {
+                    const bool isEmpty = state == Gameplay::WeaponWheelSegmentState::Empty;
+                    const std::string source = std::format("Icons/{}{}.png",
+                                                           Gameplay::WeaponSlotNames[static_cast<std::size_t>(*slot)],
+                                                           isEmpty ? "Grey" : "");
+                    if (icon->GetAttribute<Rml::String>("src", "") != source)
+                        icon->SetAttribute("src", source);
+                    const bool isFlashing = isTaken && segment == wheel->chosen;
+                    const float size = 64.0f * pixel * (1.0f + 0.1f * lift + (isFlashing ? 0.15f : 0.0f));
+                    place(icon, layout.center + direction * (middleRadius + 7.0f * pixel * lift), size);
+                    SetOpacity(icon, reveal);
+                }
+            }
+
+            // The number of its key, near the outer edge, a little before the middle of the segment (counter-clockwise).
+            if (Rml::Element* number = m_wheelNumbers[index]; number != nullptr)
+            {
+                const float angle = 2.0f * std::numbers::pi_v<float> * (static_cast<float>(segment) - 0.33f) /
+                                    Gameplay::WeaponWheelSegmentCount;
+                const glm::vec2 numberDirection(std::sin(angle), -std::cos(angle));
+                const float radius = (layout.outerRadius - 14.0f * layout.pixelSize) * scale + 7.0f * pixel * lift;
+                place(number, layout.center + numberDirection * radius, 12.0f * pixel);
+                SetProperty(number, "font-size", std::format("{:.1f}px", 10.0f * pixel));
+                SetProperty(number, "line-height", std::format("{:.1f}px", 12.0f * pixel));
+                SetOpacity(number, reveal * (state == Gameplay::WeaponWheelSegmentState::Locked ? 0.45f : 0.9f));
+            }
+        }
+
+        // The ammunition of the weapon chosen, in the middle; nothing for the axe or an empty segment.
+        const std::optional<Gameplay::WeaponSlot> chosenSlot = Gameplay::FindWeaponOfSegment(wheel->chosen);
+        const std::optional<Gameplay::AmmoType> ammoType =
+            chosenSlot.has_value() ? Gameplay::FindAmmoOfWeapon(*chosenSlot) : std::nullopt;
+        const auto* ammo = registry.try_get<Gameplay::Ammo>(gameplay.player);
+        SetVisible(m_wheelAmmo, ammoType.has_value() && ammo != nullptr);
+        if (ammoType.has_value() && ammo != nullptr && m_wheelAmmo != nullptr)
+        {
+            const std::string source =
+                std::format("Icons/{}.png", Gameplay::AmmoTypeNames[static_cast<std::size_t>(*ammoType)]);
+            if (m_wheelAmmoIcon != nullptr && m_wheelAmmoIcon->GetAttribute<Rml::String>("src", "") != source)
+                m_wheelAmmoIcon->SetAttribute("src", source);
+            if (m_wheelAmmoNumber != nullptr)
+                m_wheelAmmoNumber->SetInnerRML(std::to_string(Gameplay::GetAmmo(*ammo, *ammoType)));
+            SetProperty(m_wheelAmmo, "left", std::format("{:.1f}px", layout.center.x - layout.innerRadius));
+            SetProperty(m_wheelAmmo, "top", std::format("{:.1f}px", layout.center.y - 25.0f * pixel));
+            SetProperty(m_wheelAmmo, "width", std::format("{:.1f}px", 2.0f * layout.innerRadius));
+            SetProperty(m_wheelAmmo, "height", std::format("{:.1f}px", 50.0f * pixel));
+            SetProperty(m_wheelAmmo, "font-size", std::format("{:.1f}px", 32.0f * pixel));
+            const std::string iconSize = std::format("{:.1f}px", 38.0f * pixel);
+            SetProperty(m_wheelAmmoIcon, "width", iconSize);
+            SetProperty(m_wheelAmmoIcon, "height", iconSize);
+        }
     }
 
     void HUD::UpdateDamageArcs(float yaw, float radius, float deltaTime)
@@ -301,7 +440,7 @@ namespace Abomination::UI
     }
 
     void HUD::UpdateCrosshair(const Gameplay::GameplayState& gameplay, const entt::registry& registry, float circleRadius,
-                              float pixelsPerDp, float deltaTime)
+                              bool isCircleShown, bool isShotgun, float pixelsPerDp, float deltaTime)
     {
         const auto& weapon = registry.get<Gameplay::Weapon>(gameplay.player);
         const Gameplay::CrosshairSettings& settings = weapon.crosshair;
@@ -318,15 +457,32 @@ namespace Abomination::UI
         {
             m_seenKillCount = weapon.killCount;
             m_secondsSinceKill = 0.0f;
+
+            // A kill by the shotgun throws its corners out.
+            if (isShotgun)
+                m_cornerKickVelocity += settings.killKick;
         }
 
-        // A new shot kicks the pulse; the spring brings the circle back to the spread.
+        // A new shot kicks the pulse; the spring brings the circle back to the spread. Every pellet of it that hit
+        // something with health gets a dot where it flew (the oldest dots are taken when all are in use).
         if (weapon.shotCount != m_seenShotCount)
         {
             m_seenShotCount = weapon.shotCount;
             m_pulseVelocity += settings.pulseKick;
+            for (const Gameplay::PelletTrace& pellet : weapon.lastShotPellets)
+            {
+                if (!pellet.hasHitEntity || !isShotgun)
+                    continue;
+                PelletDot& dot = m_pelletDots[m_nextPelletDot];
+                m_nextPelletDot = (m_nextPelletDot + 1) % m_pelletDots.size();
+                dot.offset = pellet.spreadOffset;
+                dot.age = 0.0f;
+            }
         }
         Core::UpdateDampedSpring(m_pulse, m_pulseVelocity, settings.pulseStiffness, deltaTime);
+        Core::UpdateDampedSpring(m_cornerKick, m_cornerKickVelocity, settings.killStiffness, deltaTime);
+        UpdateCorners(isShotgun ? &settings : nullptr, circleRadius, pixelsPerDp);
+        UpdatePelletDots(settings, isShotgun, circleRadius, pixelsPerDp, deltaTime);
 
         const std::string color = ToRCSSColor(settings.color);
 
@@ -334,6 +490,7 @@ namespace Abomination::UI
         // the box is 2 * radius - thickness wide inside the border and starts half a border outside the radius.
         if (m_crosshairCircle != nullptr)
         {
+            SetVisible(m_crosshairCircle, isCircleShown);
             const float thickness = settings.circleThickness * pixelsPerDp;
             const float outerRadius = circleRadius + thickness * 0.5f;
             SetProperty(m_crosshairCircle, "width", ToPixels(2.0f * circleRadius - thickness));
@@ -345,24 +502,117 @@ namespace Abomination::UI
             SetProperty(m_crosshairCircle, "border-radius", ToPixels(outerRadius));
         }
 
+        // The dot, with the dark outline as its border (outside its radius).
         if (m_crosshairDot != nullptr)
         {
             const float dotRadius = settings.dotRadius * pixelsPerDp;
+            const float outline = settings.outlineThickness * pixelsPerDp;
             SetProperty(m_crosshairDot, "width", ToPixels(2.0f * dotRadius));
             SetProperty(m_crosshairDot, "height", ToPixels(2.0f * dotRadius));
-            SetProperty(m_crosshairDot, "left", ToPixels(-dotRadius));
-            SetProperty(m_crosshairDot, "top", ToPixels(-dotRadius));
-            SetProperty(m_crosshairDot, "border-radius", ToPixels(dotRadius));
+            SetProperty(m_crosshairDot, "left", ToPixels(-dotRadius - outline));
+            SetProperty(m_crosshairDot, "top", ToPixels(-dotRadius - outline));
+            SetProperty(m_crosshairDot, "border-width", ToPixels(outline));
+            SetProperty(m_crosshairDot, "border-color", ToRCSSColor(settings.outlineColor));
+            SetProperty(m_crosshairDot, "border-radius", ToPixels(dotRadius + outline));
             SetProperty(m_crosshairDot, "background-color", color);
         }
 
-        // A kill marker covers a hit marker of the same shot.
-        if (m_secondsSinceKill < settings.killMarker.duration)
+        // The line markers are the axe's. A kill marker covers a hit marker of the same blow.
+        if (isShotgun)
+            UpdateMarker(nullptr, 0.0f, circleRadius, pixelsPerDp);
+        else if (m_secondsSinceKill < settings.killMarker.duration)
             UpdateMarker(&settings.killMarker, m_secondsSinceKill, circleRadius, pixelsPerDp);
         else if (m_secondsSinceHit < settings.hitMarker.duration)
             UpdateMarker(&settings.hitMarker, m_secondsSinceHit, circleRadius, pixelsPerDp);
         else
             UpdateMarker(nullptr, 0.0f, circleRadius, pixelsPerDp);
+    }
+
+    void HUD::UpdateCorners(const Gameplay::CrosshairSettings* settings, float circleRadius, float pixelsPerDp)
+    {
+        for (Corner& corner : m_corners)
+            SetVisible(corner.element, settings != nullptr);
+        if (settings == nullptr)
+            return;
+
+        // Every corner is drawn as the top right one and turned by a quarter more for each next corner clockwise. Its two
+        // arms leave its point (the element itself) towards the middle, cornerAngle apart and even about the diagonal:
+        // the diagonal towards the middle is at 135 degrees (x right, y down, angles clockwise as in RCSS), so with 120
+        // degrees the arms go at 75 (down, a little right) and 195 (left, a little up).
+        const float length = settings->cornerLength * pixelsPerDp;
+        const float thickness = settings->cornerThickness * pixelsPerDp;
+        const float outline = settings->outlineThickness * pixelsPerDp;
+        const float halfAngle = settings->cornerAngle * 0.5f;
+        const std::array<float, 2> armAngles = {135.0f - glm::degrees(halfAngle), 135.0f + glm::degrees(halfAngle)};
+
+        // How far the point is from the middle. Along an arm the distance to the middle shrinks by cos(halfAngle) per
+        // pixel, so the end of an arm is length * cos(halfAngle) closer than the point: putting the point that much (and
+        // half a thickness) beyond the circle keeps the whole mark outside it, and every pellet between the marks. A kill
+        // pushes it further out along the diagonal.
+        const float distance = circleRadius + thickness * 0.5f + length * std::cos(halfAngle) + m_cornerKick * pixelsPerDp;
+        const float along = distance / std::numbers::sqrt2_v<float>;
+        constexpr std::array<glm::vec2, 4> Diagonals = {glm::vec2(1.0f, -1.0f), glm::vec2(1.0f, 1.0f),
+                                                        glm::vec2(-1.0f, 1.0f), glm::vec2(-1.0f, -1.0f)};
+        const std::string barColor = ToRCSSColor(settings->color);
+        const std::string outlineColor = ToRCSSColor(settings->outlineColor);
+
+        // An arm is a bar from the point, turned to its angle around the point. It starts half a thickness behind the
+        // point, so the two arms overlap there and their joint has no notch; the outline is the same bar grown by its
+        // width on every side, turned around the same point.
+        const auto placeArm = [](Rml::Element* element, float angle, float length, float thickness, float grow)
+        {
+            const float back = thickness * 0.5f + grow;
+            SetProperty(element, "left", ToPixels(-back));
+            SetProperty(element, "top", ToPixels(-thickness * 0.5f - grow));
+            SetProperty(element, "width", ToPixels(length + back + grow));
+            SetProperty(element, "height", ToPixels(thickness + 2.0f * grow));
+            SetProperty(element, "transform-origin", std::format("{:.2f}px 50%", back));
+            SetProperty(element, "transform", std::format("rotate({:.1f}deg)", angle));
+        };
+        for (std::size_t index = 0; index < m_corners.size(); ++index)
+        {
+            Corner& corner = m_corners[index];
+            const glm::vec2 position = Diagonals[index] * along;
+            SetProperty(corner.element, "left", ToPixels(position.x));
+            SetProperty(corner.element, "top", ToPixels(position.y));
+            SetProperty(corner.element, "transform", std::format("rotate({}deg)", 90 * index));
+            for (std::size_t arm = 0; arm < armAngles.size(); ++arm)
+            {
+                placeArm(corner.outlines[arm], armAngles[arm], length, thickness, outline);
+                SetProperty(corner.outlines[arm], "background-color", outlineColor);
+                placeArm(corner.bars[arm], armAngles[arm], length, thickness, 0.0f);
+                SetProperty(corner.bars[arm], "background-color", barColor);
+            }
+        }
+    }
+
+    void HUD::UpdatePelletDots(const Gameplay::CrosshairSettings& settings, bool isShown, float circleRadius,
+                               float pixelsPerDp, float deltaTime)
+    {
+        const float radius = settings.pelletHitRadius * pixelsPerDp;
+        const float outline = settings.outlineThickness * pixelsPerDp;
+        for (PelletDot& dot : m_pelletDots)
+        {
+            dot.age += deltaTime;
+            const bool isAlive = isShown && dot.age < settings.pelletHitDuration;
+            SetVisible(dot.element, isAlive);
+            if (!isAlive)
+                continue;
+
+            // Full for the first third of its time, then fading out evenly.
+            const float progress = dot.age / settings.pelletHitDuration;
+            const float opacity = glm::clamp((1.0f - progress) * 1.5f, 0.0f, 1.0f);
+            const glm::vec2 center = dot.offset * circleRadius;
+            SetProperty(dot.element, "left", ToPixels(center.x - radius - outline));
+            SetProperty(dot.element, "top", ToPixels(center.y - radius - outline));
+            SetProperty(dot.element, "width", ToPixels(2.0f * radius));
+            SetProperty(dot.element, "height", ToPixels(2.0f * radius));
+            SetProperty(dot.element, "border-width", ToPixels(outline));
+            SetProperty(dot.element, "border-color", ToRCSSColor(settings.outlineColor));
+            SetProperty(dot.element, "border-radius", ToPixels(radius + outline));
+            SetProperty(dot.element, "background-color", ToRCSSColor(settings.pelletHitColor));
+            SetOpacity(dot.element, opacity);
+        }
     }
 
     void HUD::UpdateMarker(const Gameplay::HitMarkerSettings* settings, float secondsSinceStart, float circleRadius,

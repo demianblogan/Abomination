@@ -23,6 +23,9 @@ namespace Abomination::Input
             {"Fire", "Player"},
             {"Jump", "Player"},
             {"Flashlight on / off", "Player"},
+            {"Axe", "Weapons"},
+            {"Shotgun", "Weapons"},
+            {"Weapon wheel (hold)", "Weapons"},
             {"Quit the game", "Game"},
             {"Windowed / borderless", "Game"},
             {"Debug overlay", "Developer tools"},
@@ -56,6 +59,10 @@ namespace Abomination::Input
             return "S";
         case Key::W:
             return "W";
+        case Key::Digit1:
+            return "1";
+        case Key::Digit2:
+            return "2";
         case Key::Enter:
             return "Enter";
         case Key::Escape:

@@ -45,13 +45,14 @@ namespace Abomination::Renderer
         // has one), multiplied by the exposure (the stops of settings, plus those of eyeAdaptation when it is given and
         // switched on), fitted into 0..1 by the tone mapping of settings, converted into sRGB, graded by the color table
         // colorGrade (see BuildColorGradeTable; none: as it is), its colors split by blowAberration (0..1, how strong the
-        // last blow still is, see FilmSettings). Then, as settings say, FXAA smooths it (shaders.fxaa) and FSR stretches
+        // last blow still is, see FilmSettings), blurred by screenBlur (0..1, behind the weapon wheel; read from the chain of
+        // bloom, which must then have been updated). Then, as settings say, FXAA smooths it (shaders.fxaa) and FSR stretches
         // the smaller scene over the screen (shaders.fsrUpscale, then shaders.fsrSharpen), each pass into a framebuffer of
         // its own and the last onto the screen. Leaves the screen bound for what is drawn over the scene. Only after
         // Begin() in the same frame.
         void Present(const PresentShaders& shaders, const RenderSettings& settings, const EyeAdaptation* eyeAdaptation,
                      const Bloom* bloom, const GLTexture* colorGrade, float blowAberration, int screenWidthInPixels,
-                     int screenHeightInPixels) const;
+                     int screenHeightInPixels, float screenBlur = 0.0f) const;
 
         // The picture of the scene for a shader that reads it (eye adaptation counts its pixels), and its size in pixels.
         // Only after Begin().

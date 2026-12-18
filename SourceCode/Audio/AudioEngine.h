@@ -78,14 +78,15 @@ namespace Abomination::Audio
 
         // Plays one variant of the event, chosen at random, with a random pitch (see SoundEvent). position: where the
         // sound is in the world (game meters), or nothing for a 2D sound. A looping sound plays until Stop(). volumeScale
-        // multiplies the volume of the event for this one play (a softer landing). Returns the voice, or an id without a
-        // voice if nothing was started (no sound card, an invalid handle, no variants).
+        // multiplies the volume of the event for this one play (a softer landing), pitchScale its pitch (a note of a
+        // scale: 2 an octave higher). Returns the voice, or an id without a voice if nothing was started (no sound card,
+        // an invalid handle, no variants).
         VoiceId Play(SoundEventHandle event, std::optional<glm::vec3> position = std::nullopt, bool isLooping = false,
-                     float volumeScale = 1.0f);
+                     float volumeScale = 1.0f, float pitchScale = 1.0f);
 
         // Plays an event that is not kept by the engine (a test sound of the debug overlay), the same way.
         VoiceId Play(const SoundEvent& event, std::optional<glm::vec3> position = std::nullopt, bool isLooping = false,
-                     float volumeScale = 1.0f);
+                     float volumeScale = 1.0f, float pitchScale = 1.0f);
 
         // Stops the sound if the voice still plays it.
         void Stop(VoiceId voice);
@@ -113,9 +114,16 @@ namespace Abomination::Audio
         [[nodiscard]] float GetGroupVolume(SoundGroup group) const noexcept;
 
         // Muffles the world, as if the ears were ringing after a blow: 0 sounds as usual, 1 lets only the low tones through.
-        // The effects and the music are muffled; the voice of the player is not (it is in their head).
+        // The effects and the music are muffled; the voice of the player and the interface are not (they are in their
+        // head). The world is muffled by the stronger of this and the muffle of SetSlowMotion.
         void SetMuffle(float amount);
+        // How muffled the world is now, by either.
         [[nodiscard]] float GetMuffle() const noexcept;
+
+        // The world slowed down (the weapon wheel): every effect plays at timeScale times its pitch, lower and slower
+        // like a record played slower (1: as usual, 0.25: two octaves lower), and the world is muffled by muffle (0..1,
+        // see SetMuffle). The voice, the music and the interface keep their pitch.
+        void SetSlowMotion(float timeScale, float muffle);
 
         // How many voices play a sound right now (for the Audio window).
         [[nodiscard]] std::size_t GetPlayingVoiceCount() const;

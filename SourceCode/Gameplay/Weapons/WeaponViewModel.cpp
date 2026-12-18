@@ -9,36 +9,39 @@
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
 
+#include <algorithm>
+
 namespace Abomination::Gameplay
 {
     glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel)
     {
-        glm::vec3 position = weaponViewModel.offset;
-        switch (weaponViewModel.side)
-        {
-        case WeaponViewModelSide::Right:
-            break;
-        case WeaponViewModelSide::Center:
-            position.x = 0.0f;
-            break;
-        case WeaponViewModelSide::Left:
-            position.x = -position.x;
-            break;
-        }
+        return CalculateWeaponViewModelMatrix(weaponViewModel, weaponViewModel.swing);
+    }
 
+    glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel, const AxeSwingPose& swing)
+    {
+        glm::vec3 position = weaponViewModel.offset + swing.offset;
+        const glm::vec3& rotation = weaponViewModel.rotation;
         position += CalculateWeaponViewModelMotionOffset(weaponViewModel.motion, weaponViewModel.motionSettings);
-        position.y -= weaponViewModel.lowered;
+        position.y -= weaponViewModel.lowered + weaponViewModel.switchDrop;
 
         // The matrices apply from the right (the last one first): the model is tilted on its side around its barrel (+Z:
         // a positive angle turns the right side up, counter-clockwise as the player sees it); turned around a point along
         // it (see PumpActionSettings::turnPivot), to the left (+Y) and up (+X: -Z, forward, towards +Y, up), so the barrel
-        // swings across; turned up around its middle by the recoil; and placed relative to the eyes.
+        // swings across; turned up around its middle by the recoil; turned by a swing of the axe around its middle, in the
+        // axes of the eyes; and placed relative to the eyes.
         const PumpAction& pump = weaponViewModel.pump;
         constexpr glm::vec3 Right(1.0f, 0.0f, 0.0f);
         constexpr glm::vec3 Up(0.0f, 1.0f, 0.0f);
         constexpr glm::vec3 Back(0.0f, 0.0f, 1.0f);
         glm::mat4 matrix = glm::translate(glm::mat4(1.0f), position);
+        matrix = glm::rotate(matrix, swing.rotation.z, Back);
+        matrix = glm::rotate(matrix, swing.rotation.y, Up);
+        matrix = glm::rotate(matrix, swing.rotation.x, Right);
         matrix = glm::rotate(matrix, weaponViewModel.motion.recoilPitch, Right);
+        matrix = glm::rotate(matrix, rotation.x, Right);
+        matrix = glm::rotate(matrix, rotation.y, Up);
+        matrix = glm::rotate(matrix, rotation.z, Back);
         const glm::vec3 pivot(0.0f, 0.0f, (0.5f - pump.turnPivot) * pump.modelLength);
         matrix = glm::translate(matrix, pivot);
         matrix = glm::rotate(matrix, pump.turn, Up);
@@ -52,12 +55,92 @@ namespace Abomination::Gameplay
         return glm::vec3(CalculateWeaponViewModelMatrix(weaponViewModel) * glm::vec4(weaponViewModel.muzzle, 1.0f));
     }
 
+    std::vector<AxeTrailPoint> CalculateAxeTrail(const WeaponViewModel& weaponViewModel, const Axe& axe)
+    {
+        const AxeSettings& settings = axe.settings;
+        if (weaponViewModel.slot != WeaponSlot::Axe || !settings.isTrailShown || settings.trailDuration <= 0.0f)
+            return {};
+
+        // The moment of the swing now (or the one held still in the Axe tab), and the part of the strike the trail
+        // covers: from trailDuration ago, but not before the strike started, to now, but not after it ended.
+        const int swingIndex = axe.isPreviewing ? axe.previewSwingIndex : axe.swingIndex;
+        const float now = axe.isPreviewing ? axe.previewTime : axe.secondsSinceSwing;
+        const float strikeStart = settings.windUpDuration;
+        const float strikeEnd = strikeStart + settings.strikeDuration;
+        const float from = std::max(strikeStart, now - settings.trailDuration);
+        const float to = std::min(now, strikeEnd);
+        if (to <= from)
+            return {};
+
+        // A dozen moments along that part: enough for a smooth arc at any speed of the strike.
+        constexpr int PointCount = 12;
+        std::vector<AxeTrailPoint> points;
+        points.reserve(PointCount);
+        for (int index = 0; index < PointCount; ++index)
+        {
+            const float time = from + (to - from) * static_cast<float>(index) / static_cast<float>(PointCount - 1);
+            const glm::mat4 matrix =
+                CalculateWeaponViewModelMatrix(weaponViewModel, CalculateAxeSwingPose(settings, swingIndex, time));
+            const float age = now - time;
+            points.push_back({
+                .inner = glm::vec3(matrix * glm::vec4(settings.trailInner, 1.0f)),
+                .outer = glm::vec3(matrix * glm::vec4(settings.trailOuter, 1.0f)),
+                .opacity = settings.trailOpacity * std::clamp(1.0f - age / settings.trailDuration, 0.0f, 1.0f),
+            });
+        }
+        return points;
+    }
+
+    void ShowWeaponSlot(WeaponViewModel& weaponViewModel, WeaponSlot slot)
+    {
+        const WeaponInHands& weapon = weaponViewModel.slots[static_cast<std::size_t>(slot)];
+        weaponViewModel.slot = slot;
+        weaponViewModel.model = weapon.model;
+        weaponViewModel.offset = weapon.offset;
+        weaponViewModel.rotation = weapon.rotation;
+        weaponViewModel.verticalFOV = weapon.verticalFOV;
+        weaponViewModel.hasHands = weapon.hasHands;
+    }
+
+    void SwapWeaponViewModel(WeaponViewModel& weaponViewModel, WeaponSlot slot)
+    {
+        ShowWeaponSlot(weaponViewModel, slot);
+        weaponViewModel.flashTimeLeft = 0.0f;
+
+        // A shot just before the switch leaves the shotgun at the chest with the pump back: the cycle is ended, so the next
+        // weapon does not come up turned to the chest (and the pump does not clack in its hands).
+        weaponViewModel.pump.secondsSinceShot = PumpAction{}.secondsSinceShot;
+        weaponViewModel.pump.progress = 0.0f;
+        weaponViewModel.pump.travel = 0.0f;
+        weaponViewModel.pump.turn = 0.0f;
+        weaponViewModel.pump.lift = 0.0f;
+        weaponViewModel.pump.tilt = 0.0f;
+    }
+
     void UpdateWeaponViewModel(const GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio,
                                float deltaTime)
     {
         WeaponViewModel* weaponViewModel = registry.try_get<WeaponViewModel>(state.player);
         if (weaponViewModel == nullptr)
             return;
+
+        // Down, swapped at the bottom, up.
+        if (WeaponSwitch* weaponSwitch = registry.try_get<WeaponSwitch>(state.player); weaponSwitch != nullptr)
+        {
+            if (UpdateWeaponSwitch(*weaponSwitch, deltaTime))
+                SwapWeaponViewModel(*weaponViewModel, weaponSwitch->held);
+            else
+                ShowWeaponSlot(*weaponViewModel, weaponSwitch->held);
+
+            // The swing of the axe, while it is in the hands.
+            const Axe* axe = registry.try_get<Axe>(state.player);
+            weaponViewModel->swing = AxeSwingPose{};
+            if (axe != nullptr && weaponSwitch->held == WeaponSlot::Axe)
+                weaponViewModel->swing =
+                    axe->isPreviewing ? CalculateAxeSwingPose(axe->settings, axe->previewSwingIndex, axe->previewTime)
+                                      : CalculateAxeSwingPose(axe->settings, axe->swingIndex, axe->secondsSinceSwing);
+            weaponViewModel->switchDrop = CalculateWeaponSwitchDrop(*weaponSwitch);
+        }
 
         weaponViewModel->flashTimeLeft -= deltaTime;
 
@@ -78,16 +161,15 @@ namespace Abomination::Gameplay
             if (previous < backTime && pump.secondsSinceShot >= backTime)
                 pump.isShellEjectRequested = true;
 
-            // To the chest means towards the middle of the body: to the left (positive angles) for a weapon held on the right
-            // or in the middle, to the right for one held on the left.
-            const float towardsBody = weaponViewModel->side == WeaponViewModelSide::Left ? -1.0f : 1.0f;
+            // To the chest means towards the middle of the body: to the left (positive angles), the weapon is held on the
+            // right.
             const float pose = CalculateChestPose(settings, pump.secondsSinceShot);
             pump.progress = CalculatePumpProgress(settings, pump.secondsSinceShot);
             pump.travel = pump.progress * settings.travel;
-            pump.turn = pose * towardsBody * settings.turnAngle;
+            pump.turn = pose * settings.turnAngle;
             pump.lift = pose * settings.liftAngle;
             pump.turnPivot = settings.turnPivot;
-            pump.tilt = pose * towardsBody * settings.tiltAngle;
+            pump.tilt = pose * settings.tiltAngle;
         }
 
         const Physics::CharacterBody& body = registry.get<Physics::CharacterBody>(state.player);

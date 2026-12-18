@@ -23,6 +23,10 @@ namespace Abomination::Input
         S = 22,
         W = 26,
 
+        // Digits (the row above the letters)
+        Digit1 = 30,
+        Digit2 = 31,
+
         // Control keys
         Enter = 40,
         Escape = 41,

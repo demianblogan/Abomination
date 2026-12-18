@@ -6,6 +6,7 @@
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
+#include <array>
 #include <span>
 #include <vector>
 
@@ -38,6 +39,12 @@ namespace Abomination::Renderer
         glm::vec3 right{0.1f, 0.0f, 0.0f};
         glm::vec3 up{0.0f, 0.1f, 0.0f};
 
+        // A quad of any four corners instead (hasCorners): bottom left, bottom right, top right, top left, each with a
+        // color of its own that blends across the quad (a ribbon fading along its length). center is their middle.
+        bool hasCorners = false;
+        std::array<glm::vec3, 4> corners{};
+        std::array<glm::vec4, 4> cornerColors{};
+
         // Multiplies the texture: tints it and sets how transparent it is.
         glm::vec4 color{1.0f};
 
@@ -63,6 +70,10 @@ namespace Abomination::Renderer
         void AddQuad(const glm::vec3& center, const glm::vec3& right, const glm::vec3& up, const glm::vec4& color,
                      TextureHandle texture, SpriteBlend blend, const glm::vec2& texCoordMinimum = glm::vec2(0.0f),
                      const glm::vec2& texCoordMaximum = glm::vec2(1.0f));
+
+        // A quad of four corners (bottom left, bottom right, top right, top left), each with its color (see Sprite).
+        void AddCornerQuad(const std::array<glm::vec3, 4>& corners, const std::array<glm::vec4, 4>& colors,
+                           TextureHandle texture, SpriteBlend blend);
 
         [[nodiscard]] std::span<const Sprite> GetSprites() const noexcept;
 

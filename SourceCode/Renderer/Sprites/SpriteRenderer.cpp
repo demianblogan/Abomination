@@ -50,7 +50,7 @@ namespace Abomination::Renderer
                              const TextureStore& textures, const GLShaderProgram& program, const Fog& fog,
                              float cameraHeight, const GLTexture* fogVolume,
                              const glm::vec2& inverseScreenSize, const LightProbeVolume* probes,
-                             const glm::vec3& probeSunColor)
+                             const glm::vec3& probeSunColor, const ScreenExposure& exposureToCancel)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Sprites");
@@ -107,10 +107,21 @@ namespace Abomination::Renderer
             const glm::vec4& color = sprite->color;
             const glm::vec2& low = sprite->texCoordMinimum;
             const glm::vec2& high = sprite->texCoordMaximum;
-            const SpriteVertex bottomLeft{.position = center - right - up, .texCoord = low, .color = color};
-            const SpriteVertex bottomRight{.position = center + right - up, .texCoord = {high.x, low.y}, .color = color};
-            const SpriteVertex topRight{.position = center + right + up, .texCoord = high, .color = color};
-            const SpriteVertex topLeft{.position = center - right + up, .texCoord = {low.x, high.y}, .color = color};
+            SpriteVertex bottomLeft{.position = center - right - up, .texCoord = low, .color = color};
+            SpriteVertex bottomRight{.position = center + right - up, .texCoord = {high.x, low.y}, .color = color};
+            SpriteVertex topRight{.position = center + right + up, .texCoord = high, .color = color};
+            SpriteVertex topLeft{.position = center - right + up, .texCoord = {low.x, high.y}, .color = color};
+            if (sprite->hasCorners)
+            {
+                bottomLeft.position = sprite->corners[0];
+                bottomRight.position = sprite->corners[1];
+                topRight.position = sprite->corners[2];
+                topLeft.position = sprite->corners[3];
+                bottomLeft.color = sprite->cornerColors[0];
+                bottomRight.color = sprite->cornerColors[1];
+                topRight.color = sprite->cornerColors[2];
+                topLeft.color = sprite->cornerColors[3];
+            }
             m_vertices.insert(m_vertices.end(), {bottomLeft, bottomRight, topRight, bottomLeft, topRight, topLeft});
         }
 
@@ -133,6 +144,10 @@ namespace Abomination::Renderer
             fogVolume->Bind(FogVolumeTextureUnit);
         program.SetUniform(SpriteInverseScreenSizeUniform, inverseScreenSize);
         program.SetUniform(SpriteFogVolumeDepthsUniform, glm::vec2(FogVolume::NearDepth, FogVolume::FarDepth));
+
+        // The exposure to divide by (see ScreenExposure).
+        program.SetUniform(SpriteExposureToCancelUniform, exposureToCancel.multiplier);
+        program.SetUniform(SpriteCancelsEyeAdaptationUniform, exposureToCancel.usesEyeAdaptation);
 
         // The light probes light the sprites that cover, like the surfaces around them.
         program.SetUniform(SpriteHasProbesUniform, probes != nullptr);

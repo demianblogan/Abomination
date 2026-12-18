@@ -4,6 +4,7 @@
 #include "Gameplay/GameplayState.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/LandingDip.h"
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
@@ -32,6 +33,7 @@ namespace Abomination::Gameplay
                 registry.emplace<Weapon>(gameplay.player);
                 registry.emplace<ViewRecoil>(gameplay.player);
                 registry.emplace<WeaponViewModel>(gameplay.player);
+                registry.emplace<Axe>(gameplay.player);
             }
         };
     }
@@ -43,7 +45,8 @@ namespace Abomination::Gameplay
         saved.gameplay.movementSettings.maxSpeed = 9.5f;
         saved.registry.get<Weapon>(saved.gameplay.player).settings.spreadAngle = glm::radians(6.0f);
         saved.registry.get<Weapon>(saved.gameplay.player).crosshair.killMarker.thickness = 3.5f;
-        saved.registry.get<WeaponViewModel>(saved.gameplay.player).side = WeaponViewModelSide::Center;
+        saved.registry.get<WeaponViewModel>(saved.gameplay.player).slots[0].offset = {0.25f, -0.3f, -0.7f};
+        saved.registry.get<Axe>(saved.gameplay.player).settings.swings[1].strike.offset = {0.1f, -0.2f, 0.05f};
         Core::SettingsFile savedFile;
         BindPlayerSettings(savedFile, saved.gameplay, saved.registry);
         const std::string text = savedFile.Write();
@@ -57,7 +60,10 @@ namespace Abomination::Gameplay
         EXPECT_FLOAT_EQ(loaded.gameplay.movementSettings.maxSpeed, 9.5f);
         EXPECT_NEAR(loaded.registry.get<Weapon>(loaded.gameplay.player).settings.spreadAngle, glm::radians(6.0f), 1e-6f);
         EXPECT_FLOAT_EQ(loaded.registry.get<Weapon>(loaded.gameplay.player).crosshair.killMarker.thickness, 3.5f);
-        EXPECT_EQ(loaded.registry.get<WeaponViewModel>(loaded.gameplay.player).side, WeaponViewModelSide::Center);
+        EXPECT_EQ(loaded.registry.get<WeaponViewModel>(loaded.gameplay.player).slots[0].offset, glm::vec3(0.25f, -0.3f, -0.7f))
+            << "every weapon is held its own way";
+        EXPECT_EQ(loaded.registry.get<Axe>(loaded.gameplay.player).settings.swings[1].strike.offset,
+                  glm::vec3(0.1f, -0.2f, 0.05f));
     }
 
     TEST(GameplaySettingsFiles, EnemiesAndWorldReadBackWhatTheyWrite)

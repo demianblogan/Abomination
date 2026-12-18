@@ -7,12 +7,16 @@
 #include "Gameplay/Player/LandingDip.h"
 #include "Gameplay/Player/Player.h"
 #include "Gameplay/Weapons/Ammo.h"
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
+#include "Gameplay/Weapons/WeaponWheel.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "World/PlayerStart.h"
 
+#include <glm/trigonometric.hpp>
 #include <glm/vec3.hpp>
 
 #include <algorithm>
@@ -25,6 +29,15 @@ namespace Abomination::Gameplay
     namespace
     {
         constexpr std::string_view ShotgunPath = "Models/Weapons/Shotgun.glb";
+        constexpr std::string_view AxePath = "Models/Weapons/Axe.glb";
+
+        // Where the axe is held relative to the eyes (see WeaponViewModel::offset) and how it is turned there: the model
+        // lies along -Z with the edge up (see Tools/Blender/PrepareAxe.py); turned over on its length (the edge down),
+        // then its front raised (63 degrees), the head stands up at the right with the edge forward, turned 12 degrees to
+        // the left to show the side of the blade. Tuned in the Player window (In hands tab), Copy gives these lines.
+        constexpr glm::vec3 AxeOffset{0.200f, -0.230f, -0.588f};
+        constexpr glm::vec3 AxeRotation{glm::radians(63.4f), glm::radians(11.9f), glm::radians(180.0f)};
+        constexpr float AxeVerticalFOV = glm::radians(33.0f);
         constexpr std::string_view ShotgunBoltPartName = "Bolt";
 
         // The window of the shotgun that spent shells fly out of: on the right side of its body (the receiver), above the
@@ -74,6 +87,47 @@ namespace Abomination::Gameplay
             return sounds;
         }
 
+        // The sounds of the axe: the swing (one at a time, a new one cuts the last off; quiet, so it does not draw the
+        // ear), and the blows by surface, five recordings each. Earth and cloth both give a dull thud, a body (living or in
+        // a sack) a punch; the water, for want of a splash, a softer thud. The dull thuds of wood, earth and water are
+        // mostly low tones, which the ear hears as quieter than the ring of stone or metal at the same peak: they are
+        // played louder than recorded (a volume above 1 amplifies them; their peaks are at -1 dB, so 1.8 still leaves
+        // them room in the mix of the other sounds).
+        AxeSounds LoadAxeSounds(Audio::AudioEngine& audio)
+        {
+            AxeSounds sounds;
+            sounds.swing = LoadGameSound(audio, "Sounds/Weapons/Axe/Swing", 3, Audio::SoundGroup::Effects, 1);
+            audio.GetSoundEvent(sounds.swing)->volume = 0.3f;
+            const auto hit = [&](World::Surface surface, const std::string& name, int variantCount)
+            {
+                sounds.hits[static_cast<std::size_t>(surface)] =
+                    LoadGameSound(audio, "Sounds/Weapons/Axe/Hit" + name, variantCount, Audio::SoundGroup::Effects, 2);
+            };
+            hit(World::Surface::Stone, "Stone", 5);
+            hit(World::Surface::Metal, "Metal", 5);
+            hit(World::Surface::Wood, "Wood", 5);
+            hit(World::Surface::Earth, "Earth", 5);
+            hit(World::Surface::Cloth, "Earth", 5);
+            hit(World::Surface::Water, "Water", 3);
+            hit(World::Surface::Body, "Body", 5);
+            for (const World::Surface surface : {World::Surface::Wood, World::Surface::Earth, World::Surface::Cloth})
+                audio.GetSoundEvent(sounds.hits[static_cast<std::size_t>(surface)])->volume = 1.8f;
+            audio.GetSoundEvent(sounds.hits[static_cast<std::size_t>(World::Surface::Water)])->volume = 1.4f;
+            return sounds;
+        }
+
+        // The sound of the weapon wheel: in the interface, so the slow motion and the muffle of the world leave it as it
+        // is. It keeps its pitch exactly: the pitch of every segment is a note (see CalculateWheelHoverPitch). Quiet: it only
+        // confirms the pointer, under the sounds of the game.
+        WeaponWheelSounds LoadWeaponWheelSounds(Audio::AudioEngine& audio)
+        {
+            WeaponWheelSounds sounds;
+            sounds.hover = LoadGameSound(audio, "Sounds/UI/WheelHover", 1, Audio::SoundGroup::Interface, 2);
+            audio.GetSoundEvent(sounds.hover)->pitchVariation = 0.0f;
+            audio.GetSoundEvent(sounds.hover)->volume = 0.4f;
+            return sounds;
+        }
+
         // The sounds of the dogs: every one at most twice at once (two dogs barking together are enough of a pack).
         DogSounds LoadDogSounds(Audio::AudioEngine& audio)
         {
@@ -86,15 +140,16 @@ namespace Abomination::Gameplay
             return sounds;
         }
 
-        // The shotgun in the hands of the player, for the whole game (the pickups and weapon switching of later versions
-        // will change which model it is), and what it shoots and how it sounds.
-        void GiveShotgun(entt::registry& registry, entt::entity player, Audio::AudioEngine& audio,
+        // The weapons of the player: the axe in the hands at the start, the shotgun in slot 2 (see WeaponSwitch), and what
+        // the shotgun shoots and how it sounds.
+        void GiveWeapons(entt::registry& registry, entt::entity player, Audio::AudioEngine& audio,
                          Renderer::RenderAssets& renderAssets)
         {
             const Renderer::ModelHandle shotgun =
                 renderAssets.LoadModel(std::string(ShotgunPath), Core::AssetLifetime::Global);
             const Renderer::Model& shotgunModel = renderAssets.models.Get(shotgun);
-            registry.emplace<WeaponViewModel>(player, WeaponViewModel{
+            const Renderer::ModelHandle axe = renderAssets.LoadModel(std::string(AxePath), Core::AssetLifetime::Global);
+            WeaponViewModel& weaponViewModel = registry.emplace<WeaponViewModel>(player, WeaponViewModel{
                 .model = shotgun,
                 .shaderProgram = renderAssets.shaders.Load("Shaders/Lit"),
 
@@ -116,9 +171,27 @@ namespace Abomination::Gameplay
                 },
             });
 
-            // One recording of the shot, its pitch changed by up to 5% every shot.
+            // The slots, the axe in the hands.
+            weaponViewModel.slots[static_cast<std::size_t>(WeaponSlot::Axe)] = {
+                .model = axe, .offset = AxeOffset, .rotation = AxeRotation, .verticalFOV = AxeVerticalFOV};
+            weaponViewModel.slots[static_cast<std::size_t>(WeaponSlot::Shotgun)] = {
+                .model = shotgun,
+                .offset = weaponViewModel.offset,
+                .rotation = weaponViewModel.rotation,
+                .verticalFOV = weaponViewModel.verticalFOV,
+                .hasHands = true,
+            };
+            weaponViewModel.slotDefaults = weaponViewModel.slots;
+            registry.emplace<WeaponSwitch>(player);
+            registry.emplace<WeaponWheel>(player).sounds = LoadWeaponWheelSounds(audio);
+            registry.emplace<Axe>(player).sounds = LoadAxeSounds(audio);
+            SwapWeaponViewModel(weaponViewModel, WeaponSlot::Axe);
+
+            // One recording of the shot, its pitch changed by up to 5% every shot; a little quieter than recorded, so it does
+            // not drown the blows and steps around it.
             Weapon& weapon = registry.emplace<Weapon>(player);
             weapon.fireSound = LoadGameSound(audio, "Sounds/Weapons/Shotgun/Fire", 1, Audio::SoundGroup::Effects, 2);
+            audio.GetSoundEvent(weapon.fireSound)->volume = 0.7f;
 
             // The click of the trigger when the shells run out.
             weapon.emptySound = LoadGameSound(audio, "Sounds/Weapons/Shotgun/DryFire", 1, Audio::SoundGroup::Effects, 1);
@@ -174,7 +247,7 @@ namespace Abomination::Gameplay
         registry.emplace<Armor>(state.player);
         Ammo& ammo = registry.emplace<Ammo>(state.player);
         AddAmmo(ammo, AmmoType::Shells, StartingShells);
-        GiveShotgun(registry, state.player, audio, renderAssets);
+        GiveWeapons(registry, state.player, audio, renderAssets);
 
         return state;
     }

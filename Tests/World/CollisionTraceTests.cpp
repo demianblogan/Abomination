@@ -117,6 +117,21 @@ namespace Abomination::World
         EXPECT_FALSE(intoTop.hasHitSky);
     }
 
+    // A trace tells what the face it hit is made of, from its texture; a brush all of stone keeps no list.
+    TEST(CollisionTrace, TellsWhatTheSurfaceHitIsMadeOf)
+    {
+        std::string map(CubeMap);
+        map.replace(map.find("Crate"), 5, "Episode1/Wood_DarkBeams");
+        const std::vector<CollisionBrush> brushes = BuildFromMap(map);
+        EXPECT_TRUE(BuildFromMap(CubeMap)[0].planeSurfaces.empty());
+
+        const TraceResult intoWood = TraceBox(brushes, {-3.0, 1.0, -1.0}, {1.0, 1.0, -1.0}, glm::dvec3(0.0));
+        const TraceResult intoTop = TraceBox(brushes, {1.0, 5.0, -1.0}, {1.0, 1.0, -1.0}, glm::dvec3(0.0));
+
+        EXPECT_EQ(intoWood.surface, Surface::Wood);
+        EXPECT_EQ(intoTop.surface, Surface::Stone);
+    }
+
     TEST(CollisionTrace, BoxEndingCloserThanEpsilonToWallIsStopped)
     {
         // The box already stands SurfaceEpsilon in front of the wall and moves on to 0.01 mm in front of it. Its box does

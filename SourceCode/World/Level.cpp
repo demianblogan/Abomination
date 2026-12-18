@@ -23,12 +23,14 @@
 
 #include <glm/gtc/quaternion.hpp>
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <format>
 #include <string_view>
 #include <expected>
 #include <future>
+#include <iterator>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -190,6 +192,11 @@ namespace Abomination::World
         level.m_collisionBrushes = BuildCollisionBrushes(solidWorld, BrushSelection::All);
         level.m_shotBrushes = BuildCollisionBrushes(solidWorld, BrushSelection::WithoutClip);
         level.m_collisionGrid = BrushGrid(level.m_collisionBrushes);
+        for (const MapEntity& mapEntity : map.entities)
+            if (const std::string* className = FindProperty(mapEntity, "classname");
+                className != nullptr && *className == WaterClassName)
+                std::ranges::move(BuildCollisionBrushes(mapEntity, BrushSelection::All),
+                                  std::back_inserter(level.m_waterBrushes));
         level.m_shotGrid = BrushGrid(level.m_shotBrushes);
 
         // The navmesh: where the dogs can walk and how they find their way (see Navigation::NavMesh). The dogs walk around
@@ -342,6 +349,7 @@ namespace Abomination::World
                 // A torch, a brazier...: its model, and its light where its fire is, unless the fire is out.
                 level.m_entities.push_back(
                     CreateModelEntity(registry, assets, source->name, source->modelPath, source->transform, shaderProgram));
+                level.m_shotModels.push_back(ModelPlacement{.modelPath = source->modelPath, .transform = source->transform});
                 if (source->light.has_value())
                 {
                     const entt::entity light = CreateLightEntity(registry, source->name + " light", *source->light);
@@ -404,6 +412,7 @@ namespace Abomination::World
                 modelRenderer.windSway = static_cast<float>(ReadNumberProperty(mapEntity, "windsway", 0.0));
                 level.m_entities.push_back(model);
                 level.m_placedModels.push_back(PlacedModel{.modelPath = *modelPath, .transform = transform});
+                level.m_shotModels.push_back(ModelPlacement{.modelPath = *modelPath, .transform = transform});
             }
             else if (className->starts_with("monster_"))
             {
@@ -417,6 +426,18 @@ namespace Abomination::World
         }
 
         loadSteps.Finish("models, lights and monsters");
+
+        // The triangles of the models for shots, read and sorted on a thread of their own (see BuildModelHitTree).
+        level.m_modelHitsBuild = std::async(std::launch::async,
+                                            [placements = level.m_shotModels, directory = assets.models.GetAssetsDirectory()]
+                                            {
+                                                const auto start = std::chrono::steady_clock::now();
+                                                ModelHitsBuild build{.tree = BuildModelHitTree(placements, directory)};
+                                                const std::chrono::duration<double, std::milli> time =
+                                                    std::chrono::steady_clock::now() - start;
+                                                build.milliseconds = time.count();
+                                                return build;
+                                            });
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} load steps: {}", mapPath, loadSteps.GetText());
         Core::Log::Write(LogCategory::World, LogLevel::Info,
                          "Level {} loaded: {} brushes, {} faces, {} triangles, {} textures, {} collision brushes, {} lights",
@@ -476,6 +497,11 @@ namespace Abomination::World
         return {m_shotBrushes, &m_shotGrid};
     }
 
+    BrushSet Level::GetWaterBrushes() const noexcept
+    {
+        return {m_waterBrushes};
+    }
+
     const Navigation::NavMesh* Level::GetNavMesh() const noexcept
     {
         return m_navMesh.has_value() ? &*m_navMesh : nullptr;
@@ -499,6 +525,29 @@ namespace Abomination::World
             Core::Log::Write(LogCategory::World, LogLevel::Warning, "No navmesh for {}: {}", build.mapPath,
                              build.navMesh.error());
         }
+    }
+
+    ShotTargets Level::GetShotTargets() const noexcept
+    {
+        return {.walls = GetShotBrushes(), .water = GetWaterBrushes(), .models = m_modelHits ? &*m_modelHits : nullptr};
+    }
+
+    void Level::CollectModelHits()
+    {
+        if (!m_modelHitsBuild.valid() || m_modelHitsBuild.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            return;
+        ModelHitsBuild build = m_modelHitsBuild.get();
+        m_modelHits = std::move(build.tree);
+        Core::Log::Write(LogCategory::World, LogLevel::Info,
+                         "Models shots hit: {} triangles, built in the background in {:.1f} ms",
+                         m_modelHits ? m_modelHits->triangles.GetTriangles().size() : 0, build.milliseconds);
+    }
+
+    void Level::FinishModelHits()
+    {
+        if (m_modelHitsBuild.valid())
+            m_modelHitsBuild.wait();
+        CollectModelHits();
     }
 
     void Level::FinishNavMesh()

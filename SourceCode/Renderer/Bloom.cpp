@@ -61,11 +61,11 @@ namespace Abomination::Renderer
         return Bloom(std::move(*downsampleProgram), std::move(*upsampleProgram));
     }
 
-    void Bloom::Update(const SceneFramebuffer& scene, const BloomSettings& settings)
+    void Bloom::Update(const SceneFramebuffer& scene, const BloomSettings& settings, bool isNeeded)
     {
         PROFILE_ZONE();
 
-        m_hasGlow = settings.isEnabled;
+        m_hasGlow = settings.isEnabled || isNeeded;
         if (!m_hasGlow)
             return;
 
@@ -131,6 +131,11 @@ namespace Abomination::Renderer
             DispatchOver(CalculateLevelSize(firstWidth, level), CalculateLevelSize(firstHeight, level));
             glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
         }
+    }
+
+    int Bloom::GetLevelCount() const noexcept
+    {
+        return m_levelCount;
     }
 
     bool Bloom::HasGlow() const noexcept

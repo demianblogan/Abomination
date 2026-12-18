@@ -295,8 +295,23 @@ public static class Props
         }
     }
 
+    // The bodies in sacks and the heaps of sacks of grain: models (Tools/Blender/MakeBodySack.py, MakeStreetProps.py),
+    // written as misc_model by Entities. Each: x, y, the floor under it, and the way it lies (degrees, as the angle of the
+    // map: 0 along x, 90 along y; 180 and 270 the head the other way). The angle of a misc_model is the way the front of
+    // its model faces (see World::CalculateMapModelRotation), and these models lie across their front, along their own x:
+    // a quarter is taken off when they are written.
+    static readonly List<double[]> Bodies = new List<double[]>();
+    static readonly List<double[]> SackHeaps = new List<double[]>();
+    const double BodyHalfHeight = 4.3;
+    const double SacksHalfHeight = 14.2;
+
+    static void AddBody(double x, double y, double floor, double angle) { Bodies.Add(new double[] { x, y, floor, angle }); }
+    static void AddSacks(double x, double y, double floor, double angle) { SackHeaps.Add(new double[] { x, y, floor, angle }); }
+
     public static List<LevelBuilder.Brush> Build()
     {
+        Bodies.Clear();
+        SackHeaps.Clear();
         List<LevelBuilder.Brush> brushes = new List<LevelBuilder.Brush>();
         LevelBuilder.TextureChooser limestone = LevelBuilder.All(Limestone), iron = LevelBuilder.All(RustyIron);
 
@@ -326,8 +341,7 @@ public static class Props
         AddBarrel(brushes, 16, 236, Floor);
         AddBarrel(brushes, 40, 222, Floor);
         AddBarrel(brushes, 28, 222, Floor + 30);
-        brushes.Add(LyingAlongY(300, 352, 12, Floor + 9, 9, Sackcloth));
-        brushes.Add(LyingAlongY(304, 348, 30, Floor + 9, 9, Sackcloth));
+        AddSacks(22, 326, Floor, 90);
         AddCrate(brushes, 32, 448, Floor);
         AddCrate(brushes, 32, 480, Floor);
         AddCrate(brushes, 32, 464, Floor + 32);
@@ -339,8 +353,8 @@ public static class Props
         AddCoffin(brushes, 20, 800, Floor);
         AddCoffin(brushes, 20, 806, Floor + 17);
         AddPew(brushes, 40, 112, 960, Floor, true, true);
-        brushes.Add(LyingAlongY(1012, 1068, 13, Floor + 8, 8, Sackcloth));
-        brushes.Add(LyingAlongY(1020, 1076, 33, Floor + 8, 8, Sackcloth));
+        AddBody(1040, 13, Floor, 90);
+        AddBody(1048, 33, Floor, 270);
 
         // Under the choir loft, against the south wall (y 0..40), clear of the door of the tower (x 16..80), of the
         // leaves of the main door (x 312..456) and of the foot of the south stair (x 672..768): west of the door a table
@@ -354,9 +368,7 @@ public static class Props
         AddCrate(brushes, 488, 4, Floor);
         AddCrate(brushes, 520, 4, Floor);
         AddCrate(brushes, 504, 4, Floor + 32);
-        brushes.Add(Lying(560, 616, 12, Floor + 9, 9, Sackcloth));
-        brushes.Add(Lying(564, 612, 30, Floor + 9, 9, Sackcloth));
-        brushes.Add(Lying(568, 608, 21, Floor + 25, 8, Sackcloth));
+        AddSacks(588, 21, Floor, 0);
 
         // --- The balcony and the choir loft (their floor at z 128, see ChapelInterior.cs) -------------------------------
 
@@ -366,9 +378,7 @@ public static class Props
         double balcony = 128;
 
         // Sacks of grain, two lying along the wall and one on them.
-        brushes.Add(LyingAlongY(188, 244, 10, balcony + 9, 9, Sackcloth));
-        brushes.Add(LyingAlongY(190, 242, 28, balcony + 9, 9, Sackcloth));
-        brushes.Add(LyingAlongY(196, 240, 19, balcony + 25, 8, Sackcloth));
+        AddSacks(19, 216, balcony, 90);
 
         // Crates, one on two.
         AddCrate(brushes, 4, 300, balcony);
@@ -376,8 +386,8 @@ public static class Props
         AddCrate(brushes, 4, 316, balcony + 32);
 
         // Two bodies in sacks laid out along the wall.
-        brushes.Add(LyingAlongY(440, 496, 13, balcony + 8, 8, Sackcloth));
-        brushes.Add(LyingAlongY(448, 504, 33, balcony + 8, 8, Sackcloth));
+        AddBody(13, 468, balcony, 90);
+        AddBody(33, 476, balcony, 90);
 
         // A workbench of boards (1 m high) with a shelf under it, a crate on it, and a shovel and a pitchfork leaning on
         // the wall beside it.
@@ -402,7 +412,7 @@ public static class Props
         }
 
         // A sack and a crate near the north end of the balcony, a crate in its corner.
-        brushes.Add(LyingAlongY(1020, 1056, 13, balcony + 8, 8, Sackcloth));
+        AddSacks(19, 1038, balcony, 90);
         AddCrate(brushes, 4, 1064, balcony);
         AddCrate(brushes, 4, 1240, balcony);
 
@@ -411,8 +421,8 @@ public static class Props
         AddCrate(brushes, 4, 4, balcony);
         AddCrate(brushes, 4, 4, balcony + 32);
         AddCrate(brushes, 36, 4, balcony);
-        brushes.Add(Lying(200, 256, 13, balcony + 8, 8, Sackcloth));
-        brushes.Add(Lying(206, 262, 31, balcony + 8, 8, Sackcloth));
+        AddBody(228, 13, balcony, 0);
+        AddBody(234, 31, balcony, 180);
 
         // The organ: a case of boards (1.5 m high) with a ledge for the keys, and pipes of rusty iron rising from it,
         // longest in the middle; two pipes are gone and one lies on the floor in front of the case.
@@ -427,9 +437,7 @@ public static class Props
         }
         brushes.Add(Lying(456, 520, 36, balcony + 4, 4, RustyIron));
 
-        brushes.Add(Lying(528, 584, 12, balcony + 9, 9, Sackcloth));
-        brushes.Add(Lying(530, 582, 30, balcony + 9, 9, Sackcloth));
-        brushes.Add(Lying(536, 578, 21, balcony + 25, 8, Sackcloth));
+        AddSacks(556, 21, balcony, 0);
 
         // --- The courtyard, west of the path ----------------------------------------------------------------------------
 
@@ -477,10 +485,11 @@ public static class Props
             for (int log = 0; log < 3 - layer; log++)
                 brushes.Add(Lying(-272, -208, -232 + log * 16 + layer * 8, Ground + 8 + layer * 14, 8, Boards));
 
-        // Bodies in sacks lying south of the bell tower, one across the others.
-        brushes.Add(Lying(-88, -32, -262, Ground + 9, 9, Sackcloth));
-        brushes.Add(Lying(-24, 32, -266, Ground + 9, 9, Sackcloth));
-        brushes.Add(Lying(-56, 0, -264, Ground + 26, 9, Sackcloth));
+        // Bodies in sacks lying south of the bell tower: two side by side (a body is 17 units wide), one more lying in
+        // the groove between them, its bottom sunk 4 units below their tops.
+        AddBody(-28, -271, Ground, 0);
+        AddBody(-28, -254, Ground, 180);
+        AddBody(-24, -262.5, Ground + 4.5, 0);
 
         // A stack of straw in the south-west corner, and a broken fence of boards along the west parapet: posts every 2 m,
         // two rails, one post leaning, rails missing in two gaps.
@@ -542,7 +551,7 @@ public static class Props
             double y = -468 + cot * 48;
             brushes.Add(LevelBuilder.Box(852, y, Ground, 916, y + 24, Ground + 10, beams));
             brushes.Add(LevelBuilder.Box(854, y + 2, Ground + 10, 914, y + 22, Ground + 13, LevelBuilder.All(Sackcloth)));
-            if (cot == 0 || cot == 2) brushes.Add(Lying(858, 910, y + 12, Ground + 19, 6, Sackcloth));
+            if (cot == 0 || cot == 2) AddBody(884, y + 12, Ground + 13, 0);
         }
 
         // A broken cart by the south parapet, west of the pyre: its bed of dark beams (x 616..696, y -648..-608) lies
@@ -628,7 +637,7 @@ public static class Props
         AddCrate(brushes, -278, 1120, Ground);
         AddCrate(brushes, -278, 1152, Ground);
         AddCrate(brushes, -278, 1136, Ground + 32);
-        brushes.Add(LyingAlongY(1196, 1250, -270, Ground + 9, 9, Sackcloth));
+        AddSacks(-270, 1223, Ground, 90);
 
         // --- Fences closing off the back of the chapel ----------------------------------------------------------------
 
@@ -750,6 +759,13 @@ public static class Props
                                              BalconyUnderside - ChainLength - LanternHalfHeight));
         foreach (double[] lantern in RailingLanterns)
             entities.Add(LevelBuilder.Entity("lantern", lantern[0], lantern[1], RailingPostTop + LanternHalfHeight));
+        System.Globalization.CultureInfo culture = System.Globalization.CultureInfo.InvariantCulture;
+        foreach (double[] body in Bodies)
+            entities.Add(LevelBuilder.Entity("misc_model", body[0], body[1], body[2] + BodyHalfHeight, "model",
+                                             "Models/Props/BodySack.glb", "angle", (body[3] - 90).ToString(culture)));
+        foreach (double[] sacks in SackHeaps)
+            entities.Add(LevelBuilder.Entity("misc_model", sacks[0], sacks[1], sacks[2] + SacksHalfHeight, "model",
+                                             "Models/Props/Sacks.glb", "angle", (sacks[3] - 90).ToString(culture)));
         foreach (double[] tree in Trees)
         {
             int kind = (int)tree[0];

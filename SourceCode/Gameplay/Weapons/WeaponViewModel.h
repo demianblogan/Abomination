@@ -2,7 +2,9 @@
 
 #include "Gameplay/GameplayState.h"
 #include "Gameplay/Weapons/PumpAction.h"
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/WeaponHands.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponViewModelMotion.h"
 #include "Renderer/Assets/ModelStore.h"
 #include "Renderer/Assets/ShaderStore.h"
@@ -14,19 +16,21 @@
 
 #include <array>
 #include <string_view>
+#include <vector>
 
 namespace Abomination::Gameplay
 {
-    // Which side of the screen the weapon is held on. Modern shooters hold it on the right; Quake held it in the middle.
-    enum class WeaponViewModelSide
+    // One weapon of the player as it is held (see WeaponViewModel::slots): its model, where it is and how it is turned
+    // relative to the eyes (as WeaponViewModel::offset and rotation), the field of view it is drawn with, and whether the
+    // hands are drawn on it.
+    struct WeaponInHands
     {
-        Left,
-        Center,
-        Right,
+        Renderer::ModelHandle model;
+        glm::vec3 offset{0.0f};
+        glm::vec3 rotation{0.0f};
+        float verticalFOV = glm::radians(34.0f);
+        bool hasHands = false;
     };
-
-    // Names for the debug overlay, in the order of the enum values: from left to right, like the radio buttons.
-    inline constexpr std::array<std::string_view, 3> WeaponViewModelSideNames = {"Left", "Center", "Right"};
 
     // Component of the player: the weapon in their hands as they see it (a "view model"). It is not in the world: it is
     // drawn over the world, placed relative to the eyes (see Renderer::DrawWeaponViewModel), so it follows the view exactly
@@ -40,10 +44,28 @@ namespace Abomination::Gameplay
         // down) and forward (negative: in front, the eyes look along -Z). The model points forward along -Z.
         glm::vec3 offset{0.082f, -0.176f, -0.355f};
 
+        // How the model is turned where it is held (radians): around the x axis of the eyes (up: the front of the model
+        // rises), around y (to the left) and around its own length (z: the right side up), the last first.
+        glm::vec3 rotation{0.0f};
+
+        // Every weapon of the player (see WeaponSwitch), the source of the model, offset, rotation and verticalFOV here,
+        // which are those of the one in the hands (slot), copied from it every frame (see ShowWeaponSlot): the Player
+        // window and the settings file change the slots. slotDefaults keep how they were made, for the Reset button.
+        std::array<WeaponInHands, WeaponSlotCount> slots{};
+        std::array<WeaponInHands, WeaponSlotCount> slotDefaults{};
+        WeaponSlot slot = WeaponSlot::Shotgun;
+
+        // Whether the hands are drawn on the weapon in the hands: only the shotgun has a pose of the hands.
+        bool hasHands = true;
+
+        // Where a swing of the axe has moved and turned it (see CalculateAxeSwingPose); nothing for the shotgun.
+        AxeSwingPose swing;
+
+        // How far below the weapon is while it is put away or taken out (meters, see CalculateWeaponSwitchDrop).
+        float switchDrop = 0.0f;
+
         // How far below that it is, lowered out of sight (meters; the dying player lowers it, see PlayerDeath).
         float lowered = 0.0f;
-
-        WeaponViewModelSide side = WeaponViewModelSide::Right;
 
         // The field of view the weapon is drawn with, apart from that of the world (radians, vertical). Narrower than the
         // world's 60 degrees: the weapon looks less stretched in depth, the way it is seen when held.
@@ -74,14 +96,38 @@ namespace Abomination::Gameplay
     // CalculateWeaponViewModelMatrix).
     [[nodiscard]] glm::vec3 CalculateWeaponViewModelMuzzle(const WeaponViewModel& weaponViewModel);
 
-    // The matrix that places the model relative to the eyes (see Renderer::DrawWeaponViewModel): the offset, with its
-    // sideways part taken to the left for WeaponViewModelSide::Left and removed for WeaponViewModelSide::Center, plus the
-    // motion.
-    // The model itself is not mirrored on the left: a mirrored weapon would have its parts on the wrong side.
+    // The matrix that places the model relative to the eyes (see Renderer::DrawWeaponViewModel): the offset and the turn,
+    // plus the motion. Every weapon is held on the right.
     [[nodiscard]] glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel);
 
-    // Once per frame (deltaTime, seconds): moves the motion of the player.s weapon with what the player does (see
-    // UpdateWeaponViewModelMotion) and works the pump after a shot, with its sound.
+    // The same with the axe at another pose of a swing than the one it is at now (see CalculateAxeTrail).
+    [[nodiscard]] glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel, const AxeSwingPose& swing);
+
+    // One cross line of the trail of the axe (see CalculateAxeTrail): the ends of the edge of the blade at a moment of the
+    // strike (eye space, meters) and how opaque the trail is there.
+    struct AxeTrailPoint
+    {
+        glm::vec3 inner{0.0f};
+        glm::vec3 outer{0.0f};
+        float opacity = 0.0f;
+    };
+
+    // The trail behind the blade of the axe now: where its edge was over the last AxeSettings::trailDuration seconds of
+    // the strike, oldest first, fading as it gets older (opacity 0 at that age). The poses come from the times of the
+    // swing, not from frames gone by, so the trail is smooth however few frames the quick strike takes. Empty when the
+    // axe is not in the hands, the trail is off, or no strike is that recent.
+    [[nodiscard]] std::vector<AxeTrailPoint> CalculateAxeTrail(const WeaponViewModel& weaponViewModel, const Axe& axe);
+
+    // Shows the weapon of slot in the hands of weaponViewModel: its model, offset, rotation, field of view and hands.
+    void ShowWeaponSlot(WeaponViewModel& weaponViewModel, WeaponSlot slot);
+
+    // Puts the weapon of slot into the hands (see ShowWeaponSlot), ending what the one before was doing: the flash and
+    // the cycle of the pump.
+    void SwapWeaponViewModel(WeaponViewModel& weaponViewModel, WeaponSlot slot);
+
+    // Once per frame (deltaTime, seconds): moves the weapon switch (see WeaponSwitch), moves the motion of the weapon of
+    // the player with what the player does (see UpdateWeaponViewModelMotion) and works the pump after a shot, with its
+    // sound.
     void UpdateWeaponViewModel(const GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio,
                                float deltaTime);
 }

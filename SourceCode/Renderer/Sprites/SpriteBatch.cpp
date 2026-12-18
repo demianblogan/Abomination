@@ -33,6 +33,20 @@ namespace Abomination::Renderer
         });
     }
 
+    void SpriteBatch::AddCornerQuad(const std::array<glm::vec3, 4>& corners, const std::array<glm::vec4, 4>& colors,
+                                    TextureHandle texture, SpriteBlend blend)
+    {
+        m_sprites.push_back(Sprite{
+            .center = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25f,
+            .isBillboard = false,
+            .hasCorners = true,
+            .corners = corners,
+            .cornerColors = colors,
+            .texture = texture,
+            .blend = blend,
+        });
+    }
+
     std::span<const Sprite> SpriteBatch::GetSprites() const noexcept
     {
         return m_sprites;

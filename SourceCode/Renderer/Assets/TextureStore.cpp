@@ -169,6 +169,11 @@ namespace Abomination::Renderer
         return m_cache.GetCount();
     }
 
+    TextureHandle TextureStore::GetBuiltIn(BuiltInTexture texture) const
+    {
+        return m_builtInTextures[static_cast<std::size_t>(texture)];
+    }
+
     const std::string* TextureStore::GetPath(TextureHandle handle) const
     {
         return m_cache.GetPath(handle);

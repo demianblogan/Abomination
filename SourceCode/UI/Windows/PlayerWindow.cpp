@@ -7,6 +7,7 @@
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/LandingDip.h"
 #include "Gameplay/Weapons/Ammo.h"
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
@@ -122,7 +123,7 @@ namespace Abomination::UI
                 ImGui::EndTabItem();
             }
 
-            DrawWeaponTabs(registry.get<Gameplay::Weapon>(gameplay.player),
+            DrawWeaponTabs(registry.get<Gameplay::Weapon>(gameplay.player), registry.get<Gameplay::Axe>(gameplay.player),
                            registry.get<Gameplay::ViewRecoil>(gameplay.player),
                            registry.get<Gameplay::WeaponViewModel>(gameplay.player));
 

@@ -297,7 +297,9 @@ public static class Courtyard
     public static List<Dictionary<string, string>> Entities()
     {
         return new List<Dictionary<string, string>> {
-            LevelBuilder.Entity("info_player_start", 384, StartY, Ground + 24, "angle", "90"),
+            // The start: its origin is the middle of the player (24 above the feet); the floor under it has its top 2 above
+            // the ground (z -46), so the player stands on it and not 2 units into it.
+            LevelBuilder.Entity("info_player_start", 384, StartY, Ground + 26, "angle", "90"),
             LevelBuilder.Entity("torch", PathLeft, IslandSouth - 8 - 4.8, Ground + 96, "angle", "270"),
             LevelBuilder.Entity("torch", PathRight, IslandSouth - 8 - 4.8, Ground + 96, "angle", "270"),
             LevelBuilder.Entity("torch", 312, -44 - 4.8, 80, "angle", "270"),

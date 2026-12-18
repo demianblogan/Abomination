@@ -36,7 +36,7 @@ Abomination/
 ├── Documentation/      Project documentation
 ├── SourceCode/         Game source code, one folder per module
 ├── Tests/              GoogleTest unit tests, mirrors SourceCode/
-├── Tools/              Helper tools: TrenchBroom game configuration, texture generator, material maps, level builder, Blender scripts, profiling script
+├── Tools/              Helper tools: TrenchBroom game configuration, texture generator, sound generator, material maps, level builder, Blender scripts, profiling script
 ├── ThirdParty/         Third-party code not available in vcpkg or newer than there (GLAD, EnTT, Tracy)
 ├── CMakeLists.txt
 ├── CMakePresets.json
@@ -135,7 +135,7 @@ A module may depend only on modules **below** it in this diagram.
 | `Physics`     | Characters moving through the level like in Quake: gravity, sliding along walls, steps, walking, jumping, air control, on top of the box traces of `World` (see section 12) | 0.2 |
 | `Navigation`  | The navigation mesh of a level (Recast) and the paths on it (Detour); see section 13. The behaviour of the enemies is in `Gameplay/Enemies` | 0.4 |
 | `Audio`       | Sounds (miniaudio): sound store, voices, 2D and 3D sound; music later | 0.3 |
-| `Gameplay`    | Game rules: the player (entity, controller, view), free-fly camera, mouse look, spin (0.1–0.2); the shotgun in the hands, shooting, damage, recoil, effects, crosshair, target dummies (0.3); skeletal animation, the dog, bodies and gibs, the death of the player (0.4) | 0.1 |
+| `Gameplay`    | Game rules: the player (entity, controller, view), free-fly camera, mouse look, spin (0.1–0.2); the shotgun in the hands, shooting, damage, recoil, effects, crosshair, target dummies (0.3); skeletal animation, the dog, bodies and gibs, the death of the player (0.4); the axe, switching weapons, the weapon wheel (0.6) | 0.1 |
 | `UI`          | Dear ImGui debug overlay: the menu bar with the Display, Levels and Graphics menus, the Player, Enemies, World and Audio windows and the Tools (console, animation, controls); the FPS counter and the performance panel over the game (0.1–0.5); the game interface on RmlUi (`GameUI`, 0.4): the HUD with the crosshair (`HUD`), the death screen, later the menus | 0.1 |
 | `Save`        | Serialization of the game state                                 | Planned |
 | `Application` | Startup, shutdown, main loop, switching between game states, the command line (`LaunchOptions`) | 0.1     |
@@ -1249,12 +1249,57 @@ player entity                                free-fly camera entity
   by code, through the part offsets of `Renderer::DrawWeaponViewModel`. The
   sound of the pump starts so that its first clack comes when the pump reaches
   the back. Tuned in the Player window (Shot tab).
-- **Crosshair** (`Gameplay::CrosshairSettings`, one per weapon): a circle
-  exactly as wide as the spread on the screen
-  (`CalculateSpreadRadiusOnScreen`), a dot, and hit and kill markers — four
-  diagonal lines that flick outwards and fade. Part of the HUD (`UI::HUD`):
-  RmlUi elements moved every frame (the circle is a box with a rounded
-  border, a marker line is turned by its CSS transform); sizes in dp.
+- **Two weapons and switching** (`Gameplay::WeaponSwitch`): slot 1 the axe,
+  slot 2 the shotgun, chosen by <kbd>1</kbd> and <kbd>2</kbd>, the mouse wheel
+  (`TurnMouseWheel`, whole notches) or the weapon wheel. Asking for another
+  weapon lowers the one in the hands out of sight; at the bottom the model is
+  swapped and the new one comes up (eased, `CalculateWeaponSwitchDrop`); it
+  is used only when it is up (`IsWeaponReady`). Every weapon is held its own
+  way (`WeaponViewModel` slots: position, turn, field of view, tuned in the
+  Player window with a Copy button). The HUD sinks and hides the ammunition
+  with the axe.
+- **The axe** (`Gameplay::Axe`, its own component beside `Weapon`): Fire
+  swings it, two swings by turns, each a wind-up, a strike, a hold and a
+  recovery between keyframe poses of the weapon in the hands. Halfway through
+  the strike the blow is looked for (`FindAxeTarget`): the nearest living
+  character within reach (1.58 m) inside an arc in front (±40° to the side,
+  ±18° up and down) with no wall between; it takes 50 (a dog dies of two). With
+  nothing to hurt, a fan of rays finds a wall, the water or a model within
+  reach (`FindAxeWall`) and what flies off depends on its surface
+  (`World::Surface`: sparks, chips and a cut, clods, a splash; a cut is
+  fitted to the face it lands on, `FitCut`). A pale ribbon follows the blade
+  while it strikes (`CalculateAxeTrail`, drawn as corner quads of the sprite
+  batch). The blow sounds where it lands, one sound per surface; the swing
+  whistles quietly. Tuned in the Player window (Axe tab).
+- **The weapon wheel** (`Gameplay::WeaponWheel`): held <kbd>Q</kbd> opens a
+  wheel of 8 segments, one per slot (most empty for the weapons to come). It
+  runs in real time while the game slows down to a quarter
+  (`Application::GetGameTimeScale` scales the time given to the fixed steps
+  and the visuals); the mouse moves a pointer instead of the view, and the
+  segment it points at (outside a dead zone) is chosen; letting <kbd>Q</kbd>
+  go asks for its weapon, unless it has no ammunition. The screen behind is
+  blurred by a small level of the bloom chain mixed into `Present.frag`; the
+  ring is pixel art made in a fragment shader over one quad
+  (`Renderer::WeaponWheelRenderer`, `Shaders/WeaponWheel`): rusty iron in six
+  steps of shade, the chosen segment slid out and glowing, a grey one for a
+  weapon without ammunition, a soft smooth shadow under it all. The HUD puts
+  the icons (64×64 pixel art of `Tools/TextureGenerator`, grey copies for no
+  ammunition), the numbers of the keys and the ammunition of the chosen
+  weapon on it. The pointer coming to a segment knocks once, a note of a
+  major scale higher for every segment (`CalculateWheelHoverPitch`); the
+  world sounds slowed down and muffled meanwhile (`AudioEngine::SetSlowMotion`).
+- **Crosshair** (`Gameplay::CrosshairSettings`, one per weapon). The shotgun:
+  an unseen circle exactly as wide as the spread on the screen
+  (`CalculateSpreadRadiusOnScreen`), four wide corner marks just outside it on
+  its diagonals (two arms 120° apart) and a dot, all with a dark outline;
+  every pellet that hits something with health shows as a red dot where it
+  flew inside the circle (`CalculatePelletSpreadOffset`, kept in the
+  `PelletTrace` of the shot), and a kill throws the corner marks out on a
+  spring. The axe: the dot, a small ring while something is within reach,
+  and hit and kill markers — four diagonal lines that flick outwards and fade.
+  Part of the HUD (`UI::HUD`): RmlUi elements moved every frame (a ring is a
+  box with a rounded border, lines and arms are turned by their CSS
+  transforms); sizes in dp. Tuned in the Player window (Crosshair tab).
 - **Characters collide with each other**: a moving character traces through
   a `World::CollisionWorld` — the level brushes (only referenced, never
   copied) plus a box brush for every other living character
@@ -1420,9 +1465,14 @@ Renderer::RenderAssets                     all graphics stores, owned by Applica
   the oldest copy makes room). The engine keeps the events by name and hands
   out handles (`SoundEventHandle`), like the stores of assets, so a volume
   tuned once changes the sound everywhere. Every event belongs to a
-  `SoundGroup` (Effects, Voice, Music) with its own volume, a miniaudio sound
-  group: a sound plays at master × group × its own volume; the groups will be
-  the volume sliders of the options menu (0.6). A sound plays in 2D, "in the head" (the player's own body), or
+  `SoundGroup` (Effects, Voice, Music, Interface) with its own volume, a
+  miniaudio sound group: a sound plays at master × group × its own volume; the
+  groups will be the volume sliders of the options menu (0.6). The effects and
+  the music go through one low-pass filter, muffled by the stronger of a blow
+  (`SetMuffle`) and the slow motion of the weapon wheel (`SetSlowMotion`, which
+  also plays every effect at the speed of the game, lower and slower); the
+  voice and the interface stay clear. A play may also change the pitch on
+  purpose (`pitchScale`: the notes of the weapon wheel). A sound plays in 2D, "in the head" (the player's own body), or
   in 3D at a position; the listener is put at the eyes of the camera every
   frame. Without a sound card the game runs silently. A missing sound file
   becomes a short beep, the audible magenta texture. Audio window (Audio in
@@ -1530,7 +1580,7 @@ is `Abomination::Core::Clock`. These modules are split already:
 |--------|------|---------------|
 | `Core` | `BuildConfiguration`, `Version` | `Time/` (clock, frame timer, fixed timestep, FPS limit, statistics), `Logging/`, `Profiling/` (starting the profiler, zone macros), `Files/` (files, file watcher, images), `Math/` (units, planes, polygons, bounding boxes and rays, random numbers, springs), `Assets/` (handles, cache, lifetimes), `Scene/` (`Name`, `Transform`, interpolation) |
 | `Renderer` | `RenderSystem`, `RenderSettings`, `MeshRenderer`, `ModelRenderer`, `ModelPose`, `SkinningBuffer`, `DrawOffset`, `ImGuiRendererBackend`, `RmlUiRendererBackend` | `OpenGL/` (wrappers of OpenGL objects, loader, debug output, shader interface, GPU profiling), `Assets/` (meshes, models, glTF loading, part splits and the stores), `Animation/` (joint poses, sampling and blending clips), `Camera/` (`CameraLens`, `View`), `Debug/` (debug lines), `Sprites/` (sprite batch and renderer) |
-| `Gameplay` | `GameplayState`, `Spin` | `Player/` (player, controller, its system, landing dip, damage reaction, death), `Camera/` (free-fly camera, mouse look, the view), `Weapons/` (weapon, its system, the weapon in the hands, its motion and hands, pump action, recoil, crosshair, shells), `Effects/` (effects, particles, tumbling, gibs), `Characters/` (health, armor, collisions between characters), `Animation/` (the animator), `Enemies/` (monsters, the mind of the dog, ground fit, bodies, debug lines) |
+| `Gameplay` | `GameplayState`, `Spin` | `Player/` (player, controller, its system, landing dip, damage reaction, death), `Camera/` (free-fly camera, mouse look, the view), `Weapons/` (weapon, its system, the weapon in the hands, its motion and hands, pump action, recoil, crosshair, shells, the axe, switching, the weapon wheel), `Effects/` (effects, particles, tumbling, gibs), `Characters/` (health, armor, collisions between characters), `Animation/` (the animator), `Enemies/` (monsters, the mind of the dog, ground fit, bodies, debug lines) |
 | `UI` | `DebugOverlay`, `ImGuiLibrary`, `UIScale`, `Widgets`, `GameUI`, `HUD`, `DeathScreen`, `StyleValues` | `Windows/` (one file per debug window) |
 
 A module is split when its folder no longer shows its parts at a glance

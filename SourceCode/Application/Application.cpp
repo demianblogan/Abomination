@@ -18,7 +18,9 @@
 #include "Gameplay/Camera/ViewSystem.h"
 #include "Gameplay/Effects/Fires.h"
 #include "Gameplay/Enemies/MonsterDebug.h"
+#include "Gameplay/Camera/MouseLook.h"
 #include "Gameplay/Enemies/Monsters.h"
+#include "Physics/CharacterBody.h"
 #include "Gameplay/GameplaySettingsFiles.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/Player.h"
@@ -28,6 +30,7 @@
 #include "Gameplay/Weapons/Shells.h"
 #include "Gameplay/Weapons/WeaponSystem.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
+#include "Gameplay/Weapons/WeaponWheel.h"
 #include "Platform/SystemServices.h"
 #include "Renderer/Camera/View.h"
 #include "Renderer/Assets/GLTFLoader.h"
@@ -613,6 +616,7 @@ namespace Abomination
 
             // The dogs find their way by the navmesh from the first tick, as in every run, however long it takes to build.
             m_level.FinishNavMesh();
+            m_level.FinishModelHits();
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark: {} s, the player is invulnerable, input is ignored",
                              BenchmarkDuration);
         }
@@ -641,6 +645,7 @@ namespace Abomination
                 m_inputDevices = {};
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
+            m_frameDeltaTime = frameTimer.GetDeltaTime();
 
             // 2. Everything that happens once per frame.
             Update();
@@ -662,12 +667,14 @@ namespace Abomination
             //    (they are still held in the next frame), but a short press that starts and stops between two ticks
             //    would be lost, so presses that matter (jumping) are collected every frame in Update() (see
             //    Gameplay::PlayerController::CollectFrameInput).
-            const int tickCount = m_fixedTimestep.Advance(frameTimer.GetDeltaTime());
+            //    With the weapon wheel open the game runs slower: its time goes by more slowly than the real one.
+            const float gameDeltaTime = frameTimer.GetDeltaTime() * GetGameTimeScale();
+            const int tickCount = m_fixedTimestep.Advance(gameDeltaTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(m_fixedTimestep.GetTickDuration());
 
             // What only moves the picture moves every frame, after the ticks of this frame, so it is as smooth as the view.
-            UpdateVisuals(frameTimer.GetDeltaTime());
+            UpdateVisuals(gameDeltaTime);
 
             // A Debug build reads the shaders of the repository: a shader saved in the editor is used at once.
             if constexpr (Core::IsDebugBuild)
@@ -702,6 +709,60 @@ namespace Abomination
         Core::Log::Write(LogCategory::Core, LogLevel::Info, "Main loop finished after {:.1f} seconds", sessionSeconds);
 
         return 0;
+    }
+
+    float Application::GetGameTimeScale() const
+    {
+        const auto* weaponWheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player);
+        return weaponWheel != nullptr ? Gameplay::CalculateWeaponWheelTimeScale(*weaponWheel) : 1.0f;
+    }
+
+    void Application::DrawWeaponWheel(glm::vec2 viewportSize)
+    {
+        const auto* wheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player);
+        if (wheel == nullptr || wheel->openness <= 0.0f)
+            return;
+
+        // The wheel as the shader draws it: its place, and what every segment shows.
+        const Gameplay::WeaponWheelLayout layout = Gameplay::CalculateWeaponWheelLayout(viewportSize);
+        Renderer::WeaponWheelPicture picture{
+            .center = layout.center,
+            .outerRadius = layout.outerRadius,
+            .innerRadius = layout.innerRadius,
+            .pixelSize = layout.pixelSize,
+            .openness = wheel->openness,
+        };
+        for (int segment = 0; segment < Gameplay::WeaponWheelSegmentCount; ++segment)
+        {
+            const auto index = static_cast<std::size_t>(segment);
+            switch (Gameplay::FindSegmentState(m_registry, m_gameplay.player, segment))
+            {
+                case Gameplay::WeaponWheelSegmentState::Locked:
+                    picture.looks[index] = Renderer::WheelSegmentLook::Locked;
+                    break;
+                case Gameplay::WeaponWheelSegmentState::Ready:
+                    picture.looks[index] = Renderer::WheelSegmentLook::Ready;
+                    break;
+                case Gameplay::WeaponWheelSegmentState::Empty:
+                    picture.looks[index] = Renderer::WheelSegmentLook::Empty;
+                    break;
+            }
+            picture.lifts[index] = wheel->lifts[index];
+            picture.reveals[index] = Gameplay::CalculateSegmentReveal(*wheel, segment);
+        }
+        if (const auto* weaponSwitch = m_registry.try_get<Gameplay::WeaponSwitch>(m_gameplay.player))
+            picture.heldSegment = Gameplay::FindSegmentOfWeapon(weaponSwitch->held);
+
+        // The pointer, once it has left the dead zone in the middle.
+        if (glm::length(wheel->pointer) > wheel->settings.pointerDeadZone)
+        {
+            picture.pointerAngle = std::atan2(wheel->pointer.x, -wheel->pointer.y);
+            picture.isPointerShown = true;
+        }
+
+        Renderer::GLDebugGroup group("Weapon wheel");
+        m_renderStatistics.drawCallCount += m_weaponWheelRenderer.Draw(
+            picture, viewportSize, m_renderAssets.shaders.Get(m_systemShaders.weaponWheel));
     }
 
     void Application::UpdateRenderSweep(float deltaTime)
@@ -832,13 +893,40 @@ namespace Abomination
         // depend on time. In ticks, the movement of a frame without ticks would be lost and applied twice in a frame
         // with two ticks. Only what is controlled now turns.
         const bool doesMouseTurnPlayer = m_isMouseCaptured && !isCaptureStarting;
-        Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates,
-                                   doesMouseTurnPlayer ? m_inputDevices.mouse.GetMovement() : glm::vec2(0.0f));
+        const glm::vec2 mouseMovement = doesMouseTurnPlayer ? m_inputDevices.mouse.GetMovement() : glm::vec2(0.0f);
+
+        // The weapon wheel, open while Q is held: then the mouse points at a weapon instead of turning the view, and the
+        // player does not shoot. It counts real time: the game slows down while it is open (see GetGameTimeScale).
+        const bool canUseWeapons = isPlaying && !Gameplay::IsPlayerDead(m_gameplay);
+        auto* weaponWheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player);
+        if (weaponWheel != nullptr)
+        {
+            // The wheel is updated every frame; only a change of choice while it was already open makes a sound (not the
+            // choice made as it opens).
+            const bool wasOpen = weaponWheel->isOpen;
+            const bool hasChoiceChanged =
+                Gameplay::UpdateWeaponWheel(*weaponWheel, m_registry, m_gameplay.player,
+                                            canUseWeapons && m_actionStates.IsActionActive(Input::Action::OpenWeaponWheel),
+                                            mouseMovement, m_frameDeltaTime) &&
+                wasOpen;
+
+            // The pointer came to another segment (not the choice made as the wheel opens): a sound of its own pitch.
+            if (hasChoiceChanged)
+                m_audio.Play(weaponWheel->sounds.hover, std::nullopt, false, 1.0f,
+                             Gameplay::CalculateWheelHoverPitch(weaponWheel->chosen));
+
+            // The world sounds slowed down and muffled while it is open, as it looks slowed down and blurred.
+            m_audio.SetSlowMotion(GetGameTimeScale(), Gameplay::CalculateWeaponWheelMuffle(*weaponWheel));
+        }
+        const bool isWheelOpen = weaponWheel != nullptr && weaponWheel->isOpen;
+
+        Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates, isWheelOpen ? glm::vec2(0.0f) : mouseMovement);
         Gameplay::UpdateFreeFlyCameraLook(m_gameplay, m_registry, m_actionStates, m_inputDevices.mouse);
 
         // The player shoots only while playing (and alive): a click on the debug overlay or in the console is not a shot.
-        m_canPlayerShoot = isPlaying && !Gameplay::IsPlayerDead(m_gameplay);
-        Gameplay::CollectWeaponInput(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot);
+        m_canPlayerShoot = canUseWeapons && !isWheelOpen;
+        Gameplay::CollectWeaponInput(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot,
+                                     m_inputDevices.mouse.GetWheelMovement());
     }
 
     void Application::FixedUpdate(float tickDuration)
@@ -850,6 +938,7 @@ namespace Abomination
 
         // The navmesh is built in the background after the level is loaded: the monsters use it once it is done.
         m_level.CollectNavMesh();
+        m_level.CollectModelHits();
 
         // Characters collide with clip; shots and sight go through it (see World::IsClipBrush).
         const World::BrushSet brushes = m_level.GetCollisionBrushes();
@@ -864,10 +953,21 @@ namespace Abomination
         }
         Gameplay::UpdatePlayer(m_gameplay, m_registry, m_actionStates, brushes, tickDuration);
         Gameplay::UpdatePlayerSounds(m_gameplay, m_registry, m_audio);
+        m_gameplay.shotTargets = m_level.GetShotTargets();
         Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes, m_audio,
                                tickDuration);
         Gameplay::UpdateFreeFlyCamera(m_gameplay, m_registry, m_actionStates, brushes,
                                       m_collisionSettings.doesCameraCollide, tickDuration);
+        // Dogs asked for in the Enemies window, in front of the player.
+        for (; m_gameplay.dogsToPlace > 0; --m_gameplay.dogsToPlace)
+        {
+            const World::MonsterStart start = Gameplay::PlaceDogInFront(
+                m_registry.get<Core::Transform>(m_gameplay.player),
+                m_registry.get<Physics::CharacterBody>(m_gameplay.player).halfExtents,
+                m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw, 2.0f);
+            for (const entt::entity dog : Gameplay::SpawnMonsters(m_registry, m_renderAssets, std::span(&start, 1)))
+                m_gameplay.monsters.push_back(dog);
+        }
         Gameplay::UpdateMonsters(m_gameplay, m_registry, brushes, shotBrushes, m_level.GetNavMesh(), m_audio, tickDuration);
         Gameplay::UpdateSpinningEntities(m_registry, tickDuration);
 
@@ -1715,11 +1815,15 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Eye adaptation");
                 m_eyeAdaptation->Update(m_sceneFramebuffer, m_renderSettings.eyeAdaptation, deltaTime);
             }
+            // The screen blurred behind the weapon wheel, as it opens (made from the chain of bloom, see Present).
+            float screenBlur = 0.0f;
+            if (const auto* weaponWheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player))
+                screenBlur = Gameplay::CalculateWeaponWheelBlur(*weaponWheel);
             // The glow around bright light, from the finished scene.
             if (m_bloom.has_value())
             {
                 Renderer::GLDebugGroup group("Bloom");
-                m_bloom->Update(m_sceneFramebuffer, m_renderSettings.bloom);
+                m_bloom->Update(m_sceneFramebuffer, m_renderSettings.bloom, screenBlur > 0.0f);
             }
             // The color table of the grade, made again only when the grade has changed (the Post effects window): 32 thousand
             // colors graded on the CPU, a fraction of a millisecond.
@@ -1748,8 +1852,11 @@ namespace Abomination
                                            m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr,
                                            m_bloom.has_value() ? &*m_bloom : nullptr,
                                            m_renderSettings.colorGrade.isEnabled ? &*m_colorGradeTable : nullptr,
-                                           blowAberration, widthInPixels, heightInPixels);
+                                           blowAberration, widthInPixels, heightInPixels, screenBlur);
             }
+
+            // The ring of the weapon wheel, under the icons the HUD puts on it.
+            DrawWeaponWheel(viewportSize);
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay
             // is open).
@@ -2040,7 +2147,7 @@ namespace Abomination
             drawsDepthOnly);
 
         // The hands, posed for the weapon as it is now and drawn with it (its depth kept, so they hold it, not cover it).
-        if (weaponViewModel->hands.isVisible)
+        if (weaponViewModel->hands.isVisible && weaponViewModel->hasHands)
         {
             const Renderer::Model& handsModel = m_renderAssets.models.Get(weaponViewModel->hands.model);
             Gameplay::CalculateWeaponHandsPose(*weaponViewModel, handsModel);
@@ -2052,19 +2159,55 @@ namespace Abomination
                 drawsDepthOnly);
         }
 
-        if (drawsDepthOnly || !isSeenByPlayer || weaponViewModel->flashTimeLeft <= 0.0f)
+        if (drawsDepthOnly || !isSeenByPlayer)
             return;
 
-        // The muzzle flash, drawn with the weapon: in the space of the eyes (no view matrix) with the projection of the
-        // weapon, so it sits exactly at the muzzle.
+        // The muzzle flash and the trail of the axe, drawn with the weapon: with the projection of the weapon, so they sit
+        // exactly at the muzzle and behind the blade. Their points are worked out in the space of the eyes and taken into
+        // the world (the eyes are the camera here, so the view matrix brings them back to the same place on the screen).
+        // The trail is a glint in the eye of the player, not a thing lit by the place: it is divided by the exposure of
+        // the frame, so it looks the same everywhere (exposed like the world, its pale color shone in the dark hall,
+        // where the eye opens up; lit by the probes, it all but vanished there).
+        const glm::mat4 eyesToWorld = glm::inverse(view.viewMatrix);
+        const auto toWorld = [&](const glm::vec3& point) { return glm::vec3(eyesToWorld * glm::vec4(point, 1.0f)); };
         const Gameplay::Effects& effects = m_gameplay.effects;
         m_sprites.Clear();
-        m_sprites.AddBillboard(Gameplay::CalculateWeaponViewModelMuzzle(*weaponViewModel), effects.settings.flashHalfSize,
-                               weaponViewModel->flashRotation, glm::vec4(1.0f), effects.textures.muzzleFlash,
-                               Renderer::SpriteBlend::Additive);
+        if (weaponViewModel->flashTimeLeft > 0.0f)
+            m_sprites.AddBillboard(toWorld(Gameplay::CalculateWeaponViewModelMuzzle(*weaponViewModel)),
+                                   effects.settings.flashHalfSize, weaponViewModel->flashRotation, glm::vec4(1.0f),
+                                   effects.textures.muzzleFlash, Renderer::SpriteBlend::Additive);
+        if (const auto* axe = m_registry.try_get<Gameplay::Axe>(m_gameplay.player); axe != nullptr)
+        {
+            // A ribbon of quads between the moments of the trail, pale like a glint of the blade in the air, fainter
+            // towards the handle (inner) than at the end of the edge.
+            const std::vector<Gameplay::AxeTrailPoint> trail = Gameplay::CalculateAxeTrail(*weaponViewModel, *axe);
+            const Renderer::TextureHandle white = m_renderAssets.textures.GetBuiltIn(Renderer::BuiltInTexture::White);
+            const auto colorAt = [](float opacity) { return glm::vec4(0.85f, 0.85f, 0.8f, opacity); };
+            for (std::size_t index = 1; index < trail.size(); ++index)
+            {
+                const Gameplay::AxeTrailPoint& older = trail[index - 1];
+                const Gameplay::AxeTrailPoint& newer = trail[index];
+                m_sprites.AddCornerQuad({toWorld(older.inner), toWorld(newer.inner), toWorld(newer.outer),
+                                         toWorld(older.outer)},
+                                        {colorAt(older.opacity * 0.3f), colorAt(newer.opacity * 0.3f),
+                                         colorAt(newer.opacity), colorAt(older.opacity)},
+                                        white, Renderer::SpriteBlend::Alpha);
+            }
+        }
+        if (m_sprites.GetSprites().empty())
+            return;
         const glm::mat4 projection = Renderer::CalculateWeaponViewModelProjection(weaponViewModel->verticalFOV, aspectRatio);
+
+        // The exposure Present will use (see SceneFramebuffer::Present), to divide the trail by. The muzzle flash, light
+        // added to the scene, is not divided (Sprite.frag leaves additive sprites as they are).
+        const bool usesEyeAdaptation = m_eyeAdaptation.has_value() && m_renderSettings.eyeAdaptation.isEnabled;
+        if (usesEyeAdaptation)
+            m_eyeAdaptation->BindState();
+        const Renderer::ScreenExposure screenExposure{.multiplier = std::exp2(m_renderSettings.exposureStops),
+                                                      .usesEyeAdaptation = usesEyeAdaptation};
         m_renderStatistics.drawCallCount +=
-            m_spriteRenderer.Draw(m_sprites, glm::mat4(1.0f), projection, m_renderAssets.textures,
-                                  m_renderAssets.shaders.Get(m_systemShaders.sprites));
+            m_spriteRenderer.Draw(m_sprites, view.viewMatrix, projection, m_renderAssets.textures,
+                                  m_renderAssets.shaders.Get(m_systemShaders.sprites), {}, 0.0f, nullptr, glm::vec2(0.0f),
+                                  nullptr, glm::vec3(0.0f), screenExposure);
     }
 }

@@ -272,6 +272,11 @@ namespace Abomination::Renderer
         m_partSplits[path] = std::move(splits);
     }
 
+    const std::filesystem::path& ModelStore::GetAssetsDirectory() const noexcept
+    {
+        return m_assetsDirectory;
+    }
+
     std::size_t ModelStore::GetCount() const noexcept
     {
         return m_cache.GetCount();

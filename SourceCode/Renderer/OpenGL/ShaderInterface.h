@@ -343,6 +343,12 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SpriteProbeFineSizeUniform = 18;
     inline constexpr std::uint32_t SpriteProbeCoarseSizeUniform = 19;
 
+    // The exposure the sprites are divided by, so they look the same on the screen however the frame is exposed (see
+    // Renderer::ScreenExposure): the multiplier of the stops of the Renderer window (float, 0: nothing divided), and
+    // whether the exposure of eye adaptation is divided too (bool, read from EyeAdaptationStateStorageBinding).
+    inline constexpr std::uint32_t SpriteExposureToCancelUniform = 20;
+    inline constexpr std::uint32_t SpriteCancelsEyeAdaptationUniform = 21;
+
     // --- GameUI (see RmlUiRendererBackend) ---
 
     // Vertex inputs: the corner in window pixels, its color (4 bytes, alpha premultiplied) and texture coordinates.
@@ -394,6 +400,11 @@ namespace Abomination::Renderer
 
     // Whether FXAA follows (bool): then the brightness of the picture goes into alpha, and the grain is left to FXAA.
     inline constexpr std::uint32_t PresentIsForFxaaUniform = 10;
+    // The screen blurred behind the weapon wheel (float, 0..1), the level of the chain of bloom it is read from (float), and
+    // what that level is multiplied by (float, see Bloom::GetLevelCount).
+    inline constexpr std::uint32_t PresentScreenBlurUniform = 11;
+    inline constexpr std::uint32_t PresentBlurLevelUniform = 12;
+    inline constexpr std::uint32_t PresentBlurScaleUniform = 13;
 
     // --- Fxaa (see SceneFramebuffer and RenderSettings::antiAliasing) ---
 
@@ -611,4 +622,22 @@ namespace Abomination::Renderer
 
     // FogVolume.comp: whether SunShafts draws the beams for every pixel.
     inline constexpr std::uint32_t FogVolumePixelShaftsUniform = 22;
+
+    // --- WeaponWheel (see WeaponWheelRenderer) ---
+
+    // The size of the screen in pixels (vec2), the middle of the wheel on it (vec2, pixels from the top left), its outer
+    // and inner radius (vec2, pixels), the size of a pixel of its pixel art (float), how far it has opened (float, 0..1).
+    inline constexpr std::uint32_t WeaponWheelScreenSizeUniform = 0;
+    inline constexpr std::uint32_t WeaponWheelCenterUniform = 1;
+    inline constexpr std::uint32_t WeaponWheelRadiiUniform = 2;
+    inline constexpr std::uint32_t WeaponWheelPixelSizeUniform = 3;
+    inline constexpr std::uint32_t WeaponWheelOpennessUniform = 4;
+
+    // The segment of the weapon in the hands (int, -1 none) and the pointer (vec2: its angle clockwise from the top in
+    // radians, and 1 if it is shown).
+    inline constexpr std::uint32_t WeaponWheelHeldSegmentUniform = 5;
+    inline constexpr std::uint32_t WeaponWheelPointerUniform = 6;
+
+    // Per segment (vec4[8]): what it shows (0 locked, 1 ready, 2 empty), how far it is lifted, how far it has appeared.
+    inline constexpr std::uint32_t WeaponWheelSegmentsUniform = 7;
 }

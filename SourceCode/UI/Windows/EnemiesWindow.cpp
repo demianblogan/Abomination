@@ -30,6 +30,10 @@ namespace Abomination::UI
             ImGui::SameLine();
             ImGui::Checkbox("Show navmesh", &gameplay.isNavMeshVisible);
             ImGui::SetItemTooltip("The floor the dogs can walk on, cut into the polygons they find their way through.");
+            if (ImGui::Button("Place a dog in front"))
+                ++gameplay.dogsToPlace;
+            ImGui::SetItemTooltip("A dog on the floor two meters in front of the player, facing them: a target to tune the\n"
+                                  "weapons on. With Freeze it stands still. It is gone when the level restarts.");
             ImGui::SetNextItemWidth(ScaleToUI(120.0f));
             ImGui::SliderInt("Bodies kept", &gameplay.maximumCorpses, 0, 64);
             ImGui::SetItemTooltip("At most this many bodies of dead monsters stay in the level;\n"

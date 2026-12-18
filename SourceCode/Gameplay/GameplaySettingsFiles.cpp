@@ -4,6 +4,7 @@
 #include "Gameplay/GameplayState.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/LandingDip.h"
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
@@ -11,6 +12,8 @@
 #include <entt/entt.hpp>
 
 #include <array>
+#include <cstddef>
+#include <format>
 #include <string>
 #include <string_view>
 
@@ -18,8 +21,7 @@ namespace Abomination::Gameplay
 {
     namespace
     {
-        // The names of the sides in the file, in the order of WeaponViewModelSide.
-        constexpr std::array<std::string_view, 3> SideNames = {"left", "center", "right"};
+        constexpr std::array<std::string_view, WeaponSlotCount> WeaponSlotSettingsNames = {"axe", "shotgun"};
 
         // A hit marker of the crosshair, its names starting with prefix ("hit_marker.color").
         void BindHitMarker(Core::SettingsFile& file, const std::string& prefix, HitMarkerSettings& marker)
@@ -83,8 +85,19 @@ namespace Abomination::Gameplay
         file.Bind("crosshair.color", crosshair.color);
         file.Bind("crosshair.circle_thickness", crosshair.circleThickness);
         file.Bind("crosshair.dot_radius", crosshair.dotRadius);
+        file.Bind("crosshair.axe_ring_radius", crosshair.axeRingRadius);
         file.Bind("crosshair.pulse_kick", crosshair.pulseKick);
         file.Bind("crosshair.pulse_stiffness", crosshair.pulseStiffness);
+        file.Bind("crosshair.corner_length", crosshair.cornerLength);
+        file.Bind("crosshair.corner_thickness", crosshair.cornerThickness);
+        file.BindDegrees("crosshair.corner_angle", crosshair.cornerAngle);
+        file.Bind("crosshair.outline_color", crosshair.outlineColor);
+        file.Bind("crosshair.outline_thickness", crosshair.outlineThickness);
+        file.Bind("crosshair.pellet_hit_color", crosshair.pelletHitColor);
+        file.Bind("crosshair.pellet_hit_radius", crosshair.pelletHitRadius);
+        file.Bind("crosshair.pellet_hit_duration", crosshair.pelletHitDuration);
+        file.Bind("crosshair.kill_kick", crosshair.killKick);
+        file.Bind("crosshair.kill_stiffness", crosshair.killStiffness);
         BindHitMarker(file, "hit_marker", crosshair.hitMarker);
         BindHitMarker(file, "kill_marker", crosshair.killMarker);
 
@@ -98,11 +111,51 @@ namespace Abomination::Gameplay
         file.Bind("recoil.kick_up", motion.recoilKickUp);
         file.Bind("recoil.weapon_stiffness", motion.recoilStiffness);
 
+        // The axe: its blow, the timing and the poses of its two swings (angles in degrees).
+        if (Axe* axe = registry.try_get<Axe>(gameplay.player); axe != nullptr)
+        {
+            AxeSettings& settings = axe->settings;
+            file.Bind("axe.reach", settings.reach);
+            file.BindDegrees("axe.arc_half_angle", settings.arcHalfAngle);
+            file.BindDegrees("axe.vertical_half_angle", settings.verticalHalfAngle);
+            file.Bind("axe.damage", settings.damage);
+            file.Bind("axe.wind_up_duration", settings.windUpDuration);
+            file.Bind("axe.strike_duration", settings.strikeDuration);
+            file.Bind("axe.hold_duration", settings.holdDuration);
+            file.Bind("axe.recover_duration", settings.recoverDuration);
+            file.Bind("axe.trail.is_shown", settings.isTrailShown);
+            file.Bind("axe.trail.inner", settings.trailInner);
+            file.Bind("axe.trail.outer", settings.trailOuter);
+            file.Bind("axe.trail.duration", settings.trailDuration);
+            file.Bind("axe.trail.opacity", settings.trailOpacity);
+            for (std::size_t index = 0; index < settings.swings.size(); ++index)
+            {
+                const auto bindPose = [&file](const std::string& prefix, AxeSwingPose& pose)
+                {
+                    file.Bind(prefix + ".offset", pose.offset);
+                    file.BindDegrees(prefix + ".rotation_x", pose.rotation.x);
+                    file.BindDegrees(prefix + ".rotation_y", pose.rotation.y);
+                    file.BindDegrees(prefix + ".rotation_z", pose.rotation.z);
+                };
+                const std::string prefix = std::format("axe.swing{}", index + 1);
+                bindPose(prefix + ".wind_up", settings.swings[index].windUp);
+                bindPose(prefix + ".strike", settings.swings[index].strike);
+            }
+        }
+
         // The weapon in the hands: where it is held (meters from the eyes) and how it moves.
-        file.Bind("in_hands.side", viewModel.side, SideNames);
-        file.Bind("in_hands.offset", viewModel.offset);
         file.Bind("in_hands.muzzle", viewModel.muzzle);
-        file.BindDegrees("in_hands.vertical_fov", viewModel.verticalFOV);
+        // Every weapon held its own way: in_hands.axe.offset, in_hands.shotgun.offset, ...
+        for (std::size_t index = 0; index < WeaponSlotCount; ++index)
+        {
+            WeaponInHands& inHands = viewModel.slots[index];
+            const std::string prefix = "in_hands." + std::string(WeaponSlotSettingsNames[index]) + ".";
+            file.Bind(prefix + "offset", inHands.offset);
+            file.BindDegrees(prefix + "rotation_x", inHands.rotation.x);
+            file.BindDegrees(prefix + "rotation_y", inHands.rotation.y);
+            file.BindDegrees(prefix + "rotation_z", inHands.rotation.z);
+            file.BindDegrees(prefix + "vertical_fov", inHands.verticalFOV);
+        }
         file.Bind("in_hands.idle_amount", motion.idleAmount);
         file.Bind("in_hands.idle_breath_duration", motion.idleBreathDuration);
         file.Bind("in_hands.bob_amount", motion.bobAmount);

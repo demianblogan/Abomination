@@ -50,6 +50,12 @@ layout(location = 9) uniform float uniChromaticAberration;
 // the grain (uniGrainStrength 0 here) is added by FXAA after the smoothing.
 layout(location = 10) uniform bool uniIsForFxaa;
 
+// The screen blurred behind the weapon wheel (0 not at all, 1 fully): a small level of the chain of bloom (uniBlurLevel),
+// times uniBlurScale, the inverse of the number of blurs summed in it.
+layout(location = 11) uniform float uniScreenBlur;
+layout(location = 12) uniform float uniBlurLevel;
+layout(location = 13) uniform float uniBlurScale;
+
 const int ToneMappingNone = 0;
 const int ToneMappingACES = 1;
 const int ToneMappingHillACES = 2;
@@ -164,6 +170,10 @@ void main()
         color.r = texture(uniSceneColor, coordinates - shift).r;
         color.b = texture(uniSceneColor, coordinates + shift).b;
     }
+
+    // The blur behind the weapon wheel: the whole picture, its colors as they are, only spread.
+    if (uniScreenBlur > 0.0)
+        color = mix(color, textureLod(uniBloom, coordinates, uniBlurLevel).rgb * uniBlurScale, uniScreenBlur);
 
     // The glow, mixed in, not added: the light stays as much as it was, a part of it only spread around. Before the
     // exposure, in the light of the scene itself, so a flame glows as much in the dark hall as in the courtyard.

@@ -21,6 +21,29 @@ namespace Abomination::Gameplay
         EXPECT_GT(glm::dot(effects.decals[0].position - point, normal), 0.0f);
     }
 
+    // Only stone and iron spark: a pellet in wood knocks off chips instead, with the dust and the mark.
+    TEST(Effects, WallImpactSparksOnlyOffStoneAndIron)
+    {
+        Effects effects;
+        SpawnWallImpact(effects, glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 1.0f), World::Surface::Wood);
+
+        const auto expectedParticles =
+            static_cast<std::size_t>(effects.settings.pelletBitCount + effects.settings.dustCount);
+        EXPECT_EQ(effects.particles.GetCount(), expectedParticles);
+        EXPECT_EQ(effects.decals.size(), 1u);
+    }
+
+    // A pellet in water splashes and sends out a ring, and leaves no mark.
+    TEST(Effects, PelletSplashesInWater)
+    {
+        Effects effects;
+        SpawnWallImpact(effects, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f), World::Surface::Water);
+
+        EXPECT_GT(effects.particles.GetCount(), 0u);
+        EXPECT_TRUE(effects.decals.empty());
+        EXPECT_EQ(effects.ripples.size(), 1u);
+    }
+
     TEST(Effects, OldestMarksDisappearBeyondTheLimit)
     {
         Effects effects;

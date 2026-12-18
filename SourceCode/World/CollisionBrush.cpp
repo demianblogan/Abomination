@@ -5,6 +5,7 @@
 
 #include <glm/geometric.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <optional>
@@ -57,6 +58,7 @@ namespace Abomination::World
 
             CollisionBrush brush;
             std::vector<glm::dvec3> vertices;
+            std::vector<Surface> surfaces;
 
             // The shapes of the faces tell which faces really exist, and their vertices give the bounding box.
             const std::vector<Core::ConvexPolygon> polygons = BuildBrushPolygons(mapBrush);
@@ -81,6 +83,7 @@ namespace Abomination::World
                     brush.isSkyFace.push_back(false);
 
                 brush.planes.push_back(ConvertMapPlane(*mapPlane));
+                surfaces.push_back(FindSurfaceOfTexture(face.textureName));
                 for (const glm::dvec3& vertex : polygons[faceIndex])
                     vertices.push_back(ConvertMapPositionPrecise(vertex));
             }
@@ -92,9 +95,23 @@ namespace Abomination::World
 
             // Bevel planes: the sides of the box that the brush does not have as faces. A box brush has all six already
             // and gets none; a ramp gets the ones its slanted face replaces.
+            const std::size_t faceCount = brush.planes.size();
             for (const glm::dvec3& direction : AxisDirections)
                 if (!HasPlaneFacing(brush.planes, direction))
                     brush.planes.push_back(CreateBoxSidePlane(brush.bounds, direction));
+
+            // A bevel is made of what the face that looks most its way is made of. Kept only if not all is stone.
+            for (std::size_t bevel = faceCount; bevel < brush.planes.size(); ++bevel)
+            {
+                std::size_t closest = 0;
+                for (std::size_t face = 1; face < faceCount; ++face)
+                    if (glm::dot(brush.planes[face].normal, brush.planes[bevel].normal) >
+                        glm::dot(brush.planes[closest].normal, brush.planes[bevel].normal))
+                        closest = face;
+                surfaces.push_back(surfaces[closest]);
+            }
+            if (std::ranges::any_of(surfaces, [](Surface surface) { return surface != Surface::Stone; }))
+                brush.planeSurfaces = std::move(surfaces);
 
             brushes.push_back(std::move(brush));
         }

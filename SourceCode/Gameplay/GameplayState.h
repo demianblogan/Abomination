@@ -12,6 +12,8 @@
 #include "Gameplay/Weapons/MuzzleLight.h"
 #include "Gameplay/Weapons/Shells.h"
 #include "Physics/CharacterMovement.h"
+#include "World/BrushGrid.h"
+#include "World/ShotTargets.h"
 #include "World/CollisionBrush.h"
 
 #include <entt/entt.hpp>
@@ -123,6 +125,14 @@ namespace Abomination::Gameplay
         bool areMonstersFrozen = false;
         bool areDogSensesVisible = false;
         bool isNavMeshVisible = false;
+
+        // Debug (the Enemies window): dogs asked to be placed in front of the player, as targets (with Freeze, they stand
+        // still), placed by the application at the next tick.
+        int dogsToPlace = 0;
+
+        // What shots and blows of the axe hit in the level (see World::Level::GetShotTargets): the walls, the water and the
+        // models. Set by the application every tick.
+        World::ShotTargets shotTargets;
 
         // Debug (the Player window, and the benchmark): blows still hit the player with every reaction, but take no
         // health or armor, so the player never dies.

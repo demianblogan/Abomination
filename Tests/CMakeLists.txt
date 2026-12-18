@@ -56,9 +56,12 @@ set(TEST_SOURCES
     Gameplay/Player/PlayerSystemTests.cpp
     Gameplay/Player/PlayerTests.cpp
     Gameplay/Weapons/AmmoTests.cpp
+    Gameplay/Weapons/AxeTests.cpp
     Gameplay/Weapons/CrosshairTests.cpp
     Gameplay/Weapons/MuzzleLightTests.cpp
     Gameplay/Weapons/PumpActionTests.cpp
+    Gameplay/Weapons/WeaponSwitchTests.cpp
+    Gameplay/Weapons/WeaponWheelTests.cpp
     Gameplay/Weapons/WeaponTests.cpp
     Gameplay/Weapons/WeaponViewModelMotionTests.cpp
     Gameplay/Weapons/WeaponViewModelTests.cpp
@@ -117,6 +120,8 @@ set(TEST_SOURCES
     World/CollisionBrushTests.cpp
     World/CollisionDebugTests.cpp
     World/CollisionTraceTests.cpp
+    World/ShotTargetsTests.cpp
+    World/SurfaceTests.cpp
     World/EpisodeTests.cpp
     World/LevelGrassTests.cpp
     World/MeshSquaresTests.cpp

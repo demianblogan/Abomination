@@ -9,9 +9,11 @@
 #include "Gameplay/Effects/Effects.h"
 #include "Gameplay/Enemies/Monsters.h"
 #include "Gameplay/Player/Player.h"
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/MuzzleLight.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Input/ActionStates.h"
 #include "Physics/CharacterBody.h"
@@ -87,7 +89,10 @@ namespace Abomination::Gameplay
             // A pellet is a ray: a box of size 0 traced through the brushes. How far it flies before a wall stops it:
             const double range = static_cast<double>(weapon.settings.range);
             const glm::dvec3 end = start + glm::dvec3(direction) * range;
-            const World::TraceResult trace = World::TraceBox(brushes, start, end, glm::dvec3(0.0));
+            // The water and the models stop it too (see World::ShotTargets): the nearest of them.
+            World::ShotTargets targets = state.shotTargets;
+            targets.walls = brushes;
+            const World::TraceResult trace = World::TraceShot(targets, start, end);
             const double wallDistance = trace.fraction * range;
 
             // The closest entity with health in front of that wall: its box is where the ray enters it.
@@ -97,9 +102,9 @@ namespace Abomination::Gameplay
                 const bool hasHitWall = trace.fraction < 1.0;
                 weapon.lastShotPellets.push_back(PelletTrace{.end = glm::vec3(trace.endPosition), .hasHit = hasHitWall});
 
-                // Sparks, dust and a mark where the pellet hit the wall; none on the sky, the pellet flew off into it.
+                // What flies off where the pellet hit (see SpawnWallImpact); nothing on the sky, it flew off into it.
                 if (hasHitWall && !trace.hasHitSky)
-                    SpawnWallImpact(state.effects, glm::vec3(trace.endPosition), glm::vec3(trace.hitNormal));
+                    SpawnWallImpact(state.effects, glm::vec3(trace.endPosition), glm::vec3(trace.hitNormal), trace.surface);
                 return;
             }
 
@@ -135,7 +140,11 @@ namespace Abomination::Gameplay
 
             ShotResult result;
             for (const glm::vec3& direction : directions)
+            {
                 FirePellet(state, registry, weapon, glm::dvec3(eyes.position), direction, brushes, result);
+                weapon.lastShotPellets.back().spreadOffset =
+                    CalculatePelletSpreadOffset(direction, forward, up, weapon.settings.spreadAngle);
+            }
 
             return result;
         }
@@ -187,11 +196,20 @@ namespace Abomination::Gameplay
     }
 
     void CollectWeaponInput(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
-                            bool canShoot)
+                            bool canShoot, float wheelNotches)
     {
         Weapon* weapon = registry.try_get<Weapon>(state.player);
         if (weapon != nullptr && canShoot && actions.WasActionStarted(Input::Action::Fire))
             weapon->isFireRequested = true;
+
+        WeaponSwitch* weaponSwitch = registry.try_get<WeaponSwitch>(state.player);
+        if (weaponSwitch == nullptr || !canShoot)
+            return;
+        if (actions.WasActionStarted(Input::Action::SelectWeapon1))
+            RequestWeapon(*weaponSwitch, WeaponSlot::Axe);
+        if (actions.WasActionStarted(Input::Action::SelectWeapon2))
+            RequestWeapon(*weaponSwitch, WeaponSlot::Shotgun);
+        TurnMouseWheel(*weaponSwitch, wheelNotches);
     }
 
     bool UpdateWeapon(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions, bool canShoot,
@@ -206,10 +224,53 @@ namespace Abomination::Gameplay
         weapon->cooldown -= tickDuration;
         weapon->secondsSinceLastShot += tickDuration;
 
-        // Holding Fire keeps shooting at the rhythm of the weapon; a press between two ticks counts too.
+        // Holding Fire keeps shooting (or swinging) at the rhythm of the weapon; a press between two ticks counts too.
         const bool wasFirePressed = weapon->isFireRequested;
         const bool wantsToFire = canShoot && (actions.IsActionActive(Input::Action::Fire) || wasFirePressed);
         weapon->isFireRequested = false;
+
+        // The weapon in the hands, up: the axe swings, the shotgun shoots; while one is put away or taken out, neither.
+        const WeaponSwitch* weaponSwitch = registry.try_get<WeaponSwitch>(state.player);
+        const bool isAxeHeld = weaponSwitch != nullptr && weaponSwitch->held == WeaponSlot::Axe;
+        const bool isReady = weaponSwitch == nullptr || IsWeaponReady(*weaponSwitch);
+        if (Axe* axe = registry.try_get<Axe>(state.player); axe != nullptr)
+        {
+            if (!isAxeHeld)
+            {
+                // Put away, the axe ends its swing and looks for nothing.
+                axe->secondsSinceSwing = Axe{}.secondsSinceSwing;
+                axe->hasStruck = true;
+                axe->hasTargetInReach = false;
+            }
+            else
+            {
+                const Core::Transform eyes = CalculatePlayerEyeTransform(registry.get<Core::Transform>(state.player),
+                                                                         registry.get<LookAngles>(state.player));
+                const AxeTickResult result = UpdateAxe(registry, state.player, *axe, state.effects, eyes, state.shotTargets,
+                                                       isReady, wantsToFire, tickDuration);
+
+                // The swing whistles from the start (its sound rises to the blow); the blow sounds where it landed, by
+                // what it landed on.
+                if (result.hasStartedSwing)
+                    audio.Play(axe->sounds.swing);
+                if (result.hasHurt || result.hasHitWall)
+                    audio.Play(axe->sounds.hits[static_cast<std::size_t>(result.hitSurface)], result.hitPoint);
+                // The hit markers and their sounds count every weapon's hits (see Weapon::hitCount).
+                if (result.hasKilled)
+                {
+                    ++weapon->killCount;
+                    audio.Play(weapon->killSound);
+                }
+                else if (result.hasHurt)
+                {
+                    ++weapon->hitCount;
+                    audio.Play(weapon->hitSound);
+                }
+                return result.hasStartedSwing;
+            }
+        }
+        if (isAxeHeld || !isReady)
+            return false;
         if (!wantsToFire || weapon->cooldown > 0.0f)
             return false;
 

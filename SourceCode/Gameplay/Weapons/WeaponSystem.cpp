@@ -248,6 +248,13 @@ namespace Abomination::Gameplay
                                                                          registry.get<LookAngles>(state.player));
                 const AxeTickResult result = UpdateAxe(registry, state.player, *axe, state.effects, eyes, state.shotTargets,
                                                        isReady, wantsToFire, tickDuration);
+
+                // The swing whistles from the start (its sound rises to the blow); the blow sounds where it landed, by
+                // what it landed on.
+                if (result.hasStartedSwing)
+                    audio.Play(axe->sounds.swing);
+                if (result.hasHurt || result.hasHitWall)
+                    audio.Play(axe->sounds.hits[static_cast<std::size_t>(result.hitSurface)], result.hitPoint);
                 // The hit markers and their sounds count every weapon's hits (see Weapon::hitCount).
                 if (result.hasKilled)
                 {

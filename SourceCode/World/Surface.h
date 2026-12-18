@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -19,6 +20,9 @@ namespace Abomination::World
         // A dead body (sewn into a sack): it bleeds.
         Body,
     };
+
+    // How many surfaces there are (for arrays with one value per surface).
+    inline constexpr std::size_t SurfaceCount = static_cast<std::size_t>(Surface::Body) + 1;
 
     // The surface of a texture of the map ("Episode1/Wood_Charred"), by the start of its name in the folder: Wood_, Metal_,
     // Floor_Mud, ... Anything not listed is stone, as most of the level is.

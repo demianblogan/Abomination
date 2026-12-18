@@ -13,11 +13,13 @@ namespace Abomination::Audio
         Effects, // Shots, hits, steps, the world.
         Voice,   // The voice of the player, later of the enemies.
         Music,
+        Interface, // The weapon wheel, later the menus: heard as they are, never muffled or slowed down.
         Count,
     };
 
     inline constexpr std::size_t SoundGroupCount = static_cast<std::size_t>(SoundGroup::Count);
 
     // Names for the debug overlay, in the order of the enum values.
-    inline constexpr std::array<std::string_view, SoundGroupCount> SoundGroupNames = {"Effects", "Voice", "Music"};
+    inline constexpr std::array<std::string_view, SoundGroupCount> SoundGroupNames = {"Effects", "Voice", "Music",
+                                                                                    "Interface"};
 }

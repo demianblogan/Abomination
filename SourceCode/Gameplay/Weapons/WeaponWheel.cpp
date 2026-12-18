@@ -3,6 +3,7 @@
 #include <glm/geometric.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -141,6 +142,20 @@ namespace Abomination::Gameplay
     float CalculateWeaponWheelBlur(const WeaponWheel& wheel) noexcept
     {
         return EaseOpenness(wheel);
+    }
+
+    float CalculateWeaponWheelMuffle(const WeaponWheel& wheel) noexcept
+    {
+        return wheel.settings.muffle * EaseOpenness(wheel);
+    }
+
+    float CalculateWheelHoverPitch(int segment) noexcept
+    {
+        // The steps of a major scale in semitones (do re mi fa sol la si do). A semitone is a twelfth of an octave, and
+        // an octave doubles the pitch, so a step of n semitones multiplies it by 2^(n / 12): 7 (sol) is 1.498.
+        constexpr std::array<int, WeaponWheelSegmentCount> Semitones = {0, 2, 4, 5, 7, 9, 11, 12};
+        const auto index = static_cast<std::size_t>(std::clamp(segment, 0, WeaponWheelSegmentCount - 1));
+        return std::exp2(static_cast<float>(Semitones[index]) / 12.0f);
     }
 
     WeaponWheelLayout CalculateWeaponWheelLayout(glm::vec2 viewportSize) noexcept

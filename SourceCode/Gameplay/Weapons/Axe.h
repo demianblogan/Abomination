@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Audio/SoundEvent.h"
 #include "Core/Scene/Transform.h"
 #include "World/CollisionTrace.h"
 #include "World/ShotTargets.h"
@@ -95,9 +96,18 @@ namespace Abomination::Gameplay
     [[nodiscard]] AxeSwingPose CalculateAxeSwingPose(const AxeSettings& settings, int swingIndex, float secondsSinceSwing);
 
     // Component of the player: the axe, their weapon in slot 1 (see WeaponSwitch).
+    // The sounds of the axe: the swing through the air, and the blow on what it lands on (a body for something with
+    // health), one event per surface.
+    struct AxeSounds
+    {
+        Audio::SoundEventHandle swing;
+        std::array<Audio::SoundEventHandle, World::SurfaceCount> hits{};
+    };
+
     struct Axe
     {
         AxeSettings settings;
+        AxeSounds sounds;
 
         // The swing going on: which of the two (they come by turns), how long since it started (large: none), and whether
         // its blow has already been looked for.
@@ -147,6 +157,10 @@ namespace Abomination::Gameplay
         bool hasHurt = false;
         bool hasKilled = false;
         bool hasHitWall = false;
+
+        // Where the blow landed (on something hurt or on a wall) and on what: a Body for something hurt.
+        glm::vec3 hitPoint{0.0f};
+        World::Surface hitSurface = World::Surface::Stone;
     };
 
     // Once per tick: starts a swing when wantsToSwing, the axe is in the hands and up (isReady) and the last swing is

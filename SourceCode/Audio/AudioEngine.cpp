@@ -55,6 +55,11 @@ namespace Abomination::Audio
 
             SoundHandle eventKey;
             std::uint64_t startOrder = 0;
+
+            // Its pitch without the slow motion (the random change and the pitchScale of Play), and whether the slow motion
+            // changes it (an effect).
+            float basePitch = 1.0f;
+            bool isSlowed = false;
         };
 
         void ReleaseVoice(Voice& voice)
@@ -113,11 +118,17 @@ namespace Abomination::Audio
         // One miniaudio sound group per SoundGroup: every voice plays into the group of its event, and the volume of a
         // group applies to all of its voices at once.
         std::array<ma_sound_group, SoundGroupCount> groups{};
-        std::array<float, SoundGroupCount> groupVolumes{1.0f, 1.0f, 1.0f};
+        std::array<float, SoundGroupCount> groupVolumes{1.0f, 1.0f, 1.0f, 1.0f};
 
-        // The low-pass filter the effects and the music pass through on their way to the speakers (see SetMuffle).
+        // The low-pass filter the effects and the music pass through on their way to the speakers (see SetMuffle): how
+        // muffled it is now, and the two amounts asked for (of a blow, of the slow motion), the stronger of which it is.
         ma_lpf_node muffleFilter{};
         float muffle = 0.0f;
+        float blowMuffle = 0.0f;
+        float slowMuffle = 0.0f;
+
+        // The speed of the world for the pitch of the effects (see SetSlowMotion).
+        float timeScale = 1.0f;
 
         // The last listener given to SetListener(); looks along -Z like a new miniaudio listener.
         glm::vec3 listenerPosition{0.0f};
@@ -125,6 +136,9 @@ namespace Abomination::Audio
 
         // Chooses the variants and the pitch.
         Core::Random random;
+
+        // Sets the muffle filter to the stronger of blowMuffle and slowMuffle.
+        void ApplyMuffle();
     };
 
     AudioEngine::AudioEngine(const std::filesystem::path& assetsDirectory)
@@ -223,13 +237,14 @@ namespace Abomination::Audio
     }
 
     VoiceId AudioEngine::Play(SoundEventHandle eventHandle, std::optional<glm::vec3> position, bool isLooping,
-                              float volumeScale)
+                              float volumeScale, float pitchScale)
     {
         const SoundEvent* event = GetSoundEvent(eventHandle);
-        return event != nullptr ? Play(*event, position, isLooping, volumeScale) : VoiceId{};
+        return event != nullptr ? Play(*event, position, isLooping, volumeScale, pitchScale) : VoiceId{};
     }
 
-    VoiceId AudioEngine::Play(const SoundEvent& event, std::optional<glm::vec3> position, bool isLooping, float volumeScale)
+    VoiceId AudioEngine::Play(const SoundEvent& event, std::optional<glm::vec3> position, bool isLooping, float volumeScale,
+                              float pitchScale)
     {
         Implementation& state = *m_implementation;
         if (!state.hasDevice || event.variants.empty())
@@ -274,7 +289,9 @@ namespace Abomination::Audio
         voice.startOrder = state.nextStartOrder++;
 
         ma_sound_set_volume(&voice.sound, event.volume * volumeScale);
-        ma_sound_set_pitch(&voice.sound, 1.0f + state.random.GetFloat(-event.pitchVariation, event.pitchVariation));
+        voice.basePitch = pitchScale * (1.0f + state.random.GetFloat(-event.pitchVariation, event.pitchVariation));
+        voice.isSlowed = event.group == SoundGroup::Effects;
+        ma_sound_set_pitch(&voice.sound, voice.basePitch * (voice.isSlowed ? state.timeScale : 1.0f));
         ma_sound_set_looping(&voice.sound, isLooping ? MA_TRUE : MA_FALSE);
         if (position.has_value())
         {
@@ -368,8 +385,33 @@ namespace Abomination::Audio
 
     void AudioEngine::SetMuffle(float amount)
     {
+        m_implementation->blowMuffle = std::clamp(amount, 0.0f, 1.0f);
+        m_implementation->ApplyMuffle();
+    }
+
+    void AudioEngine::SetSlowMotion(float timeScale, float muffle)
+    {
         Implementation& state = *m_implementation;
-        amount = std::clamp(amount, 0.0f, 1.0f);
+        state.slowMuffle = std::clamp(muffle, 0.0f, 1.0f);
+        state.ApplyMuffle();
+
+        // The pitch of every effect that plays now follows the speed of the world (the new ones start with it). Only when
+        // it has really changed: a pitch set every frame to the same value costs miniaudio nothing, but there is no need.
+        timeScale = std::clamp(timeScale, 0.01f, 1.0f);
+        if (std::abs(timeScale - state.timeScale) < 0.001f)
+            return;
+        state.timeScale = timeScale;
+        for (Voice& voice : state.voices)
+        {
+            if (voice.isInitialized && voice.isSlowed)
+                ma_sound_set_pitch(&voice.sound, voice.basePitch * timeScale);
+        }
+    }
+
+    void AudioEngine::Implementation::ApplyMuffle()
+    {
+        Implementation& state = *this;
+        const float amount = std::max(blowMuffle, slowMuffle);
 
         // Recalculating the filter costs a little and may click while sound plays through it, so it is done only when the
         // amount has really changed.

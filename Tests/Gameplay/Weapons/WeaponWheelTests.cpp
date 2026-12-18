@@ -101,4 +101,14 @@ namespace Abomination::Gameplay
         UpdateWeaponWheel(wheel, registry, player, false, {}, wheel.settings.closeDuration);
         EXPECT_EQ(CalculateWeaponWheelTimeScale(wheel), 1.0f);
     }
+
+    TEST(WeaponWheel, HoverSoundsGoUpAMajorScaleRoundTheWheel)
+    {
+        // The first segment as recorded, the fifth a fifth higher (sol: 7 semitones), the eighth an octave higher.
+        EXPECT_FLOAT_EQ(CalculateWheelHoverPitch(0), 1.0f);
+        EXPECT_NEAR(CalculateWheelHoverPitch(4), 1.4983f, 1e-4f);
+        EXPECT_FLOAT_EQ(CalculateWheelHoverPitch(7), 2.0f);
+        for (int segment = 1; segment < WeaponWheelSegmentCount; ++segment)
+            EXPECT_GT(CalculateWheelHoverPitch(segment), CalculateWheelHoverPitch(segment - 1));
+    }
 }

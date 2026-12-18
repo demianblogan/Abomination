@@ -236,12 +236,16 @@ namespace Abomination::Gameplay
                     isCut ? FitCut(targets, point, normal, along, wall->surface, effects.settings.axeCutHalfSize) : 0.0f;
                 SpawnAxeImpact(effects, point, normal, wall->surface, along, cutScale);
                 result.hasHitWall = true;
+                result.hitPoint = point;
+                result.hitSurface = wall->surface;
             }
             return result;
         }
 
         SpawnBloodImpact(effects, target.point, forward);
         result.hasHurt = true;
+        result.hitPoint = target.point;
+        result.hitSurface = World::Surface::Body;
         // A killed monster dies in its own update (see UpdateMonsters).
         result.hasKilled = ApplyDamage(registry.get<Health>(target.entity), settings.damage);
         return result;

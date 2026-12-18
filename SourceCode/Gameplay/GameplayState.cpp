@@ -87,6 +87,47 @@ namespace Abomination::Gameplay
             return sounds;
         }
 
+        // The sounds of the axe: the swing (one at a time, a new one cuts the last off; quiet, so it does not draw the
+        // ear), and the blows by surface, five recordings each. Earth and cloth both give a dull thud, a body (living or in
+        // a sack) a punch; the water, for want of a splash, a softer thud. The dull thuds of wood, earth and water are
+        // mostly low tones, which the ear hears as quieter than the ring of stone or metal at the same peak: they are
+        // played louder than recorded (a volume above 1 amplifies them; their peaks are at -1 dB, so 1.8 still leaves
+        // them room in the mix of the other sounds).
+        AxeSounds LoadAxeSounds(Audio::AudioEngine& audio)
+        {
+            AxeSounds sounds;
+            sounds.swing = LoadGameSound(audio, "Sounds/Weapons/Axe/Swing", 3, Audio::SoundGroup::Effects, 1);
+            audio.GetSoundEvent(sounds.swing)->volume = 0.3f;
+            const auto hit = [&](World::Surface surface, const std::string& name, int variantCount)
+            {
+                sounds.hits[static_cast<std::size_t>(surface)] =
+                    LoadGameSound(audio, "Sounds/Weapons/Axe/Hit" + name, variantCount, Audio::SoundGroup::Effects, 2);
+            };
+            hit(World::Surface::Stone, "Stone", 5);
+            hit(World::Surface::Metal, "Metal", 5);
+            hit(World::Surface::Wood, "Wood", 5);
+            hit(World::Surface::Earth, "Earth", 5);
+            hit(World::Surface::Cloth, "Earth", 5);
+            hit(World::Surface::Water, "Water", 3);
+            hit(World::Surface::Body, "Body", 5);
+            for (const World::Surface surface : {World::Surface::Wood, World::Surface::Earth, World::Surface::Cloth})
+                audio.GetSoundEvent(sounds.hits[static_cast<std::size_t>(surface)])->volume = 1.8f;
+            audio.GetSoundEvent(sounds.hits[static_cast<std::size_t>(World::Surface::Water)])->volume = 1.4f;
+            return sounds;
+        }
+
+        // The sound of the weapon wheel: in the interface, so the slow motion and the muffle of the world leave it as it
+        // is. It keeps its pitch exactly: the pitch of every segment is a note (see CalculateWheelHoverPitch). Quiet: it only
+        // confirms the pointer, under the sounds of the game.
+        WeaponWheelSounds LoadWeaponWheelSounds(Audio::AudioEngine& audio)
+        {
+            WeaponWheelSounds sounds;
+            sounds.hover = LoadGameSound(audio, "Sounds/UI/WheelHover", 1, Audio::SoundGroup::Interface, 2);
+            audio.GetSoundEvent(sounds.hover)->pitchVariation = 0.0f;
+            audio.GetSoundEvent(sounds.hover)->volume = 0.4f;
+            return sounds;
+        }
+
         // The sounds of the dogs: every one at most twice at once (two dogs barking together are enough of a pack).
         DogSounds LoadDogSounds(Audio::AudioEngine& audio)
         {
@@ -142,13 +183,15 @@ namespace Abomination::Gameplay
             };
             weaponViewModel.slotDefaults = weaponViewModel.slots;
             registry.emplace<WeaponSwitch>(player);
-            registry.emplace<WeaponWheel>(player);
-            registry.emplace<Axe>(player);
+            registry.emplace<WeaponWheel>(player).sounds = LoadWeaponWheelSounds(audio);
+            registry.emplace<Axe>(player).sounds = LoadAxeSounds(audio);
             SwapWeaponViewModel(weaponViewModel, WeaponSlot::Axe);
 
-            // One recording of the shot, its pitch changed by up to 5% every shot.
+            // One recording of the shot, its pitch changed by up to 5% every shot; a little quieter than recorded, so it does
+            // not drown the blows and steps around it.
             Weapon& weapon = registry.emplace<Weapon>(player);
             weapon.fireSound = LoadGameSound(audio, "Sounds/Weapons/Shotgun/Fire", 1, Audio::SoundGroup::Effects, 2);
+            audio.GetSoundEvent(weapon.fireSound)->volume = 0.7f;
 
             // The click of the trigger when the shells run out.
             weapon.emptySound = LoadGameSound(audio, "Sounds/Weapons/Shotgun/DryFire", 1, Audio::SoundGroup::Effects, 1);

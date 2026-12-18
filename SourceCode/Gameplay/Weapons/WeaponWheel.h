@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Audio/SoundEvent.h"
 #include "Gameplay/Weapons/Ammo.h"
 #include "Gameplay/Weapons/WeaponSwitch.h"
 
@@ -49,6 +50,17 @@ namespace Abomination::Gameplay
         // segments to appear one after another round the wheel as it opens (from the first to the last).
         float liftDuration = 0.08f;
         float revealDuration = 0.10f;
+
+        // How muffled the world sounds while the wheel is open (0..1, see Audio::AudioEngine::SetMuffle); it also plays
+        // slower and lower, as fast as the game runs.
+        float muffle = 0.6f;
+    };
+
+    // The sound of the wheel (heard as it is: the world is muffled and slowed, it is not): the pointer comes to another
+    // segment, its pitch a note of a scale for every segment (see CalculateWheelHoverPitch).
+    struct WeaponWheelSounds
+    {
+        Audio::SoundEventHandle hover;
     };
 
     // Component of the player: the weapon wheel, open while Q is held. The mouse points at a segment instead of turning
@@ -56,6 +68,7 @@ namespace Abomination::Gameplay
     struct WeaponWheel
     {
         WeaponWheelSettings settings;
+        WeaponWheelSounds sounds;
 
         bool isOpen = false;
 
@@ -118,6 +131,13 @@ namespace Abomination::Gameplay
     // The segment the pointer points at: by its direction, the first segment centered at the top, clockwise. Nothing
     // inside the dead zone.
     [[nodiscard]] std::optional<int> FindPointedSegment(glm::vec2 pointer, float deadZone) noexcept;
+
+    // The pitch of the sound of pointing at a segment (1: as recorded): the notes of a major scale going up round the
+    // wheel, from the first segment at the top to the eighth an octave higher (twice the pitch).
+    [[nodiscard]] float CalculateWheelHoverPitch(int segment) noexcept;
+
+    // How muffled the world sounds now (see WeaponWheelSettings::muffle), growing as the wheel opens.
+    [[nodiscard]] float CalculateWeaponWheelMuffle(const WeaponWheel& wheel) noexcept;
 
     // Once per frame (deltaTime: real seconds, not slowed): opens the wheel while isHeld (Q, and the player may use
     // weapons), moves its pointer by the movement of the mouse and chooses the segment it points at; when Q is let go

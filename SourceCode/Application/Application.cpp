@@ -900,9 +900,24 @@ namespace Abomination
         const bool canUseWeapons = isPlaying && !Gameplay::IsPlayerDead(m_gameplay);
         auto* weaponWheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player);
         if (weaponWheel != nullptr)
-            Gameplay::UpdateWeaponWheel(*weaponWheel, m_registry, m_gameplay.player,
-                                        canUseWeapons && m_actionStates.IsActionActive(Input::Action::OpenWeaponWheel),
-                                        mouseMovement, m_frameDeltaTime);
+        {
+            // The wheel is updated every frame; only a change of choice while it was already open makes a sound (not the
+            // choice made as it opens).
+            const bool wasOpen = weaponWheel->isOpen;
+            const bool hasChoiceChanged =
+                Gameplay::UpdateWeaponWheel(*weaponWheel, m_registry, m_gameplay.player,
+                                            canUseWeapons && m_actionStates.IsActionActive(Input::Action::OpenWeaponWheel),
+                                            mouseMovement, m_frameDeltaTime) &&
+                wasOpen;
+
+            // The pointer came to another segment (not the choice made as the wheel opens): a sound of its own pitch.
+            if (hasChoiceChanged)
+                m_audio.Play(weaponWheel->sounds.hover, std::nullopt, false, 1.0f,
+                             Gameplay::CalculateWheelHoverPitch(weaponWheel->chosen));
+
+            // The world sounds slowed down and muffled while it is open, as it looks slowed down and blurred.
+            m_audio.SetSlowMotion(GetGameTimeScale(), Gameplay::CalculateWeaponWheelMuffle(*weaponWheel));
+        }
         const bool isWheelOpen = weaponWheel != nullptr && weaponWheel->isOpen;
 
         Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates, isWheelOpen ? glm::vec2(0.0f) : mouseMovement);

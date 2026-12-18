@@ -114,6 +114,7 @@ set(TEST_SOURCES
     ThirdParty/EnTTTests.cpp
 
     UI/GameFontsTests.cpp
+    UI/MenuMotionTests.cpp
     UI/StyleValuesTests.cpp
 
     World/BrushGeometryTests.cpp

@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace Rml
 {
@@ -73,9 +74,13 @@ namespace Abomination::UI
         void UpdateHUD(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
                        float deltaTime, bool isInLevel);
 
-        // The main menu (see MainMenu): shown on its screen; the item clicked since the last call, once.
+        // The main menu (see MainMenu): shown on its screen; moved on by the real time of the frame; Esc in it (true if it
+        // went back a page); the item chosen since the last call, once; the fogs behind its items under the mouse.
         void ShowMainMenu(bool isShown);
+        void UpdateMainMenu(float deltaTime);
+        bool GoBackInMainMenu();
         [[nodiscard]] MainMenuChoice TakeMainMenuChoice();
+        [[nodiscard]] std::vector<MenuFog> GetMainMenuFogs();
 
         // The splash screen, the picture of the studio (Assets/UI/Splash.rml).
         void ShowSplash(bool isShown);

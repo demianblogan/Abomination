@@ -25,9 +25,10 @@ namespace Abomination::UI
     namespace
     {
         // The fonts of the game (relative to the assets folder): Oswald for the HUD and every ordinary text, Cormorant SC
-        // for titles. Documents choose them by their family names, "Oswald" and "Cormorant SC". Both have every letter of
-        // the five languages of the game (a test checks it).
-        constexpr std::array<std::string_view, 2> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf"};
+        // for titles, Alegreya SC for the menus. Documents choose them by their family names, "Oswald", "Cormorant SC" and
+        // "Alegreya SC". All have every letter of the five languages of the game (a test checks it).
+        constexpr std::array<std::string_view, 3> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf",
+                                                               "Fonts/AlegreyaSCBold.ttf"};
 
         // The documents, relative to the assets folder.
         constexpr std::string_view HUDDocumentPath = "UI/HUD.rml";
@@ -181,9 +182,24 @@ namespace Abomination::UI
         m_mainMenu->SetShown(isShown);
     }
 
+    void GameUI::UpdateMainMenu(float deltaTime)
+    {
+        m_mainMenu->Update(deltaTime);
+    }
+
+    bool GameUI::GoBackInMainMenu()
+    {
+        return m_mainMenu->GoBack();
+    }
+
     MainMenuChoice GameUI::TakeMainMenuChoice()
     {
         return m_mainMenu->TakeChoice();
+    }
+
+    std::vector<MenuFog> GameUI::GetMainMenuFogs()
+    {
+        return m_mainMenu->GetFogs();
     }
 
     void GameUI::ShowSplash(bool isShown)

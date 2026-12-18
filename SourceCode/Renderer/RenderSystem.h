@@ -176,6 +176,9 @@ namespace Abomination::Renderer
         // Draws the title of the main menu (see MenuTitleRenderer).
         ShaderHandle menuTitle;
 
+        // Draws the fog behind an item of a menu under the mouse (see MenuFogRenderer).
+        ShaderHandle menuFog;
+
         // Writes the HDR scene onto the screen (see SceneFramebuffer).
         ShaderHandle present;
         ShaderHandle fxaa;

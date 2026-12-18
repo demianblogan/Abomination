@@ -652,4 +652,16 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t MenuTitleScaleUniform = 3;
     inline constexpr std::uint32_t MenuTitleTextureUnit = 0;
     inline constexpr std::uint32_t MenuTitleMasksTextureUnit = 1;
+
+    // --- MenuFog (see MenuFogRenderer) ---
+
+    // The size of the screen in pixels (vec2), the box of the item (vec4: x and y of its top left corner, width, height,
+    // in pixels from the top left), the seconds the menu has been seen (float), the height of the screen / 1080 (float),
+    // how thick the fog is (float, 0..1), and a number of the item's own (float).
+    inline constexpr std::uint32_t MenuFogScreenSizeUniform = 0;
+    inline constexpr std::uint32_t MenuFogRectUniform = 1;
+    inline constexpr std::uint32_t MenuFogTimeUniform = 2;
+    inline constexpr std::uint32_t MenuFogScaleUniform = 3;
+    inline constexpr std::uint32_t MenuFogStrengthUniform = 4;
+    inline constexpr std::uint32_t MenuFogSeedUniform = 5;
 }

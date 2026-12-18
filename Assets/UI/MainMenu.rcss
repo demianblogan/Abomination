@@ -4,12 +4,14 @@ body
 {
     width: 100%;
     height: 100%;
-    font-family: Oswald;
+    font-family: Alegreya SC;
     font-weight: bold;
 }
 
-/* The items in a column in the middle of the screen. */
-#items
+/* The items of each page in a column in the middle of the screen, both pages in the same place (the page not shown is
+   taken out of the layout, see UI::MainMenu). Their opacity, size and color are set by
+   UI::MainMenu. */
+.page
 {
     position: absolute;
     top: 45%;
@@ -25,9 +27,11 @@ body
     font-size: 44dp;
     color: #c8c2b4;
     font-effect: outline(2dp #000000c0);
+    transform-origin: center;
 }
 
-.item:hover
+/* Not available yet: ignores the mouse. */
+.item.grey
 {
-    color: #ffffff;
+    pointer-events: none;
 }

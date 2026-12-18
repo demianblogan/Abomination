@@ -865,7 +865,9 @@ namespace Abomination
             return;
         }
 
-        // A choice of the main menu, unless the menu is already on its way out (a second click).
+        // A choice of the main menu, unless the menu is already on its way out (a second click). The menu moves by the
+        // real time of the frame: the game itself stands still behind it.
+        m_gameUI.UpdateMainMenu(m_frameDeltaTime);
         const UI::MainMenuChoice choice = m_gameUI.TakeMainMenuChoice();
         if (m_screenFlow.IsLeaving() || m_screenFlow.GetScreen() != GameScreen::MainMenu)
             return;
@@ -916,8 +918,9 @@ namespace Abomination
 
         // Actions of the application itself (not of the game), so they are handled here. Quitting only asks the window to
         // close: the frame is finished as usual and the main loop ends before the next one.
-        // Not on the splash: there Esc only skips it, like any key.
-        if (m_actionStates.WasActionStarted(Input::Action::Quit) && m_screenFlow.GetScreen() != GameScreen::Splash)
+        // Not on the splash: there Esc only skips it, like any key. In the menu it first goes back a page.
+        if (m_actionStates.WasActionStarted(Input::Action::Quit) && m_screenFlow.GetScreen() != GameScreen::Splash &&
+            !(m_screenFlow.GetScreen() == GameScreen::MainMenu && m_gameUI.GoBackInMainMenu()))
             m_window.RequestClose();
 
         // Alt+Enter, like in most Windows games: windowed <-> borderless. Exclusive fullscreen is chosen only in the menu, so
@@ -1965,6 +1968,17 @@ namespace Abomination
                     viewportSize, m_screenFlow.GetTimeShown(), m_renderAssets.textures.Get(m_menuTitle),
                     m_renderAssets.textures.Get(m_menuTitleMasks),
                     m_renderAssets.shaders.Get(m_systemShaders.menuTitle));
+            }
+
+            // The fog behind the items of the menu under the mouse, under their text (drawn after it).
+            if (m_screenFlow.GetScreen() == GameScreen::MainMenu)
+            {
+                std::vector<Renderer::MenuFogPatch> patches;
+                for (const UI::MenuFog& fog : m_gameUI.GetMainMenuFogs())
+                    patches.push_back({.rect = fog.rect, .strength = fog.strength, .seed = fog.seed});
+                Renderer::GLDebugGroup group("Menu fog");
+                m_renderStatistics.drawCallCount += m_menuFogRenderer.Draw(
+                    patches, viewportSize, m_screenFlow.GetTimeShown(), m_renderAssets.shaders.Get(m_systemShaders.menuFog));
             }
 
             // The ring of the weapon wheel, under the icons the HUD puts on it.

@@ -84,4 +84,9 @@ namespace Abomination::UI
     {
         ExpectEveryGameCharacter("CormorantSCBold.ttf");
     }
+
+    TEST(GameFonts, MenuFontHasEveryLetterOfTheGame)
+    {
+        ExpectEveryGameCharacter("AlegreyaSCBold.ttf");
+    }
 }

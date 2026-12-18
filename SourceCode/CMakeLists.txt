@@ -288,6 +288,8 @@ set(LIBRARY_SOURCES
     Renderer/Sprites/SpriteBatch.cpp
     Renderer/Sprites/SpriteRenderer.h
     Renderer/Sprites/SpriteRenderer.cpp
+    Renderer/MenuFogRenderer.h
+    Renderer/MenuFogRenderer.cpp
     Renderer/MenuTitleRenderer.h
     Renderer/MenuTitleRenderer.cpp
     Renderer/WeaponWheelRenderer.h
@@ -361,6 +363,8 @@ set(LIBRARY_SOURCES
     UI/DeathScreen.cpp
     UI/MainMenu.h
     UI/MainMenu.cpp
+    UI/MenuMotion.h
+    UI/MenuMotion.cpp
     UI/DebugOverlay.h
     UI/DebugOverlay.cpp
     UI/GameUI.h

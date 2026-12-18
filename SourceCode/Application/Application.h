@@ -42,6 +42,7 @@
 #include "Renderer/SkinningBuffer.h"
 #include "Renderer/Sprites/SpriteBatch.h"
 #include "Renderer/Sprites/SpriteRenderer.h"
+#include "Renderer/MenuFogRenderer.h"
 #include "Renderer/MenuTitleRenderer.h"
 #include "Renderer/WeaponWheelRenderer.h"
 #include "UI/DebugOverlay.h"
@@ -276,6 +277,7 @@ namespace Abomination
 
         // The title of the main menu, its picture and the soft masks of its outline and glow, loaded for the whole game.
         Renderer::MenuTitleRenderer m_menuTitleRenderer;
+        Renderer::MenuFogRenderer m_menuFogRenderer;
         Renderer::TextureHandle m_menuTitle;
         Renderer::TextureHandle m_menuTitleMasks;
 

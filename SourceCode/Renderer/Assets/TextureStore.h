@@ -81,6 +81,9 @@ namespace Abomination::Renderer
         [[nodiscard]] const GLTexture& Get(TextureHandle handle, BuiltInTexture missing) const;
 
 
+        // The handle of a built-in texture: a white one to draw a sprite in a plain color, for example.
+        [[nodiscard]] TextureHandle GetBuiltIn(BuiltInTexture texture) const;
+
         // The path the texture was loaded from, or nullptr for an invalid handle. For the entity inspector.
         [[nodiscard]] const std::string* GetPath(TextureHandle handle) const;
 

@@ -191,6 +191,19 @@ namespace Abomination::UI
                        "Coming back to where the axe is held; the next swing starts after it.");
             ImGui::Text("Whole swing: %.2f s", Gameplay::CalculateAxeSwingDuration(settings));
 
+            // The trail behind the blade while it strikes: the line of the edge it is left by, along the axe (its head
+            // forward, so negative) and up from its middle; both ends at the same height.
+            ImGui::SeparatorText("Trail");
+            ImGui::Checkbox("Show the trail", &settings.isTrailShown);
+            DrawSlider("Lasts", settings.trailDuration, 0.02f, 0.4f, "%.2f s", "How long a piece of the trail stays.");
+            DrawSlider("Opacity", settings.trailOpacity, 0.0f, 1.0f, "%.2f", "Where the trail is new, at the end of the edge.");
+            DrawCentimeterSlider("Edge near end", settings.trailInner.z, -30.0f, 30.0f,
+                                 "The end of the edge towards the handle, along the axe (negative: towards the head).");
+            DrawCentimeterSlider("Edge far end", settings.trailOuter.z, -30.0f, 30.0f,
+                                 "The end of the edge at the tip of the head, along the axe.");
+            if (DrawCentimeterSlider("Edge height", settings.trailInner.y, -15.0f, 15.0f, "Up from the middle of the axe."))
+                settings.trailOuter.y = settings.trailInner.y;
+
             // The axe stopped at one moment of a swing, to set its poses while looking at it.
             ImGui::SeparatorText("Preview");
             ImGui::Checkbox("Hold the axe still at", &axe.isPreviewing);

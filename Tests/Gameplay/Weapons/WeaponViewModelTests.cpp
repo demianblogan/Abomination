@@ -1,5 +1,6 @@
 #include "Gameplay/Weapons/WeaponViewModel.h"
 
+#include <glm/geometric.hpp>
 #include <glm/vec4.hpp>
 #include <gtest/gtest.h>
 
@@ -62,5 +63,70 @@ namespace Abomination::Gameplay
         EXPECT_EQ(weaponViewModel.pump.turn, 0.0f);
         EXPECT_GT(weaponViewModel.pump.secondsSinceShot, 100.0f);
         EXPECT_LE(weaponViewModel.flashTimeLeft, 0.0f);
+    }
+}
+
+namespace Abomination::Gameplay
+{
+    namespace
+    {
+        // The axe in the hands, a swing started secondsSinceSwing ago.
+        WeaponViewModel MakeAxeInHands(const Axe& axe)
+        {
+            WeaponViewModel weaponViewModel;
+            weaponViewModel.slot = WeaponSlot::Axe;
+            weaponViewModel.swing = CalculateAxeSwingPose(axe.settings, axe.swingIndex, axe.secondsSinceSwing);
+            return weaponViewModel;
+        }
+    }
+
+    // The trail is left only by the strike: none while the axe is drawn back, none once it has faded after the blow.
+    TEST(AxeTrail, OnlyTheStrikeLeavesIt)
+    {
+        Axe axe;
+        const AxeSettings& settings = axe.settings;
+        axe.swingIndex = 0;
+
+        axe.secondsSinceSwing = settings.windUpDuration * 0.5f;
+        EXPECT_TRUE(CalculateAxeTrail(MakeAxeInHands(axe), axe).empty()) << "drawing back";
+
+        axe.secondsSinceSwing = settings.windUpDuration + settings.strikeDuration * 0.5f;
+        EXPECT_FALSE(CalculateAxeTrail(MakeAxeInHands(axe), axe).empty()) << "striking";
+
+        axe.secondsSinceSwing = settings.windUpDuration + settings.strikeDuration + settings.trailDuration + 0.01f;
+        EXPECT_TRUE(CalculateAxeTrail(MakeAxeInHands(axe), axe).empty()) << "faded";
+
+        axe.secondsSinceSwing = settings.windUpDuration + settings.strikeDuration * 0.5f;
+        axe.settings.isTrailShown = false;
+        EXPECT_TRUE(CalculateAxeTrail(MakeAxeInHands(axe), axe).empty()) << "turned off";
+    }
+
+    // Its newest end is at the blade as it is now, and it fades towards its oldest end.
+    TEST(AxeTrail, StartsAtTheBladeAndFadesBehindIt)
+    {
+        Axe axe;
+        axe.swingIndex = 0;
+        axe.secondsSinceSwing = axe.settings.windUpDuration + axe.settings.strikeDuration * 0.8f;
+        const WeaponViewModel weaponViewModel = MakeAxeInHands(axe);
+
+        const std::vector<AxeTrailPoint> trail = CalculateAxeTrail(weaponViewModel, axe);
+        ASSERT_GE(trail.size(), 2u);
+        const glm::vec3 edgeNow(CalculateWeaponViewModelMatrix(weaponViewModel) * glm::vec4(axe.settings.trailOuter, 1.0f));
+        EXPECT_LT(glm::distance(trail.back().outer, edgeNow), 1e-4f);
+        EXPECT_NEAR(trail.back().opacity, axe.settings.trailOpacity, 1e-5f);
+        for (std::size_t index = 1; index < trail.size(); ++index)
+            EXPECT_GT(trail[index].opacity, trail[index - 1].opacity);
+        EXPECT_GT(glm::distance(trail.front().outer, trail.back().outer), 0.05f) << "the blade moved";
+    }
+
+    // The shotgun leaves none.
+    TEST(AxeTrail, NoneWithTheShotgun)
+    {
+        Axe axe;
+        axe.secondsSinceSwing = axe.settings.windUpDuration + axe.settings.strikeDuration * 0.5f;
+        WeaponViewModel weaponViewModel = MakeAxeInHands(axe);
+        weaponViewModel.slot = WeaponSlot::Shotgun;
+
+        EXPECT_TRUE(CalculateAxeTrail(weaponViewModel, axe).empty());
     }
 }

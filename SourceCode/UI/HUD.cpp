@@ -61,6 +61,9 @@ namespace Abomination::UI
         constexpr int BlinkCount = 2;
         constexpr float BlinkOpacity = 0.15f;
 
+        // How far the ammunition sinks while it hides with a weapon that has none (the axe), in dp at its bottom.
+        constexpr float AmmoHideDrop = 40.0f;
+
         // The pulse of the health with a beat of the heart: how much bigger its icon and number get at the beat, and how fast
         // it shrinks back (pulse per second).
         constexpr float HeartPulseScale = 0.22f;
@@ -271,13 +274,21 @@ namespace Abomination::UI
         if (m_healthCounter != nullptr)
             SetProperty(m_healthCounter, "transform", std::format("scale({:.3f})", 1.0f + HeartPulseScale * m_heartPulse));
 
+        // The ammunition goes with the weapon that uses it: with the axe in the hands it is hidden. It sinks and fades as
+        // the weapon goes down and comes back as the shotgun comes up (see WeaponSwitch::lowering), so it changes with
+        // the weapon, not before it.
+        float ammoShown = 1.0f;
+        if (const auto* weaponSwitch = registry.try_get<Gameplay::WeaponSwitch>(gameplay.player); weaponSwitch != nullptr)
+            ammoShown = weaponSwitch->held == Gameplay::WeaponSlot::Axe ? 0.0f : 1.0f - weaponSwitch->lowering;
+
         // The blinking of the ammunition: nearly invisible in the first half of every blink period.
         m_secondsSinceEmptyClick += deltaTime;
         if (m_ammoCounter != nullptr)
         {
             const bool isBlinking = m_secondsSinceEmptyClick < BlinkPeriod * BlinkCount;
             const bool isDim = isBlinking && std::fmod(m_secondsSinceEmptyClick, BlinkPeriod) < BlinkPeriod * 0.5f;
-            SetOpacity(m_ammoCounter, isDim ? BlinkOpacity : 1.0f);
+            SetOpacity(m_ammoCounter, (isDim ? BlinkOpacity : 1.0f) * ammoShown);
+            SetProperty(m_ammoCounter, "transform", std::format("translateY({:.1f}dp)", (1.0f - ammoShown) * AmmoHideDrop));
         }
 
         UpdateDamageArcs(registry.get<Gameplay::LookAngles>(gameplay.player).yaw, viewportSize.y * DamageArcRadius,

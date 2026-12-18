@@ -9,11 +9,18 @@
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
 
+#include <algorithm>
+
 namespace Abomination::Gameplay
 {
     glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel)
     {
-        glm::vec3 position = weaponViewModel.offset + weaponViewModel.swing.offset;
+        return CalculateWeaponViewModelMatrix(weaponViewModel, weaponViewModel.swing);
+    }
+
+    glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel, const AxeSwingPose& swing)
+    {
+        glm::vec3 position = weaponViewModel.offset + swing.offset;
         const glm::vec3& rotation = weaponViewModel.rotation;
         position += CalculateWeaponViewModelMotionOffset(weaponViewModel.motion, weaponViewModel.motionSettings);
         position.y -= weaponViewModel.lowered + weaponViewModel.switchDrop;
@@ -28,9 +35,9 @@ namespace Abomination::Gameplay
         constexpr glm::vec3 Up(0.0f, 1.0f, 0.0f);
         constexpr glm::vec3 Back(0.0f, 0.0f, 1.0f);
         glm::mat4 matrix = glm::translate(glm::mat4(1.0f), position);
-        matrix = glm::rotate(matrix, weaponViewModel.swing.rotation.z, Back);
-        matrix = glm::rotate(matrix, weaponViewModel.swing.rotation.y, Up);
-        matrix = glm::rotate(matrix, weaponViewModel.swing.rotation.x, Right);
+        matrix = glm::rotate(matrix, swing.rotation.z, Back);
+        matrix = glm::rotate(matrix, swing.rotation.y, Up);
+        matrix = glm::rotate(matrix, swing.rotation.x, Right);
         matrix = glm::rotate(matrix, weaponViewModel.motion.recoilPitch, Right);
         matrix = glm::rotate(matrix, rotation.x, Right);
         matrix = glm::rotate(matrix, rotation.y, Up);
@@ -46,6 +53,42 @@ namespace Abomination::Gameplay
     glm::vec3 CalculateWeaponViewModelMuzzle(const WeaponViewModel& weaponViewModel)
     {
         return glm::vec3(CalculateWeaponViewModelMatrix(weaponViewModel) * glm::vec4(weaponViewModel.muzzle, 1.0f));
+    }
+
+    std::vector<AxeTrailPoint> CalculateAxeTrail(const WeaponViewModel& weaponViewModel, const Axe& axe)
+    {
+        const AxeSettings& settings = axe.settings;
+        if (weaponViewModel.slot != WeaponSlot::Axe || !settings.isTrailShown || settings.trailDuration <= 0.0f)
+            return {};
+
+        // The moment of the swing now (or the one held still in the Axe tab), and the part of the strike the trail
+        // covers: from trailDuration ago, but not before the strike started, to now, but not after it ended.
+        const int swingIndex = axe.isPreviewing ? axe.previewSwingIndex : axe.swingIndex;
+        const float now = axe.isPreviewing ? axe.previewTime : axe.secondsSinceSwing;
+        const float strikeStart = settings.windUpDuration;
+        const float strikeEnd = strikeStart + settings.strikeDuration;
+        const float from = std::max(strikeStart, now - settings.trailDuration);
+        const float to = std::min(now, strikeEnd);
+        if (to <= from)
+            return {};
+
+        // A dozen moments along that part: enough for a smooth arc at any speed of the strike.
+        constexpr int PointCount = 12;
+        std::vector<AxeTrailPoint> points;
+        points.reserve(PointCount);
+        for (int index = 0; index < PointCount; ++index)
+        {
+            const float time = from + (to - from) * static_cast<float>(index) / static_cast<float>(PointCount - 1);
+            const glm::mat4 matrix =
+                CalculateWeaponViewModelMatrix(weaponViewModel, CalculateAxeSwingPose(settings, swingIndex, time));
+            const float age = now - time;
+            points.push_back({
+                .inner = glm::vec3(matrix * glm::vec4(settings.trailInner, 1.0f)),
+                .outer = glm::vec3(matrix * glm::vec4(settings.trailOuter, 1.0f)),
+                .opacity = settings.trailOpacity * std::clamp(1.0f - age / settings.trailDuration, 0.0f, 1.0f),
+            });
+        }
+        return points;
     }
 
     void ShowWeaponSlot(WeaponViewModel& weaponViewModel, WeaponSlot slot)

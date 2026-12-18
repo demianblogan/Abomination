@@ -113,6 +113,11 @@ namespace Abomination::Gameplay
             file.Bind("axe.strike_duration", settings.strikeDuration);
             file.Bind("axe.hold_duration", settings.holdDuration);
             file.Bind("axe.recover_duration", settings.recoverDuration);
+            file.Bind("axe.trail.is_shown", settings.isTrailShown);
+            file.Bind("axe.trail.inner", settings.trailInner);
+            file.Bind("axe.trail.outer", settings.trailOuter);
+            file.Bind("axe.trail.duration", settings.trailDuration);
+            file.Bind("axe.trail.opacity", settings.trailOpacity);
             for (std::size_t index = 0; index < settings.swings.size(); ++index)
             {
                 const auto bindPose = [&file](const std::string& prefix, AxeSwingPose& pose)

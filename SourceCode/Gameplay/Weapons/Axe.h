@@ -58,6 +58,15 @@ namespace Abomination::Gameplay
         float holdDuration = 0.06f;
         float recoverDuration = 0.25f;
 
+        // The trail behind the blade while it strikes (see CalculateAxeTrail): whether it is drawn, the line of the edge
+        // of the blade it is left by (meters in the model: the axe points along -Z, its edge up along +Y), how long a
+        // piece of it lasts (seconds), and how opaque it is where it is new, at the edge.
+        bool isTrailShown = true;
+        glm::vec3 trailInner{0.0f, 0.10f, -0.14f};
+        glm::vec3 trailOuter{0.0f, 0.10f, -0.26f};
+        float trailDuration = 0.12f;
+        float trailOpacity = 0.35f;
+
         // The two swings, by turns: from the right down to the left, then back from the left to the right.
         std::array<AxeSwingKeyframes, 2> swings{{
             {

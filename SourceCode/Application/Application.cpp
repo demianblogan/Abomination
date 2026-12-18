@@ -2068,16 +2068,36 @@ namespace Abomination
                 drawsDepthOnly);
         }
 
-        if (drawsDepthOnly || !isSeenByPlayer || weaponViewModel->flashTimeLeft <= 0.0f)
+        if (drawsDepthOnly || !isSeenByPlayer)
             return;
 
-        // The muzzle flash, drawn with the weapon: in the space of the eyes (no view matrix) with the projection of the
-        // weapon, so it sits exactly at the muzzle.
+        // The muzzle flash and the trail of the axe, drawn with the weapon: in the space of the eyes (no view matrix) with
+        // the projection of the weapon, so they sit exactly at the muzzle and behind the blade.
         const Gameplay::Effects& effects = m_gameplay.effects;
         m_sprites.Clear();
-        m_sprites.AddBillboard(Gameplay::CalculateWeaponViewModelMuzzle(*weaponViewModel), effects.settings.flashHalfSize,
-                               weaponViewModel->flashRotation, glm::vec4(1.0f), effects.textures.muzzleFlash,
-                               Renderer::SpriteBlend::Additive);
+        if (weaponViewModel->flashTimeLeft > 0.0f)
+            m_sprites.AddBillboard(Gameplay::CalculateWeaponViewModelMuzzle(*weaponViewModel),
+                                   effects.settings.flashHalfSize, weaponViewModel->flashRotation, glm::vec4(1.0f),
+                                   effects.textures.muzzleFlash, Renderer::SpriteBlend::Additive);
+        if (const auto* axe = m_registry.try_get<Gameplay::Axe>(m_gameplay.player); axe != nullptr)
+        {
+            // A ribbon of quads between the moments of the trail, pale like a glint of the blade in the air, fainter
+            // towards the handle (inner) than at the end of the edge.
+            const std::vector<Gameplay::AxeTrailPoint> trail = Gameplay::CalculateAxeTrail(*weaponViewModel, *axe);
+            const Renderer::TextureHandle white = m_renderAssets.textures.GetBuiltIn(Renderer::BuiltInTexture::White);
+            const auto colorAt = [](float opacity) { return glm::vec4(0.85f, 0.85f, 0.8f, opacity); };
+            for (std::size_t index = 1; index < trail.size(); ++index)
+            {
+                const Gameplay::AxeTrailPoint& older = trail[index - 1];
+                const Gameplay::AxeTrailPoint& newer = trail[index];
+                m_sprites.AddCornerQuad({older.inner, newer.inner, newer.outer, older.outer},
+                                        {colorAt(older.opacity * 0.3f), colorAt(newer.opacity * 0.3f),
+                                         colorAt(newer.opacity), colorAt(older.opacity)},
+                                        white, Renderer::SpriteBlend::Alpha);
+            }
+        }
+        if (m_sprites.GetSprites().empty())
+            return;
         const glm::mat4 projection = Renderer::CalculateWeaponViewModelProjection(weaponViewModel->verticalFOV, aspectRatio);
         m_renderStatistics.drawCallCount +=
             m_spriteRenderer.Draw(m_sprites, glm::mat4(1.0f), projection, m_renderAssets.textures,

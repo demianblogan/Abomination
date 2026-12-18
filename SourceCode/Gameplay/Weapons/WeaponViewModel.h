@@ -16,6 +16,7 @@
 
 #include <array>
 #include <string_view>
+#include <vector>
 
 namespace Abomination::Gameplay
 {
@@ -98,6 +99,24 @@ namespace Abomination::Gameplay
     // The matrix that places the model relative to the eyes (see Renderer::DrawWeaponViewModel): the offset and the turn,
     // plus the motion. Every weapon is held on the right.
     [[nodiscard]] glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel);
+
+    // The same with the axe at another pose of a swing than the one it is at now (see CalculateAxeTrail).
+    [[nodiscard]] glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel, const AxeSwingPose& swing);
+
+    // One cross line of the trail of the axe (see CalculateAxeTrail): the ends of the edge of the blade at a moment of the
+    // strike (eye space, meters) and how opaque the trail is there.
+    struct AxeTrailPoint
+    {
+        glm::vec3 inner{0.0f};
+        glm::vec3 outer{0.0f};
+        float opacity = 0.0f;
+    };
+
+    // The trail behind the blade of the axe now: where its edge was over the last AxeSettings::trailDuration seconds of
+    // the strike, oldest first, fading as it gets older (opacity 0 at that age). The poses come from the times of the
+    // swing, not from frames gone by, so the trail is smooth however few frames the quick strike takes. Empty when the
+    // axe is not in the hands, the trail is off, or no strike is that recent.
+    [[nodiscard]] std::vector<AxeTrailPoint> CalculateAxeTrail(const WeaponViewModel& weaponViewModel, const Axe& axe);
 
     // Shows the weapon of slot in the hands of weaponViewModel: its model, offset, rotation, field of view and hands.
     void ShowWeaponSlot(WeaponViewModel& weaponViewModel, WeaponSlot slot);

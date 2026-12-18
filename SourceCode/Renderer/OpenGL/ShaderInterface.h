@@ -343,6 +343,12 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SpriteProbeFineSizeUniform = 18;
     inline constexpr std::uint32_t SpriteProbeCoarseSizeUniform = 19;
 
+    // The exposure the sprites are divided by, so they look the same on the screen however the frame is exposed (see
+    // Renderer::ScreenExposure): the multiplier of the stops of the Renderer window (float, 0: nothing divided), and
+    // whether the exposure of eye adaptation is divided too (bool, read from EyeAdaptationStateStorageBinding).
+    inline constexpr std::uint32_t SpriteExposureToCancelUniform = 20;
+    inline constexpr std::uint32_t SpriteCancelsEyeAdaptationUniform = 21;
+
     // --- GameUI (see RmlUiRendererBackend) ---
 
     // Vertex inputs: the corner in window pixels, its color (4 bytes, alpha premultiplied) and texture coordinates.

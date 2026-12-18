@@ -49,6 +49,19 @@ layout(location = 17) uniform vec3 uniProbeCoarseScale;
 layout(location = 18) uniform vec3 uniProbeFineSize;
 layout(location = 19) uniform vec3 uniProbeCoarseSize;
 
+// The exposure Present multiplies the scene by, to divide the sprite by, so it looks the same on the screen however bright
+// the frame is (see Renderer::ScreenExposure): the multiplier of the Renderer window (0: nothing is divided), and the
+// exposure eye adaptation has reached, in stops, read from its buffer (the same as in Present.frag).
+layout(location = 20) uniform float uniExposureToCancel;
+layout(location = 21) uniform bool uniCancelsEyeAdaptation;
+layout(std430, binding = 4) readonly buffer Exposure
+{
+    float adaptedStops;
+    float targetStops;
+    float averageStops;
+    float unused;
+} uniEyeAdaptation;
+
 // Where a point of the world is in the textures of the probes (0..1 on every axis): in the fine grid where it covers the
 // point, else in the coarse one. Inside a grid the point is kept between the centers of its edge texels, so the
 // filtering of the texture never mixes the two grids (beyond its edge a grid repeats its edge probes, as before).
@@ -165,6 +178,15 @@ void main()
     float seen = CalculateFogTransmittance(ViewDistance, WorldHeight);
     color.rgb = uniIsAdditive ? color.rgb * seen
                               : mix(CalculateFogColor(ViewDepth), color.rgb, seen);
+
+    // Divided by the exposure Present will multiply it by: on the screen it comes out at its own color, in the dark hall
+    // (where the eye has opened up and multiplies everything by much more than 1) as in the courtyard. Only a sprite that
+    // covers: a sprite of light (the muzzle flash) is light in the scene and is exposed like it.
+    if (uniExposureToCancel > 0.0 && !uniIsAdditive)
+    {
+        float exposure = uniExposureToCancel * (uniCancelsEyeAdaptation ? exp2(uniEyeAdaptation.adaptedStops) : 1.0);
+        color.rgb /= max(exposure, 1e-4);
+    }
 
     // A broken number (NaN, infinity) is drawn as nothing: blended into the scene it would make a black hole there, and
     // the bloom would spread it (see the end of Lit.frag).

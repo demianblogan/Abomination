@@ -19,6 +19,17 @@
 
 namespace Abomination::Renderer
 {
+    // The exposure Present will multiply the scene by (see SceneFramebuffer::Present): the multiplier of the stops of the
+    // Renderer window (0: none given), and whether the exposure of eye adaptation comes on top of it (its buffer must be
+    // bound, see EyeAdaptation::BindState). The covering sprites drawn with it (not the additive ones) are divided by it,
+    // so they look the same on the screen in the dark hall and in the bright courtyard: things that belong to the eye of
+    // the player, not to the light of the place (the trail of the axe).
+    struct ScreenExposure
+    {
+        float multiplier = 0.0f;
+        bool usesEyeAdaptation = false;
+    };
+
     // Draws the sprites of a SpriteBatch: particles, the muzzle flash, marks on walls.
     //
     // Sprites are drawn after the solid world with the depth test on, so walls in front of them hide them, but without
@@ -38,12 +49,12 @@ namespace Abomination::Renderer
         // at cameraHeight in the world; the fog volume of the frame (if any, see FogVolume) lights that fog as in front of
         // the world, read at the pixels of a scene of 1 / inverseScreenSize pixels. The light probes of the level (if any)
         // light the sprites that cover, with the light of the sun probeSunColor (see Sprite.frag). Returns the number of
-        // draw calls.
+        // draw calls. exposureToCancel: see ScreenExposure (none by default: the sprites are exposed like the world).
         int Draw(const SpriteBatch& batch, const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix,
                  const TextureStore& textures, const GLShaderProgram& program, const Fog& fog = {},
                  float cameraHeight = 0.0f, const GLTexture* fogVolume = nullptr,
                  const glm::vec2& inverseScreenSize = glm::vec2(0.0f), const LightProbeVolume* probes = nullptr,
-                 const glm::vec3& probeSunColor = glm::vec3(0.0f));
+                 const glm::vec3& probeSunColor = glm::vec3(0.0f), const ScreenExposure& exposureToCancel = {});
 
     private:
         struct SpriteVertex

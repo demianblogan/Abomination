@@ -50,7 +50,7 @@ namespace Abomination::Renderer
                              const TextureStore& textures, const GLShaderProgram& program, const Fog& fog,
                              float cameraHeight, const GLTexture* fogVolume,
                              const glm::vec2& inverseScreenSize, const LightProbeVolume* probes,
-                             const glm::vec3& probeSunColor)
+                             const glm::vec3& probeSunColor, const ScreenExposure& exposureToCancel)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Sprites");
@@ -144,6 +144,10 @@ namespace Abomination::Renderer
             fogVolume->Bind(FogVolumeTextureUnit);
         program.SetUniform(SpriteInverseScreenSizeUniform, inverseScreenSize);
         program.SetUniform(SpriteFogVolumeDepthsUniform, glm::vec2(FogVolume::NearDepth, FogVolume::FarDepth));
+
+        // The exposure to divide by (see ScreenExposure).
+        program.SetUniform(SpriteExposureToCancelUniform, exposureToCancel.multiplier);
+        program.SetUniform(SpriteCancelsEyeAdaptationUniform, exposureToCancel.usesEyeAdaptation);
 
         // The light probes light the sprites that cover, like the surfaces around them.
         program.SetUniform(SpriteHasProbesUniform, probes != nullptr);

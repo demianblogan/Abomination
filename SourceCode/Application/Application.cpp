@@ -2162,12 +2162,18 @@ namespace Abomination
         if (drawsDepthOnly || !isSeenByPlayer)
             return;
 
-        // The muzzle flash and the trail of the axe, drawn with the weapon: in the space of the eyes (no view matrix) with
-        // the projection of the weapon, so they sit exactly at the muzzle and behind the blade.
+        // The muzzle flash and the trail of the axe, drawn with the weapon: with the projection of the weapon, so they sit
+        // exactly at the muzzle and behind the blade. Their points are worked out in the space of the eyes and taken into
+        // the world (the eyes are the camera here, so the view matrix brings them back to the same place on the screen).
+        // The trail is a glint in the eye of the player, not a thing lit by the place: it is divided by the exposure of
+        // the frame, so it looks the same everywhere (exposed like the world, its pale color shone in the dark hall,
+        // where the eye opens up; lit by the probes, it all but vanished there).
+        const glm::mat4 eyesToWorld = glm::inverse(view.viewMatrix);
+        const auto toWorld = [&](const glm::vec3& point) { return glm::vec3(eyesToWorld * glm::vec4(point, 1.0f)); };
         const Gameplay::Effects& effects = m_gameplay.effects;
         m_sprites.Clear();
         if (weaponViewModel->flashTimeLeft > 0.0f)
-            m_sprites.AddBillboard(Gameplay::CalculateWeaponViewModelMuzzle(*weaponViewModel),
+            m_sprites.AddBillboard(toWorld(Gameplay::CalculateWeaponViewModelMuzzle(*weaponViewModel)),
                                    effects.settings.flashHalfSize, weaponViewModel->flashRotation, glm::vec4(1.0f),
                                    effects.textures.muzzleFlash, Renderer::SpriteBlend::Additive);
         if (const auto* axe = m_registry.try_get<Gameplay::Axe>(m_gameplay.player); axe != nullptr)
@@ -2181,7 +2187,8 @@ namespace Abomination
             {
                 const Gameplay::AxeTrailPoint& older = trail[index - 1];
                 const Gameplay::AxeTrailPoint& newer = trail[index];
-                m_sprites.AddCornerQuad({older.inner, newer.inner, newer.outer, older.outer},
+                m_sprites.AddCornerQuad({toWorld(older.inner), toWorld(newer.inner), toWorld(newer.outer),
+                                         toWorld(older.outer)},
                                         {colorAt(older.opacity * 0.3f), colorAt(newer.opacity * 0.3f),
                                          colorAt(newer.opacity), colorAt(older.opacity)},
                                         white, Renderer::SpriteBlend::Alpha);
@@ -2190,8 +2197,17 @@ namespace Abomination
         if (m_sprites.GetSprites().empty())
             return;
         const glm::mat4 projection = Renderer::CalculateWeaponViewModelProjection(weaponViewModel->verticalFOV, aspectRatio);
+
+        // The exposure Present will use (see SceneFramebuffer::Present), to divide the trail by. The muzzle flash, light
+        // added to the scene, is not divided (Sprite.frag leaves additive sprites as they are).
+        const bool usesEyeAdaptation = m_eyeAdaptation.has_value() && m_renderSettings.eyeAdaptation.isEnabled;
+        if (usesEyeAdaptation)
+            m_eyeAdaptation->BindState();
+        const Renderer::ScreenExposure screenExposure{.multiplier = std::exp2(m_renderSettings.exposureStops),
+                                                      .usesEyeAdaptation = usesEyeAdaptation};
         m_renderStatistics.drawCallCount +=
-            m_spriteRenderer.Draw(m_sprites, glm::mat4(1.0f), projection, m_renderAssets.textures,
-                                  m_renderAssets.shaders.Get(m_systemShaders.sprites));
+            m_spriteRenderer.Draw(m_sprites, view.viewMatrix, projection, m_renderAssets.textures,
+                                  m_renderAssets.shaders.Get(m_systemShaders.sprites), {}, 0.0f, nullptr, glm::vec2(0.0f),
+                                  nullptr, glm::vec3(0.0f), screenExposure);
     }
 }

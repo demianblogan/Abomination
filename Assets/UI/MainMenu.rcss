@@ -35,3 +35,67 @@ body
 {
     pointer-events: none;
 }
+
+/* The Credits: the whole screen, the letter under the title and BACK under the letter. */
+#credits-page
+{
+    top: 0;
+    height: 100%;
+}
+
+/* The old letter (Tools/Blender/MakeCreditsLetter.py), its text written in dark ink, left-aligned within its margins.
+   Its opacity follows BACK as it appears (UI::MainMenu). */
+#credits-letter
+{
+    position: absolute;
+    top: 285dp;
+    left: 50%;
+    width: 1060dp;
+    height: 649dp;
+    margin-left: -530dp;
+    padding: 112dp 120dp 0;
+    box-sizing: border-box;
+    decorator: image(Images/CreditsLetter.png);
+    font-family: Alegreya;
+    font-weight: normal;
+    font-size: 23dp;
+    line-height: 1.32;
+    color: #160c04;
+    text-align: left;
+}
+
+.paragraph
+{
+    display: block;
+    margin-bottom: 12dp;
+}
+
+#credits-heading
+{
+    display: block;
+    margin: 16dp 0 6dp;
+    font-family: Alegreya SC;
+    font-weight: bold;
+    font-size: 25dp;
+}
+
+.link
+{
+    display: block;
+    font-size: 21dp;
+}
+
+/* The name of a link in a column of its own, the address after it. */
+.link .label
+{
+    display: inline-block;
+    width: 290dp;
+    font-weight: bold;
+}
+
+#credits-items
+{
+    position: absolute;
+    top: 948dp;
+    width: 100%;
+}

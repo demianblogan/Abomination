@@ -11,6 +11,8 @@ namespace Abomination::UI
         Main,
         // NEW GAME, CONTINUE, LOAD GAME, SELECT LEVEL, BACK.
         Play,
+        // The letter of the author, and BACK.
+        Credits,
     };
 
     // The timing of the items of the main menu, apart from RmlUi (so it can be tested): when each item of the page has

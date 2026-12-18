@@ -21,6 +21,7 @@ namespace Abomination::UI
             // Not available yet: grey, ignores the mouse.
             None,
             OpenPlay,
+            OpenCredits,
             Back,
             NewGame,
             Quit,
@@ -36,10 +37,10 @@ namespace Abomination::UI
 
         constexpr MenuItem MenuItems[] = {
             {"play", MenuPage::Main, ItemAction::OpenPlay},
-            // Options and Credits come in the next steps of the menu; achievements later.
+            // Options come in the next steps of the menu; achievements later.
             {"options", MenuPage::Main, ItemAction::None},
             {"achievements", MenuPage::Main, ItemAction::None},
-            {"credits", MenuPage::Main, ItemAction::None},
+            {"credits", MenuPage::Main, ItemAction::OpenCredits},
             {"quit", MenuPage::Main, ItemAction::Quit},
             {"new-game", MenuPage::Play, ItemAction::NewGame},
             // Grey until there are saved games.
@@ -47,8 +48,9 @@ namespace Abomination::UI
             {"load-game", MenuPage::Play, ItemAction::None},
             {"select-level", MenuPage::Play, ItemAction::None},
             {"back", MenuPage::Play, ItemAction::Back},
+            {"credits-back", MenuPage::Credits, ItemAction::Back},
         };
-        static_assert(std::size(MenuItems) == 10);
+        static_assert(std::size(MenuItems) == 11);
 
         // The colors of an item: at rest, under the mouse, and grey (not available).
         constexpr glm::vec4 RestColor{0.784f, 0.761f, 0.706f, 1.0f};
@@ -90,7 +92,9 @@ namespace Abomination::UI
             return menu;
         }
 
-        menu->m_pages = {menu->m_document->GetElementById("main-page"), menu->m_document->GetElementById("play-page")};
+        menu->m_pages = {menu->m_document->GetElementById("main-page"), menu->m_document->GetElementById("play-page"),
+                         menu->m_document->GetElementById("credits-page")};
+        menu->m_creditsLetter = menu->m_document->GetElementById("credits-letter");
 
         // Every available item reports its clicks to the menu. A click is the press and the release of the button over
         // the same element, as in any interface. The others are grey and let the mouse through (see MainMenu.rcss).
@@ -120,6 +124,9 @@ namespace Abomination::UI
         {
             m_motion.Start();
             m_hovers.fill(0.0f);
+            m_wereHovered.fill(false);
+            m_selected.reset();
+            m_selectionPage = MenuPage::Main;
             m_choice = MainMenuChoice::None;
             Update(0.0f);
         }
@@ -142,8 +149,19 @@ namespace Abomination::UI
                     Act(index);
         }
 
-        SetProperty(m_pages[0], "display", m_motion.GetPage() == MenuPage::Main ? "block" : "none");
-        SetProperty(m_pages[1], "display", m_motion.GetPage() == MenuPage::Play ? "block" : "none");
+        const MenuPage page = m_motion.GetPage();
+        for (std::size_t index = 0; index < m_pages.size(); ++index)
+            SetProperty(m_pages[index], "display", static_cast<std::size_t>(page) == index ? "block" : "none");
+
+        // A new page: nothing selected, but BACK on the Credits (its only item).
+        if (page != m_selectionPage)
+        {
+            m_selectionPage = page;
+            m_wereHovered.fill(false);
+            Select(page == MenuPage::Credits ? std::optional<int>(ItemCount - 1) : std::nullopt, false);
+        }
+        if (page == MenuPage::Credits)
+            SetOpacity(m_creditsLetter, m_motion.GetReveal(0));
 
         for (int index = 0; index < ItemCount; ++index)
         {
@@ -157,11 +175,19 @@ namespace Abomination::UI
                 continue;
             }
 
-            // The light follows the mouse once the item has fully appeared, and not while the page changes; it rises
-            // faster than it falls.
+            // The mouse selects an item when it comes onto it (once it has fully appeared), and lets go of an item it
+            // selected when it leaves it.
             const int place = FindPlaceOnPage(index);
             const float reveal = m_motion.GetReveal(place);
-            const bool isLit = IsAvailable(item) && reveal >= 1.0f && element->IsPseudoClassSet("hover") &&
+            const bool isHovered = IsAvailable(item) && reveal >= 1.0f && element->IsPseudoClassSet("hover");
+            if (isHovered && !m_wereHovered[slot] && m_motion.CanPress())
+                Select(index, true);
+            else if (!isHovered && m_wereHovered[slot] && m_selected == index && m_isSelectedByMouse)
+                Select(std::nullopt, true);
+            m_wereHovered[slot] = isHovered;
+
+            // The selected item is lit, but not while the page changes; the light rises faster than it falls.
+            const bool isLit = m_selected == index && reveal >= 1.0f &&
                                (m_motion.CanPress() || m_motion.GetPulse(place) > 0.0f);
             const float step = isLit ? deltaTime / HoverInDuration : -deltaTime / HoverOutDuration;
             m_hovers[slot] = std::clamp(m_hovers[slot] + step, 0.0f, 1.0f);
@@ -175,13 +201,47 @@ namespace Abomination::UI
         }
     }
 
-    bool MainMenu::GoBack()
+    void MainMenu::MoveSelection(int step)
     {
-        if (!m_isShown || m_motion.GetPage() == MenuPage::Main)
-            return false;
-        if (m_motion.CanPress())
+        if (!m_isShown || !m_motion.CanPress())
+            return;
+
+        // The available items of the page, from the top.
+        std::vector<int> items;
+        for (int index = 0; index < ItemCount; ++index)
+            if (MenuItems[index].page == m_motion.GetPage() && IsAvailable(MenuItems[index]))
+                items.push_back(index);
+        if (items.empty())
+            return;
+
+        // From nothing selected: the first item down, the last up. Otherwise the next one round.
+        const auto count = static_cast<int>(items.size());
+        int position = step > 0 ? 0 : count - 1;
+        if (m_selected.has_value())
+            if (const auto found = std::ranges::find(items, *m_selected); found != items.end())
+                position = (static_cast<int>(found - items.begin()) + step % count + count) % count;
+        Select(items[static_cast<std::size_t>(position)], false);
+    }
+
+    void MainMenu::PressSelected()
+    {
+        if (!m_isShown || !m_selected.has_value() || MenuItems[*m_selected].page != m_motion.GetPage())
+            return;
+        const int place = FindPlaceOnPage(*m_selected);
+        if (m_motion.GetReveal(place) >= 1.0f)
+            m_motion.Press(place);
+    }
+
+    void MainMenu::GoBack()
+    {
+        if (m_isShown && m_motion.GetPage() != MenuPage::Main && m_motion.CanPress())
             m_motion.GoTo(MenuPage::Main);
-        return true;
+    }
+
+    void MainMenu::Select(std::optional<int> itemIndex, bool isByMouse)
+    {
+        m_selected = itemIndex;
+        m_isSelectedByMouse = isByMouse;
     }
 
     MainMenuChoice MainMenu::TakeChoice()
@@ -220,8 +280,12 @@ namespace Abomination::UI
         {
             const MenuItem& item = MenuItems[index];
             const int place = FindPlaceOnPage(index);
-            if (id == item.id && item.page == m_motion.GetPage() && m_motion.GetReveal(place) >= 1.0f)
+            if (id == item.id && item.page == m_motion.GetPage() && m_motion.GetReveal(place) >= 1.0f &&
+                m_motion.CanPress())
+            {
+                Select(index, true);
                 m_motion.Press(place);
+            }
         }
     }
 
@@ -231,6 +295,9 @@ namespace Abomination::UI
         {
             case ItemAction::OpenPlay:
                 m_motion.GoTo(MenuPage::Play);
+                break;
+            case ItemAction::OpenCredits:
+                m_motion.GoTo(MenuPage::Credits);
                 break;
             case ItemAction::Back:
                 m_motion.GoTo(MenuPage::Main);

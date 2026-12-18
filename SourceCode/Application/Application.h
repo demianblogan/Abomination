@@ -423,6 +423,9 @@ namespace Abomination
         // The game went straight into a level, past the menu (see StartsInLevel).
         bool m_hasSkippedMenu = false;
 
+        // QUIT was chosen in the menu: the seconds the screen has been going black since (see QuitFadeDuration).
+        std::optional<float> m_quitTime;
+
         UI::DebugOverlay m_debugOverlay;
 
         // The game interface (the HUD, later the menus), drawn over the game and under the debug overlay. Declared after the

@@ -25,10 +25,11 @@ namespace Abomination::UI
     namespace
     {
         // The fonts of the game (relative to the assets folder): Oswald for the HUD and every ordinary text, Cormorant SC
-        // for titles, Alegreya SC for the menus. Documents choose them by their family names, "Oswald", "Cormorant SC" and
-        // "Alegreya SC". All have every letter of the five languages of the game (a test checks it).
-        constexpr std::array<std::string_view, 3> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf",
-                                                               "Fonts/AlegreyaSCBold.ttf"};
+        // for titles, Alegreya SC for the items of the menus, Alegreya for paragraphs (a variable font: RmlUi loads all its
+        // weights, regular to black). Documents choose them by their family names, "Oswald", "Cormorant SC", "Alegreya SC"
+        // and "Alegreya". All have every letter of the five languages of the game (a test checks it).
+        constexpr std::array<std::string_view, 4> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf",
+                                                               "Fonts/AlegreyaSCBold.ttf", "Fonts/Alegreya.ttf"};
 
         // The documents, relative to the assets folder.
         constexpr std::string_view HUDDocumentPath = "UI/HUD.rml";
@@ -187,9 +188,19 @@ namespace Abomination::UI
         m_mainMenu->Update(deltaTime);
     }
 
-    bool GameUI::GoBackInMainMenu()
+    void GameUI::MoveInMainMenu(int step)
     {
-        return m_mainMenu->GoBack();
+        m_mainMenu->MoveSelection(step);
+    }
+
+    void GameUI::PressInMainMenu()
+    {
+        m_mainMenu->PressSelected();
+    }
+
+    void GameUI::GoBackInMainMenu()
+    {
+        m_mainMenu->GoBack();
     }
 
     MainMenuChoice GameUI::TakeMainMenuChoice()

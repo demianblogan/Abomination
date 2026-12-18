@@ -19,6 +19,9 @@ namespace Abomination
     // How long the splash screen is seen between its fades (seconds), unless a key or a button skips it.
     constexpr float SplashDuration = 2.0f;
 
+    // How long the screen goes black when the player quits from the menu, before the game closes (seconds).
+    constexpr float QuitFadeDuration = 1.0f;
+
     // The way from one screen of the game to another, through black: the screen fades out, the next one is made while it
     // is black (a level loads then), and it fades in. Only the timing lives here; the application does what a screen
     // needs and the game interface draws the black (see UI::GameUI::SetFade).

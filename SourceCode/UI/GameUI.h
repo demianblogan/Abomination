@@ -74,11 +74,14 @@ namespace Abomination::UI
         void UpdateHUD(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
                        float deltaTime, bool isInLevel);
 
-        // The main menu (see MainMenu): shown on its screen; moved on by the real time of the frame; Esc in it (true if it
-        // went back a page); the item chosen since the last call, once; the fogs behind its items under the mouse.
+        // The main menu (see MainMenu): shown on its screen; moved on by the real time of the frame; the keys of its
+        // selection (an arrow: step -1 up, 1 down; Enter; Esc); the item chosen since the last call, once; the fogs behind
+        // its selected item.
         void ShowMainMenu(bool isShown);
         void UpdateMainMenu(float deltaTime);
-        bool GoBackInMainMenu();
+        void MoveInMainMenu(int step);
+        void PressInMainMenu();
+        void GoBackInMainMenu();
         [[nodiscard]] MainMenuChoice TakeMainMenuChoice();
         [[nodiscard]] std::vector<MenuFog> GetMainMenuFogs();
 

@@ -865,6 +865,29 @@ namespace Abomination
             return;
         }
 
+        // Quitting: the screen goes black, then the game closes; nothing else is done meanwhile.
+        if (m_quitTime.has_value())
+        {
+            *m_quitTime += m_frameDeltaTime;
+            if (*m_quitTime >= QuitFadeDuration)
+                m_window.RequestClose();
+            return;
+        }
+
+        // The keys of the menu: the arrows move its selection, Enter presses it, Esc goes back a page.
+        if (m_screenFlow.GetScreen() == GameScreen::MainMenu && !m_screenFlow.IsLeaving())
+        {
+            const Input::Keyboard& keyboard = m_inputDevices.keyboard;
+            if (keyboard.WasKeyPressed(Input::Key::Up))
+                m_gameUI.MoveInMainMenu(-1);
+            if (keyboard.WasKeyPressed(Input::Key::Down))
+                m_gameUI.MoveInMainMenu(1);
+            if (keyboard.WasKeyPressed(Input::Key::Enter) || keyboard.WasKeyPressed(Input::Key::KeypadEnter))
+                m_gameUI.PressInMainMenu();
+            if (m_actionStates.WasActionStarted(Input::Action::Quit))
+                m_gameUI.GoBackInMainMenu();
+        }
+
         // A choice of the main menu, unless the menu is already on its way out (a second click). The menu moves by the
         // real time of the frame: the game itself stands still behind it.
         m_gameUI.UpdateMainMenu(m_frameDeltaTime);
@@ -874,7 +897,7 @@ namespace Abomination
         if (choice == UI::MainMenuChoice::NewGame)
             m_screenFlow.GoTo(GameScreen::Level);
         else if (choice == UI::MainMenuChoice::Quit)
-            m_window.RequestClose();
+            m_quitTime = 0.0f;
     }
 
     bool Application::IsInLevel() const noexcept
@@ -918,9 +941,8 @@ namespace Abomination
 
         // Actions of the application itself (not of the game), so they are handled here. Quitting only asks the window to
         // close: the frame is finished as usual and the main loop ends before the next one.
-        // Not on the splash: there Esc only skips it, like any key. In the menu it first goes back a page.
-        if (m_actionStates.WasActionStarted(Input::Action::Quit) && m_screenFlow.GetScreen() != GameScreen::Splash &&
-            !(m_screenFlow.GetScreen() == GameScreen::MainMenu && m_gameUI.GoBackInMainMenu()))
+        // Only in the level: on the splash Esc skips it, like any key; in the menu it goes back a page (QUIT closes the game).
+        if (m_actionStates.WasActionStarted(Input::Action::Quit) && m_screenFlow.GetScreen() == GameScreen::Level)
             m_window.RequestClose();
 
         // Alt+Enter, like in most Windows games: windowed <-> borderless. Exclusive fullscreen is chosen only in the menu, so
@@ -1988,7 +2010,14 @@ namespace Abomination
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay
             // is open).
             m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, deltaTime, IsInLevel());
-            m_gameUI.SetFade(m_screenFlow.GetDarkness());
+            // The black between screens, or of quitting (smoothstep over QuitFadeDuration, like the fades of ScreenFlow).
+            float darkness = m_screenFlow.GetDarkness();
+            if (m_quitTime.has_value())
+            {
+                const float t = std::clamp(*m_quitTime / QuitFadeDuration, 0.0f, 1.0f);
+                darkness = std::max(darkness, t * t * (3.0f - 2.0f * t));
+            }
+            m_gameUI.SetFade(darkness);
             m_gameUI.Update(viewportSize, !m_isMouseCaptured);
             {
                 Renderer::GLDebugGroup group("Game interface");

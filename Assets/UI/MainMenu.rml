@@ -4,7 +4,7 @@
     <link type="text/rcss" href="Base.rcss"/>
     <link type="text/rcss" href="MainMenu.rcss"/>
 </head>
-<!-- The main menu (see UI::MainMenu): its items in the middle, on two pages in the same place; the menu shows
+<!-- The main menu (see UI::MainMenu): its items in the middle, on three pages in the same place; the menu shows
      the items of one page at a time, and moves and colors them. The title over them and the fog behind an item under
      the mouse are drawn by the renderer (see Renderer::MenuTitleRenderer and MenuFogRenderer). -->
 <body>
@@ -22,6 +22,28 @@
         <div class="item" id="load-game">LOAD GAME</div>
         <div class="item" id="select-level">SELECT LEVEL</div>
         <div class="item" id="back">BACK</div>
+    </div>
+
+    <!-- The Credits: an old letter from the author, and BACK under it. -->
+    <div class="page" id="credits-page">
+        <div id="credits-letter">
+            <div class="paragraph">My name is Demian Blogan, and this is the fourth game in my portfolio. For a long time I
+                dreamed of making a shooter in the style of Quake and writing my own graphics engine along the way. And it
+                looks like I made it. I hope you enjoy the game.</div>
+            <div class="paragraph">The game is written in C++ with OpenGL 4.6, SDL3, EnTT, RmlUi, Dear ImGui, miniaudio,
+                GLM and Recast &amp; Detour.</div>
+            <div id="credits-heading">MY SOCIAL MEDIA</div>
+            <div class="link"><span class="label">The Game Code</span>github.com/demianblogan/Abomination</div>
+            <div class="link"><span class="label">My Portfolio</span>github.com/demianblogan</div>
+            <div class="link"><span class="label">My Instagram</span>instagram.com/demianblogan</div>
+            <div class="link"><span class="label">My LinkedIn</span>linkedin.com/in/demianblogan</div>
+            <div class="link"><span class="label">My Facebook</span>facebook.com/demianblogan</div>
+            <div class="link"><span class="label">My Programming Channel</span>youtube.com/@BloganProgramming</div>
+            <div class="link"><span class="label">My Gaming Channel</span>youtube.com/@BloganGaming</div>
+        </div>
+        <div id="credits-items">
+            <div class="item" id="credits-back">BACK</div>
+        </div>
     </div>
 </body>
 </rml>

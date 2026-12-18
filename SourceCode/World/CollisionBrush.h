@@ -3,6 +3,7 @@
 #include "Core/Math/BoundingBox.h"
 #include "Core/Math/Plane.h"
 #include "World/MapData.h"
+#include "World/Surface.h"
 
 #include <vector>
 
@@ -20,6 +21,10 @@ namespace Abomination::World
         // hits one leaves no mark, it flew off into the sky (see TraceResult::hasHitSky). Empty when the brush has no
         // face of the sky, as most have.
         std::vector<bool> isSkyFace;
+
+        // What every plane is made of (see Surface): the faces from their textures, a bevel the same as the face that
+        // looks most the same way. Empty when the whole brush is stone, as most are.
+        std::vector<Surface> planeSurfaces;
 
         // The axis-aligned box around the brush: a quick test before the planes. Objects far from the box cannot touch
         // the brush, so its planes are not even looked at.

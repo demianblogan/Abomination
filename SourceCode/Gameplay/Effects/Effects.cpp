@@ -8,6 +8,7 @@
 #include <cmath>
 #include <numbers>
 #include <string>
+#include <utility>
 
 namespace Abomination::Gameplay
 {
@@ -34,6 +35,142 @@ namespace Abomination::Gameplay
                 direction = -direction;
             return glm::normalize(glm::mix(direction, axis, focus));
         }
+
+        // Two directions lying on a surface facing normal, perpendicular to it and to each other: the axes a decal of
+        // rotation 0 is drawn along. Any direction not parallel to the normal gives the first one; +Y, unless the
+        // surface is a floor or a ceiling, then +X.
+        std::pair<glm::vec3, glm::vec3> CalculateDecalAxes(const glm::vec3& normal)
+        {
+            const bool isFloorOrCeiling = std::abs(normal.y) >= 0.9f;
+            const glm::vec3 helper = isFloorOrCeiling ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
+            const glm::vec3 tangent = glm::normalize(glm::cross(helper, normal));
+            return {tangent, glm::cross(normal, tangent)};
+        }
+
+        // Something hit the water at point (its surface facing normal): a burst of foam and a column of drops thrown up,
+        // falling back, and rings spreading one after another. strength 1 is a blow of the axe: three rings, 24 drops;
+        // less is smaller (a pellet), with one ring.
+        void SpawnSplash(Effects& effects, const glm::vec3& point, const glm::vec3& normal, float strength)
+        {
+            const EffectSettings& settings = effects.settings;
+            Core::Random& random = effects.random;
+            constexpr float FullTurn = 2.0f * std::numbers::pi_v<float>;
+
+            // Puffs of foam: rising a little, growing, fading fast.
+            const auto scaled = [strength](int count)
+            { return std::max(1, static_cast<int>(static_cast<float>(count) * strength)); };
+            for (int puff = 0; puff < scaled(4); ++puff)
+                effects.particles.Emit(Particle{
+                    .position = point + normal * 0.05f,
+                    .velocity = RandomDirectionAround(random, normal, 0.8f) * settings.splashSpeed * strength *
+                                random.GetFloat(0.2f, 0.5f),
+                    .lifetime = random.GetFloat(0.35f, 0.55f),
+                    .startHalfSize = settings.splashSprayHalfSize * 0.6f * std::sqrt(strength),
+                    .endHalfSize = settings.splashSprayHalfSize * 1.4f * std::sqrt(strength),
+                    .rotation = random.GetFloat(0.0f, FullTurn),
+                    .startColor = {1.0f, 1.0f, 1.0f, 0.9f},
+                    .endColor = {1.0f, 1.0f, 1.0f, 0.0f},
+                    .gravityScale = 0.6f,
+                    .drag = 2.0f,
+                    .texture = effects.textures.spray,
+                });
+
+            // The drops: a column thrown up, the larger ones higher, falling back into the water.
+            for (int drop = 0; drop < scaled(24); ++drop)
+            {
+                const float size = random.GetFloat(0.5f, 1.4f);
+                effects.particles.Emit(Particle{
+                    .position = point + normal * 0.03f,
+                    .velocity = RandomDirectionAround(random, normal, 0.75f) * settings.splashSpeed * std::sqrt(strength) *
+                                random.GetFloat(0.5f, 1.2f),
+                    .lifetime = random.GetFloat(0.6f, 1.0f),
+                    .startHalfSize = settings.axeBitHalfSize * size,
+                    .endHalfSize = settings.axeBitHalfSize * size * 0.7f,
+                    .rotation = random.GetFloat(0.0f, FullTurn),
+                    .startColor = {1.0f, 1.0f, 1.0f, 1.0f},
+                    .endColor = {1.0f, 1.0f, 1.0f, 0.3f},
+                    .gravityScale = 1.0f,
+                    .drag = 0.3f,
+                    .texture = effects.textures.waterDrop,
+                });
+            }
+
+            // The rings, a fifth of a second apart; the faded ones are dropped first.
+            std::erase_if(effects.ripples, [&](const Ripple& ripple)
+                          { return effects.time - ripple.startTime > settings.rippleLifetime; });
+            const int ringCount = strength >= 1.0f ? 3 : 1;
+            for (int ring = 0; ring < ringCount; ++ring)
+                effects.ripples.push_back(Ripple{
+                    .position = point + normal * MarkLift,
+                    .normal = normal,
+                    .startTime = effects.time + 0.2f * static_cast<float>(ring),
+                    .scale = std::sqrt(strength),
+                });
+        }
+
+        // Bits thrown off a solid surface: sparks off stone and iron, chips off wood, clods off earth (count of them, see
+        // EffectSettings::axeBit...). Nothing off cloth, water or a dead body (its heart has stopped: no blood spurts).
+        void EmitSurfaceBits(Effects& effects, const glm::vec3& point, const glm::vec3& normal, World::Surface surface,
+                             int count)
+        {
+            const EffectSettings& settings = effects.settings;
+            Core::Random& random = effects.random;
+
+            // What flies off: its sprite, how it is blended, how it changes color as it dies, and how it flies (focus:
+            // how close to the normal; gravity; drag).
+            Particle bit{
+                .startHalfSize = settings.axeBitHalfSize,
+                .endHalfSize = settings.axeBitHalfSize,
+                .startColor = {1.0f, 1.0f, 1.0f, 1.0f},
+                .endColor = {1.0f, 1.0f, 1.0f, 0.0f},
+                .gravityScale = 1.0f,
+                .drag = 0.5f,
+            };
+            float focus = 0.4f;
+            switch (surface)
+            {
+            case World::Surface::Stone:
+            case World::Surface::Metal:
+                bit.texture = effects.textures.spark;
+                bit.blend = Renderer::SpriteBlend::Additive;
+                bit.endColor = {1.0f, 0.6f, 0.2f, 0.0f};
+                bit.endHalfSize = settings.axeBitHalfSize * 0.5f;
+                bit.drag = 1.0f;
+                focus = 0.3f;
+                break;
+            case World::Surface::Wood:
+                bit.texture = effects.textures.woodChip;
+                break;
+            case World::Surface::Earth:
+                bit.texture = effects.textures.earthClod;
+                break;
+            case World::Surface::Water:
+            case World::Surface::Cloth:
+            case World::Surface::Body:
+                return;
+            }
+
+            for (int index = 0; index < count; ++index)
+            {
+                Particle particle = bit;
+                particle.position = point + normal * 0.02f;
+                particle.velocity =
+                    RandomDirectionAround(random, normal, focus) * settings.axeBitSpeed * random.GetFloat(0.5f, 1.2f);
+                particle.lifetime = settings.axeBitLifetime * random.GetFloat(0.7f, 1.3f);
+                particle.rotation = random.GetFloat(0.0f, 2.0f * std::numbers::pi_v<float>);
+                particle.rotationSpeed = surface == World::Surface::Wood ? random.GetFloat(-12.0f, 12.0f) : 0.0f;
+                effects.particles.Emit(particle);
+            }
+        }
+
+        void AddDecal(Effects& effects, const Decal& decal)
+        {
+            // The oldest disappears when there are too many.
+            effects.decals.push_back(decal);
+            const auto maximum = static_cast<std::size_t>(std::max(effects.settings.maximumMarkCount, 0));
+            while (effects.decals.size() > maximum)
+                effects.decals.erase(effects.decals.begin());
+        }
     }
 
     EffectTextures LoadEffectTextures(Renderer::TextureStore& textures)
@@ -50,17 +187,37 @@ namespace Abomination::Gameplay
             .dust = load("Dust"),
             .pelletMark = load("PelletMark"),
             .blood = load("Blood"),
+            .woodChip = load("WoodChip"),
+            .earthClod = load("EarthClod"),
+            .waterDrop = load("WaterDrop"),
+            .axeCut = load("AxeCut"),
+            .ripple = load("Ripple"),
+            .spray = load("Spray"),
+            .bloodyCut = load("BloodyCut"),
+            .bloodyHole = load("BloodyHole"),
             .fire = load("Fire"),
             .candleFire = load("CandleFire"),
         };
     }
 
-    void SpawnWallImpact(Effects& effects, const glm::vec3& point, const glm::vec3& normal)
+    void SpawnWallImpact(Effects& effects, const glm::vec3& point, const glm::vec3& normal, World::Surface surface)
     {
         const EffectSettings& settings = effects.settings;
         Core::Random& random = effects.random;
 
-        for (int spark = 0; spark < settings.sparkCount; ++spark)
+        // Water: a small splash and a ring, no mark.
+        if (surface == World::Surface::Water)
+        {
+            SpawnSplash(effects, point, normal, settings.pelletSplashStrength);
+            return;
+        }
+
+        // Sparks only off stone and iron; chips off wood, clods off earth. A dead body does not bleed out: only the mark.
+        const bool sparks = surface == World::Surface::Stone || surface == World::Surface::Metal;
+        if (!sparks)
+            EmitSurfaceBits(effects, point, normal, surface, settings.pelletBitCount);
+
+        for (int spark = 0; sparks && spark < settings.sparkCount; ++spark)
         {
             effects.particles.Emit(Particle{
                 .position = point + normal * 0.02f,
@@ -95,15 +252,43 @@ namespace Abomination::Gameplay
             });
         }
 
-        // The mark: the oldest disappears when there are too many.
-        effects.decals.push_back(Decal{
+        // The mark: a bloody hole in a body, a bullet hole anywhere else.
+        const bool isBody = surface == World::Surface::Body;
+        AddDecal(effects, Decal{
             .position = point + normal * MarkLift,
             .normal = normal,
             .rotation = random.GetFloat(0.0f, 2.0f * std::numbers::pi_v<float>),
+            .texture = isBody ? effects.textures.bloodyHole : Renderer::TextureHandle{},
+            .halfSize = isBody ? settings.markHalfSize * 1.3f : 0.0f,
         });
-        const auto maximum = static_cast<std::size_t>(std::max(settings.maximumMarkCount, 0));
-        while (effects.decals.size() > maximum)
-            effects.decals.erase(effects.decals.begin());
+    }
+
+    void SpawnAxeImpact(Effects& effects, const glm::vec3& point, const glm::vec3& normal, World::Surface surface,
+                        const glm::vec3& cutDirection, float cutScale)
+    {
+        const EffectSettings& settings = effects.settings;
+        if (surface == World::Surface::Water)
+        {
+            SpawnSplash(effects, point, normal, 1.0f);
+            return;
+        }
+        if (surface == World::Surface::Cloth)
+            return;
+        EmitSurfaceBits(effects, point, normal, surface, settings.axeBitCount);
+
+        // The cut, in wood or a body (bloody): along the way the blade went over the surface (the texture lies along its
+        // first axis).
+        const bool isBody = surface == World::Surface::Body;
+        if ((surface != World::Surface::Wood && !isBody) || cutScale <= 0.0f)
+            return;
+        const auto [tangent, bitangent] = CalculateDecalAxes(normal);
+        AddDecal(effects, Decal{
+            .position = point + normal * MarkLift,
+            .normal = normal,
+            .rotation = std::atan2(glm::dot(cutDirection, bitangent), glm::dot(cutDirection, tangent)),
+            .texture = isBody ? effects.textures.bloodyCut : effects.textures.axeCut,
+            .halfSize = settings.axeCutHalfSize * cutScale,
+        });
     }
 
     void SpawnBloodImpact(Effects& effects, const glm::vec3& point, const glm::vec3& direction)
@@ -159,20 +344,28 @@ namespace Abomination::Gameplay
     {
         for (const Decal& decal : effects.decals)
         {
-            // Two directions lying on the wall, perpendicular to its normal and to each other, turned by the rotation of
-            // the mark. Any direction not parallel to the normal gives the first one; +Y, unless the wall is a floor or
-            // a ceiling, then +X.
-            const bool isFloorOrCeiling = std::abs(decal.normal.y) >= 0.9f;
-            const glm::vec3 helper = isFloorOrCeiling ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
-            const glm::vec3 tangent = glm::normalize(glm::cross(helper, decal.normal));
-            const glm::vec3 bitangent = glm::cross(decal.normal, tangent);
+            // The two directions lying on the wall, turned by the rotation of the mark.
+            const auto [tangent, bitangent] = CalculateDecalAxes(decal.normal);
             const float cosine = std::cos(decal.rotation);
             const float sine = std::sin(decal.rotation);
-            const float halfSize = effects.settings.markHalfSize;
+            const bool isPelletMark = decal.halfSize <= 0.0f;
+            const float halfSize = isPelletMark ? effects.settings.markHalfSize : decal.halfSize;
 
             batch.AddQuad(decal.position, (tangent * cosine + bitangent * sine) * halfSize,
-                          (bitangent * cosine - tangent * sine) * halfSize, glm::vec4(1.0f), effects.textures.pelletMark,
-                          Renderer::SpriteBlend::Alpha);
+                          (bitangent * cosine - tangent * sine) * halfSize, glm::vec4(1.0f),
+                          isPelletMark ? effects.textures.pelletMark : decal.texture, Renderer::SpriteBlend::Alpha);
+        }
+
+        // The rings on the water: growing fast at first and slower later (1 - (1 - t)^2), fading as they grow.
+        for (const Ripple& ripple : effects.ripples)
+        {
+            const float t = (effects.time - ripple.startTime) / std::max(effects.settings.rippleLifetime, 1e-3f);
+            if (t <= 0.0f || t >= 1.0f)
+                continue;
+            const float halfSize = effects.settings.rippleHalfSize * ripple.scale * (1.0f - (1.0f - t) * (1.0f - t));
+            const auto [tangent, bitangent] = CalculateDecalAxes(ripple.normal);
+            batch.AddQuad(ripple.position, tangent * halfSize, bitangent * halfSize, glm::vec4(1.0f, 1.0f, 1.0f, 1.0f - t),
+                          effects.textures.ripple, Renderer::SpriteBlend::Alpha);
         }
     }
 
@@ -180,5 +373,6 @@ namespace Abomination::Gameplay
     {
         effects.particles.Clear();
         effects.decals.clear();
+        effects.ripples.clear();
     }
 }

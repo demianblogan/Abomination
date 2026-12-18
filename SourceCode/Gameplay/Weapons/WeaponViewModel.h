@@ -2,6 +2,7 @@
 
 #include "Gameplay/GameplayState.h"
 #include "Gameplay/Weapons/PumpAction.h"
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/WeaponHands.h"
 #include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponViewModelMotion.h"
@@ -55,6 +56,9 @@ namespace Abomination::Gameplay
 
         // Whether the hands are drawn on the weapon in the hands: only the shotgun has a pose of the hands.
         bool hasHands = true;
+
+        // Where a swing of the axe has moved and turned it (see CalculateAxeSwingPose); nothing for the shotgun.
+        AxeSwingPose swing;
 
         // How far below the weapon is while it is put away or taken out (meters, see CalculateWeaponSwitchDrop).
         float switchDrop = 0.0f;

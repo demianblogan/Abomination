@@ -71,10 +71,10 @@ namespace Abomination::UI
         // radians), at radius pixels from the middle of the screen.
         void UpdateDamageArcs(float yaw, float radius, float deltaTime);
 
-        // Moves the parts of the crosshair: the circle of circleRadius pixels, the dot, the markers. pixelsPerDp turns
-        // the sizes of the settings (dp) into pixels.
+        // Moves the parts of the crosshair: the circle of circleRadius pixels (hidden unless isCircleShown), the dot, the
+        // markers. pixelsPerDp turns the sizes of the settings (dp) into pixels.
         void UpdateCrosshair(const Gameplay::GameplayState& gameplay, const entt::registry& registry, float circleRadius,
-                             float pixelsPerDp, float deltaTime);
+                             bool isCircleShown, float pixelsPerDp, float deltaTime);
 
         // Places the four lines of a marker secondsSinceStart after it began, or hides them (settings nullptr).
         void UpdateMarker(const Gameplay::HitMarkerSettings* settings, float secondsSinceStart, float circleRadius,

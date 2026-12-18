@@ -36,9 +36,10 @@ namespace Abomination::Gameplay
     void CollectWeaponInput(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
                             bool canShoot, float wheelNotches);
 
-    // Once per tick: counts down the time to the next shot and fires when Fire is held or was pressed since the last
-    // tick and the weapon is ready. A shot sends every pellet from the eyes of the player along its direction in the
-    // cone (see GeneratePelletDirections) through the level, and plays the sound of the shot. Returns whether it fired.
+    // Once per tick: with the axe in the hands, swings it (see UpdateAxe); with the shotgun, counts down the time to the
+    // next shot and fires when Fire is held or was pressed since the last tick and the weapon is ready. A shot sends
+    // every pellet from the eyes of the player along its direction in the cone (see GeneratePelletDirections) through
+    // the level, and plays the sound of the shot. Returns whether it fired (or a swing started).
     //
     // Shots start at the eyes, not at the muzzle of the weapon in the hands, like in nearly every shooter: the pellets
     // go where the middle of the screen points, even when the barrel is at the edge of the screen or close to a wall.

@@ -31,6 +31,9 @@ namespace Abomination::World
         // The surface it hit is a face of the sky (see CollisionBrush::isSkyFace): nothing to leave a mark on.
         bool hasHitSky = false;
 
+        // What the surface it hit is made of (see CollisionBrush::planeSurfaces); stone if it hit nothing.
+        Surface surface = Surface::Stone;
+
         // The box started inside a brush. It may still be able to move out of it.
         bool startsInSolid = false;
 

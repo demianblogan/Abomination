@@ -7,6 +7,7 @@
 #include "Gameplay/Player/LandingDip.h"
 #include "Gameplay/Player/Player.h"
 #include "Gameplay/Weapons/Ammo.h"
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
 #include "Gameplay/Weapons/WeaponSwitch.h"
@@ -140,6 +141,7 @@ namespace Abomination::Gameplay
             };
             weaponViewModel.slotDefaults = weaponViewModel.slots;
             registry.emplace<WeaponSwitch>(player);
+            registry.emplace<Axe>(player);
             SwapWeaponViewModel(weaponViewModel, WeaponSlot::Axe);
 
             // One recording of the shot, its pitch changed by up to 5% every shot.

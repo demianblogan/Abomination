@@ -105,6 +105,9 @@ namespace Abomination::Renderer
 
         [[nodiscard]] std::size_t GetCount() const noexcept;
 
+        // The folder all model paths are relative to.
+        [[nodiscard]] const std::filesystem::path& GetAssetsDirectory() const noexcept;
+
     private:
         std::filesystem::path m_assetsDirectory;
         Core::AssetCache<Model> m_cache;

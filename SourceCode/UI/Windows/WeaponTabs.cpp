@@ -1,5 +1,6 @@
 #include "UI/Windows/WeaponTabs.h"
 
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
@@ -108,6 +109,8 @@ namespace Abomination::UI
             DrawSlider("Circle thickness", crosshair.circleThickness, 0.5f, 5.0f, "%.1f px",
                        "The circle is as wide as the spread: every pellet lands inside it.");
             DrawSlider("Dot radius", crosshair.dotRadius, 0.0f, 5.0f, "%.1f px");
+            DrawSlider("Axe ring radius", crosshair.axeRingRadius, 2.0f, 30.0f, "%.1f px",
+                       "With the axe: the ring around the dot while a dog is within reach of a blow.");
             DrawSlider("Pulse kick", crosshair.pulseKick, 0.0f, 20.0f, "%.1f",
                        "How much a shot widens the circle for a moment. 0 turns the pulse off.");
             DrawSlider("Pulse stiffness", crosshair.pulseStiffness, 20.0f, 800.0f, "%.0f",
@@ -148,6 +151,103 @@ namespace Abomination::UI
                 motion.recoilKickUp = motionDefaults.recoilKickUp;
                 motion.recoilStiffness = motionDefaults.recoilStiffness;
             }
+        }
+
+        // One pose of a swing: where the axe is moved and how it is turned, relative to where it is held.
+        void DrawAxeSwingPose(const char* title, Gameplay::AxeSwingPose& pose)
+        {
+            ImGui::SeparatorText(title);
+            ImGui::PushID(title);
+            DrawCentimeterSlider("Right", pose.offset.x, -60.0f, 60.0f);
+            DrawCentimeterSlider("Up", pose.offset.y, -60.0f, 60.0f);
+            DrawCentimeterSlider("Back", pose.offset.z, -60.0f, 60.0f, "Negative: forward, away from the eyes.");
+            DrawDegreeSlider("Head back", pose.rotation.x, -180.0f, 180.0f, "%.0f deg",
+                             "Around the axis to the right of the eyes: positive tips the head back, negative forward.");
+            DrawDegreeSlider("To the left", pose.rotation.y, -180.0f, 180.0f, "%.0f deg",
+                             "Around the axis up: positive turns the axe to the left.");
+            DrawDegreeSlider("Lean left", pose.rotation.z, -180.0f, 180.0f, "%.0f deg",
+                             "Around the axis of the view: positive leans the top to the left (counter-clockwise).");
+            ImGui::PopID();
+        }
+
+        void DrawAxeTab(Gameplay::Axe& axe)
+        {
+            Gameplay::AxeSettings& settings = axe.settings;
+
+            ImGui::SeparatorText("Blow");
+            DrawSlider("Reach", settings.reach, 0.5f, 3.0f, "%.2f m",
+                       "How far the axe reaches: from the eyes to the nearest point of what it hits.");
+            DrawDegreeSlider("Arc to the sides", settings.arcHalfAngle, 5.0f, 90.0f, "%.0f deg",
+                             "How far to the side of where the player looks a blow still hits (half the arc).");
+            DrawDegreeSlider("Arc up and down", settings.verticalHalfAngle, 5.0f, 90.0f, "%.0f deg",
+                             "How far above or below where the player looks a blow still hits (a dog at the feet).");
+            DrawSlider("Damage", settings.damage, 1.0f, 100.0f, "%.0f", "A dog has 90 health: 50 kills it in 2 blows.");
+
+            ImGui::SeparatorText("Timing");
+            DrawSlider("Wind up", settings.windUpDuration, 0.02f, 0.6f, "%.2f s", "Drawing the axe back.");
+            DrawSlider("Strike", settings.strikeDuration, 0.02f, 0.6f, "%.2f s", "The blow; it hits halfway through.");
+            DrawSlider("Hold", settings.holdDuration, 0.0f, 0.6f, "%.2f s", "At the end of the blow.");
+            DrawSlider("Recover", settings.recoverDuration, 0.02f, 1.0f, "%.2f s",
+                       "Coming back to where the axe is held; the next swing starts after it.");
+            ImGui::Text("Whole swing: %.2f s", Gameplay::CalculateAxeSwingDuration(settings));
+
+            // The axe stopped at one moment of a swing, to set its poses while looking at it.
+            ImGui::SeparatorText("Preview");
+            ImGui::Checkbox("Hold the axe still at", &axe.isPreviewing);
+            ImGui::SetItemTooltip("The axe in the hands stays at this moment of the swing\n"
+                                  "(it still hits when Fire is pressed).");
+            ImGui::RadioButton("Swing 1", &axe.previewSwingIndex, 0);
+            ImGui::SameLine();
+            ImGui::RadioButton("Swing 2", &axe.previewSwingIndex, 1);
+            DrawSlider("Moment", axe.previewTime, 0.0f, Gameplay::CalculateAxeSwingDuration(settings), "%.2f s");
+
+            for (std::size_t index = 0; index < settings.swings.size(); ++index)
+            {
+                ImGui::PushID(static_cast<int>(index));
+                const std::string title = std::format("Swing {}", index + 1);
+                if (ImGui::CollapsingHeader(title.c_str()))
+                {
+                    DrawAxeSwingPose("Wind up (drawn back)", settings.swings[index].windUp);
+                    DrawAxeSwingPose("Strike (end of the blow)", settings.swings[index].strike);
+                }
+                ImGui::PopID();
+            }
+
+            // The lines of Gameplay/Weapons/Axe.h (the defaults of AxeSettings) that hold these numbers, to be pasted there.
+            ImGui::Separator();
+            if (ImGui::Button("Copy"))
+            {
+                const auto formatPose = [](const char* name, const Gameplay::AxeSwingPose& pose)
+                {
+                    return std::format("                .{} = {{.offset = {{{:.2f}f, {:.2f}f, {:.2f}f}},\n"
+                                       "                           .rotation = {{glm::radians({:.1f}f), "
+                                       "glm::radians({:.1f}f), glm::radians({:.1f}f)}}}},\n",
+                                       name, pose.offset.x, pose.offset.y, pose.offset.z, glm::degrees(pose.rotation.x),
+                                       glm::degrees(pose.rotation.y), glm::degrees(pose.rotation.z));
+                };
+                std::string text = std::format(
+                    "        float reach = {:.2f}f;\n"
+                    "        float arcHalfAngle = glm::radians({:.1f}f);\n"
+                    "        float verticalHalfAngle = glm::radians({:.1f}f);\n"
+                    "        float damage = {:.1f}f;\n"
+                    "        float windUpDuration = {:.2f}f;\n"
+                    "        float strikeDuration = {:.2f}f;\n"
+                    "        float holdDuration = {:.2f}f;\n"
+                    "        float recoverDuration = {:.2f}f;\n"
+                    "        std::array<AxeSwingKeyframes, 2> swings{{{{\n",
+                    settings.reach, glm::degrees(settings.arcHalfAngle), glm::degrees(settings.verticalHalfAngle),
+                    settings.damage, settings.windUpDuration, settings.strikeDuration,
+                    settings.holdDuration, settings.recoverDuration);
+                for (const Gameplay::AxeSwingKeyframes& swing : settings.swings)
+                    text += "            {\n" + formatPose("windUp", swing.windUp) + formatPose("strike", swing.strike) +
+                            "            },\n";
+                text += "        }};\n";
+                ImGui::SetClipboardText(text.c_str());
+            }
+            ImGui::SetItemTooltip("Copies the blow, the timing and the poses of both swings as lines of code.");
+            ImGui::SameLine();
+            if (ImGui::Button("Reset"))
+                settings = Gameplay::AxeSettings{};
         }
 
         void DrawInHandsTab(Gameplay::WeaponViewModel& weaponViewModel)
@@ -257,7 +357,8 @@ namespace Abomination::UI
         }
     }
 
-    void DrawWeaponTabs(Gameplay::Weapon& weapon, Gameplay::ViewRecoil& viewRecoil, Gameplay::WeaponViewModel& weaponViewModel)
+    void DrawWeaponTabs(Gameplay::Weapon& weapon, Gameplay::Axe& axe, Gameplay::ViewRecoil& viewRecoil,
+                        Gameplay::WeaponViewModel& weaponViewModel)
     {
         // BeginTabItem() returns true for the selected tab, whose contents follow (the tab bar is the caller's).
         if (ImGui::BeginTabItem("Shot"))
@@ -275,6 +376,12 @@ namespace Abomination::UI
         if (ImGui::BeginTabItem("Recoil"))
         {
             DrawRecoilTab(viewRecoil, weaponViewModel.motionSettings);
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Axe"))
+        {
+            DrawAxeTab(axe);
             ImGui::EndTabItem();
         }
 

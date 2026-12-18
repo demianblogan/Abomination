@@ -23,6 +23,8 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
                              (Join-Path $repositoryRoot "Build\TexturePreviews\ShotgunOpening.png"))
 [TextureGen]::RunFire((Join-Path $repositoryRoot "Assets\Textures\Effects"),
                       (Join-Path $repositoryRoot "Build\TexturePreviews"))
+[TextureGen]::RunAxeImpacts((Join-Path $repositoryRoot "Assets\Textures\Effects"),
+                            (Join-Path $repositoryRoot "Build\TexturePreviews\AxeImpacts.png"))
 [TextureGen]::RunRoof((Join-Path $repositoryRoot "Assets\Textures\Episode1"),
                       (Join-Path $repositoryRoot "Build\TexturePreviews\Roof.png"))
 [HouseTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Episode1"))

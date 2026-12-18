@@ -4,6 +4,7 @@
 #include "Gameplay/Effects/Particles.h"
 #include "Renderer/Assets/TextureStore.h"
 #include "Renderer/Sprites/SpriteBatch.h"
+#include "World/Surface.h"
 
 #include <glm/vec3.hpp>
 
@@ -24,6 +25,18 @@ namespace Abomination::Gameplay
         Renderer::TextureHandle pelletMark;
         Renderer::TextureHandle blood;
 
+        // What flies off a surface the axe hits, and its cut in wood (see SpawnAxeImpact).
+        Renderer::TextureHandle woodChip;
+        Renderer::TextureHandle earthClod;
+        Renderer::TextureHandle waterDrop;
+        Renderer::TextureHandle axeCut;
+        Renderer::TextureHandle ripple;
+        Renderer::TextureHandle spray;
+
+        // The marks on a body: the cut of the axe and the hole of a pellet, bloody.
+        Renderer::TextureHandle bloodyCut;
+        Renderer::TextureHandle bloodyHole;
+
         // The flipbooks of the flames (see Fires.h).
         Renderer::TextureHandle fire;
         Renderer::TextureHandle candleFire;
@@ -35,7 +48,7 @@ namespace Abomination::Gameplay
     // meters, speeds in meters per second, times in seconds.
     struct EffectSettings
     {
-        // Sparks at a wall: bright, fast, short, falling.
+        // Sparks at a wall of stone or iron: bright, fast, short, falling.
         int sparkCount = 10;
         float sparkSpeed = 4.0f;
         float sparkLifetime = 1.0f;
@@ -70,6 +83,26 @@ namespace Abomination::Gameplay
 
         // The marks of pellets on walls: their half size, and how many stay before the oldest disappear.
         float markHalfSize = 0.065f;
+
+        // A blow of the axe: how many bits fly off the surface (sparks off stone and iron, chips off wood, clods off
+        // earth, drops off water), how fast, for how long, their half size; and the half length of the cut in wood.
+        int axeBitCount = 8;
+        float axeBitSpeed = 2.5f;
+        float axeBitLifetime = 0.8f;
+        float axeBitHalfSize = 0.03f;
+        float axeCutHalfSize = 0.16f;
+
+        // A blow into water: the spray thrown up (puffs of foam and drops), and rings spreading on the surface - how wide
+        // they get (half size, meters) and how long they last.
+        float splashSprayHalfSize = 0.18f;
+        float splashSpeed = 3.5f;
+        float rippleHalfSize = 0.7f;
+        float rippleLifetime = 1.2f;
+
+        // A pellet: how many chips or clods it knocks off wood or earth, and how big its splash in water is (1: as big
+        // as a blow of the axe).
+        int pelletBitCount = 3;
+        float pelletSplashStrength = 0.35f;
         int maximumMarkCount = 64;
     };
 
@@ -79,6 +112,24 @@ namespace Abomination::Gameplay
         glm::vec3 position{0.0f};
         glm::vec3 normal{0.0f, 1.0f, 0.0f};
         float rotation = 0.0f;
+
+        // What is drawn and how big (half size, meters): none means the mark of a pellet (EffectTextures::pelletMark,
+        // EffectSettings::markHalfSize).
+        Renderer::TextureHandle texture{};
+        float halfSize = 0.0f;
+    };
+
+    // A ring spreading on the water from where something hit it: it grows from nothing and fades.
+    struct Ripple
+    {
+        glm::vec3 position{0.0f};
+        glm::vec3 normal{0.0f, 1.0f, 0.0f};
+
+        // When it started (Effects::time), and how much later than the hit (the second and third ring follow the first).
+        float startTime = 0.0f;
+
+        // How big it gets, of EffectSettings::rippleHalfSize.
+        float scale = 1.0f;
     };
 
     // Everything the effects need between frames.
@@ -91,14 +142,27 @@ namespace Abomination::Gameplay
         // The marks, oldest first; beyond maximumMarkCount the oldest one is removed.
         std::vector<Decal> decals;
 
+        // The rings on the water, oldest first; gone once they have faded.
+        std::vector<Ripple> ripples;
+
         Core::Random random;
 
         // Seconds since the game started, for the flames and their flicker.
         float time = 0.0f;
     };
 
-    // A pellet hit a wall at point, whose surface faces normal (a unit vector): sparks, dust and a mark.
-    void SpawnWallImpact(Effects& effects, const glm::vec3& point, const glm::vec3& normal);
+    // A pellet hit a surface made of surface at point, facing normal (a unit vector): dust and a mark, with sparks off
+    // stone and iron, chips off wood, clods off earth (on a body, a bloody hole for the mark); off water only a small
+    // splash and a ring.
+    void SpawnWallImpact(Effects& effects, const glm::vec3& point, const glm::vec3& normal,
+                         World::Surface surface = World::Surface::Stone);
+
+    // The blade of the axe hit a surface made of surface at point (facing normal, a unit vector): sparks off stone and
+    // iron, chips off wood (and a cut lying along cutDirection, cutScale times its size, if not 0, see FitCut), clods off
+    // earth, a splash and rings off water, a bloody cut in a body, nothing off cloth. No smoke or dust: it is
+    // not a shot.
+    void SpawnAxeImpact(Effects& effects, const glm::vec3& point, const glm::vec3& normal, World::Surface surface,
+                        const glm::vec3& cutDirection, float cutScale);
 
     // A pellet flying along direction (a unit vector) hit a character at point: drops of blood.
     void SpawnBloodImpact(Effects& effects, const glm::vec3& point, const glm::vec3& direction);
@@ -106,7 +170,7 @@ namespace Abomination::Gameplay
     // A shot: smoke drifting from the muzzle (in the world) forward along forward.
     void SpawnMuzzleSmoke(Effects& effects, const glm::vec3& muzzle, const glm::vec3& forward);
 
-    // Adds the marks on walls as flat quads.
+    // Adds the marks on walls and the rings on the water as flat quads.
     void AddDecalSprites(const Effects& effects, Renderer::SpriteBatch& batch);
 
     // Removes every particle and mark (when the level is replaced).

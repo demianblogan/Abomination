@@ -2,7 +2,9 @@
 
 #include "Core/Math/Random.h"
 #include "Core/Math/Units.h"
+#include "Core/Scene/Transform.h"
 #include "Gameplay/Enemies/DogMind.h"
+#include "World/MonsterStart.h"
 
 #include <entt/entt.hpp>
 #include <glm/vec3.hpp>
@@ -89,6 +91,11 @@ namespace Abomination::Gameplay
                                                           std::span<const World::MonsterStart> starts);
 
     // Destroys the entities of the monsters (before the level is replaced).
+    // A dog placed for tuning the weapons (see GameplayState::dogsToPlace): on the floor under the player, distance meters in
+    // front of them, facing them.
+    [[nodiscard]] World::MonsterStart PlaceDogInFront(const Core::Transform& player, const glm::dvec3& playerHalfExtents,
+                                                      float yaw, float distance);
+
     void DestroyMonsters(entt::registry& registry, std::span<const entt::entity> monsters);
 
     // Once per tick: first the dogs with no health left (killed by a shot) die: they yelp, play their death clip and

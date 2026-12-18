@@ -12,6 +12,7 @@
 #include "World/MapData.h"
 #include "World/MonsterStart.h"
 #include "World/PlayerStart.h"
+#include "World/ShotTargets.h"
 
 #include <entt/entt.hpp>
 #include <glm/vec4.hpp>
@@ -65,6 +66,10 @@ namespace Abomination::World
         // The brushes that stop shots, shells and sight: all but clip; with their grid.
         [[nodiscard]] BrushSet GetShotBrushes() const noexcept;
 
+        // The brushes of the water (func_water, see LevelWater.h): neither solid nor in the shot brushes, only for what
+        // hits the water itself (the axe). Without a grid: there are few.
+        [[nodiscard]] BrushSet GetWaterBrushes() const noexcept;
+
         // The navmesh of the world, built for the size of the dog; nullptr while it is still being built (see
         // CollectNavMesh) or if it could not be built (logged).
         [[nodiscard]] const Navigation::NavMesh* GetNavMesh() const noexcept;
@@ -74,6 +79,13 @@ namespace Abomination::World
         // FinishNavMesh waits for it (the benchmark, whose dogs must behave the same in every run).
         void CollectNavMesh();
         void FinishNavMesh();
+
+        // What shots hit in the level (see ShotTargets): the brushes of shots, the water and the models. The tree of the
+        // models is built in the background like the navmesh (CollectModelHits takes it, every tick; FinishModelHits
+        // waits for it); until then shots pass through the models.
+        [[nodiscard]] ShotTargets GetShotTargets() const noexcept;
+        void CollectModelHits();
+        void FinishModelHits();
 
         // The sun of the map (see ReadMapSun): shown by the sky, baked into the lightmaps.
         [[nodiscard]] const Renderer::Sun& GetSun() const noexcept;
@@ -103,11 +115,7 @@ namespace Abomination::World
         [[nodiscard]] const std::vector<entt::entity>& GetFireLights() const noexcept;
 
         // A model standing in the level (misc_model): the file of the model and where it stands.
-        struct PlacedModel
-        {
-            std::string modelPath;
-            Core::Transform transform;
-        };
+        using PlacedModel = ModelPlacement;
 
         // The models standing in the level (the dead trees, the bushes): the baker lets them cast shadows (see
         // Application::CollectBakeScene). Not the light sources: a lantern would stand in its own light.
@@ -123,6 +131,7 @@ namespace Abomination::World
 
         std::vector<CollisionBrush> m_collisionBrushes;
         std::vector<CollisionBrush> m_shotBrushes;
+        std::vector<CollisionBrush> m_waterBrushes;
         BrushGrid m_collisionGrid;
         BrushGrid m_shotGrid;
         std::optional<Navigation::NavMesh> m_navMesh;
@@ -135,6 +144,15 @@ namespace Abomination::World
             std::string mapPath;
         };
         std::future<NavMeshBuild> m_navMeshBuild;
+
+        // The models shots hit, and their tree being built (see BuildModelHitTree).
+        struct ModelHitsBuild
+        {
+            std::optional<ModelHitTree> tree;
+            double milliseconds = 0.0;
+        };
+        std::optional<ModelHitTree> m_modelHits;
+        std::future<ModelHitsBuild> m_modelHitsBuild;
 
         PlayerStart m_playerStart;
         std::vector<MonsterStart> m_monsterStarts;
@@ -149,6 +167,9 @@ namespace Abomination::World
         std::vector<Core::ConvexPolygon> m_skyPolygons;
         std::vector<entt::entity> m_fireLights;
         std::vector<PlacedModel> m_placedModels;
+
+        // The models shots hit: those of m_placedModels and of the light sources (torches, braziers, lanterns...).
+        std::vector<ModelPlacement> m_shotModels;
         std::vector<glm::vec3> m_grassShadowCasters;
     };
 }

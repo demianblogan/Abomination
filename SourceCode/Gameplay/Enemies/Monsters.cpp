@@ -28,8 +28,10 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec2.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <vector>
@@ -473,6 +475,17 @@ namespace Abomination::Gameplay
                 Core::Log::Write(LogCategory::World, LogLevel::Warning, "Unknown monster {} skipped", start.className);
         }
         return monsters;
+    }
+
+    World::MonsterStart PlaceDogInFront(const Core::Transform& player, const glm::dvec3& playerHalfExtents, float yaw,
+                                        float distance)
+    {
+        // Forward along the floor for the yaw of the view (0: -Z, positive: to the left), and the feet of the player.
+        const glm::vec3 forward(-std::sin(yaw), 0.0f, -std::cos(yaw));
+        glm::vec3 origin = player.position + forward * distance;
+        origin.y -= static_cast<float>(playerHalfExtents.y);
+        // Turned back towards the player: its own yaw half a turn from the player's.
+        return {.className = "monster_dog", .origin = origin, .yaw = yaw + std::numbers::pi_v<float>};
     }
 
     void DestroyMonsters(entt::registry& registry, std::span<const entt::entity> monsters)

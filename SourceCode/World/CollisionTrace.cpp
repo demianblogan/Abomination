@@ -126,6 +126,8 @@ namespace Abomination::World
                 result.fraction = enterFraction;
                 result.hitNormal = hitPlane->normal;
                 result.hasHitSky = hitPlaneIndex < brush.isSkyFace.size() && brush.isSkyFace[hitPlaneIndex];
+                result.surface =
+                    hitPlaneIndex < brush.planeSurfaces.size() ? brush.planeSurfaces[hitPlaneIndex] : Surface::Stone;
             }
         }
     }

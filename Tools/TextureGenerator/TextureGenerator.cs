@@ -1339,4 +1339,201 @@ public static class TextureGen
         shingles.Save(Path.Combine(episode1Directory, "Roof_Shingles.png"), ImageFormat.Png);
         Sheet(previewPath, new string[] { "Roof_Shingles" }, new Bitmap[] { shingles });
     }
+    // ---------- impacts of the axe ----------
+    // What flies off a surface hit by the blade, and the cut it leaves in wood: small sprites like the other effects.
+
+    // The light wood under the weathered surface, laid bare by the blade, and the dark earth of the level.
+    static readonly double[] FreshWood = Hex("#9C8358");
+    static readonly double[] Earth = Hex("#3E3426");
+
+    // A chip of wood: a thin splinter lying across the sprite at a slant, light inside with a darker grain line along it
+    // and darker ends.
+    static Bitmap WoodChip(int seed)
+    {
+        const int size = 16;
+        Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                // Coordinates along the splinter (u, -1..1) and across it (v), turned by 30 degrees.
+                double px = (x + 0.5) / size * 2 - 1, py = (y + 0.5) / size * 2 - 1;
+                double u = px * 0.866 + py * 0.5, v = -px * 0.5 + py * 0.866;
+                double halfWidth = 0.28 * (1.0 - u * u) + 0.06 * (Rand(x, y, seed) - 0.5);
+                if (Math.Abs(u) > 0.95 || Math.Abs(v) > halfWidth) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
+                double[] c = Mix(FreshWood, WoodMid, Math.Abs(u) * 0.8);
+                if (Math.Abs(v) < 0.05) c = Mix(c, WoodDark, 0.5);
+                bmp.SetPixel(x, y, ToColorAlpha(c, 1.0));
+            }
+        return bmp;
+    }
+
+    // A clod of earth: an uneven dark brown lump, lighter on its top left.
+    static Bitmap EarthClod(int seed)
+    {
+        const int size = 16;
+        Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double lumps = Fbm(x * 4, y * 4, 4, 4, 2, seed);
+                double inside = 1.0 - Radius(x, y, size) + (lumps - 0.5) * 0.8;
+                if (inside < 0.3) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
+                double light = Math.Max(0, 1.0 - Math.Sqrt((x - 5) * (x - 5) + (y - 5) * (y - 5)) / 7.0);
+                bmp.SetPixel(x, y, ToColorAlpha(Mix(Mix(Silt, Earth, lumps), RotWood, light * 0.7), 1.0));
+            }
+        return bmp;
+    }
+
+    // A drop of water: a round see-through drop, grey-green like the water of the level, with a bright glint at the top
+    // left and a darker rim.
+    static Bitmap WaterDrop()
+    {
+        const int size = 16;
+        Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        double[] water = Hex("#6E7A6E"), glint = Hex("#E4E8DC"), rim = Hex("#3C4640");
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double r = Radius(x, y, size);
+                if (r > 0.9) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
+                double shine = Math.Max(0, 1.0 - Math.Sqrt((x - 5.5) * (x - 5.5) + (y - 5.5) * (y - 5.5)) / 2.5);
+                double[] c = Mix(Mix(water, rim, Math.Max(0, r - 0.6) / 0.3), glint, shine);
+                bmp.SetPixel(x, y, ToColorAlpha(c, 0.55 + shine * 0.45 + Math.Max(0, r - 0.6)));
+            }
+        return bmp;
+    }
+
+    // The cut of a blade in wood: a long narrow gash across the middle, nearly black inside, its torn edges only a
+    // see-through shadow, so the wood under it shows through and gives the cut its color, light wood or dark. Drawn along
+    // x; the game turns it to the way the blow went.
+    static Bitmap AxeCut(int seed)
+    {
+        const int size = 32;
+        Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        double[] black = Hex("#0C0906");
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                // Along the cut (u, -1..1) and across it (v, in pixels from the middle line).
+                double u = (x + 0.5) / size * 2 - 1, v = y + 0.5 - size / 2.0;
+                double depth = 1.0 - u * u; // deepest in the middle, a point at both ends
+                double gash = 1.6 * depth;
+                double edge = gash + 0.8 + 1.4 * Rand(x, 0, seed) * depth;
+                if (Math.Abs(u) > 0.92 || Math.Abs(v) > edge) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
+                if (Math.Abs(v) <= gash)
+                    bmp.SetPixel(x, y, ToColorAlpha(black, 0.9));
+                else
+                    bmp.SetPixel(x, y, ToColorAlpha(black, 0.25 + 0.2 * Rand(x, y, seed + 1)));
+            }
+        return bmp;
+    }
+
+    // The cut of the axe in a body sewn into burlap: a gash nearly black with old blood, the burlap round it soaked dark
+    // red and see-through at its edge, so the sack under it shows. Drawn along x like AxeCut.
+    static Bitmap BloodyCut(int seed)
+    {
+        const int size = 32;
+        Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        double[] gash = Hex("#140504"), blood = Hex("#4A0E0A");
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double u = (x + 0.5) / size * 2 - 1, v = y + 0.5 - size / 2.0;
+                double depth = 1.0 - u * u;
+                double cut = 1.4 * depth;
+                double soak = cut + 1.5 + 3.0 * Fbm(x * 2, y * 2, 4, 4, 2, seed) * depth;
+                if (Math.Abs(u) > 0.95 || Math.Abs(v) > soak) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
+                if (Math.Abs(v) <= cut)
+                    bmp.SetPixel(x, y, ToColorAlpha(gash, 1.0));
+                else
+                    bmp.SetPixel(x, y, ToColorAlpha(blood, 0.85 - 0.5 * (Math.Abs(v) - cut) / (soak - cut)));
+            }
+        return bmp;
+    }
+
+    // The hole of a pellet in a body: a black hole, a ragged ring of dark blood soaked round it, fading out.
+    static Bitmap BloodyHole(int seed)
+    {
+        const int size = 16;
+        Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        double[] black = Hex("#0B0303"), blood = Hex("#4A0E0A");
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double r = Radius(x, y, size);
+                double ragged = 0.7 + 0.4 * Rand((int)((Angle(x, y, size) + Math.PI) * 3), 3, seed);
+                if (r > ragged) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
+                bool hole = r < 0.25;
+                bmp.SetPixel(x, y, ToColorAlpha(hole ? black : blood, hole ? 1.0 : 0.9 - 0.6 * r / ragged));
+            }
+        return bmp;
+    }
+
+    // A ring spreading on the water: a thin pale circle near the edge of the sprite, a little uneven, fading inwards.
+    static Bitmap Ripple(int seed)
+    {
+        const int size = 32;
+        Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        double[] foam = Hex("#C8CCBE");
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double r = Radius(x, y, size) + 0.04 * (Rand((int)((Angle(x, y, size) + Math.PI) * 5), 2, seed) - 0.5);
+                double ring = 1.0 - Math.Abs(r - 0.85) / 0.12;
+                if (ring <= 0) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
+                bmp.SetPixel(x, y, ToColorAlpha(foam, ring * 0.8));
+            }
+        return bmp;
+    }
+
+    // The water thrown up by a blow: a lumpy burst of foam and spray, white-grey, denser in the middle and lower half.
+    static Bitmap Spray(int seed)
+    {
+        const int size = 32;
+        Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        double[] light = Hex("#D8DCCE"), dark = Hex("#7E8A7E");
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double lumps = Fbm(x * 2, y * 2, 4, 4, 3, seed);
+                double lower = (y + 0.5) / size; // 0 at the top, 1 at the bottom
+                double density = (1.0 - Radius(x, y, size)) * 1.5 - 0.3 + (lumps - 0.5) * 1.1 + (lower - 0.5) * 0.4;
+                if (density <= 0) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
+                bmp.SetPixel(x, y, ToColorAlpha(Mix(dark, light, lumps), Math.Min(1.0, density) * 0.8));
+            }
+        return bmp;
+    }
+
+    // Writes the sprites of the impacts of the axe into effectsDirectory (Assets/Textures/Effects) and a sheet of them,
+    // enlarged, to previewPath.
+    public static void RunAxeImpacts(string effectsDirectory, string previewPath)
+    {
+        Directory.CreateDirectory(effectsDirectory);
+        Directory.CreateDirectory(Path.GetDirectoryName(previewPath));
+        string[] names = { "WoodChip", "EarthClod", "WaterDrop", "AxeCut", "Ripple", "Spray", "BloodyCut", "BloodyHole" };
+        Bitmap[] sprites = { WoodChip(21), EarthClod(22), WaterDrop(), AxeCut(23), Ripple(24), Spray(25), BloodyCut(26),
+                             BloodyHole(27) };
+        for (int i = 0; i < names.Length; i++)
+            sprites[i].Save(Path.Combine(effectsDirectory, names[i] + ".png"), ImageFormat.Png);
+
+        // Each sprite 8 times larger (every pixel a block), on the stone of the walls and on the burlap of the body sack.
+        const int scale = 8, cell = 32 * scale, pad = 16;
+        using (Bitmap sheet = new Bitmap(pad + names.Length * (cell + pad), pad + 2 * (cell + pad)))
+        using (Graphics g = Graphics.FromImage(sheet))
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            g.Clear(Color.FromArgb(30, 30, 32));
+            for (int row = 0; row < 2; row++)
+                for (int i = 0; i < names.Length; i++)
+                {
+                    int left = pad + i * (cell + pad), top = pad + row * (cell + pad);
+                    using (SolidBrush back = new SolidBrush(ToColor(row == 0 ? WetStone : Hex("#6B5E45"))))
+                        g.FillRectangle(back, left, top, cell, cell);
+                    int side = sprites[i].Width * scale;
+                    g.DrawImage(sprites[i], new Rectangle(left + (cell - side) / 2, top + (cell - side) / 2, side, side));
+                }
+            sheet.Save(previewPath, ImageFormat.Png);
+        }
+    }
 }

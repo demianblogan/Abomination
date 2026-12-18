@@ -18,7 +18,9 @@
 #include "Gameplay/Camera/ViewSystem.h"
 #include "Gameplay/Effects/Fires.h"
 #include "Gameplay/Enemies/MonsterDebug.h"
+#include "Gameplay/Camera/MouseLook.h"
 #include "Gameplay/Enemies/Monsters.h"
+#include "Physics/CharacterBody.h"
 #include "Gameplay/GameplaySettingsFiles.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/Player.h"
@@ -613,6 +615,7 @@ namespace Abomination
 
             // The dogs find their way by the navmesh from the first tick, as in every run, however long it takes to build.
             m_level.FinishNavMesh();
+            m_level.FinishModelHits();
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark: {} s, the player is invulnerable, input is ignored",
                              BenchmarkDuration);
         }
@@ -851,6 +854,7 @@ namespace Abomination
 
         // The navmesh is built in the background after the level is loaded: the monsters use it once it is done.
         m_level.CollectNavMesh();
+        m_level.CollectModelHits();
 
         // Characters collide with clip; shots and sight go through it (see World::IsClipBrush).
         const World::BrushSet brushes = m_level.GetCollisionBrushes();
@@ -865,10 +869,21 @@ namespace Abomination
         }
         Gameplay::UpdatePlayer(m_gameplay, m_registry, m_actionStates, brushes, tickDuration);
         Gameplay::UpdatePlayerSounds(m_gameplay, m_registry, m_audio);
+        m_gameplay.shotTargets = m_level.GetShotTargets();
         Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes, m_audio,
                                tickDuration);
         Gameplay::UpdateFreeFlyCamera(m_gameplay, m_registry, m_actionStates, brushes,
                                       m_collisionSettings.doesCameraCollide, tickDuration);
+        // Dogs asked for in the Enemies window, in front of the player.
+        for (; m_gameplay.dogsToPlace > 0; --m_gameplay.dogsToPlace)
+        {
+            const World::MonsterStart start = Gameplay::PlaceDogInFront(
+                m_registry.get<Core::Transform>(m_gameplay.player),
+                m_registry.get<Physics::CharacterBody>(m_gameplay.player).halfExtents,
+                m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw, 2.0f);
+            for (const entt::entity dog : Gameplay::SpawnMonsters(m_registry, m_renderAssets, std::span(&start, 1)))
+                m_gameplay.monsters.push_back(dog);
+        }
         Gameplay::UpdateMonsters(m_gameplay, m_registry, brushes, shotBrushes, m_level.GetNavMesh(), m_audio, tickDuration);
         Gameplay::UpdateSpinningEntities(m_registry, tickDuration);
 

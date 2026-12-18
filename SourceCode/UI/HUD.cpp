@@ -9,8 +9,10 @@
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/PlayerDeath.h"
 #include "Gameplay/Weapons/Ammo.h"
+#include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/Crosshair.h"
 #include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Renderer/Camera/CameraLens.h"
 #include "UI/StyleValues.h"
 
@@ -139,13 +141,23 @@ namespace Abomination::UI
 
         UpdateReactions(gameplay, registry, viewportSize, deltaTime);
 
-        // The circle is exactly as wide as the spread on the screen (it shows where the pellets land), widened by the
-        // pulse of a shot; the other sizes are in dp and follow the height of the window.
+        // With the shotgun the circle is exactly as wide as the spread on the screen (it shows where the pellets land),
+        // widened by the pulse of a shot. With the axe it is a small ring, shown only while something is within reach.
+        // The other sizes are in dp and follow the height of the window.
         const auto& weapon = registry.get<Gameplay::Weapon>(gameplay.player);
+        const float pixelsPerDp = viewportSize.y / ReferenceHeight;
+        const auto* weaponSwitch = registry.try_get<Gameplay::WeaponSwitch>(gameplay.player);
+        const auto* axe = registry.try_get<Gameplay::Axe>(gameplay.player);
+        if (weaponSwitch != nullptr && weaponSwitch->held == Gameplay::WeaponSlot::Axe && axe != nullptr)
+        {
+            UpdateCrosshair(gameplay, registry, weapon.crosshair.axeRingRadius * pixelsPerDp, axe->hasTargetInReach,
+                            pixelsPerDp, deltaTime);
+            return;
+        }
         const float verticalFOV = registry.get<Renderer::CameraLens>(gameplay.player).verticalFOV;
         const float spreadRadius =
             Gameplay::CalculateSpreadRadiusOnScreen(weapon.settings.spreadAngle, verticalFOV, viewportSize.y);
-        UpdateCrosshair(gameplay, registry, spreadRadius * (1.0f + m_pulse), viewportSize.y / ReferenceHeight, deltaTime);
+        UpdateCrosshair(gameplay, registry, spreadRadius * (1.0f + m_pulse), true, pixelsPerDp, deltaTime);
     }
 
     void HUD::UpdateValues(const Gameplay::GameplayState& gameplay, const entt::registry& registry)
@@ -301,7 +313,7 @@ namespace Abomination::UI
     }
 
     void HUD::UpdateCrosshair(const Gameplay::GameplayState& gameplay, const entt::registry& registry, float circleRadius,
-                              float pixelsPerDp, float deltaTime)
+                              bool isCircleShown, float pixelsPerDp, float deltaTime)
     {
         const auto& weapon = registry.get<Gameplay::Weapon>(gameplay.player);
         const Gameplay::CrosshairSettings& settings = weapon.crosshair;
@@ -334,6 +346,7 @@ namespace Abomination::UI
         // the box is 2 * radius - thickness wide inside the border and starts half a border outside the radius.
         if (m_crosshairCircle != nullptr)
         {
+            SetVisible(m_crosshairCircle, isCircleShown);
             const float thickness = settings.circleThickness * pixelsPerDp;
             const float outerRadius = circleRadius + thickness * 0.5f;
             SetProperty(m_crosshairCircle, "width", ToPixels(2.0f * circleRadius - thickness));

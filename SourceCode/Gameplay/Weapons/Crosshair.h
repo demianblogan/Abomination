@@ -35,6 +35,10 @@ namespace Abomination::Gameplay
         // The dot in the middle (0: none).
         float dotRadius = 1.5f;
 
+        // With the axe in the hands there is no spread: only the dot, and a small ring of this radius (dp) around it while
+        // something is within reach of a blow (see Axe::hasTargetInReach).
+        float axeRingRadius = 8.0f;
+
         // The pulse of a shot: the circle widens and springs back. How hard a shot kicks it (the part of its radius per
         // second: 3 widens it by about a tenth) and how stiff the spring is (see Core::UpdateDampedSpring).
         float pulseKick = 3.0f;

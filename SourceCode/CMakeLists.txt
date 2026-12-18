@@ -155,6 +155,8 @@ set(LIBRARY_SOURCES
     Gameplay/Player/PlayerSystem.h
     Gameplay/Player/PlayerSystem.cpp
     Gameplay/Weapons/Ammo.h
+    Gameplay/Weapons/Axe.h
+    Gameplay/Weapons/Axe.cpp
     Gameplay/Weapons/Crosshair.h
     Gameplay/Weapons/Crosshair.cpp
     Gameplay/Weapons/MuzzleLight.h
@@ -396,6 +398,10 @@ set(LIBRARY_SOURCES
     World/CollisionDebug.cpp
     World/CollisionTrace.h
     World/CollisionTrace.cpp
+    World/ShotTargets.h
+    World/ShotTargets.cpp
+    World/Surface.h
+    World/Surface.cpp
     World/Episode.h
     World/Episode.cpp
     World/Level.h

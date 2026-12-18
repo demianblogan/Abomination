@@ -268,7 +268,7 @@ public static partial class ChapelShell
             // The grate in the middle of the wall: upright bars every 24 units, each as high as the arch lets it, and
             // a crossbar every 48 units up to the springing.
             double middle = (t0 + t1) / 2;
-            LevelBuilder.TextureChooser iron = LevelBuilder.All(IronBand);
+            LevelBuilder.TextureChooser iron = LevelBuilder.All(RustyIron);
             for (double a = o.Along0 + 24; a < o.Along1 - 1; a += 24)
             {
                 double top = o.Springing;

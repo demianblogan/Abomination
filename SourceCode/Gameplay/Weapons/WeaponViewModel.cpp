@@ -13,7 +13,7 @@ namespace Abomination::Gameplay
 {
     glm::mat4 CalculateWeaponViewModelMatrix(const WeaponViewModel& weaponViewModel)
     {
-        glm::vec3 position = weaponViewModel.offset;
+        glm::vec3 position = weaponViewModel.offset + weaponViewModel.swing.offset;
         const glm::vec3& rotation = weaponViewModel.rotation;
         position += CalculateWeaponViewModelMotionOffset(weaponViewModel.motion, weaponViewModel.motionSettings);
         position.y -= weaponViewModel.lowered + weaponViewModel.switchDrop;
@@ -21,12 +21,16 @@ namespace Abomination::Gameplay
         // The matrices apply from the right (the last one first): the model is tilted on its side around its barrel (+Z:
         // a positive angle turns the right side up, counter-clockwise as the player sees it); turned around a point along
         // it (see PumpActionSettings::turnPivot), to the left (+Y) and up (+X: -Z, forward, towards +Y, up), so the barrel
-        // swings across; turned up around its middle by the recoil; and placed relative to the eyes.
+        // swings across; turned up around its middle by the recoil; turned by a swing of the axe around its middle, in the
+        // axes of the eyes; and placed relative to the eyes.
         const PumpAction& pump = weaponViewModel.pump;
         constexpr glm::vec3 Right(1.0f, 0.0f, 0.0f);
         constexpr glm::vec3 Up(0.0f, 1.0f, 0.0f);
         constexpr glm::vec3 Back(0.0f, 0.0f, 1.0f);
         glm::mat4 matrix = glm::translate(glm::mat4(1.0f), position);
+        matrix = glm::rotate(matrix, weaponViewModel.swing.rotation.z, Back);
+        matrix = glm::rotate(matrix, weaponViewModel.swing.rotation.y, Up);
+        matrix = glm::rotate(matrix, weaponViewModel.swing.rotation.x, Right);
         matrix = glm::rotate(matrix, weaponViewModel.motion.recoilPitch, Right);
         matrix = glm::rotate(matrix, rotation.x, Right);
         matrix = glm::rotate(matrix, rotation.y, Up);
@@ -84,6 +88,14 @@ namespace Abomination::Gameplay
                 SwapWeaponViewModel(*weaponViewModel, weaponSwitch->held);
             else
                 ShowWeaponSlot(*weaponViewModel, weaponSwitch->held);
+
+            // The swing of the axe, while it is in the hands.
+            const Axe* axe = registry.try_get<Axe>(state.player);
+            weaponViewModel->swing = AxeSwingPose{};
+            if (axe != nullptr && weaponSwitch->held == WeaponSlot::Axe)
+                weaponViewModel->swing =
+                    axe->isPreviewing ? CalculateAxeSwingPose(axe->settings, axe->previewSwingIndex, axe->previewTime)
+                                      : CalculateAxeSwingPose(axe->settings, axe->swingIndex, axe->secondsSinceSwing);
             weaponViewModel->switchDrop = CalculateWeaponSwitchDrop(*weaponSwitch);
         }
 

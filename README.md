@@ -62,7 +62,7 @@ is built to be read and learned from.
 ### 🕹️ Gameplay
 - **One complete level** — a chapel on an island, a town around a lake
 - **Quake-style movement** — fast, fluid, skill-based
-- **An axe and a shotgun** — each with its own model and feel
+- **An axe and a shotgun** — each with its own model and feel, and a weapon wheel that slows time
 - **Dogs and villagers** — packs that hunt you on a navmesh
 - Health, armor and shells to pick up; a main menu and options
 
@@ -184,13 +184,15 @@ Full instructions, including the command line: **[BUILDING.md](Documentation/BUI
 ## 🎮 Controls
 
 The current build (version 0.4) puts you in a ruined chapel made in TrenchBroom, with Quake-style
-movement and a shotgun, against dogs that hunt you down; when you die, any key starts again.
+movement, an axe and a shotgun, against dogs that hunt you down; when you die, any key starts again.
 
 | Input | Action |
 |:-----:|--------|
 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Run forward, left, back, right (relative to the view) |
 | <kbd>Space</kbd> | Jump |
-| Left mouse button | Fire (hold to keep firing) |
+| Left mouse button | Swing the axe / fire the shotgun (hold to keep going) |
+| <kbd>1</kbd> <kbd>2</kbd>, mouse wheel | Take the axe, the shotgun; the next or the previous weapon |
+| <kbd>Q</kbd> (hold) | The weapon wheel: the game slows down, move the mouse towards a weapon, let go to take it |
 | <kbd>F</kbd> | Flashlight on / off |
 | Mouse | Look around (while the debug overlay is open: hold the **right mouse button**) |
 | <kbd>F2</kbd> | Switch to the free-fly camera and back (fly through walls: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, <kbd>E</kbd> / <kbd>Q</kbd> up / down, <kbd>Shift</kbd> faster, right mouse button to look) |

@@ -409,6 +409,9 @@ namespace Abomination
         // on its own screen; in the menu it stands still behind it.
         ScreenFlow m_screenFlow{GameScreen::Splash};
 
+        // The game went straight into a level, past the menu (see StartsInLevel).
+        bool m_hasSkippedMenu = false;
+
         UI::DebugOverlay m_debugOverlay;
 
         // The game interface (the HUD, later the menus), drawn over the game and under the debug overlay. Declared after the

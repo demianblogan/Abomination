@@ -47,6 +47,10 @@ namespace Abomination
         // chapel, its nave), or looking at the sun. An argument that is not four or five numbers is unknown.
         std::optional<std::array<double, 5>> startPlace;
 
+        // --map=Maps/MainMenu.map: the game goes straight into this map (relative to the assets folder) instead of the
+        // start map; with --bake, bakes its light (the scene of the main menu has its own lightmap). Empty without it.
+        std::string mapPath;
+
         // Not from the command line: the Assets folder of the repository this executable was built from, when it is still
         // there (set by main(), empty on any other computer). A lightmap baked by a Release build is saved there too, so
         // the fast Release bake reaches the Debug build and the repository (see Application::UpdateLightmapBake).
@@ -65,7 +69,7 @@ namespace Abomination
     // arguments: the command line without the name of the executable (argv[1] ... argv[argc - 1]).
     [[nodiscard]] LaunchOptions ParseLaunchOptions(std::span<const std::string_view> arguments);
 
-    // Whether the game goes straight into the level, past the main menu: the benchmark, the route, the sweep, a bake and
-    // a start place are run for measuring or by hand, again and again, and need nobody to press Start.
+    // Whether the game goes straight into the level, past the main menu: the benchmark, the route, the sweep, a bake, a
+    // start place and a map are run for measuring or by hand, again and again, and need nobody to press New Game.
     [[nodiscard]] bool StartsInLevel(const LaunchOptions& options);
 }

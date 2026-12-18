@@ -93,6 +93,19 @@ namespace Abomination
         // ("Maps/Chapel.map#Episode1/Wall_MossyBlocks"). Test.map, the first test room, stays for experiments.
         const std::string StartMapPath = "Maps/Chapel.map";
 
+        // The scene behind the main menu: a copy of the start map with only what its still camera sees (made by
+        // Tools/MenuScene), lit by a lightmap of its own and graded like the start map.
+        const std::string MenuMapPath = "Maps/MainMenu.map";
+
+        // The map loaded when the game starts: the scene of the menu, or a level straight away (--map, or the start map for
+        // a run that skips the menu).
+        std::string ChooseFirstMapPath(const LaunchOptions& options)
+        {
+            if (!options.mapPath.empty())
+                return options.mapPath;
+            return StartsInLevel(options) ? StartMapPath : MenuMapPath;
+        }
+
         // How long a frame lasts while the lightmap bakes (see Run): four frames a second are enough for a progress bar
         // and a Cancel button, and leave the computer to the baker.
         constexpr std::chrono::milliseconds BakeScreenFrameTime{250};
@@ -380,7 +393,8 @@ namespace Abomination
         // the longest step here (30 MB of text, about a second). Its entities are created in the constructor, where the
         // registry exists. The sound card starts in another thread for the same reason (half a second to open it).
         std::future<std::expected<World::MapData, std::string>> mapLoading =
-            std::async(std::launch::async, [path = assetsDirectory / StartMapPath] { return World::LoadMapFile(path); });
+            std::async(std::launch::async,
+                       [path = assetsDirectory / ChooseFirstMapPath(options)] { return World::LoadMapFile(path); });
         std::future<Audio::AudioEngine> audioStarting =
             std::async(std::launch::async, [&assetsDirectory] { return Audio::AudioEngine(assetsDirectory); });
 
@@ -536,7 +550,7 @@ namespace Abomination
         // lying on the floor), so the store learns how they are split first.
         Gameplay::PrepareGameplayModels(m_renderAssets);
         steps.Finish("effects of the renderer");
-        m_levelPath = StartMapPath;
+        m_levelPath = ChooseFirstMapPath(options);
         std::future<LevelFiles> levelFiles =
             std::async(std::launch::async, &Application::ReadLevelFiles, m_assetsDirectory / m_levelPath);
         m_level = World::Level::Create(m_registry, m_renderAssets, map, m_levelPath);
@@ -545,7 +559,8 @@ namespace Abomination
         steps.Finish("lightmap");
 
         // The game opens on the splash, then the main menu; a run for measuring goes straight into the level, with no fade.
-        if (StartsInLevel(options))
+        m_hasSkippedMenu = StartsInLevel(options);
+        if (m_hasSkippedMenu)
             m_screenFlow = ScreenFlow(GameScreen::Level, false);
 
         // --start: somewhere else than the map says, placed like an info_player_start there.
@@ -821,10 +836,13 @@ namespace Abomination
     {
         m_screenFlow.Update(m_frameDeltaTime);
 
-        // The screen that has just begun, at full black. The level needs nothing yet: it was loaded at the start and has
-        // stood still behind the menu.
+        // The screen that has just begun, at full black. From the menu, the level replaces the scene of the menu (for now
+        // in this one frame; the loading screen comes later).
         if (const std::optional<GameScreen> begunScreen = m_screenFlow.TakeBegunScreen())
         {
+            // (Not when the game went straight into a map, which may be the scene itself, to bake it.)
+            if (*begunScreen == GameScreen::Level && m_levelPath == MenuMapPath && !m_hasSkippedMenu)
+                ChangeLevel(StartMapPath);
             m_gameUI.ShowSplash(*begunScreen == GameScreen::Splash);
             m_gameUI.ShowMainMenu(*begunScreen == GameScreen::MainMenu);
         }
@@ -1254,8 +1272,14 @@ namespace Abomination
         // The other way than --start (see Initialize): the center of the box back into map units (x, y, z) <- game
         // (x, -z, y), down to the origin of the entity; the yaw (radians counter-clockwise from -z, the map angle 90) back
         // into the map angle; the pitch into degrees.
-        const glm::vec3 center = m_registry.get<Core::Transform>(m_gameplay.player).position;
-        const Gameplay::LookAngles& look = m_registry.get<Gameplay::LookAngles>(m_gameplay.player);
+        // In the free-fly camera its place is copied: a player standing there would have their eyes where the camera is,
+        // so the center of their box is PlayerEyeHeight lower.
+        const bool isFlying = m_gameplay.controlMode == Gameplay::ControlMode::FreeFlyCamera;
+        const entt::entity viewer = isFlying ? m_gameplay.freeFlyCamera : m_gameplay.player;
+        glm::vec3 center = m_registry.get<Core::Transform>(viewer).position;
+        if (isFlying)
+            center.y -= Gameplay::PlayerEyeHeight;
+        const Gameplay::LookAngles& look = m_registry.get<Gameplay::LookAngles>(viewer);
         const double x = Core::MetersToMapUnits(static_cast<double>(center.x));
         const double y = Core::MetersToMapUnits(-static_cast<double>(center.z));
         const double z = Core::MetersToMapUnits(static_cast<double>(center.y)) - World::PlayerBoxCenterAboveOrigin -
@@ -1432,7 +1456,8 @@ namespace Abomination
         // Neutral first: a level of an episode without a grade (the test rooms) shows the colors as the tone mapping
         // leaves them, whatever the episode before had.
         m_renderSettings.colorGrade.grade = Renderer::ColorGrade();
-        const World::Episode* episode = FindEpisode(m_levelPath);
+        // The scene of the menu is a part of the start map and looks like it.
+        const World::Episode* episode = FindEpisode(m_levelPath == MenuMapPath ? StartMapPath : m_levelPath);
         if (episode == nullptr || episode->colorGradePath.empty())
             return;
 

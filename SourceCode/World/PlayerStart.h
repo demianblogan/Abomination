@@ -36,8 +36,8 @@ namespace Abomination::World
         // The center of the player box: the position of the player entity (see Physics::CharacterBody).
         glm::vec3 boxCenter{0.0f};
 
-        // Radians, like every yaw and pitch of the game (see Gameplay/Camera/MouseLook.h). The maps give only the yaw; the
-        // pitch is for --start (looking up at the sun).
+        // Radians, like every yaw and pitch of the game (see Gameplay/Camera/MouseLook.h). The pitch is for --start (looking
+        // up at the sun) and the camera of the menu scene ("pitch" of info_player_start).
         float yaw = 0.0f;
         float pitch = 0.0f;
     };

@@ -1152,8 +1152,9 @@ gameplay systems in order, which are free functions like every other system:
 the view transform and lens). **F2** switches; the free-fly camera then jumps
 to the eyes of the player, and the player is drawn as a green box (it has no
 model yet). The player keeps moving (falling) while the free-fly camera looks.
-**F3** copies the place of the player as `x,y,z,angle,pitch` in map units, the
-form `--start` takes, to the clipboard (and the log): a spot to look at again.
+**F3** copies the place of the player (or of the free-fly camera, as a player
+whose eyes are there) as `x,y,z,angle,pitch` in map units, the form `--start`
+takes, to the clipboard (and the log): a spot to look at again.
 
 ```
 player entity                                free-fly camera entity

@@ -105,7 +105,13 @@ namespace Abomination::World
                 return PlayerStart{};
             }
 
-            return ReadCharacterStart(*entity);
+            // The player may start looking up (degrees, down below 0): the camera of the menu scene does.
+            PlayerStart start = ReadCharacterStart(*entity);
+            double pitchDegrees = 0.0;
+            if (const std::string* pitch = FindProperty(*entity, "pitch"); pitch != nullptr)
+                std::from_chars(pitch->data(), pitch->data() + pitch->size(), pitchDegrees);
+            start.pitch = glm::radians(static_cast<float>(pitchDegrees));
+            return start;
         }
 
         // A model standing in the level, in the Level lifetime group like the textures and meshes.

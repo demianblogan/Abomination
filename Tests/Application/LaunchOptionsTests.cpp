@@ -21,12 +21,24 @@ namespace Abomination
 
     TEST(LaunchOptions, MeasuringGoesStraightIntoTheLevel)
     {
-        for (const std::string_view argument : {"--benchmark", "--route", "--sweep", "--bake", "--start=0,0,0,90"})
+        for (const std::string_view argument : {"--benchmark", "--route", "--sweep", "--bake", "--start=0,0,0,90",
+                                                   "--map=Maps/Test.map"})
         {
             const std::array<std::string_view, 1> arguments{argument};
 
             EXPECT_TRUE(StartsInLevel(ParseLaunchOptions(arguments))) << argument;
         }
+    }
+
+    TEST(LaunchOptions, MapIsRecognized)
+    {
+        const std::array<std::string_view, 2> arguments{"--bake", "--map=Maps/MainMenu.map"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_TRUE(options.isBake);
+        EXPECT_EQ(options.mapPath, "Maps/MainMenu.map");
+        EXPECT_TRUE(options.unknownArguments.empty());
     }
 
     TEST(LaunchOptions, BenchmarkIsRecognized)

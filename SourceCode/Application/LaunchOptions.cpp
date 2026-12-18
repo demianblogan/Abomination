@@ -59,6 +59,8 @@ namespace Abomination
             else if (constexpr std::string_view Start = "--start="; argument.starts_with(Start) &&
                                                                      ParseStartNumbers(argument.substr(Start.size())))
                 options.startPlace = ParseStartNumbers(argument.substr(Start.size()));
+            else if (constexpr std::string_view Map = "--map="; argument.starts_with(Map) && argument.size() > Map.size())
+                options.mapPath = argument.substr(Map.size());
             else
                 options.unknownArguments.emplace_back(argument);
         }
@@ -68,6 +70,7 @@ namespace Abomination
 
     bool StartsInLevel(const LaunchOptions& options)
     {
-        return options.isBenchmark || options.isRoute || options.isSweep || options.isBake || options.startPlace.has_value();
+        return options.isBenchmark || options.isRoute || options.isSweep || options.isBake || options.startPlace.has_value() ||
+               !options.mapPath.empty();
     }
 }

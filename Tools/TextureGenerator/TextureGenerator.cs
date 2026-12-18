@@ -592,7 +592,8 @@ public static class TextureGen
     // posterized), from battered materials - scratched iron, rust, chipped paint, tarnished brass, grime in the corners -
     // with a light top-left edge and a dark bottom-right one, and a black outline. Saved 4 times larger with every pixel
     // turned into a 4 x 4 block, so the smooth filtering of the interface keeps them crisp.
-    const int IconPixels = 32;
+    // Not a constant: the icons of the weapon wheel are drawn larger (see RunWeaponIcons).
+    static int IconPixels = 32;
     const int IconScale = 4;
 
     // Which pixels of a 32 x 32 icon a shape covers, drawn without smoothing.
@@ -842,6 +843,139 @@ public static class TextureGen
     static Material New(string light, string dark)
     {
         return new Material(light, dark, "#3A2418", 0.20, 0.08, 0.30);
+    }
+
+    // ---------- Weapon icons ----------
+    // The weapons in the weapon wheel: drawn like the HUD icons (see Paint and Finish) but at 64 x 64 pixels, as the
+    // wheel shows them much bigger than the counters, so they carry more detail: grain, bands, screws, grooves.
+    const int WeaponIconPixels = 64;
+
+    // A shape of a weapon, drawn lying along x (its front to the right) and turned 45 degrees around the middle of the
+    // icon, so it lies along the diagonal from the bottom left up to the top right: the longest line a square has.
+    // shiftX moves it along that line first, shiftY across it (negative: up and to the left), to center it; scale
+    // shrinks it to fit into the square.
+    static bool[,] MaskTurned(int shiftX, int shiftY, float scale, Action<Graphics> draw)
+    {
+        return Mask(g => {
+            g.TranslateTransform(IconPixels / 2, IconPixels / 2);
+            g.RotateTransform(-45);
+            g.ScaleTransform(scale, scale);
+            g.TranslateTransform(-IconPixels / 2 + shiftX, -IconPixels / 2 + shiftY);
+            draw(g);
+        });
+    }
+
+    // Darkens the painted pixels of mask (grooves, seams, holes in the metal): mixes them towards black by amount.
+    static void Darken(Color[,] icon, bool[,] mask, double amount)
+    {
+        for (int y = 0; y < IconPixels; y++)
+            for (int x = 0; x < IconPixels; x++)
+                if (mask[x, y] && icon[x, y].A > 0)
+                    icon[x, y] = ToColor(Mix(new double[] { icon[x, y].R / 255.0, icon[x, y].G / 255.0, icon[x, y].B / 255.0 },
+                                             Hex("#0E0C0A"), amount));
+    }
+
+    static readonly Material IconWood = new Material("#A47A4A", "#2A1A0C", "#3A2418", 0.08, 0.05, 0.30);
+    static readonly Material IconLeather = new Material("#5E3E26", "#1A100A", "#2A1A10", 0.05, 0.05, 0.30);
+    static readonly Material IconSteel = new Material("#F0EEE4", "#8A8880", "#6E3B22", 0.0, 0.10, 0.05);
+    static readonly Material IconDarkIron = new Material("#6A6760", "#1E1C18", "#5A3020", 0.20, 0.08, 0.35);
+
+    // The axe of the player (slot 1): a wooden handle with a leather grip wound round its end and a groove of grain along
+    // it, a rusty iron head - the eye round the handle, the poll behind it, a bearded blade flaring out - with a bright
+    // ground steel edge, and the end of the wedge splitting the top of the handle in the eye.
+    static Bitmap AxeIcon()
+    {
+        Color[,] icon = NewIconPixels();
+        // A little smaller, so the end of the handle is not cut off by the corner.
+        Func<Action<Graphics>, bool[,]> turned = draw => MaskTurned(1, 3, 0.94f, draw);
+        Paint(icon, turned(g => g.FillPolygon(White, new Point[] {
+            new Point(-10, 35), new Point(54, 34), new Point(54, 41), new Point(-10, 42) })), IconWood, 211);
+        Darken(icon, turned(g => g.FillRectangle(White, 14, 38, 26, 1)), 0.35);
+        Paint(icon, turned(g => g.FillRectangle(White, -10, 34, 18, 9)), IconLeather, 215);
+        Darken(icon, turned(g => { for (int x = -8; x < 8; x += 4) g.FillRectangle(White, x, 34, 1, 9); }), 0.55);
+        // The head: the blade up to its edge, the eye and the poll below.
+        Paint(icon, turned(g => g.FillPolygon(White, new Point[] {
+            new Point(42, 34), new Point(38, 26), new Point(31, 16), new Point(27, 8), new Point(60, 7), new Point(59, 16),
+            new Point(56, 26), new Point(54, 34) })), IconIron, 212);
+        Paint(icon, turned(g => g.FillRectangle(White, 41, 32, 15, 18)), IconDarkIron, 216);
+        Paint(icon, turned(g => g.FillRectangle(White, 44, 50, 9, 3)), IconDarkIron, 217);
+        Paint(icon, turned(g => g.FillPolygon(White, new Point[] {
+            new Point(27, 8), new Point(25, 4), new Point(61, 3), new Point(60, 7) })), IconSteel, 213);
+        Darken(icon, turned(g => g.FillRectangle(White, 29, 9, 30, 1)), 0.25);
+        // The top of the handle and its wedge in the eye, and the screws of the head.
+        Paint(icon, turned(g => g.FillRectangle(White, 56, 35, 3, 5)), IconWood, 218);
+        Darken(icon, turned(g => g.FillRectangle(White, 57, 37, 2, 1)), 0.6);
+        return Finish(icon, 214, 0.03);
+    }
+
+    // The shotgun of the player (slot 2): a pump-action - a wooden stock dropping from the grip to the butt with an iron
+    // butt plate, a receiver of dark iron with its ejection port and trigger guard, a long barrel with a bead sight over
+    // its magazine tube, and a grooved wooden pump on the tube.
+    static Bitmap ShotgunIcon()
+    {
+        Color[,] icon = NewIconPixels();
+        // Longer than the square's diagonal: drawn a little smaller, moved back along it so the butt is not cut off.
+        Func<Action<Graphics>, bool[,]> turned = draw => MaskTurned(2, -3, 0.9f, draw);
+        Paint(icon, turned(g => g.FillPolygon(White, new Point[] {
+            new Point(16, 28), new Point(16, 38), new Point(10, 39), new Point(-2, 45), new Point(-8, 46), new Point(-8, 31),
+            new Point(4, 29) })), IconWood, 221);
+        Paint(icon, turned(g => g.FillRectangle(White, -11, 30, 3, 17)), IconDarkIron, 226);
+        Darken(icon, turned(g => g.FillPolygon(White, new Point[] {
+            new Point(4, 32), new Point(14, 31), new Point(14, 32), new Point(4, 33) })), 0.3);
+        // The receiver, its port and the guard round the trigger.
+        Paint(icon, turned(g => g.FillRectangle(White, 15, 26, 16, 12)), IconDarkIron, 222);
+        Darken(icon, turned(g => g.FillRectangle(White, 20, 28, 7, 3)), 0.7);
+        Paint(icon, turned(g => g.FillEllipse(White, 15, 34, 11, 9)), IconDarkIron, 227);
+        bool[,] guardHole = turned(g => g.FillEllipse(White, 18, 37, 5, 3));
+        for (int y = 0; y < IconPixels; y++)
+            for (int x = 0; x < IconPixels; x++)
+                if (guardHole[x, y]) icon[x, y] = Color.Transparent;
+        // The barrel with its bead, the tube under it with its cap.
+        Paint(icon, turned(g => {
+            g.FillRectangle(White, 31, 26, 38, 4);
+            g.FillRectangle(White, 66, 24, 2, 2);
+        }), IconIron, 225);
+        Paint(icon, turned(g => g.FillRectangle(White, 31, 31, 32, 4)), IconIron, 228);
+        Paint(icon, turned(g => g.FillRectangle(White, 61, 30, 3, 6)), IconDarkIron, 229);
+        // The pump, with grooves across it for the hand.
+        Paint(icon, turned(g => g.FillRectangle(White, 38, 29, 17, 9)), IconWood, 223);
+        Darken(icon, turned(g => { for (int x = 40; x < 54; x += 3) g.FillRectangle(White, x, 30, 1, 7); }), 0.5);
+        return Finish(icon, 224, 0.03);
+    }
+
+    // Writes the icons of the weapon wheel into iconsDirectory, and a preview of them into previewPath.
+    public static void RunWeaponIcons(string iconsDirectory, string previewPath)
+    {
+        int hudPixels = IconPixels;
+        IconPixels = WeaponIconPixels;
+        try
+        {
+            Directory.CreateDirectory(iconsDirectory);
+            string[] names = { "Axe", "Shotgun" };
+            Bitmap[] icons = { AxeIcon(), ShotgunIcon() };
+            for (int i = 0; i < names.Length; i++)
+                icons[i].Save(Path.Combine(iconsDirectory, names[i] + ".png"), ImageFormat.Png);
+
+            // The preview: every icon on a dark and on a light wall color.
+            int cell = IconPixels * IconScale + 16;
+            using (Bitmap sheet = new Bitmap(cell * icons.Length, cell * 2, PixelFormat.Format32bppArgb))
+            using (Graphics g = Graphics.FromImage(sheet))
+            {
+                g.FillRectangle(new SolidBrush(ToColor(Silt)), 0, 0, sheet.Width, cell);
+                g.FillRectangle(new SolidBrush(ToColor(WetStone)), 0, cell, sheet.Width, cell);
+                for (int i = 0; i < icons.Length; i++)
+                {
+                    g.DrawImage(icons[i], i * cell + 8, 8);
+                    g.DrawImage(icons[i], i * cell + 8, cell + 8);
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(previewPath));
+                sheet.Save(previewPath, ImageFormat.Png);
+            }
+        }
+        finally
+        {
+            IconPixels = hudPixels;
+        }
     }
 
     // Writes the HUD icons into iconsDirectory, and a preview sheet of all of them into previewPath.

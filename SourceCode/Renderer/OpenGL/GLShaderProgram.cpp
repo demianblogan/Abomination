@@ -266,4 +266,10 @@ namespace Abomination::Renderer
     {
         glProgramUniform1iv(m_programID, static_cast<GLint>(location), static_cast<GLsizei>(values.size()), values.data());
     }
+
+    void GLShaderProgram::SetUniform(std::uint32_t location, std::span<const glm::vec4> values) const
+    {
+        glProgramUniform4fv(m_programID, static_cast<GLint>(location), static_cast<GLsizei>(values.size()),
+                            glm::value_ptr(values.front()));
+    }
 }

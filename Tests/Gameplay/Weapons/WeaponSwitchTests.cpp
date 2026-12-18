@@ -54,12 +54,12 @@ namespace Abomination::Gameplay
     TEST(WeaponSwitch, TheWheelStepsByWholeNotches)
     {
         WeaponSwitch weaponSwitch;
-        TurnWeaponWheel(weaponSwitch, 0.4f);
+        TurnMouseWheel(weaponSwitch, 0.4f);
         EXPECT_EQ(weaponSwitch.wanted, WeaponSlot::Axe);
-        TurnWeaponWheel(weaponSwitch, 0.7f);
+        TurnMouseWheel(weaponSwitch, 0.7f);
         EXPECT_EQ(weaponSwitch.wanted, WeaponSlot::Shotgun);
         EXPECT_NEAR(weaponSwitch.wheelLeft, 0.1f, 1e-5f);
-        TurnWeaponWheel(weaponSwitch, -2.3f);
+        TurnMouseWheel(weaponSwitch, -2.3f);
         EXPECT_EQ(weaponSwitch.wanted, WeaponSlot::Shotgun);
     }
 

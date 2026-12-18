@@ -25,6 +25,7 @@ namespace Abomination::Input
             {"Flashlight on / off", "Player"},
             {"Axe", "Weapons"},
             {"Shotgun", "Weapons"},
+            {"Weapon wheel (hold)", "Weapons"},
             {"Quit the game", "Game"},
             {"Windowed / borderless", "Game"},
             {"Debug overlay", "Developer tools"},

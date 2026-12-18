@@ -1,0 +1,104 @@
+#include "Gameplay/Weapons/WeaponWheel.h"
+
+#include <gtest/gtest.h>
+
+namespace Abomination::Gameplay
+{
+    namespace
+    {
+        // A player with the axe in the hands, the weapon switch, the wheel and shells.
+        entt::entity MakePlayer(entt::registry& registry, int shells)
+        {
+            const entt::entity player = registry.create();
+            registry.emplace<WeaponSwitch>(player);
+            registry.emplace<WeaponWheel>(player);
+            Ammo& ammo = registry.emplace<Ammo>(player);
+            AddAmmo(ammo, AmmoType::Shells, shells);
+            return player;
+        }
+    }
+
+    // The first segment is centered at the top, the next ones follow clockwise; the dead zone points at nothing.
+    TEST(WeaponWheel, PointsAtTheSegmentInTheDirectionOfThePointer)
+    {
+        EXPECT_EQ(FindPointedSegment({0.0f, -50.0f}, 20.0f), 0) << "up";
+        EXPECT_EQ(FindPointedSegment({-10.0f, -50.0f}, 20.0f), 0) << "a little left of up";
+        EXPECT_EQ(FindPointedSegment({40.0f, -40.0f}, 20.0f), 1) << "up and right";
+        EXPECT_EQ(FindPointedSegment({50.0f, 0.0f}, 20.0f), 2) << "right";
+        EXPECT_EQ(FindPointedSegment({0.0f, 50.0f}, 20.0f), 4) << "down";
+        EXPECT_EQ(FindPointedSegment({-40.0f, -40.0f}, 20.0f), 7) << "up and left";
+        EXPECT_EQ(FindPointedSegment({5.0f, -5.0f}, 20.0f), std::nullopt) << "the dead zone";
+    }
+
+    // Open, the weapon in the hands is chosen until the mouse points elsewhere; letting go takes the one pointed at.
+    TEST(WeaponWheel, LettingGoTakesTheWeaponPointedAt)
+    {
+        entt::registry registry;
+        const entt::entity player = MakePlayer(registry, 10);
+        WeaponWheel& wheel = registry.get<WeaponWheel>(player);
+
+        UpdateWeaponWheel(wheel, registry, player, true, {0.0f, 0.0f}, 0.016f);
+        EXPECT_TRUE(wheel.isOpen);
+        EXPECT_EQ(wheel.chosen, FindSegmentOfWeapon(WeaponSlot::Axe));
+
+        EXPECT_TRUE(UpdateWeaponWheel(wheel, registry, player, true, {40.0f, -40.0f}, 0.016f)) << "the choice changed";
+        EXPECT_EQ(wheel.chosen, FindSegmentOfWeapon(WeaponSlot::Shotgun));
+
+        UpdateWeaponWheel(wheel, registry, player, false, {0.0f, 0.0f}, 0.016f);
+        EXPECT_FALSE(wheel.isOpen);
+        EXPECT_EQ(registry.get<WeaponSwitch>(player).wanted, WeaponSlot::Shotgun);
+    }
+
+    // A weapon with no ammunition and a segment with no weapon are not taken.
+    TEST(WeaponWheel, NeitherAnEmptyWeaponNorAnEmptySegmentIsTaken)
+    {
+        entt::registry registry;
+        const entt::entity player = MakePlayer(registry, 0);
+        WeaponWheel& wheel = registry.get<WeaponWheel>(player);
+        EXPECT_EQ(FindSegmentState(registry, player, FindSegmentOfWeapon(WeaponSlot::Shotgun)),
+                  WeaponWheelSegmentState::Empty);
+        EXPECT_EQ(FindSegmentState(registry, player, FindSegmentOfWeapon(WeaponSlot::Axe)), WeaponWheelSegmentState::Ready);
+        EXPECT_EQ(FindSegmentState(registry, player, 5), WeaponWheelSegmentState::Locked);
+
+        UpdateWeaponWheel(wheel, registry, player, true, {40.0f, -40.0f}, 0.016f);
+        UpdateWeaponWheel(wheel, registry, player, false, {0.0f, 0.0f}, 0.016f);
+        EXPECT_EQ(registry.get<WeaponSwitch>(player).wanted, WeaponSlot::Axe) << "the shotgun has no shells";
+
+        UpdateWeaponWheel(wheel, registry, player, true, {0.0f, 50.0f}, 0.016f);
+        UpdateWeaponWheel(wheel, registry, player, false, {0.0f, 0.0f}, 0.016f);
+        EXPECT_EQ(registry.get<WeaponSwitch>(player).wanted, WeaponSlot::Axe) << "no weapon down there";
+    }
+
+    // The pointer goes no farther than its reach, so moving the mouse back answers at once.
+    TEST(WeaponWheel, ThePointerStaysWithinItsReach)
+    {
+        entt::registry registry;
+        const entt::entity player = MakePlayer(registry, 10);
+        WeaponWheel& wheel = registry.get<WeaponWheel>(player);
+
+        UpdateWeaponWheel(wheel, registry, player, true, {1000.0f, 0.0f}, 0.016f);
+        EXPECT_NEAR(wheel.pointer.x, wheel.settings.pointerReach, 1e-4f);
+        UpdateWeaponWheel(wheel, registry, player, true, {-2.0f * wheel.settings.pointerReach, 0.0f}, 0.016f);
+        EXPECT_EQ(wheel.chosen, 6) << "left, at once";
+    }
+
+    // The game slows down as the wheel opens and comes back to its speed as it closes.
+    TEST(WeaponWheel, SlowsTheGameWhileOpen)
+    {
+        entt::registry registry;
+        const entt::entity player = MakePlayer(registry, 10);
+        WeaponWheel& wheel = registry.get<WeaponWheel>(player);
+        EXPECT_EQ(CalculateWeaponWheelTimeScale(wheel), 1.0f);
+
+        UpdateWeaponWheel(wheel, registry, player, true, {}, wheel.settings.openDuration * 0.5f);
+        const float halfway = CalculateWeaponWheelTimeScale(wheel);
+        EXPECT_LT(halfway, 1.0f);
+        EXPECT_GT(halfway, wheel.settings.slowTimeScale);
+
+        UpdateWeaponWheel(wheel, registry, player, true, {}, wheel.settings.openDuration);
+        EXPECT_NEAR(CalculateWeaponWheelTimeScale(wheel), wheel.settings.slowTimeScale, 1e-5f);
+
+        UpdateWeaponWheel(wheel, registry, player, false, {}, wheel.settings.closeDuration);
+        EXPECT_EQ(CalculateWeaponWheelTimeScale(wheel), 1.0f);
+    }
+}

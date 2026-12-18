@@ -18,7 +18,7 @@ namespace Abomination::Gameplay
         weaponSwitch.wanted = slot;
     }
 
-    void TurnWeaponWheel(WeaponSwitch& weaponSwitch, float notches) noexcept
+    void TurnMouseWheel(WeaponSwitch& weaponSwitch, float notches) noexcept
     {
         weaponSwitch.wheelLeft += notches;
         // Whole notches towards zero: 1.7 is 1 (0.7 left), -1.2 is -1 (-0.2 left).

@@ -41,6 +41,7 @@
 #include "Renderer/SkinningBuffer.h"
 #include "Renderer/Sprites/SpriteBatch.h"
 #include "Renderer/Sprites/SpriteRenderer.h"
+#include "Renderer/WeaponWheelRenderer.h"
 #include "UI/DebugOverlay.h"
 #include "UI/GameUI.h"
 #include "World/CollisionDebug.h"
@@ -226,6 +227,12 @@ namespace Abomination
         // (RenderSweepFileName next to the executable) and closes the game.
         void UpdateRenderSweep(float deltaTime);
 
+        // How fast the game runs against real time: 1 as usual, slower with the weapon wheel open.
+        [[nodiscard]] float GetGameTimeScale() const;
+
+        // Draws the ring of the weapon wheel of the player over the picture of the game, while it is open.
+        void DrawWeaponWheel(glm::vec2 viewportSize);
+
         // After every frame of the benchmark route (--route): measures the frame (not while the route warms up), and once
         // the route is walked writes the report (RouteReportFileName next to the executable) and closes the game.
         void UpdateRoute(float deltaTime);
@@ -255,6 +262,7 @@ namespace Abomination
         // The sprites of a frame (particles, marks, the muzzle flash) and what draws them.
         Renderer::SpriteBatch m_sprites;
         Renderer::SpriteRenderer m_spriteRenderer;
+        Renderer::WeaponWheelRenderer m_weaponWheelRenderer;
 
         // The joint matrices of the skinned mesh being drawn (characters bent by their skeletons).
         Renderer::SkinningBuffer m_skinningBuffer;
@@ -387,6 +395,9 @@ namespace Abomination
 
         // The player is controlled and nothing needs the cursor: Fire shoots (see Update).
         bool m_canPlayerShoot = false;
+
+        // The real length of this frame (seconds), not slowed by GetGameTimeScale: for what counts real time in Update.
+        float m_frameDeltaTime = 0.0f;
 
         UI::DebugOverlay m_debugOverlay;
 

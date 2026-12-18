@@ -46,7 +46,8 @@ namespace Abomination::Renderer
 
     void SceneFramebuffer::Present(const PresentShaders& shaders, const RenderSettings& settings,
                                    const EyeAdaptation* eyeAdaptation, const Bloom* bloom, const GLTexture* colorGrade,
-                                   float blowAberration, int screenWidthInPixels, int screenHeightInPixels) const
+                                   float blowAberration, int screenWidthInPixels, int screenHeightInPixels,
+                                   float screenBlur) const
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Present");
@@ -100,7 +101,17 @@ namespace Abomination::Renderer
         const bool usesBloom = bloom != nullptr && bloom->HasGlow() && !isPropertyShown;
         if (usesBloom)
             bloom->BindGlow(PresentBloomTextureUnit);
-        program.SetUniform(PresentBloomStrengthUniform, usesBloom ? settings.bloom.strength : 0.0f);
+        program.SetUniform(PresentBloomStrengthUniform,
+                           usesBloom && settings.bloom.isEnabled ? settings.bloom.strength : 0.0f);
+
+        // The screen blurred behind the weapon wheel: a small level of the chain of bloom (1/8 of the scene), a wide
+        // blur, divided by the number of blurs summed in it (see Bloom::GetLevelCount).
+        constexpr int BlurLevel = 2;
+        const bool usesBlur = usesBloom && screenBlur > 0.0f && bloom->GetLevelCount() > BlurLevel;
+        program.SetUniform(PresentScreenBlurUniform, usesBlur ? screenBlur : 0.0f);
+        program.SetUniform(PresentBlurLevelUniform, static_cast<float>(BlurLevel));
+        program.SetUniform(PresentBlurScaleUniform,
+                           usesBlur ? 1.0f / static_cast<float>(bloom->GetLevelCount() - BlurLevel) : 0.0f);
 
         // The grade is of the picture, not of a property of the surfaces.
         const bool usesColorGrade = colorGrade != nullptr && !isPropertyShown;

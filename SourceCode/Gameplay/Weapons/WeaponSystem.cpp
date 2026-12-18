@@ -205,7 +205,7 @@ namespace Abomination::Gameplay
             RequestWeapon(*weaponSwitch, WeaponSlot::Axe);
         if (actions.WasActionStarted(Input::Action::SelectWeapon2))
             RequestWeapon(*weaponSwitch, WeaponSlot::Shotgun);
-        TurnWeaponWheel(*weaponSwitch, wheelNotches);
+        TurnMouseWheel(*weaponSwitch, wheelNotches);
     }
 
     bool UpdateWeapon(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions, bool canShoot,

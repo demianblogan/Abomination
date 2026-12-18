@@ -170,6 +170,9 @@ namespace Abomination::Renderer
         // Draws the game interface: the HUD, menus (see RmlUiRendererBackend).
         ShaderHandle gameUI;
 
+        // Draws the ring of the weapon wheel (see WeaponWheelRenderer).
+        ShaderHandle weaponWheel;
+
         // Writes the HDR scene onto the screen (see SceneFramebuffer).
         ShaderHandle present;
         ShaderHandle fxaa;

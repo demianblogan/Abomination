@@ -13,6 +13,7 @@
 #include "Gameplay/Weapons/Crosshair.h"
 #include "Gameplay/Weapons/Weapon.h"
 #include "Gameplay/Weapons/WeaponSwitch.h"
+#include "Gameplay/Weapons/WeaponWheel.h"
 #include "Renderer/Camera/CameraLens.h"
 #include "UI/StyleValues.h"
 
@@ -116,6 +117,16 @@ namespace Abomination::UI
             hud.m_markers[index] = document.GetElementById(std::format("marker-{}", index));
         for (std::size_t index = 0; index < hud.m_damageArcs.size(); ++index)
             hud.m_damageArcs[index].element = document.GetElementById(std::format("damage-arc-{}", index));
+        hud.m_crosshair = document.GetElementById("crosshair");
+        hud.m_wheel = document.GetElementById("wheel");
+        for (std::size_t index = 0; index < hud.m_wheelIcons.size(); ++index)
+        {
+            hud.m_wheelIcons[index] = document.GetElementById(std::format("wheel-icon-{}", index));
+            hud.m_wheelNumbers[index] = document.GetElementById(std::format("wheel-number-{}", index));
+        }
+        hud.m_wheelAmmo = document.GetElementById("wheel-ammo");
+        hud.m_wheelAmmoIcon = document.GetElementById("wheel-ammo-icon");
+        hud.m_wheelAmmoNumber = document.GetElementById("wheel-ammo-number");
 
         return hudPointer;
     }
@@ -143,6 +154,7 @@ namespace Abomination::UI
         }
 
         UpdateReactions(gameplay, registry, viewportSize, deltaTime);
+        UpdateWeaponWheel(gameplay, registry, viewportSize);
 
         // With the shotgun the circle is exactly as wide as the spread on the screen (it shows where the pellets land),
         // widened by the pulse of a shot. With the axe it is a small ring, shown only while something is within reach.
@@ -293,6 +305,98 @@ namespace Abomination::UI
 
         UpdateDamageArcs(registry.get<Gameplay::LookAngles>(gameplay.player).yaw, viewportSize.y * DamageArcRadius,
                          deltaTime);
+    }
+
+    void HUD::UpdateWeaponWheel(const Gameplay::GameplayState& gameplay, const entt::registry& registry,
+                                glm::vec2 viewportSize)
+    {
+        const auto* wheel = registry.try_get<Gameplay::WeaponWheel>(gameplay.player);
+        const float openness = wheel != nullptr ? wheel->openness : 0.0f;
+        SetOpacity(m_crosshair, 1.0f - openness);
+        SetVisible(m_wheel, openness > 0.0f);
+        if (openness <= 0.0f)
+            return;
+        SetOpacity(m_wheel, openness);
+
+        // Placed as the ring is (see WeaponWheel.frag): it grows from 85% as it opens; the chosen segment slides out by
+        // 7 pixels of the art and its icon grows a little, briefly more when the wheel closes with it taken.
+        const Gameplay::WeaponWheelLayout layout = Gameplay::CalculateWeaponWheelLayout(viewportSize);
+        const float scale = 0.85f + 0.15f * openness;
+        const float pixel = layout.pixelSize * scale;
+        const float middleRadius = (layout.outerRadius + layout.innerRadius) * 0.5f * scale;
+        const bool isTaken = !wheel->isOpen && wheel->secondsSinceTaken < wheel->settings.closeDuration;
+        const auto place = [](Rml::Element* element, glm::vec2 center, float size)
+        {
+            SetProperty(element, "left", std::format("{:.1f}px", center.x - size * 0.5f));
+            SetProperty(element, "top", std::format("{:.1f}px", center.y - size * 0.5f));
+            SetProperty(element, "width", std::format("{:.1f}px", size));
+            SetProperty(element, "height", std::format("{:.1f}px", size));
+        };
+        for (int segment = 0; segment < Gameplay::WeaponWheelSegmentCount; ++segment)
+        {
+            const auto index = static_cast<std::size_t>(segment);
+            const float lift = wheel->lifts[index];
+            const float reveal = Gameplay::CalculateSegmentReveal(*wheel, segment);
+            const glm::vec2 direction = Gameplay::CalculateSegmentDirection(segment);
+            const Gameplay::WeaponWheelSegmentState state = Gameplay::FindSegmentState(registry, gameplay.player, segment);
+
+            // The icon of the weapon, grey without ammunition.
+            if (Rml::Element* icon = m_wheelIcons[index]; icon != nullptr)
+            {
+                const std::optional<Gameplay::WeaponSlot> slot = Gameplay::FindWeaponOfSegment(segment);
+                SetVisible(icon, slot.has_value());
+                if (slot.has_value())
+                {
+                    const bool isEmpty = state == Gameplay::WeaponWheelSegmentState::Empty;
+                    const std::string source = std::format("Icons/{}{}.png",
+                                                           Gameplay::WeaponSlotNames[static_cast<std::size_t>(*slot)],
+                                                           isEmpty ? "Grey" : "");
+                    if (icon->GetAttribute<Rml::String>("src", "") != source)
+                        icon->SetAttribute("src", source);
+                    const bool isFlashing = isTaken && segment == wheel->chosen;
+                    const float size = 64.0f * pixel * (1.0f + 0.1f * lift + (isFlashing ? 0.15f : 0.0f));
+                    place(icon, layout.center + direction * (middleRadius + 7.0f * pixel * lift), size);
+                    SetOpacity(icon, reveal);
+                }
+            }
+
+            // The number of its key, near the outer edge, a little before the middle of the segment (counter-clockwise).
+            if (Rml::Element* number = m_wheelNumbers[index]; number != nullptr)
+            {
+                const float angle = 2.0f * std::numbers::pi_v<float> * (static_cast<float>(segment) - 0.33f) /
+                                    Gameplay::WeaponWheelSegmentCount;
+                const glm::vec2 numberDirection(std::sin(angle), -std::cos(angle));
+                const float radius = (layout.outerRadius - 14.0f * layout.pixelSize) * scale + 7.0f * pixel * lift;
+                place(number, layout.center + numberDirection * radius, 12.0f * pixel);
+                SetProperty(number, "font-size", std::format("{:.1f}px", 10.0f * pixel));
+                SetProperty(number, "line-height", std::format("{:.1f}px", 12.0f * pixel));
+                SetOpacity(number, reveal * (state == Gameplay::WeaponWheelSegmentState::Locked ? 0.45f : 0.9f));
+            }
+        }
+
+        // The ammunition of the weapon chosen, in the middle; nothing for the axe or an empty segment.
+        const std::optional<Gameplay::WeaponSlot> chosenSlot = Gameplay::FindWeaponOfSegment(wheel->chosen);
+        const std::optional<Gameplay::AmmoType> ammoType =
+            chosenSlot.has_value() ? Gameplay::FindAmmoOfWeapon(*chosenSlot) : std::nullopt;
+        const auto* ammo = registry.try_get<Gameplay::Ammo>(gameplay.player);
+        SetVisible(m_wheelAmmo, ammoType.has_value() && ammo != nullptr);
+        if (ammoType.has_value() && ammo != nullptr && m_wheelAmmo != nullptr)
+        {
+            const std::string source =
+                std::format("Icons/{}.png", Gameplay::AmmoTypeNames[static_cast<std::size_t>(*ammoType)]);
+            if (m_wheelAmmoIcon != nullptr && m_wheelAmmoIcon->GetAttribute<Rml::String>("src", "") != source)
+                m_wheelAmmoIcon->SetAttribute("src", source);
+            if (m_wheelAmmoNumber != nullptr)
+                m_wheelAmmoNumber->SetInnerRML(std::to_string(Gameplay::GetAmmo(*ammo, *ammoType)));
+            SetProperty(m_wheelAmmo, "left", std::format("{:.1f}px", layout.center.x - layout.innerRadius));
+            SetProperty(m_wheelAmmo, "top", std::format("{:.1f}px", layout.center.y - 25.0f * pixel));
+            SetProperty(m_wheelAmmo, "width", std::format("{:.1f}px", 2.0f * layout.innerRadius));
+            SetProperty(m_wheelAmmo, "height", std::format("{:.1f}px", 50.0f * pixel));
+            SetProperty(m_wheelAmmo, "font-size", std::format("{:.1f}px", 32.0f * pixel));
+            const std::string iconSize = std::format("{:.1f}px", 38.0f * pixel);
+            SetProperty(m_wheelAmmoIcon, "width", iconSize);
+            SetProperty(m_wheelAmmoIcon, "height", iconSize);
+        }
     }
 
     void HUD::UpdateDamageArcs(float yaw, float radius, float deltaTime)

@@ -41,9 +41,14 @@ namespace Abomination::Renderer
         [[nodiscard]] static std::expected<Bloom, std::string> Create(const std::filesystem::path& downsampleShaderPath,
                                                                       const std::filesystem::path& upsampleShaderPath);
 
-        // Makes this frame's glow from the scene, after it is drawn. Does nothing while settings are off. The chain is
-        // made at the first frame and made again when the size of the scene changes.
-        void Update(const SceneFramebuffer& scene, const BloomSettings& settings);
+        // Makes this frame's glow from the scene, after it is drawn. Does nothing while settings are off, unless isNeeded
+        // (the chain is the blur of the whole screen behind the weapon wheel too, see SceneFramebuffer::Present). The chain
+        // is made at the first frame and made again when the size of the scene changes.
+        void Update(const SceneFramebuffer& scene, const BloomSettings& settings, bool isNeeded = false);
+
+        // How many levels the chain has now (0 before the first Update). Level k, after Update, is the sum of the blurs of
+        // levels k to the last: divided by their number it is the scene blurred.
+        [[nodiscard]] int GetLevelCount() const noexcept;
 
         // Whether the last Update made a glow (it was on), and the glow for Present: binds the first level of the chain.
         [[nodiscard]] bool HasGlow() const noexcept;

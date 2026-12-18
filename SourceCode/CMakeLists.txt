@@ -173,6 +173,8 @@ set(LIBRARY_SOURCES
     Gameplay/Weapons/WeaponSystem.cpp
     Gameplay/Weapons/WeaponSwitch.h
     Gameplay/Weapons/WeaponSwitch.cpp
+    Gameplay/Weapons/WeaponWheel.h
+    Gameplay/Weapons/WeaponWheel.cpp
     Gameplay/Weapons/WeaponHands.h
     Gameplay/Weapons/WeaponHands.cpp
     Gameplay/Weapons/WeaponViewModel.h
@@ -284,6 +286,8 @@ set(LIBRARY_SOURCES
     Renderer/Sprites/SpriteBatch.cpp
     Renderer/Sprites/SpriteRenderer.h
     Renderer/Sprites/SpriteRenderer.cpp
+    Renderer/WeaponWheelRenderer.h
+    Renderer/WeaponWheelRenderer.cpp
     Renderer/Animation/AnimationSampling.h
     Renderer/Animation/AnimationSampling.cpp
     Renderer/Animation/SkeletonPose.h

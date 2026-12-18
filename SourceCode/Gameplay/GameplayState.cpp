@@ -12,6 +12,7 @@
 #include "Gameplay/Weapons/Weapon.h"
 #include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
+#include "Gameplay/Weapons/WeaponWheel.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "World/PlayerStart.h"
 
@@ -141,6 +142,7 @@ namespace Abomination::Gameplay
             };
             weaponViewModel.slotDefaults = weaponViewModel.slots;
             registry.emplace<WeaponSwitch>(player);
+            registry.emplace<WeaponWheel>(player);
             registry.emplace<Axe>(player);
             SwapWeaponViewModel(weaponViewModel, WeaponSlot::Axe);
 

@@ -35,6 +35,9 @@ namespace Abomination::Input
         SelectWeapon1,
         SelectWeapon2,
 
+        // While held, the weapon wheel is open (see Gameplay::WeaponWheel): the mouse chooses a weapon, letting go takes it.
+        OpenWeaponWheel,
+
         // Application
         // Closes the game. Escape for now; from 0.8 Escape opens the pause menu, and quitting moves to a button there.
         Quit,

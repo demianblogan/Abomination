@@ -886,8 +886,8 @@ public static class TextureGen
     static Bitmap AxeIcon()
     {
         Color[,] icon = NewIconPixels();
-        // A little smaller, so the end of the handle is not cut off by the corner.
-        Func<Action<Graphics>, bool[,]> turned = draw => MaskTurned(1, 3, 0.94f, draw);
+        // Smaller than the square, so neither the edge nor the end of the handle touch its sides.
+        Func<Action<Graphics>, bool[,]> turned = draw => MaskTurned(-3, 2, 0.7f, draw);
         Paint(icon, turned(g => g.FillPolygon(White, new Point[] {
             new Point(-10, 35), new Point(54, 34), new Point(54, 41), new Point(-10, 42) })), IconWood, 211);
         Darken(icon, turned(g => g.FillRectangle(White, 14, 38, 26, 1)), 0.35);
@@ -915,7 +915,7 @@ public static class TextureGen
     {
         Color[,] icon = NewIconPixels();
         // Longer than the square's diagonal: drawn a little smaller, moved back along it so the butt is not cut off.
-        Func<Action<Graphics>, bool[,]> turned = draw => MaskTurned(2, -3, 0.9f, draw);
+        Func<Action<Graphics>, bool[,]> turned = draw => MaskTurned(6, 0, 0.8f, draw);
         Paint(icon, turned(g => g.FillPolygon(White, new Point[] {
             new Point(16, 28), new Point(16, 38), new Point(10, 39), new Point(-2, 45), new Point(-8, 46), new Point(-8, 31),
             new Point(4, 29) })), IconWood, 221);
@@ -943,7 +943,23 @@ public static class TextureGen
         return Finish(icon, 224, 0.03);
     }
 
-    // Writes the icons of the weapon wheel into iconsDirectory, and a preview of them into previewPath.
+    // An icon of a weapon with no ammunition, for the weapon wheel: its colors taken away and darkened by a quarter, the
+    // black outline kept.
+    static Bitmap Greyed(Bitmap icon)
+    {
+        Bitmap grey = new Bitmap(icon.Width, icon.Height, PixelFormat.Format32bppArgb);
+        for (int y = 0; y < icon.Height; y++)
+            for (int x = 0; x < icon.Width; x++)
+            {
+                Color c = icon.GetPixel(x, y);
+                int luminance = (int)((0.3 * c.R + 0.59 * c.G + 0.11 * c.B) * 0.75);
+                grey.SetPixel(x, y, Color.FromArgb(c.A, luminance, luminance, luminance));
+            }
+        return grey;
+    }
+
+    // Writes the icons of the weapon wheel into iconsDirectory (and a grey one of each, <name>Grey.png, for a weapon with
+    // no ammunition), and a preview of them into previewPath.
     public static void RunWeaponIcons(string iconsDirectory, string previewPath)
     {
         int hudPixels = IconPixels;
@@ -954,7 +970,11 @@ public static class TextureGen
             string[] names = { "Axe", "Shotgun" };
             Bitmap[] icons = { AxeIcon(), ShotgunIcon() };
             for (int i = 0; i < names.Length; i++)
+            {
                 icons[i].Save(Path.Combine(iconsDirectory, names[i] + ".png"), ImageFormat.Png);
+                using (Bitmap grey = Greyed(icons[i]))
+                    grey.Save(Path.Combine(iconsDirectory, names[i] + "Grey.png"), ImageFormat.Png);
+            }
 
             // The preview: every icon on a dark and on a light wall color.
             int cell = IconPixels * IconScale + 16;

@@ -55,7 +55,7 @@ namespace Abomination::Gameplay
 
     // Adds wheel notches of the mouse wheel (positive away from the player: the next weapon) and asks for the weapon a
     // whole number of them leads to, counted from the one asked for last.
-    void TurnWeaponWheel(WeaponSwitch& weaponSwitch, float notches) noexcept;
+    void TurnMouseWheel(WeaponSwitch& weaponSwitch, float notches) noexcept;
 
     // Once per frame (deltaTime, seconds): lowers the weapon in the hands or raises it. Returns true in the frame the
     // weapon in the hands changed (at the bottom).

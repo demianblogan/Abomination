@@ -30,6 +30,7 @@
 #include "Gameplay/Weapons/Shells.h"
 #include "Gameplay/Weapons/WeaponSystem.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
+#include "Gameplay/Weapons/WeaponWheel.h"
 #include "Platform/SystemServices.h"
 #include "Renderer/Camera/View.h"
 #include "Renderer/Assets/GLTFLoader.h"
@@ -644,6 +645,7 @@ namespace Abomination
                 m_inputDevices = {};
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
+            m_frameDeltaTime = frameTimer.GetDeltaTime();
 
             // 2. Everything that happens once per frame.
             Update();
@@ -665,12 +667,14 @@ namespace Abomination
             //    (they are still held in the next frame), but a short press that starts and stops between two ticks
             //    would be lost, so presses that matter (jumping) are collected every frame in Update() (see
             //    Gameplay::PlayerController::CollectFrameInput).
-            const int tickCount = m_fixedTimestep.Advance(frameTimer.GetDeltaTime());
+            //    With the weapon wheel open the game runs slower: its time goes by more slowly than the real one.
+            const float gameDeltaTime = frameTimer.GetDeltaTime() * GetGameTimeScale();
+            const int tickCount = m_fixedTimestep.Advance(gameDeltaTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(m_fixedTimestep.GetTickDuration());
 
             // What only moves the picture moves every frame, after the ticks of this frame, so it is as smooth as the view.
-            UpdateVisuals(frameTimer.GetDeltaTime());
+            UpdateVisuals(gameDeltaTime);
 
             // A Debug build reads the shaders of the repository: a shader saved in the editor is used at once.
             if constexpr (Core::IsDebugBuild)
@@ -705,6 +709,60 @@ namespace Abomination
         Core::Log::Write(LogCategory::Core, LogLevel::Info, "Main loop finished after {:.1f} seconds", sessionSeconds);
 
         return 0;
+    }
+
+    float Application::GetGameTimeScale() const
+    {
+        const auto* weaponWheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player);
+        return weaponWheel != nullptr ? Gameplay::CalculateWeaponWheelTimeScale(*weaponWheel) : 1.0f;
+    }
+
+    void Application::DrawWeaponWheel(glm::vec2 viewportSize)
+    {
+        const auto* wheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player);
+        if (wheel == nullptr || wheel->openness <= 0.0f)
+            return;
+
+        // The wheel as the shader draws it: its place, and what every segment shows.
+        const Gameplay::WeaponWheelLayout layout = Gameplay::CalculateWeaponWheelLayout(viewportSize);
+        Renderer::WeaponWheelPicture picture{
+            .center = layout.center,
+            .outerRadius = layout.outerRadius,
+            .innerRadius = layout.innerRadius,
+            .pixelSize = layout.pixelSize,
+            .openness = wheel->openness,
+        };
+        for (int segment = 0; segment < Gameplay::WeaponWheelSegmentCount; ++segment)
+        {
+            const auto index = static_cast<std::size_t>(segment);
+            switch (Gameplay::FindSegmentState(m_registry, m_gameplay.player, segment))
+            {
+                case Gameplay::WeaponWheelSegmentState::Locked:
+                    picture.looks[index] = Renderer::WheelSegmentLook::Locked;
+                    break;
+                case Gameplay::WeaponWheelSegmentState::Ready:
+                    picture.looks[index] = Renderer::WheelSegmentLook::Ready;
+                    break;
+                case Gameplay::WeaponWheelSegmentState::Empty:
+                    picture.looks[index] = Renderer::WheelSegmentLook::Empty;
+                    break;
+            }
+            picture.lifts[index] = wheel->lifts[index];
+            picture.reveals[index] = Gameplay::CalculateSegmentReveal(*wheel, segment);
+        }
+        if (const auto* weaponSwitch = m_registry.try_get<Gameplay::WeaponSwitch>(m_gameplay.player))
+            picture.heldSegment = Gameplay::FindSegmentOfWeapon(weaponSwitch->held);
+
+        // The pointer, once it has left the dead zone in the middle.
+        if (glm::length(wheel->pointer) > wheel->settings.pointerDeadZone)
+        {
+            picture.pointerAngle = std::atan2(wheel->pointer.x, -wheel->pointer.y);
+            picture.isPointerShown = true;
+        }
+
+        Renderer::GLDebugGroup group("Weapon wheel");
+        m_renderStatistics.drawCallCount += m_weaponWheelRenderer.Draw(
+            picture, viewportSize, m_renderAssets.shaders.Get(m_systemShaders.weaponWheel));
     }
 
     void Application::UpdateRenderSweep(float deltaTime)
@@ -835,12 +893,23 @@ namespace Abomination
         // depend on time. In ticks, the movement of a frame without ticks would be lost and applied twice in a frame
         // with two ticks. Only what is controlled now turns.
         const bool doesMouseTurnPlayer = m_isMouseCaptured && !isCaptureStarting;
-        Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates,
-                                   doesMouseTurnPlayer ? m_inputDevices.mouse.GetMovement() : glm::vec2(0.0f));
+        const glm::vec2 mouseMovement = doesMouseTurnPlayer ? m_inputDevices.mouse.GetMovement() : glm::vec2(0.0f);
+
+        // The weapon wheel, open while Q is held: then the mouse points at a weapon instead of turning the view, and the
+        // player does not shoot. It counts real time: the game slows down while it is open (see GetGameTimeScale).
+        const bool canUseWeapons = isPlaying && !Gameplay::IsPlayerDead(m_gameplay);
+        auto* weaponWheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player);
+        if (weaponWheel != nullptr)
+            Gameplay::UpdateWeaponWheel(*weaponWheel, m_registry, m_gameplay.player,
+                                        canUseWeapons && m_actionStates.IsActionActive(Input::Action::OpenWeaponWheel),
+                                        mouseMovement, m_frameDeltaTime);
+        const bool isWheelOpen = weaponWheel != nullptr && weaponWheel->isOpen;
+
+        Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates, isWheelOpen ? glm::vec2(0.0f) : mouseMovement);
         Gameplay::UpdateFreeFlyCameraLook(m_gameplay, m_registry, m_actionStates, m_inputDevices.mouse);
 
         // The player shoots only while playing (and alive): a click on the debug overlay or in the console is not a shot.
-        m_canPlayerShoot = isPlaying && !Gameplay::IsPlayerDead(m_gameplay);
+        m_canPlayerShoot = canUseWeapons && !isWheelOpen;
         Gameplay::CollectWeaponInput(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot,
                                      m_inputDevices.mouse.GetWheelMovement());
     }
@@ -1731,11 +1800,15 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Eye adaptation");
                 m_eyeAdaptation->Update(m_sceneFramebuffer, m_renderSettings.eyeAdaptation, deltaTime);
             }
+            // The screen blurred behind the weapon wheel, as it opens (made from the chain of bloom, see Present).
+            float screenBlur = 0.0f;
+            if (const auto* weaponWheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player))
+                screenBlur = Gameplay::CalculateWeaponWheelBlur(*weaponWheel);
             // The glow around bright light, from the finished scene.
             if (m_bloom.has_value())
             {
                 Renderer::GLDebugGroup group("Bloom");
-                m_bloom->Update(m_sceneFramebuffer, m_renderSettings.bloom);
+                m_bloom->Update(m_sceneFramebuffer, m_renderSettings.bloom, screenBlur > 0.0f);
             }
             // The color table of the grade, made again only when the grade has changed (the Post effects window): 32 thousand
             // colors graded on the CPU, a fraction of a millisecond.
@@ -1764,8 +1837,11 @@ namespace Abomination
                                            m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr,
                                            m_bloom.has_value() ? &*m_bloom : nullptr,
                                            m_renderSettings.colorGrade.isEnabled ? &*m_colorGradeTable : nullptr,
-                                           blowAberration, widthInPixels, heightInPixels);
+                                           blowAberration, widthInPixels, heightInPixels, screenBlur);
             }
+
+            // The ring of the weapon wheel, under the icons the HUD puts on it.
+            DrawWeaponWheel(viewportSize);
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay
             // is open).

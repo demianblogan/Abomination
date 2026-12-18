@@ -76,6 +76,12 @@ namespace Abomination::UI
         void UpdateCrosshair(const Gameplay::GameplayState& gameplay, const entt::registry& registry, float circleRadius,
                              bool isCircleShown, float pixelsPerDp, float deltaTime);
 
+        // The weapon wheel over its ring (the ring itself is drawn by Renderer::WeaponWheelRenderer): the icons of the
+        // weapons in their segments, the numbers of their keys, the ammunition of the chosen weapon in the middle. Hides
+        // the crosshair while it is open.
+        void UpdateWeaponWheel(const Gameplay::GameplayState& gameplay, const entt::registry& registry,
+                               glm::vec2 viewportSize);
+
         // Places the four lines of a marker secondsSinceStart after it began, or hides them (settings nullptr).
         void UpdateMarker(const Gameplay::HitMarkerSettings* settings, float secondsSinceStart, float circleRadius,
                           float pixelsPerDp);
@@ -99,6 +105,16 @@ namespace Abomination::UI
         Rml::Element* m_crosshairDot = nullptr;
         std::array<Rml::Element*, 4> m_markers{};
         std::array<DamageArc, 4> m_damageArcs{};
+        Rml::Element* m_crosshair = nullptr;
+
+        // The weapon wheel: all of it, the icon and the number of every segment (no icon where there is no weapon),
+        // the ammunition in the middle with its icon and number.
+        Rml::Element* m_wheel = nullptr;
+        std::array<Rml::Element*, 8> m_wheelIcons{};
+        std::array<Rml::Element*, 8> m_wheelNumbers{};
+        Rml::Element* m_wheelAmmo = nullptr;
+        Rml::Element* m_wheelAmmoIcon = nullptr;
+        Rml::Element* m_wheelAmmoNumber = nullptr;
         std::size_t m_nextDamageArc = 0;
 
         // The counts of the game already seen. Unseen at first, so nothing flashes when the HUD first appears.

@@ -21,6 +21,7 @@ namespace Rml
 namespace Abomination::Gameplay
 {
     struct GameplayState;
+    struct CrosshairSettings;
     struct HitMarkerSettings;
 }
 
@@ -60,6 +61,24 @@ namespace Abomination::UI
             float age = 1000.0f;
         };
 
+        // A dot of a pellet that hit: where it flew inside the circle (in parts of its radius, see
+        // Gameplay::CalculatePelletSpreadOffset), so it stays there while the circle pulses, and how long ago.
+        struct PelletDot
+        {
+            Rml::Element* element = nullptr;
+            glm::vec2 offset{0.0f};
+            float age = 1000.0f;
+        };
+
+        // A corner mark of the shotgun: the element turned to its diagonal, and its two arms, each a dark outline under a
+        // light bar.
+        struct Corner
+        {
+            Rml::Element* element = nullptr;
+            std::array<Rml::Element*, 2> outlines{};
+            std::array<Rml::Element*, 2> bars{};
+        };
+
         // The numbers and the counts of the game this frame.
         void UpdateValues(const Gameplay::GameplayState& gameplay, const entt::registry& registry);
 
@@ -71,10 +90,19 @@ namespace Abomination::UI
         // radians), at radius pixels from the middle of the screen.
         void UpdateDamageArcs(float yaw, float radius, float deltaTime);
 
-        // Moves the parts of the crosshair: the circle of circleRadius pixels (hidden unless isCircleShown), the dot, the
-        // markers. pixelsPerDp turns the sizes of the settings (dp) into pixels.
+        // Moves the parts of the crosshair: the circle of circleRadius pixels (hidden unless isCircleShown), the dot, and
+        // either the corners and the pellet dots of the shotgun (isShotgun) or the line markers of the axe. pixelsPerDp
+        // turns the sizes of the settings (dp) into pixels.
         void UpdateCrosshair(const Gameplay::GameplayState& gameplay, const entt::registry& registry, float circleRadius,
-                             bool isCircleShown, float pixelsPerDp, float deltaTime);
+                             bool isCircleShown, bool isShotgun, float pixelsPerDp, float deltaTime);
+
+        // Places the corner marks of the shotgun on the diagonals of the circle of circleRadius pixels, thrown out by the
+        // spring of a kill, or hides them.
+        void UpdateCorners(const Gameplay::CrosshairSettings* settings, float circleRadius, float pixelsPerDp);
+
+        // Places the dots of the pellets that hit inside the circle of circleRadius pixels, fading them out.
+        void UpdatePelletDots(const Gameplay::CrosshairSettings& settings, bool isShown, float circleRadius,
+                              float pixelsPerDp, float deltaTime);
 
         // The weapon wheel over its ring (the ring itself is drawn by Renderer::WeaponWheelRenderer): the icons of the
         // weapons in their segments, the numbers of their keys, the ammunition of the chosen weapon in the middle. Hides
@@ -106,6 +134,9 @@ namespace Abomination::UI
         std::array<Rml::Element*, 4> m_markers{};
         std::array<DamageArc, 4> m_damageArcs{};
         Rml::Element* m_crosshair = nullptr;
+        std::array<Corner, 4> m_corners{};
+        std::array<PelletDot, 12> m_pelletDots{};
+        std::size_t m_nextPelletDot = 0;
 
         // The weapon wheel: all of it, the icon and the number of every segment (no icon where there is no weapon),
         // the ammunition in the middle with its icon and number.
@@ -136,6 +167,10 @@ namespace Abomination::UI
         float m_heartPulse = 0.0f;
         float m_secondsSinceHit = 1000.0f;
         float m_secondsSinceKill = 1000.0f;
+
+        // How far the corners are thrown out by a kill (dp) and how fast that changes.
+        float m_cornerKick = 0.0f;
+        float m_cornerKickVelocity = 0.0f;
 
         // The pulse of the circle after a shot: how much wider it is (a part of its radius) and how fast that changes.
         float m_pulse = 0.0f;

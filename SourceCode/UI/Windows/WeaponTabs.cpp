@@ -106,18 +106,39 @@ namespace Abomination::UI
         void DrawCrosshairTab(Gameplay::CrosshairSettings& crosshair)
         {
             ImGui::ColorEdit4("Crosshair color", &crosshair.color.r, ImGuiColorEditFlags_NoInputs);
-            DrawSlider("Circle thickness", crosshair.circleThickness, 0.5f, 5.0f, "%.1f px",
-                       "The circle is as wide as the spread: every pellet lands inside it.");
+            ImGui::ColorEdit4("Outline color", &crosshair.outlineColor.r, ImGuiColorEditFlags_NoInputs);
+            DrawSlider("Outline", crosshair.outlineThickness, 0.0f, 3.0f, "%.1f px",
+                       "The dark edge around the dot, the corners and the pellet dots. 0: none.");
             DrawSlider("Dot radius", crosshair.dotRadius, 0.0f, 5.0f, "%.1f px");
-            DrawSlider("Axe ring radius", crosshair.axeRingRadius, 2.0f, 30.0f, "%.1f px",
-                       "With the axe: the ring around the dot while a dog is within reach of a blow.");
-            DrawSlider("Pulse kick", crosshair.pulseKick, 0.0f, 20.0f, "%.1f",
-                       "How much a shot widens the circle for a moment. 0 turns the pulse off.");
-            DrawSlider("Pulse stiffness", crosshair.pulseStiffness, 20.0f, 800.0f, "%.0f",
-                       "How fast the circle comes back. Bigger: quicker and smaller.");
 
-            DrawHitMarkerSettings("Hit marker", crosshair.hitMarker);
-            DrawHitMarkerSettings("Kill marker", crosshair.killMarker);
+            ImGui::SeparatorText("Shotgun");
+            DrawSlider("Corner length", crosshair.cornerLength, 2.0f, 30.0f, "%.1f px",
+                       "One arm of a corner mark. The marks sit on the diagonals of the spread: every pellet lands "
+                       "between them.");
+            DrawSlider("Corner thickness", crosshair.cornerThickness, 0.5f, 6.0f, "%.1f px");
+            DrawDegreeSlider("Corner angle", crosshair.cornerAngle, 60.0f, 170.0f, "%.0f deg",
+                             "The angle between the two arms of a corner mark.");
+            DrawSlider("Pulse kick", crosshair.pulseKick, 0.0f, 20.0f, "%.1f",
+                       "How much a shot spreads the corners for a moment. 0 turns the pulse off.");
+            DrawSlider("Pulse stiffness", crosshair.pulseStiffness, 20.0f, 800.0f, "%.0f",
+                       "How fast the corners come back. Bigger: quicker and smaller.");
+            ImGui::ColorEdit4("Pellet hit color", &crosshair.pelletHitColor.r, ImGuiColorEditFlags_NoInputs);
+            DrawSlider("Pellet hit radius", crosshair.pelletHitRadius, 0.5f, 6.0f, "%.1f px",
+                       "A dot where a pellet that hit flew.");
+            DrawSlider("Pellet hit time", crosshair.pelletHitDuration, 0.05f, 2.0f, "%.2f s",
+                       "How long the dots of the pellets that hit take to fade out.");
+            DrawSlider("Kill kick", crosshair.killKick, 0.0f, 1500.0f, "%.0f px/s",
+                       "How hard a kill throws the corners out.");
+            DrawSlider("Kill stiffness", crosshair.killStiffness, 20.0f, 1000.0f, "%.0f",
+                       "How fast the corners come back after a kill. Bigger: quicker and smaller.");
+
+            ImGui::SeparatorText("Axe");
+            DrawSlider("Axe ring radius", crosshair.axeRingRadius, 2.0f, 30.0f, "%.1f px",
+                       "The ring around the dot while a dog is within reach of a blow.");
+            DrawSlider("Ring thickness", crosshair.circleThickness, 0.5f, 5.0f, "%.1f px");
+
+            DrawHitMarkerSettings("Axe hit marker", crosshair.hitMarker);
+            DrawHitMarkerSettings("Axe kill marker", crosshair.killMarker);
 
             ImGui::Separator();
             if (ImGui::Button("Reset"))

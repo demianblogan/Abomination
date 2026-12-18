@@ -1,10 +1,36 @@
 #include "Gameplay/Weapons/Crosshair.h"
 
+#include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 namespace Abomination::Gameplay
 {
+    TEST(Crosshair, PelletOffsetIsAPartOfTheSpreadRadius)
+    {
+        // Looking along -Z with +Y up: right is +X. A pellet 2 degrees to the right in a cone of 4 is halfway to the edge
+        // (tan 2 / tan 4, almost exactly a half).
+        const glm::vec3 forward(0.0f, 0.0f, -1.0f);
+        const glm::vec3 up(0.0f, 1.0f, 0.0f);
+        const float two = glm::radians(2.0f);
+        const glm::vec2 right =
+            CalculatePelletSpreadOffset({std::sin(two), 0.0f, -std::cos(two)}, forward, up, glm::radians(4.0f));
+        EXPECT_NEAR(right.x, std::tan(two) / std::tan(glm::radians(4.0f)), 1e-4f);
+        EXPECT_NEAR(right.y, 0.0f, 1e-5f);
+
+        // Up in the world is up on the screen: a negative y (the screen's y goes down).
+        const glm::vec2 high =
+            CalculatePelletSpreadOffset({0.0f, std::sin(two), -std::cos(two)}, forward, up, glm::radians(4.0f));
+        EXPECT_LT(high.y, -0.49f);
+
+        // Straight ahead is the middle; the edge of the cone is the edge of the circle.
+        EXPECT_NEAR(glm::length(CalculatePelletSpreadOffset(forward, forward, up, glm::radians(4.0f))), 0.0f, 1e-6f);
+        const float four = glm::radians(4.0f);
+        EXPECT_NEAR(CalculatePelletSpreadOffset({-std::sin(four), 0.0f, -std::cos(four)}, forward, up, four).x, -1.0f, 1e-4f);
+    }
+
     TEST(Crosshair, SpreadAsWideAsHalfTheViewReachesTheTopEdge)
     {
         // A cone as wide as half the field of view touches the top edge of the screen: half the screen height.

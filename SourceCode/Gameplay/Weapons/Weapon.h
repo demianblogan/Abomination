@@ -41,10 +41,13 @@ namespace Abomination::Gameplay
         int ammoPerShot = 1;
     };
 
-    // One pellet of the last shot, for the debug lines.
+    // One pellet of the last shot, for the debug lines and the crosshair.
     struct PelletTrace
     {
         glm::vec3 end{0.0f};
+
+        // Where it flew inside the circle of the crosshair (see CalculatePelletSpreadOffset).
+        glm::vec2 spreadOffset{0.0f};
 
         // It hit a wall, or an entity with Health (then hasHit is true too).
         bool hasHit = false;

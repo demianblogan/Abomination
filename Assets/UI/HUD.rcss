@@ -87,9 +87,19 @@ body
     height: 0;
 }
 
-#crosshair-circle, #crosshair-dot
+#crosshair-circle, #crosshair-dot, .corner-part, .pellet
 {
     position: absolute;
+}
+
+/* A corner mark of the shotgun: a point on a diagonal of the crosshair, turned by its transform around itself (its arms
+   are placed from it by code). */
+.corner
+{
+    position: absolute;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
 }
 
 /* A line of a hit marker: it starts at the middle of the screen and is turned and pushed outwards by its transform. */

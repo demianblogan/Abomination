@@ -140,7 +140,11 @@ namespace Abomination::Gameplay
 
             ShotResult result;
             for (const glm::vec3& direction : directions)
+            {
                 FirePellet(state, registry, weapon, glm::dvec3(eyes.position), direction, brushes, result);
+                weapon.lastShotPellets.back().spreadOffset =
+                    CalculatePelletSpreadOffset(direction, forward, up, weapon.settings.spreadAngle);
+            }
 
             return result;
         }

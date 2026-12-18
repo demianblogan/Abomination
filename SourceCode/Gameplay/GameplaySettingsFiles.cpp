@@ -88,6 +88,16 @@ namespace Abomination::Gameplay
         file.Bind("crosshair.axe_ring_radius", crosshair.axeRingRadius);
         file.Bind("crosshair.pulse_kick", crosshair.pulseKick);
         file.Bind("crosshair.pulse_stiffness", crosshair.pulseStiffness);
+        file.Bind("crosshair.corner_length", crosshair.cornerLength);
+        file.Bind("crosshair.corner_thickness", crosshair.cornerThickness);
+        file.BindDegrees("crosshair.corner_angle", crosshair.cornerAngle);
+        file.Bind("crosshair.outline_color", crosshair.outlineColor);
+        file.Bind("crosshair.outline_thickness", crosshair.outlineThickness);
+        file.Bind("crosshair.pellet_hit_color", crosshair.pelletHitColor);
+        file.Bind("crosshair.pellet_hit_radius", crosshair.pelletHitRadius);
+        file.Bind("crosshair.pellet_hit_duration", crosshair.pelletHitDuration);
+        file.Bind("crosshair.kill_kick", crosshair.killKick);
+        file.Bind("crosshair.kill_stiffness", crosshair.killStiffness);
         BindHitMarker(file, "hit_marker", crosshair.hitMarker);
         BindHitMarker(file, "kill_marker", crosshair.killMarker);
 

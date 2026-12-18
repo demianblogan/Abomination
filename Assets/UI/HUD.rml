@@ -12,6 +12,36 @@
 
     <div id="crosshair">
         <div id="crosshair-circle"></div>
+        <!-- The corner marks of the shotgun: each two arms, the dark outlines first, the light bars over them. -->
+        <div class="corner" id="corner-0">
+            <div class="corner-part" id="corner-0-outline-0"></div><div class="corner-part" id="corner-0-outline-1"></div>
+            <div class="corner-part" id="corner-0-bar-0"></div><div class="corner-part" id="corner-0-bar-1"></div>
+        </div>
+        <div class="corner" id="corner-1">
+            <div class="corner-part" id="corner-1-outline-0"></div><div class="corner-part" id="corner-1-outline-1"></div>
+            <div class="corner-part" id="corner-1-bar-0"></div><div class="corner-part" id="corner-1-bar-1"></div>
+        </div>
+        <div class="corner" id="corner-2">
+            <div class="corner-part" id="corner-2-outline-0"></div><div class="corner-part" id="corner-2-outline-1"></div>
+            <div class="corner-part" id="corner-2-bar-0"></div><div class="corner-part" id="corner-2-bar-1"></div>
+        </div>
+        <div class="corner" id="corner-3">
+            <div class="corner-part" id="corner-3-outline-0"></div><div class="corner-part" id="corner-3-outline-1"></div>
+            <div class="corner-part" id="corner-3-bar-0"></div><div class="corner-part" id="corner-3-bar-1"></div>
+        </div>
+        <!-- The dots of the pellets that hit. -->
+        <div class="pellet" id="pellet-0"></div>
+        <div class="pellet" id="pellet-1"></div>
+        <div class="pellet" id="pellet-2"></div>
+        <div class="pellet" id="pellet-3"></div>
+        <div class="pellet" id="pellet-4"></div>
+        <div class="pellet" id="pellet-5"></div>
+        <div class="pellet" id="pellet-6"></div>
+        <div class="pellet" id="pellet-7"></div>
+        <div class="pellet" id="pellet-8"></div>
+        <div class="pellet" id="pellet-9"></div>
+        <div class="pellet" id="pellet-10"></div>
+        <div class="pellet" id="pellet-11"></div>
         <div id="crosshair-dot"></div>
         <div class="marker" id="marker-0"></div>
         <div class="marker" id="marker-1"></div>

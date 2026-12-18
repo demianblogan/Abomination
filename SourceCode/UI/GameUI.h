@@ -77,6 +77,9 @@ namespace Abomination::UI
         void ShowMainMenu(bool isShown);
         [[nodiscard]] MainMenuChoice TakeMainMenuChoice();
 
+        // The splash screen, the picture of the studio (Assets/UI/Splash.rml).
+        void ShowSplash(bool isShown);
+
         // The black between two screens of the game, over everything: 0 (none) .. 1 (all black). See ScreenFlow.
         void SetFade(float darkness);
 
@@ -108,6 +111,9 @@ namespace Abomination::UI
 
         // On the heap: RmlUi keeps its address as the listener of the clicks (see MainMenu).
         std::unique_ptr<MainMenu> m_mainMenu;
+
+        // Owned by the context: the splash screen.
+        Rml::ElementDocument* m_splashDocument = nullptr;
 
         // Owned by the context: the black of the fades (Assets/UI/Fade.rml).
         Rml::ElementDocument* m_fadeDocument = nullptr;

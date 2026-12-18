@@ -405,9 +405,9 @@ namespace Abomination
         // The real length of this frame (seconds), not slowed by GetGameTimeScale: for what counts real time in Update.
         float m_frameDeltaTime = 0.0f;
 
-        // The screen of the game (the main menu or the level) and the fades between them. The level runs only on its own
-        // screen; in the menu it stands still behind it.
-        ScreenFlow m_screenFlow{GameScreen::MainMenu};
+        // The screen of the game (the splash, the main menu or the level) and the fades between them. The level runs only
+        // on its own screen; in the menu it stands still behind it.
+        ScreenFlow m_screenFlow{GameScreen::Splash};
 
         UI::DebugOverlay m_debugOverlay;
 

@@ -54,6 +54,20 @@ namespace Abomination
         EXPECT_FALSE(flow.IsLeaving());
     }
 
+    TEST(ScreenFlow, TheTimeShownCountsFromTheEndOfTheFadeIn)
+    {
+        ScreenFlow flow(GameScreen::Splash);
+        flow.Update(ScreenFadeInDuration * 0.5f);
+        EXPECT_FLOAT_EQ(flow.GetTimeShown(), 0.0f);
+
+        flow.Update(ScreenFadeInDuration);
+        flow.Update(1.5f);
+        EXPECT_FLOAT_EQ(flow.GetTimeShown(), 1.5f);
+
+        flow.GoTo(GameScreen::MainMenu);
+        EXPECT_FLOAT_EQ(flow.GetTimeShown(), 0.0f);
+    }
+
     TEST(ScreenFlow, ASecondChoiceWhileLeavingIsIgnored)
     {
         ScreenFlow flow(GameScreen::MainMenu);

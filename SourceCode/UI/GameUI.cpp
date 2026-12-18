@@ -34,6 +34,7 @@ namespace Abomination::UI
         constexpr std::string_view DeathScreenDocumentPath = "UI/DeathScreen.rml";
         constexpr std::string_view MainMenuDocumentPath = "UI/MainMenu.rml";
         constexpr std::string_view FadeDocumentPath = "UI/Fade.rml";
+        constexpr std::string_view SplashDocumentPath = "UI/Splash.rml";
 
         // The window height the sizes in the documents are written for: 1 dp is 1 pixel in a window 1080 pixels high.
         constexpr float ReferenceHeight = 1080.0f;
@@ -77,6 +78,9 @@ namespace Abomination::UI
         gameUI.m_deathScreen =
             DeathScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / DeathScreenDocumentPath));
         gameUI.m_mainMenu = MainMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / MainMenuDocumentPath));
+        gameUI.m_splashDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / SplashDocumentPath));
+        if (gameUI.m_splashDocument == nullptr)
+            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "Splash screen not loaded: {}", SplashDocumentPath);
         gameUI.m_fadeDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / FadeDocumentPath));
         if (gameUI.m_fadeDocument == nullptr)
             Core::Log::Write(LogCategory::UI, LogLevel::Warning, "Fade not loaded: {}", FadeDocumentPath);
@@ -96,6 +100,7 @@ namespace Abomination::UI
         , m_hud(std::move(other.m_hud))
         , m_deathScreen(std::exchange(other.m_deathScreen, DeathScreen{}))
         , m_mainMenu(std::move(other.m_mainMenu))
+        , m_splashDocument(std::exchange(other.m_splashDocument, nullptr))
         , m_fadeDocument(std::exchange(other.m_fadeDocument, nullptr))
     {}
 
@@ -111,6 +116,7 @@ namespace Abomination::UI
             m_hud = std::move(other.m_hud);
             m_deathScreen = std::exchange(other.m_deathScreen, DeathScreen{});
             m_mainMenu = std::move(other.m_mainMenu);
+            m_splashDocument = std::exchange(other.m_splashDocument, nullptr);
             m_fadeDocument = std::exchange(other.m_fadeDocument, nullptr);
         }
 
@@ -135,6 +141,7 @@ namespace Abomination::UI
         m_hud.reset();
         m_deathScreen = DeathScreen{};
         m_mainMenu.reset();
+        m_splashDocument = nullptr;
         m_fadeDocument = nullptr;
     }
 
@@ -177,6 +184,12 @@ namespace Abomination::UI
     MainMenuChoice GameUI::TakeMainMenuChoice()
     {
         return m_mainMenu->TakeChoice();
+    }
+
+    void GameUI::ShowSplash(bool isShown)
+    {
+        if (m_splashDocument != nullptr)
+            UI::SetShown(*m_splashDocument, isShown);
     }
 
     void GameUI::SetFade(float darkness)

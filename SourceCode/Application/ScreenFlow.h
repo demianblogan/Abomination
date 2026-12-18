@@ -4,9 +4,10 @@
 
 namespace Abomination
 {
-    // The screens of the game, one at a time. More come with the menu: the splash, the loading screen.
+    // The screens of the game, one at a time. More come with the menu: the loading screen.
     enum class GameScreen
     {
+        Splash,   // The picture of the studio, first of all.
         MainMenu, // The menu over a still scene; nothing of the game runs.
         Level,    // The game itself.
     };
@@ -14,6 +15,9 @@ namespace Abomination
     // How long the screen goes black before another screen, and how long it takes to come back (seconds of real time).
     constexpr float ScreenFadeOutDuration = 0.5f;
     constexpr float ScreenFadeInDuration = 0.5f;
+
+    // How long the splash screen is seen between its fades (seconds), unless a key or a button skips it.
+    constexpr float SplashDuration = 2.0f;
 
     // The way from one screen of the game to another, through black: the screen fades out, the next one is made while it
     // is black (a level loads then), and it fades in. Only the timing lives here; the application does what a screen
@@ -48,6 +52,9 @@ namespace Abomination
         // How black the picture is: 0 (all seen) .. 1 (black), smooth at both ends.
         [[nodiscard]] float GetDarkness() const noexcept;
 
+        // How long the screen has been fully seen, since its fade in ended (seconds); 0 while it fades.
+        [[nodiscard]] float GetTimeShown() const noexcept;
+
         // Whether the screen is fading out towards another one: then the old screen takes no more choices.
         [[nodiscard]] bool IsLeaving() const noexcept;
 
@@ -66,5 +73,7 @@ namespace Abomination
 
         // How far the present fade is: 0 at its start, 1 at its end.
         float m_progress = 0.0f;
+
+        float m_timeShown = 0.0f;
     };
 }

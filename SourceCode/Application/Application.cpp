@@ -544,7 +544,7 @@ namespace Abomination
         LoadLevelLightmap(std::move(levelFiles));
         steps.Finish("lightmap");
 
-        // The game opens on the main menu; a run for measuring goes straight into the level, with no fade.
+        // The game opens on the splash, then the main menu; a run for measuring goes straight into the level, with no fade.
         if (StartsInLevel(options))
             m_screenFlow = ScreenFlow(GameScreen::Level, false);
 
@@ -824,7 +824,20 @@ namespace Abomination
         // The screen that has just begun, at full black. The level needs nothing yet: it was loaded at the start and has
         // stood still behind the menu.
         if (const std::optional<GameScreen> begunScreen = m_screenFlow.TakeBegunScreen())
+        {
+            m_gameUI.ShowSplash(*begunScreen == GameScreen::Splash);
             m_gameUI.ShowMainMenu(*begunScreen == GameScreen::MainMenu);
+        }
+
+        // The splash goes on to the menu after its time, or at once at a key or a button (seen it a hundred times).
+        if (m_screenFlow.GetScreen() == GameScreen::Splash)
+        {
+            const bool isSkipped =
+                m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
+            if (isSkipped || m_screenFlow.GetTimeShown() >= SplashDuration)
+                m_screenFlow.GoTo(GameScreen::MainMenu);
+            return;
+        }
 
         // A choice of the main menu, unless the menu is already on its way out (a second click).
         const UI::MainMenuChoice choice = m_gameUI.TakeMainMenuChoice();
@@ -877,7 +890,8 @@ namespace Abomination
 
         // Actions of the application itself (not of the game), so they are handled here. Quitting only asks the window to
         // close: the frame is finished as usual and the main loop ends before the next one.
-        if (m_actionStates.WasActionStarted(Input::Action::Quit))
+        // Not on the splash: there Esc only skips it, like any key.
+        if (m_actionStates.WasActionStarted(Input::Action::Quit) && m_screenFlow.GetScreen() != GameScreen::Splash)
             m_window.RequestClose();
 
         // Alt+Enter, like in most Windows games: windowed <-> borderless. Exclusive fullscreen is chosen only in the menu, so

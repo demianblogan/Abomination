@@ -21,10 +21,12 @@ namespace Abomination
             {
                 m_phase = Phase::Shown;
                 m_progress = 0.0f;
+                m_timeShown = 0.0f;
             }
             break;
 
         case Phase::Shown:
+            m_timeShown += deltaTime;
             break;
 
         case Phase::FadingOut:
@@ -84,6 +86,11 @@ namespace Abomination
         // Smoothstep, 3t² - 2t³: starts and ends slowly, so the black neither snaps on nor off.
         const float t = std::clamp(linear, 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);
+    }
+
+    float ScreenFlow::GetTimeShown() const noexcept
+    {
+        return m_phase == Phase::Shown ? m_timeShown : 0.0f;
     }
 
     bool ScreenFlow::IsLeaving() const noexcept

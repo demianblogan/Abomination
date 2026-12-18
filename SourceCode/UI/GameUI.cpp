@@ -25,17 +25,19 @@ namespace Abomination::UI
     namespace
     {
         // The fonts of the game (relative to the assets folder): Oswald for the HUD and every ordinary text, Cormorant SC
-        // for titles, Alegreya SC for the items of the menus, Alegreya for paragraphs (a variable font: RmlUi loads all its
-        // weights, regular to black). Documents choose them by their family names, "Oswald", "Cormorant SC", "Alegreya SC"
-        // and "Alegreya". All have every letter of the five languages of the game (a test checks it).
+        // for titles, Alegreya SC Lining for the items of the menus (Alegreya SC with digits as tall as its capitals, see
+        // Documentation/ASSETS.md), Alegreya for paragraphs (a variable font: RmlUi loads all its weights, regular
+        // to black). Documents choose them by their family names, "Oswald", "Cormorant SC", "Alegreya SC Lining" and
+        // "Alegreya". All have every letter of the five languages of the game (a test checks it).
         constexpr std::array<std::string_view, 4> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf",
-                                                               "Fonts/AlegreyaSCBold.ttf", "Fonts/Alegreya.ttf"};
+                                                               "Fonts/AlegreyaSCLiningBold.ttf", "Fonts/Alegreya.ttf"};
 
         // The documents, relative to the assets folder.
         constexpr std::string_view HUDDocumentPath = "UI/HUD.rml";
         constexpr std::string_view DeathScreenDocumentPath = "UI/DeathScreen.rml";
         constexpr std::string_view MainMenuDocumentPath = "UI/MainMenu.rml";
         constexpr std::string_view FadeDocumentPath = "UI/Fade.rml";
+        constexpr std::string_view LoadingScreenDocumentPath = "UI/LoadingScreen.rml";
         constexpr std::string_view SplashDocumentPath = "UI/Splash.rml";
 
         // The window height the sizes in the documents are written for: 1 dp is 1 pixel in a window 1080 pixels high.
@@ -80,6 +82,8 @@ namespace Abomination::UI
         gameUI.m_deathScreen =
             DeathScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / DeathScreenDocumentPath));
         gameUI.m_mainMenu = MainMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / MainMenuDocumentPath));
+        gameUI.m_loadingScreen =
+            LoadingScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / LoadingScreenDocumentPath));
         gameUI.m_splashDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / SplashDocumentPath));
         if (gameUI.m_splashDocument == nullptr)
             Core::Log::Write(LogCategory::UI, LogLevel::Warning, "Splash screen not loaded: {}", SplashDocumentPath);
@@ -101,6 +105,7 @@ namespace Abomination::UI
         , m_context(std::exchange(other.m_context, nullptr))
         , m_hud(std::move(other.m_hud))
         , m_deathScreen(std::exchange(other.m_deathScreen, DeathScreen{}))
+        , m_loadingScreen(std::exchange(other.m_loadingScreen, LoadingScreen{}))
         , m_mainMenu(std::move(other.m_mainMenu))
         , m_splashDocument(std::exchange(other.m_splashDocument, nullptr))
         , m_fadeDocument(std::exchange(other.m_fadeDocument, nullptr))
@@ -117,6 +122,7 @@ namespace Abomination::UI
             m_context = std::exchange(other.m_context, nullptr);
             m_hud = std::move(other.m_hud);
             m_deathScreen = std::exchange(other.m_deathScreen, DeathScreen{});
+            m_loadingScreen = std::exchange(other.m_loadingScreen, LoadingScreen{});
             m_mainMenu = std::move(other.m_mainMenu);
             m_splashDocument = std::exchange(other.m_splashDocument, nullptr);
             m_fadeDocument = std::exchange(other.m_fadeDocument, nullptr);
@@ -142,6 +148,7 @@ namespace Abomination::UI
         m_context = nullptr;
         m_hud.reset();
         m_deathScreen = DeathScreen{};
+        m_loadingScreen = LoadingScreen{};
         m_mainMenu.reset();
         m_splashDocument = nullptr;
         m_fadeDocument = nullptr;
@@ -211,6 +218,31 @@ namespace Abomination::UI
     std::vector<MenuFog> GameUI::GetMainMenuFogs()
     {
         return m_mainMenu->GetFogs();
+    }
+
+    void GameUI::ShowLoadingScreen(bool isShown)
+    {
+        m_loadingScreen.SetShown(isShown);
+    }
+
+    void GameUI::SetLoadingLevel(const LoadingLevel& level)
+    {
+        m_loadingScreen.SetLevel(level);
+    }
+
+    void GameUI::SetLevelLoaded()
+    {
+        m_loadingScreen.SetLoaded();
+    }
+
+    void GameUI::UpdateLoadingScreen(float deltaTime)
+    {
+        m_loadingScreen.Update(deltaTime);
+    }
+
+    std::optional<glm::vec4> GameUI::GetLoadingFillRect() const
+    {
+        return m_loadingScreen.GetFillRect();
     }
 
     void GameUI::ShowSplash(bool isShown)

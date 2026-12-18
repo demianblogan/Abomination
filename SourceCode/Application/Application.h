@@ -7,6 +7,7 @@
 #include "Audio/AudioEngine.h"
 #include "Baking/LightmapBaker.h"
 #include "Core/Scene/Transform.h"
+#include "Core/Time/Clock.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
 #include "Gameplay/GameplayState.h"
@@ -42,6 +43,7 @@
 #include "Renderer/SkinningBuffer.h"
 #include "Renderer/Sprites/SpriteBatch.h"
 #include "Renderer/Sprites/SpriteRenderer.h"
+#include "Renderer/LoadingFillRenderer.h"
 #include "Renderer/MenuFogRenderer.h"
 #include "Renderer/MenuTitleRenderer.h"
 #include "Renderer/WeaponWheelRenderer.h"
@@ -57,6 +59,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <optional>
 #include <string>
@@ -126,14 +129,15 @@ namespace Abomination
 
         // Reads the map of the level (m_levelPath) again and replaces the loaded level with it: the old entities and Level
         // assets are removed, the new ones created. The camera stays where it is. If the map cannot be read, the old level
-        // stays and the result is false.
-        bool ReloadLevel();
+        // stays and the result is false. reportProgress, if given, hears how much is done (0..1) after every step of the
+        // loading (see LoadLevelOnLoadingScreen).
+        bool ReloadLevel(const std::function<void(float)>& reportProgress = nullptr);
 
         // The levels of the episodes (see World::Episode):
         //   ChangeLevel    - loads another map, puts the player at its start and takes the grade of its episode;
         //   FindEpisode    - the episode a level belongs to; nullptr for a map of no episode;
         //   LoadColorGrade - the grade of the episode of the level, neutral without one.
-        void ChangeLevel(const std::string& levelPath);
+        void ChangeLevel(const std::string& levelPath, const std::function<void(float)>& reportProgress = nullptr);
         [[nodiscard]] const World::Episode* FindEpisode(std::string_view levelPath) const;
         void LoadColorGrade();
 
@@ -151,7 +155,7 @@ namespace Abomination
             std::expected<std::vector<std::byte>, std::string> lightmap;
         };
         [[nodiscard]] static LevelFiles ReadLevelFiles(const std::filesystem::path& mapPath);
-        void LoadLevelLightmap(std::future<LevelFiles> files);
+        void LoadLevelLightmap(std::future<LevelFiles> files, const std::function<void(float)>& reportProgress = nullptr);
 
         // Whether a wall of the level stands between from and to (world positions, game meters): a model and a lamp
         // (see Renderer::SceneLighting::isLightBlocked). A ray through the brushes that stop shots (light goes through
@@ -228,6 +232,16 @@ namespace Abomination
         // The only frame drawn while the lightmap bakes: a dark screen with the progress of the bake (see Run).
         void RenderBakeScreen();
 
+        // The loading screen (see UI::LoadingScreen):
+        //   DescribeLoadingLevel      - what it shows of a level: its number in its episode, its name, its picture
+        //                               (UI/Images/Loading/<map name>.png, if there is one) and the bars of the episode;
+        //   LoadLevelOnLoadingScreen  - loads the level, drawing the screen between the steps of the loading;
+        //   RenderLoadingScreen       - the only frame drawn on that screen: the interface and the fill of the groove,
+        //                               no scene (the level is not there yet, or not seen), under the black of darkness.
+        [[nodiscard]] UI::LoadingLevel DescribeLoadingLevel(std::string_view levelPath) const;
+        void LoadLevelOnLoadingScreen(const std::string& levelPath);
+        void RenderLoadingScreen(float darkness);
+
         // Saves the frame drawn so far (before the buffers are swapped) as BenchmarkScreenshotFileName next to the executable.
         void SaveBenchmarkScreenshot();
 
@@ -278,6 +292,7 @@ namespace Abomination
         // The title of the main menu, its picture and the soft masks of its outline and glow, loaded for the whole game.
         Renderer::MenuTitleRenderer m_menuTitleRenderer;
         Renderer::MenuFogRenderer m_menuFogRenderer;
+        Renderer::LoadingFillRenderer m_loadingFillRenderer;
         Renderer::TextureHandle m_menuTitle;
         Renderer::TextureHandle m_menuTitleMasks;
 
@@ -416,12 +431,15 @@ namespace Abomination
         // The real length of this frame (seconds), not slowed by GetGameTimeScale: for what counts real time in Update.
         float m_frameDeltaTime = 0.0f;
 
-        // The screen of the game (the splash, the main menu or the level) and the fades between them. The level runs only
-        // on its own screen; in the menu it stands still behind it.
+        // The screen of the game (the splash, the main menu, the loading or the level) and the fades between them. The
+        // level runs only on its own screen; in the menu it stands still behind it.
         ScreenFlow m_screenFlow{GameScreen::Splash};
 
-        // The game went straight into a level, past the menu (see StartsInLevel).
-        bool m_hasSkippedMenu = false;
+        // The loading screen: when it began (its fill moves by the real time since), how much of the level has loaded
+        // (0..1), and whether it is ready (then a key goes on into the level).
+        Core::TimePoint m_loadingScreenStart{};
+        float m_loadingProgress = 0.0f;
+        bool m_isLevelLoaded = false;
 
         // QUIT was chosen in the menu: the seconds the screen has been going black since (see QuitFadeDuration).
         std::optional<float> m_quitTime;

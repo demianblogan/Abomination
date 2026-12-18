@@ -566,9 +566,8 @@ namespace Abomination
         steps.Finish("lightmap");
 
         // The game opens on the splash, then the main menu; a run for measuring goes straight into the level, with no fade.
-        m_hasSkippedMenu = StartsInLevel(options);
         m_isScreenshotRun = options.isScreenshot;
-        if (m_hasSkippedMenu)
+        if (StartsInLevel(options))
             m_screenFlow = ScreenFlow(GameScreen::Level, false);
 
         // --start: somewhere else than the map says, placed like an info_player_start there.
@@ -676,6 +675,16 @@ namespace Abomination
 
             // 2. Everything that happens once per frame.
             Update();
+
+            // On the loading screen nothing of the game runs and no scene is drawn: only the screen itself (the level
+            // loads in Update, drawing it between its steps).
+            if (m_screenFlow.GetScreen() == GameScreen::Loading)
+            {
+                RenderLoadingScreen(m_screenFlow.GetDarkness());
+                Platform::SleepPrecisely(m_frameLimiter.GetWaitTime(frameStartTime, Core::Clock::now()));
+                PROFILE_FRAME_MARK();
+                continue;
+            }
 
             // While the lightmap bakes, the game stands still and draws only the progress, four times a second: no ticks,
             // no world, no overlay. The baker uses every core, and on a laptop the CPU and the GPU share one limit of
@@ -844,15 +853,20 @@ namespace Abomination
     {
         m_screenFlow.Update(m_frameDeltaTime);
 
-        // The screen that has just begun, at full black. From the menu, the level replaces the scene of the menu (for now
-        // in this one frame; the loading screen comes later).
+        // The screen that has just begun, at full black. The loading screen starts over with the level it loads (the
+        // loading itself waits until the screen is seen, below).
         if (const std::optional<GameScreen> begunScreen = m_screenFlow.TakeBegunScreen())
         {
-            // (Not when the game went straight into a map, which may be the scene itself, to bake it.)
-            if (*begunScreen == GameScreen::Level && m_levelPath == MenuMapPath && !m_hasSkippedMenu)
-                ChangeLevel(StartMapPath);
             m_gameUI.ShowSplash(*begunScreen == GameScreen::Splash);
             m_gameUI.ShowMainMenu(*begunScreen == GameScreen::MainMenu);
+            m_gameUI.ShowLoadingScreen(*begunScreen == GameScreen::Loading);
+            if (*begunScreen == GameScreen::Loading)
+            {
+                m_gameUI.SetLoadingLevel(DescribeLoadingLevel(StartMapPath));
+                m_loadingScreenStart = Core::Clock::now();
+                m_loadingProgress = 0.0f;
+                m_isLevelLoaded = false;
+            }
         }
 
         // The splash goes on to the menu after its time, or at once at a key or a button (seen it a hundred times).
@@ -862,6 +876,25 @@ namespace Abomination
                 m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
             if (isSkipped || m_screenFlow.GetTimeShown() >= SplashDuration)
                 m_screenFlow.GoTo(GameScreen::MainMenu);
+            return;
+        }
+
+        // The loading screen: once it has come out of the black, the level loads (the screen is drawn between the steps);
+        // then any key or button goes on into it. A key held down during the loading does not: only one pressed after.
+        if (m_screenFlow.GetScreen() == GameScreen::Loading)
+        {
+            m_gameUI.UpdateLoadingScreen(m_frameDeltaTime);
+            if (!m_isLevelLoaded && m_screenFlow.GetTimeShown() > 0.0f)
+            {
+                LoadLevelOnLoadingScreen(StartMapPath);
+                m_isLevelLoaded = true;
+                m_gameUI.SetLevelLoaded();
+            }
+            else if (m_isLevelLoaded && !m_screenFlow.IsLeaving() &&
+                     (m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed()))
+            {
+                m_screenFlow.GoTo(GameScreen::Level);
+            }
             return;
         }
 
@@ -895,7 +928,7 @@ namespace Abomination
         if (m_screenFlow.IsLeaving() || m_screenFlow.GetScreen() != GameScreen::MainMenu)
             return;
         if (choice == UI::MainMenuChoice::NewGame)
-            m_screenFlow.GoTo(GameScreen::Level);
+            m_screenFlow.GoTo(GameScreen::Loading);
         else if (choice == UI::MainMenuChoice::Quit)
             m_quitTime = 0.0f;
     }
@@ -1140,8 +1173,17 @@ namespace Abomination
         m_renderAssets.shaders.ReloadChangedPrograms();
     }
 
-    bool Application::ReloadLevel()
+    bool Application::ReloadLevel(const std::function<void(float)>& reportProgress)
     {
+        // How much of the loading is done, after every step. The shares are the times of the steps for Chapel, the largest
+        // level: reading the map about 5%, building the level 57% (its own steps, see World::Level::Create), the lightmap
+        // 36%, the monsters the rest.
+        const auto report = [&reportProgress](float fraction)
+        {
+            if (reportProgress)
+                reportProgress(fraction);
+        };
+
         // The new map is read before anything is removed: a map with an error (for example saved in the middle of editing)
         // leaves the current level as it is.
         std::expected<World::MapData, std::string> map = World::LoadMapFile(m_assetsDirectory / m_levelPath);
@@ -1151,6 +1193,7 @@ namespace Abomination
 
             return false;
         }
+        report(0.05f);
 
         // The monsters first: their models belong to the level and are removed with it.
         Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
@@ -1161,10 +1204,12 @@ namespace Abomination
         m_lightmapBake.Cancel();
         std::future<LevelFiles> levelFiles =
             std::async(std::launch::async, &Application::ReadLevelFiles, m_assetsDirectory / m_levelPath);
-        m_level = World::Level::Create(m_registry, m_renderAssets, *map, m_levelPath);
-        LoadLevelLightmap(std::move(levelFiles));
+        m_level = World::Level::Create(m_registry, m_renderAssets, *map, m_levelPath,
+                                       [&report](float fraction) { report(0.05f + 0.57f * fraction); });
+        LoadLevelLightmap(std::move(levelFiles), [&report](float fraction) { report(0.62f + 0.36f * fraction); });
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+        report(1.0f);
         return true;
     }
 
@@ -1204,8 +1249,15 @@ namespace Abomination
                           .lightmap = Core::ReadBinaryFile(Baking::GetLightmapPath(mapPath))};
     }
 
-    void Application::LoadLevelLightmap(std::future<LevelFiles> files)
+    void Application::LoadLevelLightmap(std::future<LevelFiles> files, const std::function<void(float)>& reportProgress)
     {
+        // After every step, how much is done: the shares are the times of the steps for Chapel (the file 138 ms, the
+        // textures 324, the light probes 964).
+        const auto report = [&reportProgress](float fraction)
+        {
+            if (reportProgress)
+                reportProgress(fraction);
+        };
         m_lightBlockedCache.clear();
         m_lightmapTexture.reset();
         m_fireLightmapTexture.reset();
@@ -1224,6 +1276,7 @@ namespace Abomination
         if (read.lightmap.has_value())
             loaded = Baking::LoadLightmap(*read.lightmap, m_level.GetLightmapAtlas(), signature);
         steps.Finish("file");
+        report(0.1f);
         if (!loaded.has_value())
         {
             Core::Log::Write(LogCategory::World, LogLevel::Info,
@@ -1233,9 +1286,11 @@ namespace Abomination
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
         m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
         steps.Finish("textures");
+        report(0.32f);
         m_lightProbes = CreateLightProbeVolume(loaded->probes, loaded->coarseProbes, m_level.GetSun(),
                                                m_level.GetShotBrushes().brushes);
         steps.Finish("light probes and the light of the fog");
+        report(1.0f);
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded: {}", m_levelPath, steps.GetText());
     }
 
@@ -1499,11 +1554,11 @@ namespace Abomination
         ReadSettingsFile(file, episode->colorGradePath, true);
     }
 
-    void Application::ChangeLevel(const std::string& levelPath)
+    void Application::ChangeLevel(const std::string& levelPath, const std::function<void(float)>& reportProgress)
     {
         // Back to the old path if the new map cannot be read: the old level stays, and so does its grade.
         const std::string oldLevelPath = std::exchange(m_levelPath, levelPath);
-        if (!ReloadLevel())
+        if (!ReloadLevel(reportProgress))
         {
             m_levelPath = oldLevelPath;
             return;
@@ -2089,6 +2144,73 @@ namespace Abomination
             Renderer::SetViewport(widthInPixels, heightInPixels);
             Renderer::ClearFrame(glm::vec4(0.05f, 0.05f, 0.05f, 1.0f));
             m_debugOverlay.DrawBakeScreen(m_window, m_lightmapControls);
+        }
+        m_window.SwapBuffers();
+    }
+
+    UI::LoadingLevel Application::DescribeLoadingLevel(std::string_view levelPath) const
+    {
+        UI::LoadingLevel level{.name = World::GetLevelName(levelPath)};
+
+        // Its number: the episode, then the level in it, both from 1 ("1-1"); its name and bars from its episode.
+        for (std::size_t episodeIndex = 0; episodeIndex < m_episodes.size(); ++episodeIndex)
+        {
+            const World::Episode& episode = m_episodes[episodeIndex];
+            const auto found = std::ranges::find(episode.levelPaths, levelPath);
+            if (found == episode.levelPaths.end())
+                continue;
+
+            const auto levelIndex = static_cast<std::size_t>(found - episode.levelPaths.begin());
+            level.number = std::format("{}-{}", episodeIndex + 1, levelIndex + 1);
+            if (levelIndex < episode.levelNames.size() && !episode.levelNames[levelIndex].empty())
+                level.name = episode.levelNames[levelIndex];
+            level.barPath = episode.loadingBarPath;
+            break;
+        }
+
+        const std::string picturePath = std::format("UI/Images/Loading/{}.png", World::GetLevelName(levelPath));
+        if (std::filesystem::exists(m_assetsDirectory / picturePath))
+            level.picturePath = picturePath;
+        return level;
+    }
+
+    void Application::LoadLevelOnLoadingScreen(const std::string& levelPath)
+    {
+        // Between the steps the screen is drawn with the groove filled as far as the loading has got. The window takes its
+        // events meanwhile, so Windows does not take the game for hung; a key pressed then is forgotten in the next frame.
+        ChangeLevel(levelPath, [this](float progress)
+        {
+            m_loadingProgress = progress;
+            m_window.ProcessEvents(m_inputDevices);
+            RenderLoadingScreen(0.0f);
+        });
+        m_loadingProgress = 1.0f;
+    }
+
+    void Application::RenderLoadingScreen(float darkness)
+    {
+        PROFILE_ZONE();
+
+        // A minimized window has nothing to draw into; the loading goes on anyway.
+        const int widthInPixels = m_window.GetWidthInPixels();
+        const int heightInPixels = m_window.GetHeightInPixels();
+        if (widthInPixels > 0 && heightInPixels > 0)
+        {
+            const glm::vec2 viewportSize(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
+            Renderer::SetViewport(widthInPixels, heightInPixels);
+            Renderer::ClearFrame(glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
+
+            // The black of the fade is a document of the interface, under the fill drawn after it: the fill fades by its
+            // own opacity instead.
+            m_gameUI.SetFade(darkness);
+            m_gameUI.Update(viewportSize, false);
+            m_gameUI.Render(viewportSize, m_renderAssets.shaders.Get(m_systemShaders.gameUI));
+            if (const std::optional<glm::vec4> rect = m_gameUI.GetLoadingFillRect())
+            {
+                const float time = std::chrono::duration<float>(Core::Clock::now() - m_loadingScreenStart).count();
+                m_loadingFillRenderer.Draw(*rect, viewportSize, time, m_loadingProgress, 1.0f - darkness,
+                                           m_renderAssets.shaders.Get(m_systemShaders.loadingFill));
+            }
         }
         m_window.SwapBuffers();
     }

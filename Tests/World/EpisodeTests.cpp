@@ -16,6 +16,17 @@ namespace Abomination::World
         EXPECT_EQ(episode->levelPaths[1], "Maps/Crypt.map");
     }
 
+    TEST(Episode, ReadsTheNamesOfTheLevelsAndTheLoadingBar)
+    {
+        const auto episode = ParseEpisode("name = Purgatory\nlevels = Maps/Chapel.map, Maps/Crypt.map\n"
+                                          "level_names = The Chapel, Crypt\nloading_bar = UI/Images/LoadingBarEpisode1.png\n");
+        ASSERT_TRUE(episode.has_value()) << episode.error();
+        ASSERT_EQ(episode->levelNames.size(), 2u);
+        EXPECT_EQ(episode->levelNames[0], "The Chapel");
+        EXPECT_EQ(episode->levelNames[1], "Crypt");
+        EXPECT_EQ(episode->loadingBarPath, "UI/Images/LoadingBarEpisode1.png");
+    }
+
     TEST(Episode, NeedsANameAndLevels)
     {
         EXPECT_TRUE(ParseEpisode("name = Tests\nlevels = Maps/Test.map\n").has_value());

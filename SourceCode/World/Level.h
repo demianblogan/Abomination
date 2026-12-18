@@ -18,6 +18,7 @@
 #include <glm/vec4.hpp>
 
 #include <expected>
+#include <functional>
 #include <future>
 #include <optional>
 #include <string>
@@ -43,8 +44,11 @@ namespace Abomination::World
         //   - the player start (info_player_start): not an entity, its position and angle are kept;
         //   - the monsters (monster_dog, ...): not entities either, only their places are kept for the Gameplay module.
         // Problems (no world, no player start) are logged; the level is then partly or fully empty.
+        // reportProgress, if given, is called after every step with how much is done (0..1), so the loading screen can be
+        // drawn between the steps (OpenGL works only on this thread: the level cannot load on another one).
         [[nodiscard]] static Level Create(entt::registry& registry, Renderer::RenderAssets& assets, const MapData& map,
-                                          const std::string& mapPath);
+                                          const std::string& mapPath,
+                                          const std::function<void(float)>& reportProgress = nullptr);
 
         // Destroys the entities of the level and removes every asset of the Level lifetime group (its textures and
         // meshes) from video memory. Global assets (shaders) stay. The level becomes empty.

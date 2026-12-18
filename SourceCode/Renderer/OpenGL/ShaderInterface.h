@@ -664,4 +664,15 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t MenuFogScaleUniform = 3;
     inline constexpr std::uint32_t MenuFogStrengthUniform = 4;
     inline constexpr std::uint32_t MenuFogSeedUniform = 5;
+
+    // --- LoadingFill (see LoadingFillRenderer) ---
+
+    // The size of the screen in pixels (vec2), the slot of the groove (vec4: x and y of its top left corner, width,
+    // height, in pixels from the top left), the seconds the loading screen has been seen (float), how much of the slot is
+    // filled (float, 0..1), and the opacity of the fill (float, 0..1).
+    inline constexpr std::uint32_t LoadingFillScreenSizeUniform = 0;
+    inline constexpr std::uint32_t LoadingFillRectUniform = 1;
+    inline constexpr std::uint32_t LoadingFillTimeUniform = 2;
+    inline constexpr std::uint32_t LoadingFillProgressUniform = 3;
+    inline constexpr std::uint32_t LoadingFillOpacityUniform = 4;
 }

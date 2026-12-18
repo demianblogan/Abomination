@@ -428,6 +428,7 @@ namespace Abomination::Renderer
             .weaponWheel = shaders.Load("Shaders/WeaponWheel"),
             .menuTitle = shaders.Load("Shaders/MenuTitle"),
             .menuFog = shaders.Load("Shaders/MenuFog"),
+            .loadingFill = shaders.Load("Shaders/LoadingFill"),
             .present = shaders.Load("Shaders/Present"),
             .fxaa = shaders.Load("Shaders/Fxaa"),
             .fsrUpscale = shaders.Load("Shaders/FsrUpscale"),

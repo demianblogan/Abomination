@@ -1,14 +1,17 @@
 #pragma once
 
 #include "UI/DeathScreen.h"
+#include "UI/LoadingScreen.h"
 #include "UI/MainMenu.h"
 
 #include <entt/entt.hpp>
 #include <glm/vec2.hpp>
+#include <glm/vec4.hpp>
 
 #include <expected>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -85,6 +88,14 @@ namespace Abomination::UI
         [[nodiscard]] MainMenuChoice TakeMainMenuChoice();
         [[nodiscard]] std::vector<MenuFog> GetMainMenuFogs();
 
+        // The loading screen (see LoadingScreen): shown on its screen; the level that loads; the level ready; moved on by
+        // the real time of the frame; the slot its fill is drawn into, empty when there is none.
+        void ShowLoadingScreen(bool isShown);
+        void SetLoadingLevel(const LoadingLevel& level);
+        void SetLevelLoaded();
+        void UpdateLoadingScreen(float deltaTime);
+        [[nodiscard]] std::optional<glm::vec4> GetLoadingFillRect() const;
+
         // The splash screen, the picture of the studio (Assets/UI/Splash.rml).
         void ShowSplash(bool isShown);
 
@@ -116,6 +127,9 @@ namespace Abomination::UI
 
         // Owned by the context (its document), like the HUD.
         DeathScreen m_deathScreen;
+
+        // Owned by the context (its document), like the death screen.
+        LoadingScreen m_loadingScreen;
 
         // On the heap: RmlUi keeps its address as the listener of the clicks (see MainMenu).
         std::unique_ptr<MainMenu> m_mainMenu;

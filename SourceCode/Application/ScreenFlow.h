@@ -4,11 +4,12 @@
 
 namespace Abomination
 {
-    // The screens of the game, one at a time. More come with the menu: the loading screen.
+    // The screens of the game, one at a time.
     enum class GameScreen
     {
         Splash,   // The picture of the studio, first of all.
         MainMenu, // The menu over a still scene; nothing of the game runs.
+        Loading,  // The level loads, then waits for a key (see UI::LoadingScreen).
         Level,    // The game itself.
     };
 
@@ -23,7 +24,7 @@ namespace Abomination
     constexpr float QuitFadeDuration = 1.0f;
 
     // The way from one screen of the game to another, through black: the screen fades out, the next one is made while it
-    // is black (a level loads then), and it fades in. Only the timing lives here; the application does what a screen
+    // is black, and it fades in. Only the timing lives here; the application does what a screen
     // needs and the game interface draws the black (see UI::GameUI::SetFade).
     //
     //   darkness  1 |‾‾\               /‾‾‾‾‾\

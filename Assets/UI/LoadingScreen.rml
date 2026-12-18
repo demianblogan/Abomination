@@ -1,0 +1,23 @@
+<rml>
+<head>
+    <title>Loading screen</title>
+    <link type="text/rcss" href="Base.rcss"/>
+    <link type="text/rcss" href="LoadingScreen.rcss"/>
+</head>
+<!-- The loading screen, between the main menu and the level (see UI::LoadingScreen, Application/ScreenFlow.h): a picture
+     of the level between the two bars of its episode, its number and name above, the loading below; when the level is
+     ready, PRESS ANY KEY TO CONTINUE in its place. The code sets the picture, the bars and the texts; the groove is
+     filled by Shaders/LoadingFill, drawn over #fill. -->
+<body>
+    <img id="picture" src=""/>
+    <div id="top-bar" class="bar"></div>
+    <div id="bottom-bar" class="bar"></div>
+    <div id="level-number" class="label"></div>
+    <div id="level-name" class="label"></div>
+    <div id="loading">
+        <div id="loading-text" class="label">LOADING...</div>
+        <div id="groove"><div id="fill"></div></div>
+    </div>
+    <div id="press" class="label">PRESS ANY KEY TO CONTINUE</div>
+</body>
+</rml>

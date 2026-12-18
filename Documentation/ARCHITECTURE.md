@@ -1136,7 +1136,8 @@ operation, so `Application` switches it when `LookAroundMode` starts/stops.
 |-----------------------------------------------|--------------|
 | Keyboard and mouse state, actions and bindings| 0.1 — done   |
 | Input contexts (menu / game)                  | 0.6          |
-| Gamepad, rebinding screen                     | not in the demo |
+| Rebinding the keys in the options             | 0.6          |
+| Gamepad                                       | later        |
 
 ## 8. Camera and player
 
@@ -1521,7 +1522,7 @@ Renderer::RenderAssets                     all graphics stores, owned by Applica
 
 **Planned:**
 
-- Music is streamed, not loaded whole (0.6). Not in the demo: material
+- Music is streamed, not loaded whole (0.6). Later: material
   files (variants of one material instead of copies of textures), sound
   occlusion by walls and reverb zones.
 - Hot reload of textures and maps (the same `FileWatcher`), packed archives
@@ -1828,7 +1829,7 @@ DogMind (decisions)     ─┘               jump, friction, accelerate,
   window shows a speedometer and the state of the player and has sliders
   for all of them; not saved yet (JSON configuration, 0.6).
 
-**Not in the demo:** fall damage, swimming, ladders and moving platforms.
+**Not yet:** fall damage, swimming, ladders and moving platforms.
 Characters stay boxes that never turn, like in Quake.
 
 ## 13. Enemies and navigation
@@ -1925,9 +1926,9 @@ bodies and the gibs; each gets its own mind like `DogMind`.
 - User settings are stored separately in the user's folder
   (`%APPDATA%/AloneBull/Abomination/`), never in `Assets/`.
 
-## 15. Save system — Not in the demo
+## 15. Save system — Later
 
-The demo is one level without saves. If the full game is ever made, every
+Version 0.6 is one level without saves. Saves come with the episodes, so every
 gameplay component must be serializable. The rules kept so far:
 
 - Components store **data, not pointers** — references to other entities are

@@ -6,17 +6,18 @@ we now* and *what comes next*.
 
 ## Principles
 
-- **The demo first.** One complete level (1-1) with a splash screen and a
-  main menu, released as `0.6`: the fourth project of a portfolio, made to
-  show the OpenGL renderer. There is no date; the episodes after it are
-  sketches (see [After the demo](#after-the-demo)).
+- **One level at a time.** Level 1-1 is finished first, with a splash screen
+  and a main menu, released as `0.6`; then the game grows level by level.
+  There is no date: the game is developed for as long as it is fun to make,
+  and the versions after the next one are sketches (see
+  [Later versions](#later-versions)).
 - **Every milestone adds something to play and something to see.** Constant
   gameplay and visual feedback keeps development motivating.
 - **Learning OpenGL comes first.** Rendering features are introduced one
   concept at a time and explained in depth.
 - **Architecture grows with need.** No speculative systems (YAGNI), but
   refactoring is done as soon as a need appears.
-- **Versions:** `0.1` … `0.6` the demo, `0.7` … `0.9` the episodes, `1.0`
+- **Versions:** `0.1` … `0.6` level 1-1, `0.7` … `0.9` the episodes, `1.0`
   the full game — see
   [GIT_CONVENTIONS.md](GIT_CONVENTIONS.md#7-versions-and-releases).
 
@@ -31,7 +32,7 @@ we now* and *what comes next*.
 | 0.3     | Boomstick              | ✅     | First hitscan weapon, damage, sound                   | View model with sway/bob/recoil, muzzle flash, particles, decals, glTF loading |
 | 0.4     | It Moves               | ✅     | First enemy: AI, navmesh, health, death, HUD          | Skeletal animation, game interface (RmlUi)               |
 | 0.5     | Lights                 | ✅     | Light in combat (muzzle flash, fire), the chapel in a town around a lake | Linear HDR, PBR materials, dynamic lights, sky and fog, lightmap baking, shadows, reflections and water, post-processing |
-| 0.6     | Demo                   | 🔨     | The axe and weapon switching, dogs and villagers, pickups, level 1-1 from start to end, pause | Main menu, splash, loading and end screens, music and sounds of the place, faster frames |
+| 0.6     | Level 1-1              | 🔨     | The axe and weapon switching, dogs and villagers, pickups, level 1-1 from start to end, pause | Main menu, splash, loading and level complete screens, music and sounds of the place, faster frames |
 | 0.7     | Episode 1              | ⏳     | Four levels, saves, three new weapons, new enemies, the first boss | Rain, a storm, the night                                 |
 | 0.8     | Episode 2              | ⏳     | Four levels, new enemies                              | A new palette                                            |
 | 0.9     | Episode 3              | ⏳     | Its levels                                            | Cutscenes                                                |
@@ -201,11 +202,12 @@ light with soft shadows and bounced light; fire flickers and the shots light
 the walls; water reflects and refracts; the picture is HDR with tone mapping,
 bloom and anti-aliasing; eight dogs cost far less than before.
 
-## 0.6 — Demo 🔨
+## 0.6 — Level 1-1 🔨
 
-**Goal:** the demo, released as `0.6.0`: the game opens on a splash screen and a
-main menu, level 1-1 is played from the first step to the last door with both
-weapons and every enemy, and ends with the screens of the end. The order of the
+**Goal:** level 1-1 finished, released as `0.6.0`: the game opens on a splash
+screen and a main menu, the level is played from the first step to the last
+door with both weapons and every enemy, and ends with the level complete
+screen. The order of the
 branches may change; each starts with its own plan.
 
 | # | Branch                 | Status | Content                                                                 |
@@ -214,23 +216,23 @@ branches may change; each starts with its own plan.
 | 2 | `docs/demo-in-0.6`     | ✅     | The demo becomes 0.6: its branches (the cost of the video card, the axe, the enemies, the pickups, the sound, the main menu, the pause, the loading screen, the level, the end screens, the clean-up), no date; the versions after it sketched (0.7–0.9 the episodes, 1.0 the full game); the roadmap, the design, the README and the git conventions |
 | 3 | `perf/gpu-cost`        | ✅     | The video card, which the frame waited for: on the route on the Intel laptop 28.8 -> 38.9 FPS (1% low 20.2 -> 29.3). Measured with `--sweep` in the square, the courtyard, the nave and the graveyard first. 1. The meshes of the level cut into squares of 64 m, each drawn only in view (it was drawn whole in every pass, the reflection in the water too): 31.1 FPS. 2. The faces of the level lit by a smaller variant of the lighting shader (`Lit#OPAQUE#LIGHTMAPPED`): an Intel card ran the big one for 8 pixels at once instead of 16, so every part of it seemed to cost 1-2 ms: 32.3. 3. A built-in video card stretches the scene and sharpens it in one pass (`upscaling_integrated = sharpened`) instead of FSR, 3.1 -> 0.8 ms: 34.6. 4. The sun shafts at a quarter of the scene there: 35.5. 5. The clouds a quarter of their map a frame there: 38.9. Tried and left: drawing near to far, fewer points of the fog volume (within the noise); the ambient occlusion is cheap already (0.8 ms, its depth is shared with the reflections). The render sweep measures the scale of a built-in card now |
 | 4 | `feat/axe`             | ✅     | The axe, the weapon the player starts with: a dog dies of 2 hits. 1. This plan. 2. The model: "Hatchet (low poly)" by AndreyUEDev (CC Attribution, 1.4k triangles), prepared by `Tools/Blender/PrepareAxe.py` (turned and placed, its textures 1024 -> 128, their pixels as big as the shotgun's, the maker's brand on the handle painted over with wood, the colors matched to the palette); seen in the game and approved first. 3. Two weapons and switching between them: slot 1 the axe, slot 2 the shotgun; the mouse wheel, <kbd>1</kbd> and <kbd>2</kbd>; the weapon goes down and the other comes up. 4. The axe in the hands, with no hands (they would be off the screen): every weapon held its own way (position, turn, field of view), tuned in the Player window with a Copy button; the left and center sides taken out for every weapon. 5. The swings: two by turns; a hit is looked for along an arc in front within reach and hurts a dog or a body; the crosshair of the axe a dot, with a ring around it while a dog is within reach; what a blow or a pellet throws off depends on the surface (sparks off stone and iron, chips and a cut in wood, clods off earth, a splash and rings on water, a bloody cut or hole in a body), models are hit too; bodies in sacks made as a model. 6. A trail behind the blade while it strikes: a thin pale ribbon that fades. 7. The HUD: the ammunition (the number and its cell) sinks and hides with the axe and comes back with the shotgun. 8. 2D pixel icons of the axe and the shotgun (approved first). 9. The weapon wheel while <kbd>Q</kbd> is held: 8 segments of rusty pixel iron drawn by a shader over a soft shadow, the game slowed down and the screen blurred (from the chain of bloom), a weapon chosen by moving the mouse towards it (its segment slides out and glows, grey without ammunition), the ammunition of the chosen weapon in the middle, the segments empty for the weapons to come. 10. The crosshair of the shotgun: four corner marks on the diagonals of the spread and a dot, with dark outlines; every pellet that hits shown as a red dot where it flew; at a kill the marks spring out and back. 11. The sounds: a quiet torn rush of air for the swing (synthesized by `Tools/SoundGenerator`), a blow by surface (stone, metal, wood, earth and cloth, water, a body; Kenney Impact Sounds), a dull knock a note of a major scale higher for every segment of the wheel; while the wheel is open the world sounds slowed down and muffled. 12. The light of the changed map baked again; the documents; the branch marked done |
-| 5 | `feat/main-menu`       | 🔨     | The way into the game, after the author's description. 1. This plan. 2. States of the game: it starts in the menu, not in the level; fades between screens; `--start` still goes straight into the level. 3. The splash: the logo of the author's company fades in for 2 s and out; a place for the music of the menu. 4. The scene of the menu: a copy of the map with everything out of the frame removed, its own bake, a still camera looking up at the church. 5. The title ABOMINATION in a style of its own (shown first, like GAME OVER) and "Demo" in a plainer font. 6. The items: they fade in one after another; the chosen one grows a little in a moving fog, which melts quickly when it is left; a pulse of 0.2 s on a press before anything happens; the mouse and the keyboard; the sounds of the menu (approved first). 7. Quit: the screen darkens for 1 s and the game closes. Credits: a text about the author in a dark see-through frame with round corners, links opened in the browser, Back chosen beneath it. 8. The loading screen (the branch of its own merged in): a screenshot between two bars, "Level 1-1. Church" above, Loading and the progress below; the level loaded in the background; a fade to the start. 9–12. The options (the list of each settled before it is made), kept in a file, with Reset to defaults: Display (window mode, resolution with Keep changes? and a 10 s countdown, V-Sync, the FPS limit, Show FPS, brightness, the size of the interface), Graphics (presets and categories), Audio (master and the groups, Monsters and Ambient added), Controls (mouse sensitivity, invert Y, field of view, keys). 13. Language: the texts of the menu and the HUD in English, Spanish, German, Russian and Ukrainian. 14. The documents; the branch marked done |
+| 5 | `feat/main-menu`       | 🔨     | The way into the game, after the author's description. 1. This plan. 2. States of the game: it starts in the menu, not in the level; fades between screens; `--start` still goes straight into the level. 3. The splash: the picture of the author's studio, Alone Bull, fades in for 2 s and out; a place for the music of the menu. 4. The scene of the menu: a copy of the map with everything out of the frame removed, its own bake, a still camera looking up at the church. 5. The title ABOMINATION in a style of its own (shown first, like GAME OVER). 6. The items: PLAY (NEW GAME; CONTINUE, LOAD GAME and SELECT LEVEL grey until there are saves; BACK), OPTIONS, ACHIEVEMENTS (grey for now), CREDITS, QUIT; a grey item cannot be chosen; they fade in one after another; the chosen one grows a little in a moving fog, which melts quickly when it is left; a pulse of 0.2 s on a press before anything happens; the mouse and the keyboard; the sounds of the menu (approved first). 7. Quit: the screen darkens for 1 s and the game closes. Credits: a text about the author in a dark see-through frame with round corners, links opened in the browser, Back chosen beneath it. 8. The loading screen (the branch of its own merged in): a screenshot between two bars, "Level 1-1. Church" above, Loading and the progress below; the level loaded in the background; a fade to the start. 9–12. The options (the list of each settled before it is made), kept in a file, with Reset to defaults: Display (window mode, resolution with Keep changes? and a 10 s countdown, V-Sync, the FPS limit, Show FPS, brightness, the size of the interface), Graphics (presets and categories), Audio (master and the groups, Monsters and Ambient added), Controls (mouse sensitivity, invert Y, field of view, keys). 13. Language: the texts of the menu and the HUD in English, Spanish, German, Russian and Ukrainian. 14. The documents; the branch marked done |
 | 6 | `feat/enemies`         | ⏳     | The enemies of level 1-1, two kinds by behavior: dogs (two breeds) and villagers who look like zombies (men and women, three kinds of clothes, never two alike side by side), with scythes, sickles and clubs; models with animations (walk, attack, pain, death), melee attacks on the navmesh of the dogs |
 | 7 | `feat/pickups`         | ⏳     | A health box, armor and shells for the shotgun: models that spin and bob, placed in the level or dropped by enemies (where and how often: with the level). Maybe several sizes of health and armor (+25, +50, +100) |
 | 8 | `feat/sound`           | ⏳     | Music of the menu and of the level; the sounds of the place (flies, far creaks and screams, the water, the fires); footsteps that depend on the surface (stone, wood, mud, grass); hits on walls that depend on the surface too (stone, wood, water), for the shotgun and the axe; a mixer in the debug overlay to balance them by ear |
 | 9 | `feat/pause-menu`      | ⏳     | The game stops on <kbd>Esc</kbd>: go on, the options, back to the main menu, quit |
 | 10 | `feat/level-1-1`      | ⏳     | The final plan of the level after the author's drawing; the rest of it built, what is not needed removed (less work for the processor), the passages to other districts closed so the level is linear; every prop placed and new ones made; the pickups, the axe and the shotgun to pick up; the monsters, in groups that appear when the player reaches a place |
-| 11 | `feat/level-complete` | ⏳     | Touching the door of the cellar under the church ends the level: a screen of the level complete, then the end of the demo with the credits (from `ASSETS.md`), then the main menu |
-| 12 | `refactor/demo`       | ⏳     | Dead code removed (the debug tools no longer needed, old experiments); a review for bugs; a last measure on the route; README, screenshots, release `0.6.0` |
+| 11 | `feat/level-complete` | ⏳     | Touching the door of the cellar under the church ends the level: a screen of the level complete with the credits (from `ASSETS.md`), then the main menu |
+| 12 | `refactor/cleanup`    | ⏳     | Dead code removed (the debug tools no longer needed, old experiments); a review for bugs; a last measure on the route; README, screenshots, release `0.6.0` |
 
-**Done when:** the demo opens on the splash screen, the menu leads into the
+**Done when:** the game opens on the splash screen, the menu leads into the
 level and back, the level is played to its end without the debug overlay, and
 the options are kept between runs.
 
-## After the demo
+## Later versions
 
-There is no date: the game may grow for years. The versions after the demo
-are sketches, decided one at a time:
+There is no date: the game may grow for years. The versions after 0.6 are
+sketches, decided one at a time:
 
 | Version | Sketch |
 |---------|--------|

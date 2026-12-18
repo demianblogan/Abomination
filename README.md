@@ -16,8 +16,8 @@ built from scratch with modern C++ and OpenGL 4.6.**
 <br>
 [![CI](https://img.shields.io/github/actions/workflow/status/demianblogan/Abomination/CI.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/demianblogan/Abomination/actions/workflows/CI.yml)
 [![Release](https://img.shields.io/github/v/release/demianblogan/Abomination?color=1f6feb)](https://github.com/demianblogan/Abomination/releases/latest)
-[![Status](https://img.shields.io/badge/status-demo_in_development-orange)](Documentation/ROADMAP.md)
-[![Milestone](https://img.shields.io/badge/milestone-0.6_Demo-1f6feb)](Documentation/ROADMAP.md)
+[![Status](https://img.shields.io/badge/status-in_development-orange)](Documentation/ROADMAP.md)
+[![Milestone](https://img.shields.io/badge/milestone-0.6_Level_1--1-1f6feb)](Documentation/ROADMAP.md)
 [![License](https://img.shields.io/badge/license-PolyForm_Noncommercial_1.0-1f6feb)](LICENSE.md)
 
 [About](#-about) •
@@ -41,15 +41,15 @@ built from scratch with modern C++ and OpenGL 4.6.**
 cutscenes, no hand-holding — an axe, a shotgun and whatever crawls out of the
 fog of a plague-struck town.
 
-It is made as a **demo** first (version 0.6): one complete level around a
+It grows one level at a time: first level 1-1 (version 0.6), around a
 flooded chapel in an old town on a lake, with a main menu, music and the
-sounds of the place; the episodes of the full game may follow. The
+sounds of the place; then the episodes of the full game. The
 project is a deep dive into graphics programming: the engine is written from
 the ground up, and every system — from the OpenGL renderer to the enemy AI —
 is built to be read and learned from.
 
 > [!NOTE]
-> The demo is in development. **Version 0.5** is out: the chapel in an old town on a lake, with dynamic lights, sky, fog,
+> The game is in development. **Version 0.5** is out: the chapel in an old town on a lake, with dynamic lights, sky, fog,
 > shadows, reflections and baked light
 > — follow the [roadmap](Documentation/ROADMAP.md) to see what is being built next.
 
@@ -212,7 +212,7 @@ The same list, always in step with the key bindings, is in the debug overlay: *T
 | 0.3     | Boomstick              | ✅     |
 | 0.4     | It Moves               | ✅     |
 | 0.5     | Lights                 | ✅     |
-| **0.6** | **Demo**               | 🔨     |
+| **0.6** | **Level 1-1**          | 🔨     |
 | 0.7     | Episode 1              | ⏳     |
 | 0.8     | Episode 2              | ⏳     |
 | 0.9     | Episode 3              | ⏳     |
@@ -224,13 +224,13 @@ The same list, always in step with the key bindings, is in the debug overlay: *T
 
 | Document                                   | What's inside                                         |
 |--------------------------------------------|-------------------------------------------------------|
-| 🗺️ [Roadmap](Documentation/ROADMAP.md)               | Milestones from 0.1 to the demo, and what may follow  |
+| 🗺️ [Roadmap](Documentation/ROADMAP.md)               | Milestones from 0.1 to level 1-1, and what may follow |
 | 🔨 [Building](Documentation/BUILDING.md)           | Requirements and build instructions                   |
 | 🏛️ [Architecture](Documentation/ARCHITECTURE.md)     | Modules, dependency rules, main loop, renderer, ECS, world |
 | ✍️ [Code Style](Documentation/CODE_STYLE.md)         | Naming, formatting and C++/GLSL conventions           |
 | 🌿 [Git Conventions](Documentation/GIT_CONVENTIONS.md) | Branches, commits, pull requests, versions          |
 | 🧱 [Level Editing](Documentation/LEVEL_EDITING.md)  | Setting up TrenchBroom and building maps              |
-| 📖 [Game Design](Documentation/DESIGN.md)           | The demo, its level, and the story of the full game   |
+| 📖 [Game Design](Documentation/DESIGN.md)           | Level 1-1, the menus, and the story of the full game  |
 | 🎨 [Art Direction](Documentation/ART_DIRECTION.md)  | Episodes, palettes and rules for textures             |
 | 📦 [Assets](Documentation/ASSETS.md)                 | Third-party assets and their licenses                 |
 | 🧩 [Third-Party](Documentation/THIRD_PARTY.md)     | Libraries and tools with their licenses               |

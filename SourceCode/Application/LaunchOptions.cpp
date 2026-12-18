@@ -65,4 +65,9 @@ namespace Abomination
 
         return options;
     }
+
+    bool StartsInLevel(const LaunchOptions& options)
+    {
+        return options.isBenchmark || options.isRoute || options.isSweep || options.isBake || options.startPlace.has_value();
+    }
 }

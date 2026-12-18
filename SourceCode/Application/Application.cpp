@@ -544,6 +544,10 @@ namespace Abomination
         LoadLevelLightmap(std::move(levelFiles));
         steps.Finish("lightmap");
 
+        // The game opens on the main menu; a run for measuring goes straight into the level, with no fade.
+        if (StartsInLevel(options))
+            m_screenFlow = ScreenFlow(GameScreen::Level, false);
+
         // --start: somewhere else than the map says, placed like an info_player_start there.
         if (options.startPlace.has_value())
         {
@@ -668,7 +672,8 @@ namespace Abomination
             //    would be lost, so presses that matter (jumping) are collected every frame in Update() (see
             //    Gameplay::PlayerController::CollectFrameInput).
             //    With the weapon wheel open the game runs slower: its time goes by more slowly than the real one.
-            const float gameDeltaTime = frameTimer.GetDeltaTime() * GetGameTimeScale();
+            //    Outside the level (the menu) the game does not run at all.
+            const float gameDeltaTime = IsInLevel() ? frameTimer.GetDeltaTime() * GetGameTimeScale() : 0.0f;
             const int tickCount = m_fixedTimestep.Advance(gameDeltaTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(m_fixedTimestep.GetTickDuration());
@@ -812,9 +817,35 @@ namespace Abomination
         m_window.RequestClose();
     }
 
+    void Application::UpdateScreens()
+    {
+        m_screenFlow.Update(m_frameDeltaTime);
+
+        // The screen that has just begun, at full black. The level needs nothing yet: it was loaded at the start and has
+        // stood still behind the menu.
+        if (const std::optional<GameScreen> begunScreen = m_screenFlow.TakeBegunScreen())
+            m_gameUI.ShowMainMenu(*begunScreen == GameScreen::MainMenu);
+
+        // A choice of the main menu, unless the menu is already on its way out (a second click).
+        const UI::MainMenuChoice choice = m_gameUI.TakeMainMenuChoice();
+        if (m_screenFlow.IsLeaving() || m_screenFlow.GetScreen() != GameScreen::MainMenu)
+            return;
+        if (choice == UI::MainMenuChoice::NewGame)
+            m_screenFlow.GoTo(GameScreen::Level);
+        else if (choice == UI::MainMenuChoice::Quit)
+            m_window.RequestClose();
+    }
+
+    bool Application::IsInLevel() const noexcept
+    {
+        return m_screenFlow.GetScreen() == GameScreen::Level;
+    }
+
     void Application::Update()
     {
         PROFILE_ZONE();
+
+        UpdateScreens();
 
         if (m_isLevelReloadRequested)
         {
@@ -836,7 +867,8 @@ namespace Abomination
         // through the debug overlay or the console, which take the keys for themselves.
         const bool isAnyInputPressed =
             m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
-        if (Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && isAnyInputPressed && !m_debugOverlay.IsVisible() &&
+        if (IsInLevel() && Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && isAnyInputPressed &&
+            !m_debugOverlay.IsVisible() &&
             !m_debugOverlay.IsConsoleOpen())
         {
             ReloadLevel();
@@ -862,13 +894,15 @@ namespace Abomination
         if (m_actionStates.WasActionStarted(Input::Action::ToggleConsole))
             m_debugOverlay.ToggleConsole();
 
-        if (m_actionStates.WasActionStarted(Input::Action::ToggleFreeFlyCamera))
+        // The keys of the player and of the free-fly camera work only in the level.
+        const bool isInLevel = IsInLevel();
+        if (isInLevel && m_actionStates.WasActionStarted(Input::Action::ToggleFreeFlyCamera))
             Gameplay::ToggleFreeFlyCamera(m_gameplay, m_registry);
 
-        if (m_actionStates.WasActionStarted(Input::Action::ToggleFlashlight))
+        if (isInLevel && m_actionStates.WasActionStarted(Input::Action::ToggleFlashlight))
             Gameplay::ToggleFlashlight(m_gameplay);
 
-        if (m_actionStates.WasActionStarted(Input::Action::CopyPlace))
+        if (isInLevel && m_actionStates.WasActionStarted(Input::Action::CopyPlace))
             CopyPlayerPlace();
 
         // The mouse is captured (hidden, locked inside the window, reporting only movement) while it turns a view: always
@@ -877,9 +911,11 @@ namespace Abomination
         // window belongs to the application; the controllers only turn views.
         const bool isPlayerControlled = m_gameplay.controlMode == Gameplay::ControlMode::Player;
         // Not while the lightmap bakes either: the game is paused then, and the cursor is needed for its Cancel button.
-        const bool isPlaying = isPlayerControlled && !m_debugOverlay.IsVisible() && !m_debugOverlay.IsConsoleOpen() &&
-                               !m_lightmapBake.IsRunning();
-        const bool shouldCaptureMouse = isPlaying || m_actionStates.IsActionActive(Input::Action::LookAroundMode);
+        // In the menu the cursor is always free, for the menu.
+        const bool isPlaying = isInLevel && isPlayerControlled && !m_debugOverlay.IsVisible() &&
+                               !m_debugOverlay.IsConsoleOpen() && !m_lightmapBake.IsRunning();
+        const bool shouldCaptureMouse =
+            isPlaying || (isInLevel && m_actionStates.IsActionActive(Input::Action::LookAroundMode));
 
         // Switching into relative mode can report one big jump of movement in that frame: it is not used for turning.
         const bool isCaptureStarting = shouldCaptureMouse && !m_isMouseCaptured;
@@ -894,6 +930,13 @@ namespace Abomination
         // with two ticks. Only what is controlled now turns.
         const bool doesMouseTurnPlayer = m_isMouseCaptured && !isCaptureStarting;
         const glm::vec2 mouseMovement = doesMouseTurnPlayer ? m_inputDevices.mouse.GetMovement() : glm::vec2(0.0f);
+
+        // Nothing of the game is controlled from the menu.
+        if (!isInLevel)
+        {
+            m_canPlayerShoot = false;
+            return;
+        }
 
         // The weapon wheel, open while Q is held: then the mouse points at a weapon instead of turning the view, and the
         // player does not shoot. It counts real time: the game slows down while it is open (see GetGameTimeScale).
@@ -983,6 +1026,13 @@ namespace Abomination
     void Application::UpdateVisuals(float deltaTime)
     {
         PROFILE_ZONE();
+
+        // Behind the menu the game stands still (deltaTime 0), but the fires keep burning in real time.
+        if (!IsInLevel())
+        {
+            Gameplay::UpdateFires(m_registry, m_gameplay.effects, m_frameDeltaTime);
+            return;
+        }
 
         // On the route the view turns in ticks; drawn between the last two of them, it turns smoothly at any frame rate.
         if (m_route.has_value())
@@ -1856,11 +1906,13 @@ namespace Abomination
             }
 
             // The ring of the weapon wheel, under the icons the HUD puts on it.
-            DrawWeaponWheel(viewportSize);
+            if (IsInLevel())
+                DrawWeaponWheel(viewportSize);
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay
             // is open).
-            m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, deltaTime);
+            m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, deltaTime, IsInLevel());
+            m_gameUI.SetFade(m_screenFlow.GetDarkness());
             m_gameUI.Update(viewportSize, !m_isMouseCaptured);
             {
                 Renderer::GLDebugGroup group("Game interface");
@@ -2098,7 +2150,7 @@ namespace Abomination
     {
         // As DrawWeaponViewModel decides: a weapon, not lowered out of sight, seen by the player (not the free-fly camera).
         const auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player);
-        if (weaponViewModel == nullptr || Gameplay::CalculateWeaponLowering(m_gameplay.playerDeath) >= 1.0f ||
+        if (!IsInLevel() || weaponViewModel == nullptr || Gameplay::CalculateWeaponLowering(m_gameplay.playerDeath) >= 1.0f ||
             m_gameplay.controlMode != Gameplay::ControlMode::Player)
             return std::nullopt;
         return Renderer::CalculateWeaponViewModelProjection(weaponViewModel->verticalFOV, aspectRatio);
@@ -2113,7 +2165,8 @@ namespace Abomination
         auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player);
         // Dead, the player lowers the weapon out of sight (see PlayerDeath), then it is not drawn at all.
         const float lowering = Gameplay::CalculateWeaponLowering(m_gameplay.playerDeath);
-        if (weaponViewModel == nullptr || lowering >= 1.0f)
+        // No weapon in the hands behind the menu.
+        if (!IsInLevel() || weaponViewModel == nullptr || lowering >= 1.0f)
             return;
         weaponViewModel->lowered = lowering * m_gameplay.playerDeath.settings.weaponLowerDistance;
 

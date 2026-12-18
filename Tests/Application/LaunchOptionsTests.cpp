@@ -16,6 +16,17 @@ namespace Abomination
         EXPECT_FALSE(options.isFlashlightOn);
         EXPECT_FALSE(options.isSweep);
         EXPECT_TRUE(options.unknownArguments.empty());
+        EXPECT_FALSE(StartsInLevel(options));
+    }
+
+    TEST(LaunchOptions, MeasuringGoesStraightIntoTheLevel)
+    {
+        for (const std::string_view argument : {"--benchmark", "--route", "--sweep", "--bake", "--start=0,0,0,90"})
+        {
+            const std::array<std::string_view, 1> arguments{argument};
+
+            EXPECT_TRUE(StartsInLevel(ParseLaunchOptions(arguments))) << argument;
+        }
     }
 
     TEST(LaunchOptions, BenchmarkIsRecognized)

@@ -62,6 +62,12 @@ namespace Abomination::UI
         return screen;
     }
 
+    void DeathScreen::Hide()
+    {
+        if (m_document != nullptr)
+            SetShown(*m_document, false);
+    }
+
     void DeathScreen::Update(const Gameplay::GameplayState& gameplay)
     {
         if (m_document == nullptr)

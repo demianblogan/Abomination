@@ -1,0 +1,14 @@
+<rml>
+<head>
+    <title>Main menu</title>
+    <link type="text/rcss" href="Base.rcss"/>
+    <link type="text/rcss" href="MainMenu.rcss"/>
+</head>
+<!-- The main menu (see UI::MainMenu). For now its items only, plain; the title, the fog and the animations come next. -->
+<body>
+    <div id="items">
+        <div class="item" id="new-game">NEW GAME</div>
+        <div class="item" id="quit">QUIT</div>
+    </div>
+</body>
+</rml>

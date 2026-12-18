@@ -52,6 +52,9 @@ namespace Abomination::UI
         void Update(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
                     float deltaTime);
 
+        // Hides the HUD outside the level (in the menu), instead of Update.
+        void Hide();
+
     private:
         // An arc of the damage direction: where the blow came from (a direction in the world) and how long ago.
         struct DamageArc

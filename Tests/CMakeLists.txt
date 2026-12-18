@@ -7,6 +7,7 @@ set(TEST_SOURCES
     Application/BenchmarkRouteTests.cpp
     Application/LaunchOptionsTests.cpp
     Application/RenderSweepTests.cpp
+    Application/ScreenFlowTests.cpp
     Audio/AudioEngineTests.cpp
     Audio/SoundStoreTests.cpp
     Audio/VoiceSelectionTests.cpp

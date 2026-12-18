@@ -1,0 +1,33 @@
+/* The main menu. Sizes are in dp, like the HUD: 1 dp is 1 pixel in a window 1080 pixels high. */
+
+body
+{
+    width: 100%;
+    height: 100%;
+    font-family: Oswald;
+    font-weight: bold;
+}
+
+/* The items in a column in the middle of the screen. */
+#items
+{
+    position: absolute;
+    top: 45%;
+    width: 100%;
+    text-align: center;
+}
+
+.item
+{
+    display: block;
+    margin: 12dp auto;
+    width: 400dp;
+    font-size: 44dp;
+    color: #c8c2b4;
+    font-effect: outline(2dp #000000c0);
+}
+
+.item:hover
+{
+    color: #ffffff;
+}

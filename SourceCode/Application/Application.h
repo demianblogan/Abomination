@@ -3,6 +3,7 @@
 #include "Application/BenchmarkRoute.h"
 #include "Application/LaunchOptions.h"
 #include "Application/RenderSweep.h"
+#include "Application/ScreenFlow.h"
 #include "Audio/AudioEngine.h"
 #include "Baking/LightmapBaker.h"
 #include "Core/Scene/Transform.h"
@@ -107,6 +108,11 @@ namespace Abomination
         //                   so the result does not depend on the frame rate.
         void Update();
         void FixedUpdate(float tickDuration);
+
+        // The screens of the game, at the start of Update: the fades go on, a screen that has just begun is prepared, a
+        // choice of the main menu is followed.
+        void UpdateScreens();
+        [[nodiscard]] bool IsInLevel() const noexcept;
 
         // Once per frame after the ticks: what only moves the picture (the view, the weapon in the hands, the animated
         // models, the shells and gibs), so it is as smooth as the view. deltaTime: the length of the frame (seconds).
@@ -398,6 +404,10 @@ namespace Abomination
 
         // The real length of this frame (seconds), not slowed by GetGameTimeScale: for what counts real time in Update.
         float m_frameDeltaTime = 0.0f;
+
+        // The screen of the game (the main menu or the level) and the fades between them. The level runs only on its own
+        // screen; in the menu it stands still behind it.
+        ScreenFlow m_screenFlow{GameScreen::MainMenu};
 
         UI::DebugOverlay m_debugOverlay;
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UI/DeathScreen.h"
+#include "UI/MainMenu.h"
 
 #include <entt/entt.hpp>
 #include <glm/vec2.hpp>
@@ -13,6 +14,7 @@
 namespace Rml
 {
     class Context;
+    class ElementDocument;
 }
 
 namespace Abomination::Gameplay
@@ -67,9 +69,16 @@ namespace Abomination::UI
         void Update(glm::vec2 viewportSize, bool isInputEnabled);
 
         // Once per frame, before Update: the HUD shows the state of the player (see HUD), the death screen their death
-        // (see DeathScreen).
+        // (see DeathScreen). Both only in the level (isInLevel); in the menu they are hidden.
         void UpdateHUD(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
-                       float deltaTime);
+                       float deltaTime, bool isInLevel);
+
+        // The main menu (see MainMenu): shown on its screen; the item clicked since the last call, once.
+        void ShowMainMenu(bool isShown);
+        [[nodiscard]] MainMenuChoice TakeMainMenuChoice();
+
+        // The black between two screens of the game, over everything: 0 (none) .. 1 (all black). See ScreenFlow.
+        void SetFade(float darkness);
 
         // Draws the visible documents over the game with the program (Shaders/GameUI). Returns the number of draw calls.
         int Render(glm::vec2 viewportSize, const Renderer::GLShaderProgram& program);
@@ -96,5 +105,11 @@ namespace Abomination::UI
 
         // Owned by the context (its document), like the HUD.
         DeathScreen m_deathScreen;
+
+        // On the heap: RmlUi keeps its address as the listener of the clicks (see MainMenu).
+        std::unique_ptr<MainMenu> m_mainMenu;
+
+        // Owned by the context: the black of the fades (Assets/UI/Fade.rml).
+        Rml::ElementDocument* m_fadeDocument = nullptr;
     };
 }

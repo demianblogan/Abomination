@@ -143,6 +143,15 @@ namespace Abomination::UI
         return hudPointer;
     }
 
+    void HUD::Hide()
+    {
+        if (m_document != nullptr)
+            SetShown(*m_document, false);
+
+        // Back in the level, the counts are taken as they are then, without reacting to them.
+        m_hasSeenCounts = false;
+    }
+
     void HUD::Update(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
                      float deltaTime)
     {

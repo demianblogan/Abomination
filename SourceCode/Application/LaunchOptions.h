@@ -64,4 +64,8 @@ namespace Abomination
 
     // arguments: the command line without the name of the executable (argv[1] ... argv[argc - 1]).
     [[nodiscard]] LaunchOptions ParseLaunchOptions(std::span<const std::string_view> arguments);
+
+    // Whether the game goes straight into the level, past the main menu: the benchmark, the route, the sweep, a bake and
+    // a start place are run for measuring or by hand, again and again, and need nobody to press Start.
+    [[nodiscard]] bool StartsInLevel(const LaunchOptions& options);
 }

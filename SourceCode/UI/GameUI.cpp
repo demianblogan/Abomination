@@ -8,6 +8,7 @@
 #include "Platform/Window.h"
 #include "Renderer/RmlUiRendererBackend.h"
 #include "UI/HUD.h"
+#include "UI/StyleValues.h"
 
 #include <RmlUi/Core.h>
 
@@ -31,6 +32,8 @@ namespace Abomination::UI
         // The documents, relative to the assets folder.
         constexpr std::string_view HUDDocumentPath = "UI/HUD.rml";
         constexpr std::string_view DeathScreenDocumentPath = "UI/DeathScreen.rml";
+        constexpr std::string_view MainMenuDocumentPath = "UI/MainMenu.rml";
+        constexpr std::string_view FadeDocumentPath = "UI/Fade.rml";
 
         // The window height the sizes in the documents are written for: 1 dp is 1 pixel in a window 1080 pixels high.
         constexpr float ReferenceHeight = 1080.0f;
@@ -73,6 +76,10 @@ namespace Abomination::UI
         gameUI.m_hud = HUD::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / HUDDocumentPath));
         gameUI.m_deathScreen =
             DeathScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / DeathScreenDocumentPath));
+        gameUI.m_mainMenu = MainMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / MainMenuDocumentPath));
+        gameUI.m_fadeDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / FadeDocumentPath));
+        if (gameUI.m_fadeDocument == nullptr)
+            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "Fade not loaded: {}", FadeDocumentPath);
         gameUI.m_platformBackend->SetContext(gameUI.m_context);
 
         Core::Log::Write(LogCategory::UI, LogLevel::Info, "Game interface started (RmlUi {})", Rml::GetVersion());
@@ -88,6 +95,8 @@ namespace Abomination::UI
         , m_context(std::exchange(other.m_context, nullptr))
         , m_hud(std::move(other.m_hud))
         , m_deathScreen(std::exchange(other.m_deathScreen, DeathScreen{}))
+        , m_mainMenu(std::move(other.m_mainMenu))
+        , m_fadeDocument(std::exchange(other.m_fadeDocument, nullptr))
     {}
 
     GameUI& GameUI::operator=(GameUI&& other) noexcept
@@ -101,6 +110,8 @@ namespace Abomination::UI
             m_context = std::exchange(other.m_context, nullptr);
             m_hud = std::move(other.m_hud);
             m_deathScreen = std::exchange(other.m_deathScreen, DeathScreen{});
+            m_mainMenu = std::move(other.m_mainMenu);
+            m_fadeDocument = std::exchange(other.m_fadeDocument, nullptr);
         }
 
         return *this;
@@ -123,6 +134,8 @@ namespace Abomination::UI
         m_context = nullptr;
         m_hud.reset();
         m_deathScreen = DeathScreen{};
+        m_mainMenu.reset();
+        m_fadeDocument = nullptr;
     }
 
     void GameUI::Update(glm::vec2 viewportSize, bool isInputEnabled)
@@ -141,12 +154,39 @@ namespace Abomination::UI
     }
 
     void GameUI::UpdateHUD(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
-                           float deltaTime)
+                           float deltaTime, bool isInLevel)
     {
         PROFILE_ZONE();
 
+        if (!isInLevel)
+        {
+            m_hud->Hide();
+            m_deathScreen.Hide();
+            return;
+        }
+
         m_hud->Update(gameplay, registry, viewportSize, deltaTime);
         m_deathScreen.Update(gameplay);
+    }
+
+    void GameUI::ShowMainMenu(bool isShown)
+    {
+        m_mainMenu->SetShown(isShown);
+    }
+
+    MainMenuChoice GameUI::TakeMainMenuChoice()
+    {
+        return m_mainMenu->TakeChoice();
+    }
+
+    void GameUI::SetFade(float darkness)
+    {
+        if (m_fadeDocument == nullptr)
+            return;
+
+        // Fully clear, the black is hidden: a document that is not drawn costs nothing.
+        UI::SetShown(*m_fadeDocument, darkness > 0.0f);
+        SetOpacity(m_fadeDocument, darkness);
     }
 
     int GameUI::Render(glm::vec2 viewportSize, const Renderer::GLShaderProgram& program)

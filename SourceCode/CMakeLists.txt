@@ -23,6 +23,8 @@ set(LIBRARY_SOURCES
     Application/Application.cpp
     Application/BenchmarkRoute.h
     Application/BenchmarkRoute.cpp
+    Application/ScreenFlow.h
+    Application/ScreenFlow.cpp
     Application/LaunchOptions.h
     Application/LaunchOptions.cpp
     Application/RenderSweep.h
@@ -355,6 +357,8 @@ set(LIBRARY_SOURCES
 
     UI/DeathScreen.h
     UI/DeathScreen.cpp
+    UI/MainMenu.h
+    UI/MainMenu.cpp
     UI/DebugOverlay.h
     UI/DebugOverlay.cpp
     UI/GameUI.h

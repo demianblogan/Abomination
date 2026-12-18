@@ -640,4 +640,16 @@ namespace Abomination::Renderer
 
     // Per segment (vec4[8]): what it shows (0 locked, 1 ready, 2 empty), how far it is lifted, how far it has appeared.
     inline constexpr std::uint32_t WeaponWheelSegmentsUniform = 7;
+
+    // --- MenuTitle (see MenuTitleRenderer) ---
+
+    // The size of the screen in pixels (vec2), the place of the picture of the title on it (vec4: x and y of its top left
+    // corner, width, height, in pixels from the top left), the seconds the menu has been seen (float), the height of the
+    // screen / 1080 (float), and the texture units of the picture and of its soft masks.
+    inline constexpr std::uint32_t MenuTitleScreenSizeUniform = 0;
+    inline constexpr std::uint32_t MenuTitleRectUniform = 1;
+    inline constexpr std::uint32_t MenuTitleTimeUniform = 2;
+    inline constexpr std::uint32_t MenuTitleScaleUniform = 3;
+    inline constexpr std::uint32_t MenuTitleTextureUnit = 0;
+    inline constexpr std::uint32_t MenuTitleMasksTextureUnit = 1;
 }

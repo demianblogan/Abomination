@@ -4,7 +4,8 @@
     <link type="text/rcss" href="Base.rcss"/>
     <link type="text/rcss" href="MainMenu.rcss"/>
 </head>
-<!-- The main menu (see UI::MainMenu). For now its items only, plain; the title, the fog and the animations come next. -->
+<!-- The main menu (see UI::MainMenu): its items in the middle (the title over them is drawn by the renderer, see
+     Renderer::MenuTitleRenderer). The items are plain for now; their fog and animations come next. -->
 <body>
     <div id="items">
         <div class="item" id="new-game">NEW GAME</div>

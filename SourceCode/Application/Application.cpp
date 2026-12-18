@@ -475,6 +475,13 @@ namespace Abomination
         Core::StepTimes steps;
         m_systemShaders = Renderer::LoadSystemShaders(m_renderAssets.shaders);
 
+        // The picture of the title of the main menu: drawn in the sRGB values of the screen like the interface (Raw), soft
+        // at any size (Smooth).
+        m_menuTitle = m_renderAssets.textures.Load("UI/Images/MainTitle.png", Core::AssetLifetime::Global,
+                                                   Renderer::TextureEncoding::Raw, Renderer::TextureFiltering::Smooth);
+        m_menuTitleMasks = m_renderAssets.textures.Load("UI/Images/MainTitleGlow.png", Core::AssetLifetime::Global,
+                                                        Renderer::TextureEncoding::Raw, Renderer::TextureFiltering::Smooth);
+
         // The fog volume, lit by the light probes once the level has them. Without it (its shader failed) the fog keeps the
         // color of the map everywhere.
         if (std::expected<Renderer::FogVolume, std::string> fogVolume =
@@ -560,6 +567,7 @@ namespace Abomination
 
         // The game opens on the splash, then the main menu; a run for measuring goes straight into the level, with no fade.
         m_hasSkippedMenu = StartsInLevel(options);
+        m_isScreenshotRun = options.isScreenshot;
         if (m_hasSkippedMenu)
             m_screenFlow = ScreenFlow(GameScreen::Level, false);
 
@@ -1944,6 +1952,21 @@ namespace Abomination
                                            blowAberration, widthInPixels, heightInPixels, screenBlur);
             }
 
+            // --screenshot: the scene alone, before the interface is drawn over it.
+            if (m_isScreenshotRun && m_screenFlow.GetScreen() == GameScreen::MainMenu &&
+                m_screenFlow.GetTimeShown() >= ScreenshotDelay)
+                SaveMenuSceneScreenshot();
+
+            // The title of the main menu, under its items (and under the fade, which is in the interface).
+            if (m_screenFlow.GetScreen() == GameScreen::MainMenu)
+            {
+                Renderer::GLDebugGroup group("Menu title");
+                m_renderStatistics.drawCallCount += m_menuTitleRenderer.Draw(
+                    viewportSize, m_screenFlow.GetTimeShown(), m_renderAssets.textures.Get(m_menuTitle),
+                    m_renderAssets.textures.Get(m_menuTitleMasks),
+                    m_renderAssets.shaders.Get(m_systemShaders.menuTitle));
+            }
+
             // The ring of the weapon wheel, under the icons the HUD puts on it.
             if (IsInLevel())
                 DrawWeaponWheel(viewportSize);
@@ -2039,6 +2062,21 @@ namespace Abomination
             Core::Log::Write(LogCategory::Core, LogLevel::Error, "Benchmark screenshot not saved: {}", saved.error());
         else
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark screenshot saved: {}", Core::ToUTF8String(path));
+    }
+
+    void Application::SaveMenuSceneScreenshot()
+    {
+        m_isScreenshotRun = false;
+        m_window.RequestClose();
+        if (m_window.GetWidthInPixels() <= 0 || m_window.GetHeightInPixels() <= 0)
+            return;
+
+        const std::filesystem::path path = Platform::GetExecutableDirectory() / ScreenshotFileName;
+        const Core::Image frame = Renderer::ReadFramePixels(m_window.GetWidthInPixels(), m_window.GetHeightInPixels());
+        if (const std::expected<void, std::string> saved = Core::SaveImageFile(path, frame); !saved.has_value())
+            Core::Log::Write(LogCategory::Core, LogLevel::Error, "Screenshot not saved: {}", saved.error());
+        else
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Screenshot saved: {}", Core::ToUTF8String(path));
     }
 
     entt::entity Application::DrawShadowMap(const Renderer::View& view, float interpolationFactor,

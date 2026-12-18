@@ -173,6 +173,9 @@ namespace Abomination::Renderer
         // Draws the ring of the weapon wheel (see WeaponWheelRenderer).
         ShaderHandle weaponWheel;
 
+        // Draws the title of the main menu (see MenuTitleRenderer).
+        ShaderHandle menuTitle;
+
         // Writes the HDR scene onto the screen (see SceneFramebuffer).
         ShaderHandle present;
         ShaderHandle fxaa;

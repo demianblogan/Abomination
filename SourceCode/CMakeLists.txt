@@ -288,6 +288,8 @@ set(LIBRARY_SOURCES
     Renderer/Sprites/SpriteBatch.cpp
     Renderer/Sprites/SpriteRenderer.h
     Renderer/Sprites/SpriteRenderer.cpp
+    Renderer/MenuTitleRenderer.h
+    Renderer/MenuTitleRenderer.cpp
     Renderer/WeaponWheelRenderer.h
     Renderer/WeaponWheelRenderer.cpp
     Renderer/Animation/AnimationSampling.h

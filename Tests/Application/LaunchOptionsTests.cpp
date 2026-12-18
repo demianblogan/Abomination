@@ -30,6 +30,16 @@ namespace Abomination
         }
     }
 
+    TEST(LaunchOptions, ScreenshotOpensTheMenu)
+    {
+        const std::array<std::string_view, 1> arguments{"--screenshot"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_TRUE(options.isScreenshot);
+        EXPECT_FALSE(StartsInLevel(options));
+    }
+
     TEST(LaunchOptions, MapIsRecognized)
     {
         const std::array<std::string_view, 2> arguments{"--bake", "--map=Maps/MainMenu.map"};

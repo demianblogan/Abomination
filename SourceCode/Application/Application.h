@@ -42,6 +42,7 @@
 #include "Renderer/SkinningBuffer.h"
 #include "Renderer/Sprites/SpriteBatch.h"
 #include "Renderer/Sprites/SpriteRenderer.h"
+#include "Renderer/MenuTitleRenderer.h"
 #include "Renderer/WeaponWheelRenderer.h"
 #include "UI/DebugOverlay.h"
 #include "UI/GameUI.h"
@@ -229,6 +230,9 @@ namespace Abomination
         // Saves the frame drawn so far (before the buffers are swapped) as BenchmarkScreenshotFileName next to the executable.
         void SaveBenchmarkScreenshot();
 
+        // Saves the frame drawn so far (the scene, before the interface) as the scene of the menu, and closes the game.
+        void SaveMenuSceneScreenshot();
+
         // After every frame of a sweep (--sweep): counts the frame, and once all steps are measured writes the report
         // (RenderSweepFileName next to the executable) and closes the game.
         void UpdateRenderSweep(float deltaTime);
@@ -269,6 +273,11 @@ namespace Abomination
         Renderer::SpriteBatch m_sprites;
         Renderer::SpriteRenderer m_spriteRenderer;
         Renderer::WeaponWheelRenderer m_weaponWheelRenderer;
+
+        // The title of the main menu, its picture and the soft masks of its outline and glow, loaded for the whole game.
+        Renderer::MenuTitleRenderer m_menuTitleRenderer;
+        Renderer::TextureHandle m_menuTitle;
+        Renderer::TextureHandle m_menuTitleMasks;
 
         // The joint matrices of the skinned mesh being drawn (characters bent by their skeletons).
         Renderer::SkinningBuffer m_skinningBuffer;
@@ -446,6 +455,9 @@ namespace Abomination
 
         // Set halfway through the benchmark: the next frame is saved (see SaveBenchmarkScreenshot).
         bool m_isBenchmarkScreenshotDue = false;
+
+        // --screenshot: the scene of the menu is saved once it has been seen for ScreenshotDelay (see LaunchOptions).
+        bool m_isScreenshotRun = false;
 
         // Started with --sweep: the steps of the render sweep, and the timer of the GPU it measures frames with.
         std::optional<RenderSweep> m_renderSweep;

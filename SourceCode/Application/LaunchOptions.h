@@ -47,6 +47,11 @@ namespace Abomination
         // chapel, its nave), or looking at the sun. An argument that is not four or five numbers is unknown.
         std::optional<std::array<double, 5>> startPlace;
 
+        // --screenshot: the game opens as usual, and after ScreenshotDelay seconds on the main menu it saves the picture of
+        // the scene behind the menu (without the menu and the title: ScreenshotFileName next to the executable) and closes.
+        // For pictures of the scene: to try things over it, for the README.
+        bool isScreenshot = false;
+
         // --map=Maps/MainMenu.map: the game goes straight into this map (relative to the assets folder) instead of the
         // start map; with --bake, bakes its light (the scene of the main menu has its own lightmap). Empty without it.
         std::string mapPath;
@@ -62,6 +67,10 @@ namespace Abomination
 
     // How long a benchmark runs, in seconds of game time.
     constexpr int BenchmarkDuration = 20;
+
+    // --screenshot: how long the menu is seen before its scene is saved, and the file (next to the executable).
+    constexpr float ScreenshotDelay = 3.0f;
+    constexpr std::string_view ScreenshotFileName = "MenuScene.png";
 
     // The frame the benchmark saves halfway, next to the executable (Tools/Profiling/Capture.ps1 keeps it with the capture).
     constexpr std::string_view BenchmarkScreenshotFileName = "Benchmark.png";

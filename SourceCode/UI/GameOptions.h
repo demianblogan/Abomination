@@ -173,6 +173,14 @@ namespace Abomination::UI
         bool operator==(const GameplayOptions&) const = default;
     };
 
+    // The language of the texts of the game. English for now; the others come with their translations.
+    enum class Language
+    {
+        English,
+    };
+
+    inline constexpr int LanguageCount = 1;
+
     // Everything the player sets in the options menu, kept in Options.settings in their own folder (see
     // Platform::GetUserDataDirectory). The pages of the other sections come in their own steps.
     struct GameOptions
@@ -182,6 +190,7 @@ namespace Abomination::UI
         AudioOptions audio;
         ControlsOptions controls;
         GameplayOptions gameplay;
+        Language language = Language::English;
     };
 
     // The graphics options a game starts with: on a video card built into the processor the world is drawn at 75% (and

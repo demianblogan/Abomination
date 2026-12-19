@@ -136,7 +136,7 @@ body
 }
 
 /* A page of options covers the screen: its parts are placed on it, not in the column of the other pages. */
-#display-page, #graphics-page, #audio-page, #controls-page, #gameplay-page
+#display-page, #graphics-page, #audio-page, #controls-page, #gameplay-page, #language-page
 {
     top: 0;
     height: 100%;

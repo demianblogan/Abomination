@@ -371,6 +371,8 @@ set(LIBRARY_SOURCES
     UI/ControlOptionRows.cpp
     UI/DisplayOptionRows.h
     UI/DisplayOptionRows.cpp
+    UI/LanguageOptionRows.h
+    UI/LanguageOptionRows.cpp
     UI/GameplayOptionRows.h
     UI/GameplayOptionRows.cpp
     UI/GameOptions.h

@@ -704,6 +704,33 @@
         </div>
     </div>
 
+    <!-- The language of the game: one carousel of the languages. -->
+    <div class="page" id="language-page">
+        <div class="options-title" id="language-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>LANGUAGE</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="rows">
+            <div class="item row" id="language-row-0">
+                <div class="name">LANGUAGE</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div class="hint" id="language-hint">
+            <div class="hint-title" id="language-hint-title"></div>
+            <div id="language-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="language-save">SAVE</div>
+            <div class="item" id="language-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="language-back">BACK</div>
+        </div>
+    </div>
+
     <!-- Over a page of options, when the player leaves it with changes not saved: the screen darker still, and a frame
          in the middle asking whether to save them, its answers side by side at the bottom, the selected one between two
          small diamonds. -->

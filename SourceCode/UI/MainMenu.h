@@ -5,6 +5,7 @@
 #include "UI/ControlOptionRows.h"
 #include "UI/DisplayOptionRows.h"
 #include "UI/GameplayOptionRows.h"
+#include "UI/LanguageOptionRows.h"
 #include "UI/GameOptions.h"
 #include "UI/GraphicsOptionRows.h"
 #include "UI/MenuMotion.h"
@@ -131,7 +132,7 @@ namespace Abomination::UI
 
     private:
         // The items of the document, in the order of MenuItems (see MainMenu.cpp).
-        static constexpr int ItemCount = 72;
+        static constexpr int ItemCount = 76;
 
         // The most rows a page of options has (the Audio page).
         static constexpr int MaxRowCount = 7;
@@ -246,12 +247,13 @@ namespace Abomination::UI
 
         // The pages (see MenuPage), in the same place: the ones not shown are taken out of the layout (display: none), or
         // they would lie over the shown one and take its mouse. The letter of the Credits page.
-        std::array<Rml::Element*, 10> m_pages{};
+        std::array<Rml::Element*, 11> m_pages{};
         Rml::Element* m_creditsLetter = nullptr;
 
-        // The pages of options (Display, Graphics, Audio, Controls, Gameplay), the dark on the left of the screen and the
-        // darker one under the warning. The tabs of the Graphics, Controls and Gameplay pages and the ones chosen.
-        std::array<OptionsPageElements, 5> m_optionsPages{};
+        // The pages of options (Display, Graphics, Audio, Controls, Gameplay, Language), the dark on the left of the
+        // screen and the darker one under the warning.
+        // The tabs of the Graphics, Controls and Gameplay pages and the ones chosen.
+        std::array<OptionsPageElements, 6> m_optionsPages{};
         Rml::Element* m_optionsShade = nullptr;
         Rml::Element* m_warningShade = nullptr;
         std::array<Rml::Element*, GraphicsTabCount> m_tabs{};

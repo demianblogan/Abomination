@@ -27,6 +27,8 @@ namespace Abomination::UI
         Controls,
         // The strip of the tabs of the gameplay options, the rows of the tab chosen, SAVE, RESET TO DEFAULTS, BACK.
         Gameplay,
+        // The language, SAVE, RESET TO DEFAULTS, BACK.
+        Language,
     };
 
     // The timing of the items of the main menu, apart from RmlUi (so it can be tested): when each item of the page has

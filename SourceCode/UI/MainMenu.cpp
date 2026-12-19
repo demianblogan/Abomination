@@ -31,6 +31,7 @@ namespace Abomination::UI
             OpenAudio,
             OpenControls,
             OpenGameplay,
+            OpenLanguage,
             // To the page above (see MainMenu::GetParentPage).
             Back,
             NewGame,
@@ -81,7 +82,7 @@ namespace Abomination::UI
             {"options-audio", MenuPage::Options, ItemAction::OpenAudio},
             {"options-controls", MenuPage::Options, ItemAction::OpenControls},
             {"options-gameplay", MenuPage::Options, ItemAction::OpenGameplay},
-            {"options-language", MenuPage::Options, ItemAction::None},
+            {"options-language", MenuPage::Options, ItemAction::OpenLanguage},
             {"options-back", MenuPage::Options, ItemAction::Back},
             {"display-row-0", MenuPage::Display, ItemAction::Setting, 0},
             {"display-row-1", MenuPage::Display, ItemAction::Setting, 1},
@@ -137,13 +138,17 @@ namespace Abomination::UI
             {"gameplay-save", MenuPage::Gameplay, ItemAction::Save},
             {"gameplay-reset", MenuPage::Gameplay, ItemAction::Reset},
             {"gameplay-back", MenuPage::Gameplay, ItemAction::Back},
+            {"language-row-0", MenuPage::Language, ItemAction::Setting, 0},
+            {"language-save", MenuPage::Language, ItemAction::Save},
+            {"language-reset", MenuPage::Language, ItemAction::Reset},
+            {"language-back", MenuPage::Language, ItemAction::Back},
         };
-        static_assert(std::size(MenuItems) == 72);
+        static_assert(std::size(MenuItems) == 76);
         static_assert(DisplayRowCount == 6 && MaxGraphicsRowCount == 6 && AudioRowCount == 7 && MouseRowCount == 4);
 
         // The pages of options, each with a page of its own in the document.
         constexpr MenuPage OptionsPages[] = {MenuPage::Display, MenuPage::Graphics, MenuPage::Audio, MenuPage::Controls,
-                                             MenuPage::Gameplay};
+                                             MenuPage::Gameplay, MenuPage::Language};
 
         // KEY BINDINGS: the entries of the list, the lines of the actions with the rule above the fixed ones (it comes
         // after the actions the player binds), and how many of them the window shows.
@@ -257,7 +262,8 @@ namespace Abomination::UI
         bool IsOptionsPage(MenuPage page)
         {
             return page == MenuPage::Display || page == MenuPage::Graphics || page == MenuPage::Audio ||
-                   page == MenuPage::Controls || page == MenuPage::Gameplay || page == MenuPage::SaveWarning;
+                   page == MenuPage::Controls || page == MenuPage::Gameplay || page == MenuPage::Language ||
+                   page == MenuPage::SaveWarning;
         }
 
         // The place of the last item of a page (BACK on the pages of options).
@@ -318,7 +324,8 @@ namespace Abomination::UI
                          document.GetElementById("credits-page"), document.GetElementById("options-page"),
                          document.GetElementById("display-page"), document.GetElementById("warning-page"),
                          document.GetElementById("graphics-page"), document.GetElementById("audio-page"),
-                         document.GetElementById("controls-page"), document.GetElementById("gameplay-page")};
+                         document.GetElementById("controls-page"), document.GetElementById("gameplay-page"),
+                         document.GetElementById("language-page")};
         menu->m_creditsLetter = document.GetElementById("credits-letter");
         menu->m_optionsShade = document.GetElementById("options-shade");
         menu->m_warningShade = document.GetElementById("warning-shade");
@@ -364,7 +371,8 @@ namespace Abomination::UI
                                           : page == MenuPage::Graphics ? "graphics"
                                           : page == MenuPage::Audio    ? "audio"
                                           : page == MenuPage::Controls ? "controls"
-                                                                       : "gameplay";
+                                          : page == MenuPage::Gameplay ? "gameplay"
+                                                                       : "language";
             OptionsPageElements& elements = *menu->FindOptionsPage(page);
             elements.hint = document.GetElementById(std::format("{}-hint", name));
             elements.hintTitle = document.GetElementById(std::format("{}-hint-title", name));
@@ -671,6 +679,7 @@ namespace Abomination::UI
                        : page == MenuPage::Audio    ? GetAudioRowHint(selectedRow)
                        : page == MenuPage::Controls ? GetMouseRowHint(selectedRow)
                        : page == MenuPage::Gameplay ? GetGameplayRowHint(m_gameplayTab, selectedRow)
+                       : page == MenuPage::Language ? GetLanguageRowHint(selectedRow)
                                                     : GetDisplayRowHint(selectedRow);
                 words = hint.text;
             }
@@ -844,7 +853,8 @@ namespace Abomination::UI
     {
         return !AreSameOnScreen(m_options.display, m_savedOptions.display, m_resolutions) ||
                m_options.graphics != m_savedOptions.graphics || m_options.audio != m_savedOptions.audio ||
-               m_options.controls != m_savedOptions.controls || m_options.gameplay != m_savedOptions.gameplay;
+               m_options.controls != m_savedOptions.controls || m_options.gameplay != m_savedOptions.gameplay ||
+               m_options.language != m_savedOptions.language;
     }
 
     void MainMenu::LeavePage(MenuPage page)
@@ -856,6 +866,7 @@ namespace Abomination::UI
             case MenuPage::Audio:
             case MenuPage::Controls:
             case MenuPage::Gameplay:
+            case MenuPage::Language:
                 if (HasUnsavedOptions())
                 {
                     m_warnedPage = page;
@@ -886,6 +897,8 @@ namespace Abomination::UI
             return &m_optionsPages[3];
         if (page == MenuPage::Gameplay)
             return &m_optionsPages[4];
+        if (page == MenuPage::Language)
+            return &m_optionsPages[5];
         return nullptr;
     }
 
@@ -901,6 +914,8 @@ namespace Abomination::UI
             return DescribeMouseRow(row, m_options.controls.mouse);
         if (page == MenuPage::Gameplay)
             return DescribeGameplayRow(m_gameplayTab, row, m_options.gameplay);
+        if (page == MenuPage::Language)
+            return DescribeLanguageRow(row, m_options);
         return {};
     }
 
@@ -917,6 +932,8 @@ namespace Abomination::UI
             isChanged = ChangeMouseRow(row, step, wraps, m_options.controls.mouse);
         else if (page == MenuPage::Gameplay)
             isChanged = ChangeGameplayRow(m_gameplayTab, row, step, wraps, m_options.gameplay);
+        else if (page == MenuPage::Language)
+            isChanged = ChangeLanguageRow(row, step, wraps, m_options);
         if (!isChanged)
             return;
         m_areOptionsChanged = true;
@@ -951,6 +968,8 @@ namespace Abomination::UI
         else if (page == MenuPage::Controls && std::exchange(m_options.controls, ControlsOptions{}) != ControlsOptions{})
             m_areOptionsChanged = true;
         else if (page == MenuPage::Gameplay && std::exchange(m_options.gameplay, GameplayOptions{}) != GameplayOptions{})
+            m_areOptionsChanged = true;
+        else if (page == MenuPage::Language && std::exchange(m_options.language, Language::English) != Language::English)
             m_areOptionsChanged = true;
     }
 
@@ -1345,6 +1364,9 @@ namespace Abomination::UI
             case ItemAction::OpenGameplay:
                 ChooseTab(MenuPage::Gameplay, 0);
                 m_motion.GoTo(MenuPage::Gameplay);
+                break;
+            case ItemAction::OpenLanguage:
+                m_motion.GoTo(MenuPage::Language);
                 break;
             case ItemAction::OpenAudio:
                 m_motion.GoTo(MenuPage::Audio);

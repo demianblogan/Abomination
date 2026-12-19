@@ -84,7 +84,7 @@ namespace Abomination::UI
         options.shadows = GraphicsQuality::High;
         options.clouds = GraphicsQuality::Low;
         options.renderScale = 75;
-        options.isFXAAEnabled = false;
+        options.antiAliasing = GraphicsAntiAliasing::TAA;
         options.isMotionBlurEnabled = true;
         options.areWaterReflectionsEnabled = false;
         Renderer::RenderSettings settings;
@@ -96,7 +96,7 @@ namespace Abomination::UI
         EXPECT_FLOAT_EQ(settings.clouds.viewStepScale, 0.5f);
         EXPECT_FLOAT_EQ(Renderer::GetActiveRenderScale(settings), 0.75f);
         EXPECT_EQ(Renderer::GetActiveUpscaling(settings), Renderer::Upscaling::FSR);
-        EXPECT_EQ(settings.antiAliasing, Renderer::AntiAliasing::None);
+        EXPECT_EQ(settings.antiAliasing, Renderer::AntiAliasing::TAA);
         EXPECT_TRUE(settings.motionBlur.isEnabled);
         EXPECT_FALSE(settings.reflections.isPlanarEnabled);
     }

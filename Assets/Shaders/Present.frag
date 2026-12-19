@@ -56,6 +56,11 @@ layout(location = 11) uniform float uniScreenBlur;
 layout(location = 12) uniform float uniBlurLevel;
 layout(location = 13) uniform float uniBlurScale;
 
+// How strongly the scene is sharpened as it is read (0 not at all, 1 the most): after temporal anti-aliasing, at the size
+// of the screen (see Renderer::TemporalAntiAliasing). The same as the second pass of FSR (FsrSharpen.frag), here in one
+// pass with the rest.
+layout(location = 14) uniform float uniSharpness;
+
 const int ToneMappingNone = 0;
 const int ToneMappingACES = 1;
 const int ToneMappingHillACES = 2;
@@ -153,13 +158,53 @@ float CalculatePixelNoise(vec2 pixel)
     return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
 }
 
+// As FsrSharpen.frag: the most a pixel is pushed from its neighbours. More would ring.
+const float SharpenLimit = 0.25 - 1.0 / 16.0;
+
+// A bright color pressed into 0..1 by its brightest channel, and back: the sharpening keeps its result inside 0..1 (see
+// Sharpen), and the scene is brighter than 1 (as in TemporalAntiAliasing.comp).
+vec3 Compress(vec3 color)
+{
+    return color / (1.0 + max(max(color.r, color.g), color.b));
+}
+
+vec3 Uncompress(vec3 color)
+{
+    return color / max(1.0 - max(max(color.r, color.g), color.b), 1e-4);
+}
+
+// The scene at a texel, sharpened against its four neighbours (RCAS of FSR 1, see FsrSharpen.frag for the weights):
+//    b
+//  d e f
+//    h
+vec3 Sharpen(ivec2 texel)
+{
+    ivec2 last = textureSize(uniSceneColor, 0) - 1;
+    vec3 b = Compress(texelFetch(uniSceneColor, min(texel + ivec2(0, 1), last), 0).rgb);
+    vec3 d = Compress(texelFetch(uniSceneColor, max(texel - ivec2(1, 0), ivec2(0)), 0).rgb);
+    vec3 e = Compress(texelFetch(uniSceneColor, texel, 0).rgb);
+    vec3 f = Compress(texelFetch(uniSceneColor, min(texel + ivec2(1, 0), last), 0).rgb);
+    vec3 h = Compress(texelFetch(uniSceneColor, max(texel - ivec2(0, 1), ivec2(0)), 0).rgb);
+
+    vec3 lowest = min(min(b, d), min(f, h));
+    vec3 highest = max(max(b, d), max(f, h));
+    vec3 towardsBlack = min(lowest, e) / max(4.0 * highest, vec3(1e-5));
+    vec3 towardsWhite = (1.0 - max(highest, e)) / min(4.0 * lowest - 4.0, vec3(-1e-5));
+    vec3 lobes = max(-towardsBlack, towardsWhite);
+    float weight = max(-SharpenLimit, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * uniSharpness;
+    // Never darker than the darkest of the five nor brighter than the brightest: next to a tiny bright light (a far
+    // lantern) the bright neighbour would push a pixel almost black, a dark rim round it.
+    vec3 sharpened = (e + weight * (b + d + f + h)) / (4.0 * weight + 1.0);
+    return Uncompress(clamp(sharpened, min(lowest, e), max(highest, e)));
+}
+
 void main()
 {
     // The scene under this pixel of the screen, at the same place of both (0..1). The scene may be drawn smaller than the
     // screen (see Renderer::RenderSettings::renderScale): its texels are blended then, a smooth stretch. At the same size
     // the middle of a pixel is the middle of its texel, and it is read exactly, nothing blended.
     vec2 coordinates = gl_FragCoord.xy * uniInverseScreenSize;
-    vec3 color = texture(uniSceneColor, coordinates).rgb;
+    vec3 color = uniSharpness > 0.0 ? Sharpen(ivec2(gl_FragCoord.xy)) : texture(uniSceneColor, coordinates).rgb;
 
     // Chromatic aberration: red is read from a little further out from the middle, blue from a little further in, green
     // where it is. In the middle nothing moves; towards the edges the colors of every edge come apart into a red and a

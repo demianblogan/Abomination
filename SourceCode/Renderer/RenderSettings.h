@@ -224,6 +224,11 @@ namespace Abomination::Renderer
         // FXAA (Fxaa.frag): the finished picture is searched for edges, and the pixels along them are blended across.
         // One cheap pass; a stair thinner than a pixel can still flicker.
         FXAA = 1,
+
+        // Temporal anti-aliasing (see Renderer::TemporalAntiAliasing): the camera jittered by a fraction of a pixel
+        // every frame, the frames blended over time, before the bloom; Present sharpens the picture as it reads it (the
+        // second pass of FSR, a stop softer), so the pixel textures stay crisp.
+        TAA = 2,
     };
 
     // Camera motion blur (see Renderer::MotionBlur): what the turning and running of the player move across the screen,

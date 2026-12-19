@@ -22,6 +22,7 @@ namespace Abomination::UI
         constexpr std::array<std::string_view, 3> VSyncModeNames = {"off", "on", "adaptive"};
         constexpr std::array<std::string_view, 3> QualityNames = {"low", "medium", "high"};
         constexpr std::array<std::string_view, 2> UpscalingNames = {"bilinear", "fsr"};
+        constexpr std::array<std::string_view, 3> AntiAliasingNames = {"off", "fxaa", "taa"};
         constexpr std::array<std::string_view, 3> WheelModeNames = {"off", "next_previous", "previous_next"};
         constexpr std::array<std::string_view, 4> CrosshairColorNames = {"white", "yellow", "green", "cyan"};
         constexpr std::array<std::string_view, LanguageCount> LanguageNames = {"english"};
@@ -77,7 +78,16 @@ namespace Abomination::UI
         file.Bind("graphics.field_of_view", graphics.fieldOfView);
         file.Bind("graphics.render_scale", graphics.renderScale);
         file.Bind("graphics.upscaling", graphics.upscaling, UpscalingNames);
-        file.Bind("graphics.fxaa", graphics.isFXAAEnabled);
+        file.Bind("graphics.anti_aliasing", graphics.antiAliasing, AntiAliasingNames);
+        // Before TAA the row was only FXAA on or off (0.5).
+        file.BindRetired("graphics.fxaa",
+                         [&graphics](std::string_view value)
+                         {
+                             if (value != "true" && value != "false")
+                                 return false;
+                             graphics.antiAliasing = value == "true" ? GraphicsAntiAliasing::FXAA : GraphicsAntiAliasing::Off;
+                             return true;
+                         });
         file.Bind("graphics.shadows", graphics.shadows, QualityNames);
         file.Bind("graphics.clouds", graphics.clouds, QualityNames);
         file.Bind("graphics.light_shafts", graphics.areLightShaftsEnabled);

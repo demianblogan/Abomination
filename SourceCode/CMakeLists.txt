@@ -279,6 +279,8 @@ set(LIBRARY_SOURCES
     Renderer/StillScene.cpp
     Renderer/SunShafts.h
     Renderer/SunShafts.cpp
+    Renderer/TemporalAntiAliasing.h
+    Renderer/TemporalAntiAliasing.cpp
     Renderer/ShadowMap.h
     Renderer/ShadowMap.cpp
     Renderer/LevelSunShadow.h

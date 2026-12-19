@@ -72,6 +72,11 @@ namespace Abomination::Core
         // and returns false for a text that is not one.
         void BindText(std::string_view name, std::function<std::string()> write, std::function<bool(std::string_view)> read);
 
+        // A name an older version of the game wrote and this one no longer does: read (an old file is still read past
+        // it, see Read), never written again. read sets what replaced it from the text and returns false for a text that
+        // is not a value.
+        void BindRetired(std::string_view name, std::function<bool(std::string_view)> read);
+
         // Sets the bound variables from the text of a file. Stops at the first line it cannot read and returns it as
         // "line 4: unknown name "brightness"": the lines above it are already read.
         [[nodiscard]] std::expected<void, std::string> Read(std::string_view text) const;
@@ -85,6 +90,7 @@ namespace Abomination::Core
         {
             std::string name;
             // The value as the file holds it, and back; read returns false for text that is not a value of this kind.
+            // No write for a retired name (see BindRetired).
             std::function<std::string()> write;
             std::function<bool(std::string_view)> read;
         };

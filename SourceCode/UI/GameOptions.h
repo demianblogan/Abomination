@@ -56,6 +56,14 @@ namespace Abomination::UI
         FSR,
     };
 
+    // How the stairs of the edges are smoothed: not at all, by FXAA or by TAA (the renderer's AntiAliasing).
+    enum class GraphicsAntiAliasing
+    {
+        Off,
+        FXAA,
+        TAA,
+    };
+
     // The options of the Graphics page, on its three tabs (see GraphicsOptionRows). The defaults are those of a
     // video card of its own; one built into the processor starts lower (see GetDefaultGraphicsOptions).
     struct GraphicsOptions
@@ -65,7 +73,7 @@ namespace Abomination::UI
         int fieldOfView = 90;
         int renderScale = 100;
         GraphicsUpscaling upscaling = GraphicsUpscaling::FSR;
-        bool isFXAAEnabled = true;
+        GraphicsAntiAliasing antiAliasing = GraphicsAntiAliasing::FXAA;
 
         // LIGHTING.
         GraphicsQuality shadows = GraphicsQuality::Medium;

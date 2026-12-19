@@ -594,19 +594,22 @@ Inside the renderer:
 
 ```
 Water reflection          the world mirrored under the water, a third of the size, when the water was seen
-SceneFramebuffer::Begin   the HDR framebuffer of the scene (the window times the render scale), cleared
+SceneFramebuffer::Begin   the HDR framebuffer of the scene (the window times the render scale), cleared; with TAA
+                          the picture of the last frame is first taken out of it as the history
   World                   DrawMeshes: the level and the models
   Sky                     DrawSky: the faces of sky brushes
   Water                   the surface of the lake and the rivers over a copy of the scene
   Effects                 sprites: marks, flames, particles
   Screen reflections      the picture so far, at half its size: what the next frame's puddles reflect
   Motion blur             an option: the scene smeared along the motion of the camera
+  TAA motion              with TAA: where every pixel was a frame ago, from the depth of the world
   Debug lines
   Weapon                  the weapon in the hands, after clearing the depth
+  TAA resolve             with TAA: the frame blended into the frames before
 Eye adaptation            two compute shaders: the histogram of the frame, the exposure
 Bloom                     compute shaders: the scene shrunk into up to 6 levels and added back up
 Present                   one triangle: bloom, exposure, tone mapping, grade, vignette, aberration
-  FXAA                    the edges smoothed in the finished picture
+  FXAA                    the edges smoothed in the finished picture (with TAA: none, Present sharpens)
   FSR                     below a render scale of 1: stretched over the screen and sharpened
                           the film grain last, at the size of the screen, then sRGB
 Game interface            RmlUi, on the screen, in sRGB
@@ -683,9 +686,24 @@ Debug overlay             ImGui, on the screen
   - **FXAA** (`Fxaa.frag`, FXAA 3.11, the quality variant): Present writes
     the picture with its brightness in alpha; FXAA finds the edges, walks to
     the ends of their stairs and blends the pixels across. It barely blends
-    lone pixels, so the textures keep their hard texels. TAA was tried and
-    dropped: it smoothed the edges and the branches better, but blurred the
-    texels of the pixel textures, which it shifts a little every frame.
+    lone pixels, so the textures keep their hard texels.
+  - **TAA** (`Renderer/TemporalAntiAliasing`, `TemporalAntiAliasing.comp`),
+    the third choice of the ANTI-ALIASING row. Every frame the projection of
+    the world and of the weapon is moved by a fraction of a pixel (8 points of
+    the Halton sequence of 2 and 3). A compute pass blends the frame into the
+    history, about the last 10 frames: the history is read where the pixel
+    was a frame ago (the motion of the camera, from the depth of the world
+    before the weapon clears it; the weapon moves with the eyes), and it is
+    clipped to the box of the colors around the pixel now, in YCoCg, so what
+    moved by itself leaves no ghost. Bright colors are pressed into 0..1
+    first, so a spark does not rule the blend. Three pictures go round (drawn
+    into, history, result) and are swapped into the scene, never copied.
+    Present then sharpens the picture as it reads it (RCAS, a stop softer than
+    after FSR, kept between the darkest and the brightest of its neighbours),
+    so the pixel textures stay crisp. The matrix from this frame to the last
+    is made in double: in float a camera standing still moved the far pixels
+    by a pixel, and the picture shimmered. The first try, in
+    `feat/post-processing`, was dropped: it blurred the pixel textures.
   - **FSR 1** (`FsrUpscale.frag`, `FsrSharpen.frag`: AMD FidelityFX Super
     Resolution 1.0, MIT, written out in GLSL): below a render scale of 1 the
     picture is finished at the size of the scene, EASU stretches it over the
@@ -699,7 +717,9 @@ Debug overlay             ImGui, on the screen
     before the weapon is drawn, so the weapon stays sharp.
   - **Cost** at the player start of the chapel on the Intel GPU (the render
     sweep): bloom 1.3 ms, FXAA 1.1, eye adaptation 0.5, vignette and grain
-    0.2, the grade 0.1; motion blur, when on, 2.3. FSR at a scale of 0.75
+    0.2, the grade 0.1; motion blur, when on, 2.3. TAA instead of FXAA (the
+    benchmark, Tracy): its motion 0.9 ms, its resolve 3.5, the sharpening in
+    Present about 1, against FXAA's 1.85 there: about 3.6 ms more. FSR at a scale of 0.75
     costs about 1.8 ms and saves 7.3. The whole frame: 33 ms.
 - **Cost** of the scene framebuffer and Present on the Intel GPU of the
   development laptop, before the effects above: about 1.3 ms per

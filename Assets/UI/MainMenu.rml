@@ -11,6 +11,9 @@
     <!-- Dark from the left over the scene behind the pages of options, so their rows read; its opacity set by the menu. -->
     <div id="options-shade"><div class="near"></div><div class="far"></div></div>
 
+    <!-- The version of the game in the bottom right corner, "v0.5": set by the menu from the version of the build. -->
+    <div id="version"></div>
+
     <div class="page" id="main-page">
         <div class="item" id="play">PLAY</div>
         <div class="item" id="options">OPTIONS</div>

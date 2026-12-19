@@ -12,7 +12,7 @@ namespace Abomination::Renderer
     {
         // The names of the choices in the file, in the order of the values of their enums (0, 1, 2, ...).
         constexpr std::array<std::string_view, 4> ToneMappingNames = {"none", "aces", "aces_hill", "agx"};
-        constexpr std::array<std::string_view, 2> AntiAliasingNames = {"none", "fxaa"};
+        constexpr std::array<std::string_view, 3> AntiAliasingNames = {"none", "fxaa", "taa"};
         constexpr std::array<std::string_view, 3> UpscalingNames = {"bilinear", "fsr", "sharpened"};
     }
 

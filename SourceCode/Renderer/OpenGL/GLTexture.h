@@ -100,6 +100,10 @@ namespace Abomination::Renderer
         // copied back into the scene (see Renderer::MotionBlur).
         [[nodiscard]] static GLTexture CreateColorImage(int width, int height);
 
+        // A picture of width x height texels of two half floats, a motion on the screen per texel, for a compute shader
+        // to fill (see BindAsMotionImage): half the memory of CreateColorImage (see Renderer::TemporalAntiAliasing).
+        [[nodiscard]] static GLTexture CreateMotionImage(int width, int height);
+
         GLTexture(const GLTexture&) = delete;
         GLTexture& operator=(const GLTexture&) = delete;
 
@@ -120,12 +124,19 @@ namespace Abomination::Renderer
         // write: unit must match layout(binding = N, rgba16f) of the image2D in the shader.
         void BindAsReadWriteImage(std::uint32_t unit) const;
 
+        // Binds a picture of CreateMotionImage to an image unit for a compute shader to write (rg16f).
+        void BindAsMotionImage(std::uint32_t unit) const;
+
         // Connects one level of a chain (see CreateColorChain) to an image unit for a compute shader to read and write:
         // unit must match layout(binding = N, r11f_g11f_b10f) of the image2D in the shader.
         void BindLevelAsImage(std::uint32_t unit, int level) const;
 
         // The name OpenGL knows the texture by, for a call that takes it directly (glCopyImageSubData).
         [[nodiscard]] std::uint32_t GetID() const noexcept { return m_textureID; }
+
+        // Exchanges the OpenGL texture with textureID, one of the same size and format (the picture of a framebuffer, see
+        // GLFramebuffer::SwapColorTexture): no texel is copied.
+        void SwapID(std::uint32_t& textureID) noexcept { std::swap(m_textureID, textureID); }
 
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;

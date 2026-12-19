@@ -48,6 +48,7 @@ namespace Abomination::UI
 
         constexpr std::array<std::string_view, 3> QualityTexts = {"LOW", "MEDIUM", "HIGH"};
         constexpr std::array<std::string_view, 2> UpscalingTexts = {"BILINEAR", "FSR 1.0"};
+        constexpr std::array<std::string_view, 3> AntiAliasingTexts = {"OFF", "FXAA", "TAA"};
 
         struct RowText
         {
@@ -63,7 +64,8 @@ namespace Abomination::UI
                              "is faster and softer; the menus and the HUD stay sharp."},
             {"UPSCALING", "How a smaller picture is stretched over the screen. Bilinear: smoothly, then sharpened, cheap. "
                           "FSR 1.0: along the edges, sharper. Only below 100% render scale."},
-            {"ANTI-ALIASING", "Smooths the stairs of the edges. FXAA is cheap and keeps the pixel textures sharp."},
+            {"ANTI-ALIASING", "Smooths the stairs of the edges. FXAA: cheap, in one picture. TAA: over several frames, "
+                              "smoother, also the thinnest edges."},
             {"DYNAMIC SHADOWS", "How sharp the shadows of the flashlight, of the weapon and of what moves in the sun are. "
                                 "The shadows of the walls are always there."},
             {"CLOUDS", "How finely the clouds are drawn. Lower is faster; the sky stays the same."},
@@ -96,8 +98,6 @@ namespace Abomination::UI
         {
             switch (row)
             {
-                case AntiAliasingRow:
-                    return &options.isFXAAEnabled;
                 case LightShaftsRow:
                     return &options.areLightShaftsEnabled;
                 case AmbientOcclusionRow:
@@ -194,10 +194,7 @@ namespace Abomination::UI
         // The finders take the options to change; describing only reads them.
         GraphicsOptions copy = options;
         if (const bool* value = FindSwitch(found, copy))
-        {
-            const std::string_view on = found == AntiAliasingRow ? "FXAA" : "ON";
-            return Carousel(*value ? on : "OFF", *value ? 1 : 0, 2, isDisabled);
-        }
+            return Carousel(*value ? "ON" : "OFF", *value ? 1 : 0, 2, isDisabled);
         if (const GraphicsQuality* quality = FindQuality(found, copy))
         {
             const auto index = static_cast<int>(*quality);
@@ -220,6 +217,11 @@ namespace Abomination::UI
             {
                 const auto index = static_cast<int>(options.upscaling);
                 return Carousel(UpscalingTexts[static_cast<std::size_t>(index)], index, 2, isDisabled);
+            }
+            case AntiAliasingRow:
+            {
+                const auto index = static_cast<int>(options.antiAliasing);
+                return Carousel(AntiAliasingTexts[static_cast<std::size_t>(index)], index, 3, false);
             }
             default:
                 return {};
@@ -245,6 +247,9 @@ namespace Abomination::UI
                 Step(FindRenderScale(options.renderScale), step, static_cast<int>(RenderScales.size()), wraps))];
         else if (found == UpscalingRow)
             options.upscaling = static_cast<GraphicsUpscaling>(Step(static_cast<int>(options.upscaling), step, 2, wraps));
+        else if (found == AntiAliasingRow)
+            options.antiAliasing =
+                static_cast<GraphicsAntiAliasing>(Step(static_cast<int>(options.antiAliasing), step, 3, wraps));
         return options != old;
     }
 
@@ -263,7 +268,9 @@ namespace Abomination::UI
         Renderer::GetActiveRenderScale(settings) = static_cast<float>(options.renderScale) / 100.0f;
         const bool isFSR = options.upscaling == GraphicsUpscaling::FSR;
         Renderer::GetActiveUpscaling(settings) = isFSR ? Renderer::Upscaling::FSR : Renderer::Upscaling::Sharpened;
-        settings.antiAliasing = options.isFXAAEnabled ? Renderer::AntiAliasing::FXAA : Renderer::AntiAliasing::None;
+        static_assert(static_cast<int>(GraphicsAntiAliasing::TAA) == static_cast<int>(Renderer::AntiAliasing::TAA));
+        // In the same order: Off is None.
+        settings.antiAliasing = static_cast<Renderer::AntiAliasing>(options.antiAliasing);
 
         // LIGHTING. The shadow maps of the flashlight and of the sun twice as large every step: Medium is 1024 and 2048
         // texels a side (4 MB and 16 MB of depth), High four times as many texels as Medium.

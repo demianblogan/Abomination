@@ -22,6 +22,7 @@
 #include "Renderer/Bloom.h"
 #include "Renderer/MotionBlur.h"
 #include "Renderer/SunShafts.h"
+#include "Renderer/TemporalAntiAliasing.h"
 #include "Renderer/Clouds.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
 #include "Renderer/Debug/DebugLines.h"
@@ -417,6 +418,11 @@ namespace Abomination
 
         // Camera motion blur (see Renderer::MotionBlur); none if its shader failed.
         std::optional<Renderer::MotionBlur> m_motionBlur;
+
+        // Temporal anti-aliasing, and the shift of the screen of this frame (its jitter; none without it), which the
+        // weapon in the hands takes too (see DrawWeaponViewModel).
+        std::optional<Renderer::TemporalAntiAliasing> m_temporalAntiAliasing;
+        glm::vec2 m_screenShift{0.0f};
 
         // The last frame's picture for the reflections in puddles (see Renderer::ScreenReflections).
         Renderer::ScreenReflections m_screenReflections;

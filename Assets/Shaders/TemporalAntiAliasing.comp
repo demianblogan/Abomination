@@ -1,0 +1,152 @@
+#version 460 core
+
+// Temporal anti-aliasing (see Renderer::TemporalAntiAliasing): the camera moves by a different fraction of a pixel every
+// frame, and the frames are blended over time, so an edge gets the share of every pixel it really covers. Two steps:
+//   0. motion: where every pixel of the world was a frame ago, from its depth and the cameras of both frames;
+//   1. resolve: the frame blended into the frames before (the history), read where the pixel was, the old color kept
+//      within the colors around the pixel now (no ghosts behind what moved by itself).
+// In linear HDR values, before the eye adaptation and the bloom.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(binding = 0) uniform sampler2D uniScene;
+layout(binding = 1) uniform sampler2D uniDepth;
+layout(binding = 2) uniform sampler2D uniHistory;
+layout(binding = 3) uniform sampler2D uniMotion;
+// The blended picture (step 1) and the motion (step 0).
+layout(binding = 0, rgba16f) uniform writeonly image2D uniTarget;
+layout(binding = 1, rg16f) uniform writeonly image2D uniMotionTarget;
+
+layout(location = 0) uniform int uniStage;
+// From a point of this frame (x and y of the screen and its depth, -1..1 each) to the screen of the last frame.
+layout(location = 1) uniform mat4 uniCurrentToPrevious;
+// Whether there is a history to blend with, and whether the weapon in the hands was drawn over the world after the
+// motion was captured (its pixels have a depth then: the depth of the world was cleared under it).
+layout(location = 2) uniform bool uniHasHistory;
+layout(location = 3) uniform bool uniHasWeaponLayer;
+
+const int MotionStage = 0;
+
+// How much of the new frame goes into the result: about the last 10 frames make it up. Less is smoother and slower to
+// follow a change.
+const float NewFrameWeight = 0.1;
+
+// How wide the box of the colors around the pixel is, in their standard deviations: the history is clipped to it. Wider
+// keeps more of the smoothing and lets more of a ghost through.
+const float BoxWidth = 1.25;
+
+// A bright color pressed into 0..1 by its brightest channel, and back (Brian Karis, "High quality temporal
+// supersampling", 2014). A single bright pixel (a spark, a highlight) would rule the blend in HDR and flicker; pressed,
+// it weighs like any other.
+vec3 Compress(vec3 color)
+{
+    return color / (1.0 + max(max(color.r, color.g), color.b));
+}
+
+vec3 Uncompress(vec3 color)
+{
+    return color / max(1.0 - max(max(color.r, color.g), color.b), 1e-4);
+}
+
+// Brightness apart from two colors: the box of the colors is tighter there than in red, green and blue.
+vec3 ToYCoCg(vec3 color)
+{
+    return vec3(dot(color, vec3(0.25, 0.5, 0.25)), dot(color, vec3(0.5, 0.0, -0.5)), dot(color, vec3(-0.25, 0.5, -0.25)));
+}
+
+vec3 FromYCoCg(vec3 color)
+{
+    return vec3(color.x + color.y - color.z, color.x + color.z, color.x - color.y - color.z);
+}
+
+// The point on the way from the middle of the box to the color where the way leaves the box (the color itself when it
+// is inside): the history moved into the colors of now, along the line to their mean, not cut channel by channel.
+vec3 ClipToBox(vec3 color, vec3 boxMin, vec3 boxMax)
+{
+    vec3 middle = 0.5 * (boxMax + boxMin);
+    vec3 halfSize = 0.5 * (boxMax - boxMin) + 1e-4;
+    vec3 offset = color - middle;
+    vec3 units = abs(offset / halfSize);
+    float farthest = max(units.x, max(units.y, units.z));
+    return farthest > 1.0 ? middle + offset / farthest : color;
+}
+
+// The colors of the work group's 8 x 8 pixels and of one pixel around them (10 x 10), pressed and in YCoCg: read
+// once and shared by the group, instead of nine reads of every pixel for the colors around it.
+const int TileSize = 10;
+shared vec3 tile[TileSize * TileSize];
+
+void main()
+{
+    ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = textureSize(uniDepth, 0);
+
+    // The tile is filled by all 64 threads of the group, 100 texels, before anyone returns (the barrier waits for all).
+    if (uniStage != MotionStage)
+    {
+        ivec2 tileOrigin = ivec2(gl_WorkGroupID.xy) * 8 - 1;
+        for (int index = int(gl_LocalInvocationIndex); index < TileSize * TileSize; index += 64)
+        {
+            ivec2 at = clamp(tileOrigin + ivec2(index % TileSize, index / TileSize), ivec2(0), size - 1);
+            tile[index] = ToYCoCg(Compress(texelFetch(uniScene, at, 0).rgb));
+        }
+        barrier();
+    }
+
+    if (texel.x >= size.x || texel.y >= size.y)
+        return;
+    vec2 inverseSize = 1.0 / vec2(size);
+    vec2 coordinates = (vec2(texel) + 0.5) * inverseSize;
+
+    if (uniStage == MotionStage)
+    {
+        // As in MotionBlur.comp: the sky (depth 1) moves only when the camera turns, and this gives that too.
+        float depth = texelFetch(uniDepth, texel, 0).r;
+        vec4 previous = uniCurrentToPrevious * vec4(coordinates * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+        vec2 previousCoordinates = previous.xy / previous.w * 0.5 + 0.5;
+        imageStore(uniMotionTarget, texel, vec4(previousCoordinates - coordinates, 0.0, 0.0));
+        return;
+    }
+
+    ivec2 inTile = ivec2(gl_LocalInvocationID.xy) + 1;
+    vec3 current = tile[inTile.y * TileSize + inTile.x];
+    if (!uniHasHistory)
+    {
+        imageStore(uniTarget, texel, vec4(Uncompress(FromYCoCg(current)), 1.0));
+        return;
+    }
+
+    // The mean and the spread of the colors around the pixel (3 x 3), and the box of them.
+    vec3 sum = vec3(0.0);
+    vec3 sumOfSquares = vec3(0.0);
+    for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x)
+        {
+            vec3 color = tile[(inTile.y + y) * TileSize + inTile.x + x];
+            sum += color;
+            sumOfSquares += color * color;
+        }
+    vec3 mean = sum / 9.0;
+    vec3 deviation = sqrt(max(sumOfSquares / 9.0 - mean * mean, vec3(0.0)));
+    vec3 boxMin = mean - BoxWidth * deviation;
+    vec3 boxMax = mean + BoxWidth * deviation;
+
+    // Where the pixel was a frame ago. A pixel of the weapon in the hands moves with the eyes: where it is now.
+    bool isWeapon = uniHasWeaponLayer && texelFetch(uniDepth, texel, 0).r < 1.0;
+    vec2 motion = isWeapon ? vec2(0.0) : texelFetch(uniMotion, texel, 0).rg;
+    vec2 previousCoordinates = coordinates + motion;
+
+    // A pixel that came onto the screen this frame has no past.
+    vec3 result = current;
+    if (all(greaterThanEqual(previousCoordinates, vec2(0.0))) && all(lessThanEqual(previousCoordinates, vec2(1.0))))
+    {
+        // Blended between the 2 x 2 texels around the point: a little softer every frame, which the sharpening of Present
+        // makes up for (a curve through 4 x 4, sharper, cost a sixth of the pass more on the Intel laptop).
+        vec3 history = ToYCoCg(Compress(texture(uniHistory, previousCoordinates).rgb));
+        history = ClipToBox(history, boxMin, boxMax);
+        result = mix(history, current, NewFrameWeight);
+    }
+    // A color moved into the box of YCoCg can lie outside the colors of red, green and blue (a channel below 0): no
+    // negative light, which would show as a black rim round a small bright thing.
+    imageStore(uniTarget, texel, vec4(Uncompress(max(FromYCoCg(result), vec3(0.0))), 1.0));
+}

@@ -275,6 +275,8 @@ set(LIBRARY_SOURCES
     Renderer/ColorGrade.cpp
     Renderer/MotionBlur.h
     Renderer/MotionBlur.cpp
+    Renderer/StillScene.h
+    Renderer/StillScene.cpp
     Renderer/SunShafts.h
     Renderer/SunShafts.cpp
     Renderer/ShadowMap.h

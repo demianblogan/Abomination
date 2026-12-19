@@ -89,6 +89,8 @@ namespace Abomination::Renderer
         // What smooth surfaces (puddles, blood) reflect found on the screen itself (see Renderer::ScreenReflections),
         // where it has it; the probes elsewhere. Needs the ambient occlusion on: the rays walk over its depth.
         bool isScreenSpaceEnabled = true;
+
+        bool operator==(const ReflectionSettings&) const = default;
     };
 
     // The darkening of corners and creases for the light that comes from everywhere (see Renderer::AmbientOcclusion).
@@ -113,6 +115,8 @@ namespace Abomination::Renderer
         // half-hidden places much more than the open ones (0.8 open becomes 0.64 at 2, 0.5 becomes 0.25): the gaps
         // between the blades of grass in the shade turn into dark outlines.
         float strength = 1.0f;
+
+        bool operator==(const AmbientOcclusionSettings&) const = default;
     };
 
     // The volumetric clouds of the sky (see Renderer::Clouds).
@@ -139,6 +143,8 @@ namespace Abomination::Renderer
         float viewStepScale = 1.0f;
         int sunSteps = 6;
         int updateParts = 2;
+
+        bool operator==(const CloudSettings&) const = default;
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.
@@ -177,6 +183,8 @@ namespace Abomination::Renderer
         // bright in the dark hall once the eyes had adapted to it; less blends that with the sun the probes see around, on
         // average (so in the open air, where both see the whole sun, the haze stays as it was).
         float lightShaftStrength = 0.5f;
+
+        bool operator==(const ShadowSettings&) const = default;
     };
 
     struct RenderSettings;
@@ -230,6 +238,8 @@ namespace Abomination::Renderer
 
         // The longest smear, in pixels of the scene: a fast turn smears no further.
         float maxLengthInPixels = 32.0f;
+
+        bool operator==(const MotionBlurSettings&) const = default;
     };
 
     // The look of a film camera over the finished picture (Present.frag).
@@ -252,6 +262,8 @@ namespace Abomination::Renderer
         bool isChromaticAberrationEnabled = true;
         float chromaticAberrationStrength = 0.02f;
         float chromaticAberrationTest = 0.0f;
+
+        bool operator==(const FilmSettings&) const = default;
     };
 
     // The color grade of the picture (see Renderer::ColorGrade).
@@ -263,6 +275,8 @@ namespace Abomination::Renderer
         // The grade, read from the grade file of the episode when the game starts; the Post effects window changes it live
         // (not saved: the file keeps the grade of the game).
         ColorGrade grade;
+
+        bool operator==(const ColorGradeSettings&) const = default;
     };
 
     // The glow around bright light (see Renderer::Bloom).
@@ -274,6 +288,8 @@ namespace Abomination::Renderer
         // How much of the blurred picture is mixed into the scene: everything gets a little of it, and only light far
         // brighter than its surroundings (a flame, the sun in a window) has enough to show a glow. More: a dreamy haze.
         float strength = 0.04f;
+
+        bool operator==(const BloomSettings&) const = default;
     };
 
     // How the exposure follows the brightness of the frame (see Renderer::EyeAdaptation).
@@ -303,6 +319,8 @@ namespace Abomination::Renderer
         // faster than into darkness, like the eye.
         float speedToLight = 3.0f;
         float speedToDark = 1.0f;
+
+        bool operator==(const EyeAdaptationSettings&) const = default;
     };
 
     struct RenderSettings
@@ -393,5 +411,7 @@ namespace Abomination::Renderer
         // Highlights widened where the normal changes fast between pixels, so they do not flicker when the camera moves
         // (see Lit.frag).
         bool isSpecularAntiAliasingEnabled = true;
+
+        bool operator==(const RenderSettings&) const = default;
     };
 }

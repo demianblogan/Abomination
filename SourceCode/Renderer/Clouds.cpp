@@ -48,13 +48,21 @@ namespace Abomination::Renderer
         return Clouds(std::move(*program), GLTexture::CreatePanorama(MapWidth, MapHeight), std::move(noise));
     }
 
+    namespace
+    {
+        // The longest time one update moves the clouds by, in seconds (see Update).
+        constexpr float MaximumElapsed = 0.25f;
+    }
+
     void Clouds::Update(float time, const CloudSettings& settings, const Sun& sun, const glm::vec3& horizonColor,
                         const glm::vec3& topColor, int parts)
     {
         PROFILE_ZONE();
 
-        // The time since the last frame; none when the time went back (a new level starts it again).
-        const float elapsed = std::max(time - m_lastTime, 0.0f);
+        // The time since the last frame; none when the time went back (a new level starts it again). No more than a
+        // quarter of a second: after the clouds stood still (see Renderer::StillScene) they go on from where they
+        // stopped, not with a jump across the time they stood.
+        const float elapsed = std::clamp(time - m_lastTime, 0.0f, MaximumElapsed);
         m_lastTime = time;
         m_windOffset += WindDirection * settings.windSpeed * elapsed;
         m_detailOffset += DetailDrift * settings.windSpeed * elapsed;

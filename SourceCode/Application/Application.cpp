@@ -1951,6 +1951,9 @@ namespace Abomination
             const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
             const int sceneHeight =
                 std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
+            // The scene of the main menu stands still: several passes below make their result once and keep it.
+            m_stillScene.BeginFrame(m_screenFlow.GetScreen() == GameScreen::MainMenu, m_renderSettings, sceneWidth,
+                                    sceneHeight, view.viewMatrix);
             // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
             // whatever space the weapon is drawn in. The wind first: the grass sways in the shadow map too.
             Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
@@ -1971,13 +1974,16 @@ namespace Abomination
             }
 
             // The ambient occlusion needs the depth of the scene before the scene is drawn: it has its own framebuffer too.
+            // A still scene keeps the occlusion it made (it was made with these same settings, so it is on).
             if (m_ambientOcclusion.has_value())
             {
                 Renderer::GLDebugGroup group("Ambient occlusion");
-                if (m_ambientOcclusion->Update(m_registry, view, interpolationFactor, m_renderAssets, m_systemShaders,
-                                               m_renderSettings, lighting, m_skinningBuffer, sceneWidth, sceneHeight,
-                                               m_renderStatistics))
+                const bool isKept = !m_stillScene.NeedsPass(Renderer::StillPass::AmbientOcclusion);
+                if (isKept || m_ambientOcclusion->Update(m_registry, view, interpolationFactor, m_renderAssets,
+                                                         m_systemShaders, m_renderSettings, lighting, m_skinningBuffer,
+                                                         sceneWidth, sceneHeight, m_renderStatistics))
                 {
+                    m_stillScene.CountPass(Renderer::StillPass::AmbientOcclusion);
                     lighting.ambientOcclusion = &*m_ambientOcclusion;
                     lighting.ambientOcclusionStrength =
                         std::clamp(m_renderSettings.ambientOcclusion.strength, 0.0f, 4.0f);
@@ -2034,11 +2040,16 @@ namespace Abomination
             }
 
             // This frame's part of the map of the clouds, before the scene: the sky reads it.
+            // In a still scene they stop once made (counted only when the map is there: its noise is made on a thread).
             const bool hasClouds = m_clouds.has_value() && m_renderSettings.clouds.isEnabled;
-            if (hasClouds)
+            if (hasClouds && m_stillScene.NeedsPass(Renderer::StillPass::Clouds))
+            {
                 m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
                                  Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB),
                                  m_renderSettings.clouds.updateParts);
+                if (m_clouds->IsReady())
+                    m_stillScene.CountPass(Renderer::StillPass::Clouds);
+            }
 
             // What shiny surfaces reflect: seen from the probes once, after the clouds (they are in the sky it reflects).
             lighting.reflections = UpdateReflectionProbes(lighting, hasClouds, interpolationFactor);
@@ -2120,21 +2131,29 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Sun shafts");
                 m_sunShafts->Apply(m_sceneFramebuffer, view, lighting.fog, *levelSunShadow, m_level.GetSun().towardsSun,
                                    lighting.probes->fogSunLight, m_renderSettings.shadows.forwardScattering,
-                                   m_renderSettings.shadows.lightShaftStrength, m_renderSettings.isIntegratedGPU ? 4 : 2);
+                                   m_renderSettings.shadows.lightShaftStrength, m_renderSettings.isIntegratedGPU ? 4 : 2,
+                                   !m_stillScene.NeedsPass(Renderer::StillPass::SunShafts));
+                m_stillScene.CountPass(Renderer::StillPass::SunShafts);
             }
 
             // The picture so far is what the next frame's puddles reflect: before the motion blur smears it and before
             // the weapon, which the depth of the scene does not hold.
+            // A still scene keeps the first picture it took.
             if (usesScreenReflections)
             {
-                Renderer::GLDebugGroup group("Screen reflections history");
-                m_screenReflections.Capture(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix);
+                if (m_stillScene.NeedsPass(Renderer::StillPass::ScreenReflections))
+                {
+                    Renderer::GLDebugGroup group("Screen reflections history");
+                    m_screenReflections.Capture(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix);
+                    m_stillScene.CountPass(Renderer::StillPass::ScreenReflections);
+                }
             }
             else
                 m_screenReflections.Reset();
 
             // The world smeared along the motion of the camera, before what moves with the eyes: the weapon in the hands.
-            if (m_motionBlur.has_value())
+            // Nothing to smear in a still scene.
+            if (m_motionBlur.has_value() && !m_stillScene.IsStill())
             {
                 Renderer::GLDebugGroup group("Motion blur");
                 m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix, m_renderSettings.motionBlur);
@@ -2163,11 +2182,12 @@ namespace Abomination
                 weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;
                 DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting);
             }
-            // How bright the finished scene is, before it goes onto the screen.
-            if (m_eyeAdaptation.has_value())
+            // How bright the finished scene is, before it goes onto the screen. In a still scene it settles and stays.
+            if (m_eyeAdaptation.has_value() && m_stillScene.NeedsPass(Renderer::StillPass::EyeAdaptation))
             {
                 Renderer::GLDebugGroup group("Eye adaptation");
                 m_eyeAdaptation->Update(m_sceneFramebuffer, m_renderSettings.eyeAdaptation, deltaTime);
+                m_stillScene.CountPass(Renderer::StillPass::EyeAdaptation);
             }
             // The screen blurred behind the weapon wheel, as it opens (made from the chain of bloom, see Present).
             float screenBlur = 0.0f;

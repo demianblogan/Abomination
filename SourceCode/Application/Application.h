@@ -21,6 +21,7 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/Bloom.h"
 #include "Renderer/MotionBlur.h"
+#include "Renderer/StillScene.h"
 #include "Renderer/SunShafts.h"
 #include "Renderer/Clouds.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
@@ -394,6 +395,9 @@ namespace Abomination
         // could not be compiled.
         std::optional<Renderer::FogVolume> m_fogVolume;
         std::optional<Renderer::SunShafts> m_sunShafts;
+
+        // What the scene behind the main menu, which stands still, keeps from frame to frame (see Renderer::StillScene).
+        Renderer::StillScene m_stillScene;
 
         // The volumetric clouds of the sky, a part of their map computed every frame (see Renderer::Clouds); nothing if
         // their shader could not be compiled (a clear sky).

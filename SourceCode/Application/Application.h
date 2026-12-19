@@ -22,6 +22,7 @@
 #include "Renderer/Bloom.h"
 #include "Renderer/MotionBlur.h"
 #include "Renderer/SunShafts.h"
+#include "Renderer/Fsr3.h"
 #include "Renderer/TemporalAntiAliasing.h"
 #include "Renderer/Clouds.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
@@ -422,6 +423,10 @@ namespace Abomination
         // Temporal anti-aliasing, and the shift of the screen of this frame (its jitter; none without it), which the
         // weapon in the hands takes too (see DrawWeaponViewModel).
         std::optional<Renderer::TemporalAntiAliasing> m_temporalAntiAliasing;
+        // FSR 3, in place of the TAA resolve while it is carried over (see RenderSettings::isFsr3Enabled), and the frames it
+        // has jittered since it was switched on.
+        std::optional<Renderer::Fsr3> m_fsr3;
+        std::uint32_t m_fsr3FrameIndex = 0;
         glm::vec2 m_screenShift{0.0f};
 
         // The last frame's picture for the reflections in puddles (see Renderer::ScreenReflections).

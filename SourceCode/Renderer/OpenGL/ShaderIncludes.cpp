@@ -46,8 +46,11 @@ namespace Abomination::Renderer
         {
             if (depth > MaximumIncludeDepth)
                 return std::unexpected(std::format("Shader includes nested too deeply at \"{}\"", Core::ToUTF8String(path)));
-            const auto fileNumber = static_cast<int>(expansion.result.files.size());
-            expansion.result.files.push_back(path);
+            // The number of the file: the one it got when it was first put in, or a new one.
+            const auto known = std::ranges::find(expansion.result.files, path);
+            const auto fileNumber = static_cast<int>(known - expansion.result.files.begin());
+            if (known == expansion.result.files.end())
+                expansion.result.files.push_back(path);
 
             int lineNumber = 0;
             std::size_t position = 0;
@@ -77,11 +80,6 @@ namespace Abomination::Renderer
                 for (const std::filesystem::path& candidate : candidates)
                 {
                     const std::filesystem::path normal = candidate.lexically_normal();
-                    if (std::ranges::find(expansion.result.files, normal) != expansion.result.files.end())
-                    {
-                        found = normal;
-                        break;
-                    }
                     if (std::expected<std::string, std::string> read = expansion.read(normal); read.has_value())
                     {
                         found = normal;
@@ -95,16 +93,10 @@ namespace Abomination::Renderer
                     expansion.result.source += std::format("// not found: {}\n", name);
                     continue;
                 }
-                // Read already: nothing more (its guard would leave it out anyway).
-                if (std::ranges::find(expansion.result.files, *found) != expansion.result.files.end())
-                {
-                    expansion.result.source += std::format("// included already: {}\n", name);
-                    continue;
-                }
-
                 // "#line L F": the next line is line L of file F. The included file starts at its line 1; after it,
                 // this file goes on at the line after the #include.
-                const auto includedNumber = static_cast<int>(expansion.result.files.size());
+                const auto includedKnown = std::ranges::find(expansion.result.files, *found);
+                const auto includedNumber = static_cast<int>(includedKnown - expansion.result.files.begin());
                 expansion.result.source += std::format("#line 1 {}\n", includedNumber);
                 if (std::expected<void, std::string> expanded = ExpandFile(expansion, *found, included, depth + 1);
                     !expanded.has_value())

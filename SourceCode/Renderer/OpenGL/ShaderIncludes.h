@@ -17,8 +17,8 @@ namespace Abomination::Renderer
     struct ExpandedShader
     {
         std::string source;
-        // The files in the order they were read, the shader itself first: the number of a file here is the number the
-        // compiler names it by in its log ("2(17)": file 2, line 17), see the #line lines below.
+        // Every file once, in the order they were first read, the shader itself first: the number of a file here is the
+        // number the compiler names it by in its log ("2(17)": file 2, line 17), see the #line lines below.
         std::vector<std::filesystem::path> files;
     };
 
@@ -29,7 +29,9 @@ namespace Abomination::Renderer
     // A file that is not found is no error here: its line becomes a comment. The large shared headers (FidelityFX) include
     // files of other languages under #if (the HLSL version, the CPU version) that a GLSL shader never takes; this does not
     // evaluate #if, so it cannot tell, and if such a file is ever needed, the compiler fails on what is missing in its
-    // place. A file is read at most once: the headers guard themselves anyway, and a loop of includes ends.
+    // place. For the same reason a file is put in every time it is included, as a real preprocessor does: an #include
+    // inside an #if that is not taken must not use it up for the one after it. The headers guard themselves against being
+    // put in twice (#ifndef ..._H); a loop of includes is an error once it is nested too deeply.
     [[nodiscard]] std::expected<ExpandedShader, std::string> ExpandShaderIncludes(
         const std::filesystem::path& path, std::span<const std::filesystem::path> includeDirectories,
         const ShaderFileReader& read);

@@ -1,0 +1,34 @@
+#version 460 core
+
+// FSR 3, pass LumaPyramid (luma_pyramid in AMD's FidelityFX SDK, see Renderer::Fsr3): smaller and smaller copies of the
+// luma (single pass downsampler, SPD): its average for the exposure, and the farthest
+// depth at half size.
+
+#include "Fsr3Common.glsl"
+
+// Bindings: SRV is a texture unit (read), UAV an image unit (written), CB a uniform buffer; the frame info and the SPD
+// counter are storage buffers (see ffx_fsr3upscaler_callbacks_gl.h).
+#define FSR3UPSCALER_BIND_SRV_CURRENT_LUMA                         0
+#define FSR3UPSCALER_BIND_SRV_FARTHEST_DEPTH                       1
+#define FSR3UPSCALER_BIND_UAV_SPD_GLOBAL_ATOMIC                    0
+#define FSR3UPSCALER_BIND_UAV_FRAME_INFO                           1
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_0                     0
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_1                     1
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_2                     2
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_3                     3
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_4                     4
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_5                     5
+#define FSR3UPSCALER_BIND_UAV_FARTHEST_DEPTH_MIP1                  6
+#define FSR3UPSCALER_BIND_CB_FSR3UPSCALER                          0
+#define FSR3UPSCALER_BIND_CB_SPD                                   1
+
+#include "fsr3upscaler/ffx_fsr3upscaler_callbacks_gl.h"
+#include "fsr3upscaler/ffx_fsr3upscaler_common.h"
+#include "fsr3upscaler/ffx_fsr3upscaler_luma_pyramid.h"
+
+layout(local_size_x = 256, local_size_y = 1) in;
+
+void main()
+{
+    ComputeAutoExposure(gl_WorkGroupID, gl_LocalInvocationIndex);
+}

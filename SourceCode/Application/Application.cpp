@@ -562,6 +562,12 @@ namespace Abomination
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Temporal anti-aliasing not created: {}",
                              temporalAntiAliasing.error());
 
+        if (std::expected<Renderer::Fsr3, std::string> fsr3 = Renderer::Fsr3::Create(m_assetsDirectory / "Shaders");
+            fsr3.has_value())
+            m_fsr3 = std::move(*fsr3);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "FSR 3 not created: {}", fsr3.error());
+
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
 
@@ -1941,8 +1947,8 @@ namespace Abomination
             // The camera is drawn from where it is between the last two ticks, like every other interpolated entity.
             const Core::Transform cameraTransform =
                 Gameplay::CalculateViewTransform(m_gameplay, m_registry, interpolationFactor);
-            Renderer::View view =
-                Renderer::CalculateView(cameraTransform, Gameplay::GetViewLens(m_gameplay, m_registry), aspectRatio);
+            const Renderer::CameraLens viewLens = Gameplay::GetViewLens(m_gameplay, m_registry);
+            Renderer::View view = Renderer::CalculateView(cameraTransform, viewLens, aspectRatio);
 
             // The ears are where the eyes are: 3D sounds are heard from the place the scene is seen from.
             m_audio.SetListener(cameraTransform.position, cameraTransform.rotation * Core::LocalForward);
@@ -1963,9 +1969,23 @@ namespace Abomination
             // Temporal anti-aliasing: the camera of this frame shifted by its jitter, for every pass that draws the
             // scene; the motion of the pixels is measured with the camera as it is (see TemporalAntiAliasing).
             const glm::mat4 unjitteredViewProjection = view.projectionMatrix * view.viewMatrix;
-            const bool usesTemporalAntiAliasing = m_temporalAntiAliasing.has_value() &&
+            // FSR 3 takes the place of the resolve of TAA (its motion it takes from TAA), at the size of the screen only.
+            const bool usesFsr3 = m_fsr3.has_value() && m_temporalAntiAliasing.has_value() &&
+                                  m_renderSettings.isFsr3Enabled && sceneWidth == widthInPixels &&
+                                  sceneHeight == heightInPixels;
+            const bool usesTemporalAntiAliasing = !usesFsr3 && m_temporalAntiAliasing.has_value() &&
                                                   m_renderSettings.antiAliasing == Renderer::AntiAliasing::TAA;
             m_screenShift = glm::vec2(0.0f);
+            glm::vec2 fsr3Jitter(0.0f);
+            if (usesFsr3)
+            {
+                fsr3Jitter = Renderer::Fsr3::CalculateJitter(
+                    m_fsr3FrameIndex++, Renderer::Fsr3::CalculateJitterPhaseCount(sceneWidth, widthInPixels));
+                m_screenShift = Renderer::TemporalAntiAliasing::ToScreenShift(fsr3Jitter, sceneWidth, sceneHeight);
+                view.projectionMatrix = Renderer::TemporalAntiAliasing::JitterProjection(view.projectionMatrix, m_screenShift);
+            }
+            else if (m_fsr3.has_value())
+                m_fsr3->Reset();
             if (usesTemporalAntiAliasing)
             {
                 m_screenShift = Renderer::TemporalAntiAliasing::ToScreenShift(m_temporalAntiAliasing->GetJitter(),
@@ -2201,7 +2221,7 @@ namespace Abomination
             }
 
             // Where the pixels of the world were a frame ago, before the weapon clears the depth of the world.
-            if (usesTemporalAntiAliasing)
+            if (usesTemporalAntiAliasing || usesFsr3)
             {
                 Renderer::GLDebugGroup group("TAA motion");
                 m_temporalAntiAliasing->CaptureMotion(m_sceneFramebuffer, unjitteredViewProjection);
@@ -2235,6 +2255,20 @@ namespace Abomination
             {
                 Renderer::GLDebugGroup group("TAA resolve");
                 m_temporalAntiAliasing->Resolve(m_sceneFramebuffer, FindWeaponProjection(aspectRatio).has_value());
+            }
+            else if (usesFsr3 && m_temporalAntiAliasing->GetMotion() != nullptr)
+            {
+                Renderer::GLDebugGroup group("FSR 3");
+                m_fsr3->Dispatch(m_sceneFramebuffer, *m_temporalAntiAliasing->GetMotion(),
+                                 {.renderWidth = sceneWidth,
+                                  .renderHeight = sceneHeight,
+                                  .displayWidth = widthInPixels,
+                                  .displayHeight = heightInPixels,
+                                  .jitter = fsr3Jitter,
+                                  .nearPlane = viewLens.nearPlane,
+                                  .farPlane = viewLens.farPlane,
+                                  .verticalFOV = viewLens.verticalFOV,
+                                  .deltaTime = deltaTime});
             }
             // How bright the finished scene is, before it goes onto the screen. In a still scene it settles and stays.
             if (m_eyeAdaptation.has_value() && stillScene.NeedsPass(Renderer::StillPass::EyeAdaptation))

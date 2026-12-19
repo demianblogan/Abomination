@@ -72,6 +72,9 @@ namespace Abomination::Renderer
         // not with the world. Forgets the frames before when the size of the scene changed or it was off.
         void Resolve(SceneFramebuffer& scene, bool hasWeaponLayer);
 
+        // Where every pixel was a frame ago, as CaptureMotion measured it (FSR 3 works from it too); none before the first.
+        [[nodiscard]] const GLTexture* GetMotion() const noexcept { return m_motion.has_value() ? &*m_motion : nullptr; }
+
         // Forgets the frames before: the next Resolve starts again from its own frame (the view jumped: a new level, the
         // menu, a frame without it).
         void Reset() noexcept;

@@ -240,8 +240,9 @@
 /// @ingroup GLSLCore
 #define FFX_BROADCAST_MIN_INT16X4(x) FFX_MIN16_I4(FFX_MIN16_I(x))
 
-    #extension GL_EXT_shader_explicit_arithmetic_types : require
 #if !defined(FFX_SKIP_EXT)
+    // Abomination: moved under FFX_SKIP_EXT, as OpenGL drivers do not know this Vulkan extension.
+    #extension GL_EXT_shader_explicit_arithmetic_types : require
 #if FFX_HALF
     #extension GL_EXT_shader_16bit_storage : require
 #endif // FFX_HALF

@@ -413,6 +413,8 @@ namespace Abomination::UI
             ImGui::Checkbox("Depth prepass", &settings.isDepthPrepassEnabled);
             ImGui::SetItemTooltip("The depth of the opaque world drawn first, so every pixel is lit only once:\n"
                                   "the faces hidden behind others are never lit. Off in wireframe.");
+            ImGui::Checkbox("FSR 3 (native)", &settings.isFsr3Enabled);
+            ImGui::SetItemTooltip("FSR 3.1.6 in place of the TAA resolve, at a render scale of 100%.");
             ImGui::Checkbox("World axes", &settings.areWorldAxesVisible);
             ImGui::SetItemTooltip("Arrows along X (red), Y (green, up) and Z (blue) from the origin of the world,\n"
                                   "1 m long, drawn over everything.");

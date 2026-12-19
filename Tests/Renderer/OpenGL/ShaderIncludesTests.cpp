@@ -52,16 +52,25 @@ namespace Abomination::Renderer
         EXPECT_EQ(shader->files.size(), 3u);
     }
 
-    TEST(ShaderIncludes, FileIsReadOnceAndALoopEnds)
+    TEST(ShaderIncludes, FileIncludedTwiceIsPutInTwiceWithOneNumber)
     {
-        const ShaderFileReader read = ReaderOf({{"A.comp", "#include \"B.h\"\n#include \"B.h\"\n"},
-                                                {"B.h", "#include \"A.comp\"\nint b;\n"}});
+        // As in ffx_fsr3upscaler_rcas.h: the same header in both branches of an #if, only one of which is taken.
+        const ShaderFileReader read =
+            ReaderOf({{"A.comp", "#if X\n#include \"B.h\"\n#else\n#include \"B.h\"\n#endif\n"}, {"B.h", "int b;\n"}});
 
         const std::expected<ExpandedShader, std::string> shader = ExpandShaderIncludes("A.comp", {}, read);
 
         ASSERT_TRUE(shader.has_value());
-        EXPECT_EQ(shader->source.find("int b;"), shader->source.rfind("int b;"));
+        EXPECT_NE(shader->source.find("int b;"), shader->source.rfind("int b;"));
         EXPECT_EQ(shader->files.size(), 2u);
+        EXPECT_EQ(shader->source.find("#line 1 2"), std::string::npos);
+    }
+
+    TEST(ShaderIncludes, LoopOfIncludesIsAnError)
+    {
+        const ShaderFileReader read = ReaderOf({{"A.comp", "#include \"B.h\"\n"}, {"B.h", "#include \"A.comp\"\n"}});
+
+        EXPECT_FALSE(ExpandShaderIncludes("A.comp", {}, read).has_value());
     }
 
     TEST(ShaderIncludes, MissingFileBecomesAComment)

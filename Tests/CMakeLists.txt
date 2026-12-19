@@ -103,6 +103,7 @@ set(TEST_SOURCES
     Renderer/LightBufferTests.cpp
     Renderer/ShadowMapTests.cpp
     Renderer/StillSceneTests.cpp
+    Renderer/Fsr3Tests.cpp
     Renderer/TemporalAntiAliasingTests.cpp
     Renderer/WeaponShadowTests.cpp
     Renderer/AmbientOcclusionTests.cpp

@@ -63,15 +63,18 @@ namespace Abomination::Gameplay
 
             // The landing dip moves every frame, not in ticks, so it is used as it is.
             const LandingDip* dip = registry.try_get<LandingDip>(state.player);
-            const float dipOffset = dip != nullptr ? dip->offset : 0.0f;
+            const float dipOffset = dip != nullptr && state.isLandingDipEnabled ? dip->offset : 0.0f;
 
             // The recoil of a shot turns only the picture up, on top of the look angles (see ViewRecoil).
             LookAngles look = registry.get<LookAngles>(state.player);
-            if (const ViewRecoil* recoil = registry.try_get<ViewRecoil>(state.player); recoil != nullptr)
+            // Both only with the screen shake of the options on.
+            const ViewRecoil* recoil = registry.try_get<ViewRecoil>(state.player);
+            if (recoil != nullptr && state.isScreenShakeEnabled)
                 look.pitch += recoil->pitch;
 
             // A blow jerks the picture too: turned, and tilted around the direction of the view (see DamageReaction).
-            const DamageReaction* reaction = registry.try_get<DamageReaction>(state.player);
+            const DamageReaction* reaction =
+                state.isScreenShakeEnabled ? registry.try_get<DamageReaction>(state.player) : nullptr;
             if (reaction != nullptr)
             {
                 look.pitch += reaction->punchPitch;

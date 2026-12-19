@@ -118,6 +118,11 @@ namespace Abomination::Gameplay
         // At most this many bodies of dead monsters stay in the level (tuned in the Enemies window); the next death to
         // number a body by (see Corpse::order).
         int maximumCorpses = 16;
+
+        // What the player switched off in the Gameplay options: the jerks of the view at shots and blows (ViewRecoil,
+        // the punch of DamageReaction) and its dip at landing (LandingDip). They still move; the view does not follow.
+        bool isScreenShakeEnabled = true;
+        bool isLandingDipEnabled = true;
         std::uint64_t nextCorpseOrder = 0;
 
         // Debug (the Enemies window): the monsters stand and decide nothing; the senses of the dogs are drawn; the navmesh

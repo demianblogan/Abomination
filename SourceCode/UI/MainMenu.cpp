@@ -30,6 +30,7 @@ namespace Abomination::UI
             OpenGraphics,
             OpenAudio,
             OpenControls,
+            OpenGameplay,
             // To the page above (see MainMenu::GetParentPage).
             Back,
             NewGame,
@@ -79,7 +80,7 @@ namespace Abomination::UI
             {"options-graphics", MenuPage::Options, ItemAction::OpenGraphics},
             {"options-audio", MenuPage::Options, ItemAction::OpenAudio},
             {"options-controls", MenuPage::Options, ItemAction::OpenControls},
-            {"options-gameplay", MenuPage::Options, ItemAction::None},
+            {"options-gameplay", MenuPage::Options, ItemAction::OpenGameplay},
             {"options-language", MenuPage::Options, ItemAction::None},
             {"options-back", MenuPage::Options, ItemAction::Back},
             {"display-row-0", MenuPage::Display, ItemAction::Setting, 0},
@@ -128,12 +129,21 @@ namespace Abomination::UI
             {"controls-save", MenuPage::Controls, ItemAction::Save},
             {"controls-reset", MenuPage::Controls, ItemAction::Reset},
             {"controls-back", MenuPage::Controls, ItemAction::Back},
+            {"gameplay-tabs", MenuPage::Gameplay, ItemAction::Tabs},
+            {"gameplay-row-0", MenuPage::Gameplay, ItemAction::Setting, 0},
+            {"gameplay-row-1", MenuPage::Gameplay, ItemAction::Setting, 1},
+            {"gameplay-row-2", MenuPage::Gameplay, ItemAction::Setting, 2},
+            {"gameplay-row-3", MenuPage::Gameplay, ItemAction::Setting, 3},
+            {"gameplay-save", MenuPage::Gameplay, ItemAction::Save},
+            {"gameplay-reset", MenuPage::Gameplay, ItemAction::Reset},
+            {"gameplay-back", MenuPage::Gameplay, ItemAction::Back},
         };
-        static_assert(std::size(MenuItems) == 64);
+        static_assert(std::size(MenuItems) == 72);
         static_assert(DisplayRowCount == 6 && MaxGraphicsRowCount == 6 && AudioRowCount == 7 && MouseRowCount == 4);
 
         // The pages of options, each with a page of its own in the document.
-        constexpr MenuPage OptionsPages[] = {MenuPage::Display, MenuPage::Graphics, MenuPage::Audio, MenuPage::Controls};
+        constexpr MenuPage OptionsPages[] = {MenuPage::Display, MenuPage::Graphics, MenuPage::Audio, MenuPage::Controls,
+                                             MenuPage::Gameplay};
 
         // KEY BINDINGS: the entries of the list, the lines of the actions with the rule above the fixed ones (it comes
         // after the actions the player binds), and how many of them the window shows.
@@ -247,7 +257,7 @@ namespace Abomination::UI
         bool IsOptionsPage(MenuPage page)
         {
             return page == MenuPage::Display || page == MenuPage::Graphics || page == MenuPage::Audio ||
-                   page == MenuPage::Controls || page == MenuPage::SaveWarning;
+                   page == MenuPage::Controls || page == MenuPage::Gameplay || page == MenuPage::SaveWarning;
         }
 
         // The place of the last item of a page (BACK on the pages of options).
@@ -308,7 +318,7 @@ namespace Abomination::UI
                          document.GetElementById("credits-page"), document.GetElementById("options-page"),
                          document.GetElementById("display-page"), document.GetElementById("warning-page"),
                          document.GetElementById("graphics-page"), document.GetElementById("audio-page"),
-                         document.GetElementById("controls-page")};
+                         document.GetElementById("controls-page"), document.GetElementById("gameplay-page")};
         menu->m_creditsLetter = document.GetElementById("credits-letter");
         menu->m_optionsShade = document.GetElementById("options-shade");
         menu->m_warningShade = document.GetElementById("warning-shade");
@@ -316,6 +326,8 @@ namespace Abomination::UI
             menu->m_tabs[static_cast<std::size_t>(tab)] = document.GetElementById(std::format("graphics-tab-{}", tab));
         for (std::size_t tab = 0; tab < menu->m_controlsTabs.size(); ++tab)
             menu->m_controlsTabs[tab] = document.GetElementById(std::format("controls-tab-{}", tab));
+        for (std::size_t tab = 0; tab < menu->m_gameplayTabs.size(); ++tab)
+            menu->m_gameplayTabs[tab] = document.GetElementById(std::format("gameplay-tab-{}", tab));
 
         // The Controls page: its two halves, the lines of the list and their keys (by their classes, see MainMenu.rml).
         menu->m_mouseRows = document.GetElementById("controls-mouse");
@@ -351,7 +363,8 @@ namespace Abomination::UI
             const std::string_view name = page == MenuPage::Display    ? "display"
                                           : page == MenuPage::Graphics ? "graphics"
                                           : page == MenuPage::Audio    ? "audio"
-                                                                       : "controls";
+                                          : page == MenuPage::Controls ? "controls"
+                                                                       : "gameplay";
             OptionsPageElements& elements = *menu->FindOptionsPage(page);
             elements.hint = document.GetElementById(std::format("{}-hint", name));
             elements.hintTitle = document.GetElementById(std::format("{}-hint-title", name));
@@ -507,8 +520,7 @@ namespace Abomination::UI
                 growing = m_bindingLines[static_cast<std::size_t>(item.slot)].name;
             else if (item.action == ItemAction::Tabs)
             {
-                const std::span<Rml::Element* const> tabs =
-                    item.page == MenuPage::Graphics ? std::span<Rml::Element* const>(m_tabs) : m_controlsTabs;
+                const std::span<Rml::Element* const> tabs = GetTabElements(item.page);
                 growing = tabs[static_cast<std::size_t>(GetTab(item.page))];
                 for (Rml::Element* tab : tabs)
                     if (tab != growing)
@@ -564,17 +576,14 @@ namespace Abomination::UI
         SetOpacity(shown->title, m_isPageKept ? 1.0f : m_motion.GetReveal(0));
 
         // The tab chosen is lit, the others dim (see MainMenu.rcss).
-        if (page == MenuPage::Graphics)
-            for (int tab = 0; tab < GraphicsTabCount; ++tab)
-                if (Rml::Element* element = m_tabs[static_cast<std::size_t>(tab)])
-                    element->SetClass("on", tab == static_cast<int>(m_tab));
+        const std::span<Rml::Element* const> tabs = GetTabElements(page);
+        for (std::size_t tab = 0; tab < tabs.size(); ++tab)
+            if (tabs[tab] != nullptr)
+                tabs[tab]->SetClass("on", static_cast<int>(tab) == GetTab(page));
 
         // The Controls page shows the rows of the mouse or the list of the keys, by its tab.
         if (page == MenuPage::Controls)
         {
-            for (std::size_t tab = 0; tab < m_controlsTabs.size(); ++tab)
-                if (Rml::Element* element = m_controlsTabs[tab])
-                    element->SetClass("on", tab == static_cast<std::size_t>(m_controlsTab));
             SetProperty(m_mouseRows, "display", m_controlsTab == ControlsTab::Mouse ? "block" : "none");
             SetProperty(m_keyList, "display", m_controlsTab == ControlsTab::KeyBindings ? "block" : "none");
             UpdateBindings(deltaTime);
@@ -586,12 +595,13 @@ namespace Abomination::UI
         for (int row = 0; row < MaxRowCount; ++row)
         {
             RowElements& parts = shown->rows[static_cast<std::size_t>(row)];
-            if (page == MenuPage::Graphics)
+            if (page == MenuPage::Graphics || page == MenuPage::Gameplay)
             {
-                const bool isUsed = row < GetGraphicsRowCount(m_tab);
+                const bool isGraphics = page == MenuPage::Graphics;
+                const bool isUsed = isGraphics ? row < GetGraphicsRowCount(m_tab) : row < GameplayRowCount;
                 if (parts.name != nullptr)
                     SetProperty(parts.name->GetParentNode(), "display", isUsed ? "flex" : "none");
-                const std::string name(GetGraphicsRowName(m_tab, row));
+                const std::string name(isGraphics ? GetGraphicsRowName(m_tab, row) : GetGameplayRowName(m_gameplayTab, row));
                 if (isUsed && parts.name != nullptr && name != parts.shownName)
                 {
                     parts.name->SetInnerRML(name);
@@ -635,7 +645,7 @@ namespace Abomination::UI
             (selectedRow >= 0 || selectedSlot >= 0) && m_motion.GetReveal(FindPlaceOnPage(*m_selected)) >= 1.0f;
         if (isHintShown)
         {
-            const bool isTabbed = page == MenuPage::Graphics || page == MenuPage::Controls;
+            const bool isTabbed = page == MenuPage::Graphics || page == MenuPage::Controls || page == MenuPage::Gameplay;
             float targetTop = 0.0f;
             OptionHint hint;
             std::string words;
@@ -660,6 +670,7 @@ namespace Abomination::UI
                 hint = page == MenuPage::Graphics   ? GetGraphicsRowHint(m_tab, selectedRow)
                        : page == MenuPage::Audio    ? GetAudioRowHint(selectedRow)
                        : page == MenuPage::Controls ? GetMouseRowHint(selectedRow)
+                       : page == MenuPage::Gameplay ? GetGameplayRowHint(m_gameplayTab, selectedRow)
                                                     : GetDisplayRowHint(selectedRow);
                 words = hint.text;
             }
@@ -833,7 +844,7 @@ namespace Abomination::UI
     {
         return !AreSameOnScreen(m_options.display, m_savedOptions.display, m_resolutions) ||
                m_options.graphics != m_savedOptions.graphics || m_options.audio != m_savedOptions.audio ||
-               m_options.controls != m_savedOptions.controls;
+               m_options.controls != m_savedOptions.controls || m_options.gameplay != m_savedOptions.gameplay;
     }
 
     void MainMenu::LeavePage(MenuPage page)
@@ -844,6 +855,7 @@ namespace Abomination::UI
             case MenuPage::Graphics:
             case MenuPage::Audio:
             case MenuPage::Controls:
+            case MenuPage::Gameplay:
                 if (HasUnsavedOptions())
                 {
                     m_warnedPage = page;
@@ -872,6 +884,8 @@ namespace Abomination::UI
             return &m_optionsPages[2];
         if (page == MenuPage::Controls)
             return &m_optionsPages[3];
+        if (page == MenuPage::Gameplay)
+            return &m_optionsPages[4];
         return nullptr;
     }
 
@@ -885,6 +899,8 @@ namespace Abomination::UI
             return DescribeAudioRow(row, m_options.audio);
         if (page == MenuPage::Controls)
             return DescribeMouseRow(row, m_options.controls.mouse);
+        if (page == MenuPage::Gameplay)
+            return DescribeGameplayRow(m_gameplayTab, row, m_options.gameplay);
         return {};
     }
 
@@ -899,6 +915,8 @@ namespace Abomination::UI
             isChanged = ChangeAudioRow(row, step, m_options.audio);
         else if (page == MenuPage::Controls)
             isChanged = ChangeMouseRow(row, step, wraps, m_options.controls.mouse);
+        else if (page == MenuPage::Gameplay)
+            isChanged = ChangeGameplayRow(m_gameplayTab, row, step, wraps, m_options.gameplay);
         if (!isChanged)
             return;
         m_areOptionsChanged = true;
@@ -932,6 +950,8 @@ namespace Abomination::UI
             m_areOptionsChanged = true;
         else if (page == MenuPage::Controls && std::exchange(m_options.controls, ControlsOptions{}) != ControlsOptions{})
             m_areOptionsChanged = true;
+        else if (page == MenuPage::Gameplay && std::exchange(m_options.gameplay, GameplayOptions{}) != GameplayOptions{})
+            m_areOptionsChanged = true;
     }
 
     void MainMenu::ChooseTab(MenuPage page, int tab)
@@ -939,6 +959,11 @@ namespace Abomination::UI
         if (page == MenuPage::Graphics)
         {
             m_tab = static_cast<GraphicsTab>((tab % GraphicsTabCount + GraphicsTabCount) % GraphicsTabCount);
+            return;
+        }
+        if (page == MenuPage::Gameplay)
+        {
+            m_gameplayTab = static_cast<GameplayTab>((tab % GameplayTabCount + GameplayTabCount) % GameplayTabCount);
             return;
         }
         // The Controls page: MOUSE and KEY BINDINGS (GAMEPAD comes later); another tab starts the list from its top.
@@ -954,7 +979,22 @@ namespace Abomination::UI
 
     int MainMenu::GetTab(MenuPage page) const
     {
-        return page == MenuPage::Graphics ? static_cast<int>(m_tab) : static_cast<int>(m_controlsTab);
+        if (page == MenuPage::Graphics)
+            return static_cast<int>(m_tab);
+        if (page == MenuPage::Gameplay)
+            return static_cast<int>(m_gameplayTab);
+        return static_cast<int>(m_controlsTab);
+    }
+
+    std::span<Rml::Element* const> MainMenu::GetTabElements(MenuPage page) const
+    {
+        if (page == MenuPage::Graphics)
+            return m_tabs;
+        if (page == MenuPage::Controls)
+            return m_controlsTabs;
+        if (page == MenuPage::Gameplay)
+            return m_gameplayTabs;
+        return {};
     }
 
     int MainMenu::GetSlotLine(int slot) const
@@ -1222,13 +1262,12 @@ namespace Abomination::UI
             // The strip of the tabs: the tab clicked (the tab or a part of it, its text or its marks); not GAMEPAD yet.
             if (item.action == ItemAction::Tabs)
             {
-                const std::span<Rml::Element* const> tabs =
-                    item.page == MenuPage::Graphics ? std::span<Rml::Element* const>(m_tabs) : m_controlsTabs;
+                const std::span<Rml::Element* const> tabs = GetTabElements(item.page);
                 for (Rml::Element* target = event.GetTargetElement(); target != nullptr; target = target->GetParentNode())
                     if (const auto tab = std::ranges::find(tabs, target); tab != tabs.end())
                     {
                         const auto chosen = static_cast<int>(tab - tabs.begin());
-                        if (item.page == MenuPage::Graphics || chosen != static_cast<int>(ControlsTab::Gamepad))
+                        if (item.page != MenuPage::Controls || chosen != static_cast<int>(ControlsTab::Gamepad))
                             ChooseTab(item.page, chosen);
                         break;
                     }
@@ -1253,14 +1292,27 @@ namespace Abomination::UI
             }
 
             // A row of options: what in it was clicked. An arrow moves the value a step; a diamond of a bar sets it to
-            // so many steps; anything else (the name, the word) moves it on like Enter.
+            // so many steps; elsewhere in the carousel, its left half a step back and its right half a step on (an arrow
+            // is small: a click just beside it must not go the other way); the name moves it on like Enter.
             const RowElements& parts = FindOptionsPage(item.page)->rows[static_cast<std::size_t>(item.row)];
             const Rml::Element* target = event.GetTargetElement();
             const auto diamond = std::ranges::find(parts.steps, target);
+            Rml::Element* carousel = parts.decrease != nullptr ? parts.decrease->GetParentNode() : nullptr;
+            bool isInCarousel = false;
+            for (const Rml::Element* parent = target; parent != nullptr; parent = parent->GetParentNode())
+                isInCarousel = isInCarousel || parent == carousel;
             if (target == parts.decrease || target == parts.increase)
                 ChangeRow(item.page, item.row, target == parts.decrease ? -1 : 1, false);
             else if (diamond != parts.steps.end())
                 SetRowSteps(item.page, item.row, static_cast<int>(diamond - parts.steps.begin()) + 1);
+            else if (isInCarousel)
+            {
+                // The middle of the carousel on the screen, against where the mouse was (pixels from the left).
+                const float middle = carousel->GetAbsoluteOffset(Rml::BoxArea::Border).x +
+                                     carousel->GetBox().GetSize(Rml::BoxArea::Border).x * 0.5f;
+                const float mouseX = event.GetParameter("mouse_x", middle);
+                ChangeRow(item.page, item.row, mouseX < middle ? -1 : 1, false);
+            }
             else
                 ChangeRow(item.page, item.row, 1, true);
         }
@@ -1289,6 +1341,10 @@ namespace Abomination::UI
             case ItemAction::OpenControls:
                 ChooseTab(MenuPage::Controls, 0);
                 m_motion.GoTo(MenuPage::Controls);
+                break;
+            case ItemAction::OpenGameplay:
+                ChooseTab(MenuPage::Gameplay, 0);
+                m_motion.GoTo(MenuPage::Gameplay);
                 break;
             case ItemAction::OpenAudio:
                 m_motion.GoTo(MenuPage::Audio);

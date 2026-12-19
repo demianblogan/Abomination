@@ -1652,12 +1652,23 @@ namespace Abomination
         UI::ApplyGraphicsOptions(options.graphics, m_renderSettings);
         UI::ApplyAudioOptions(options.audio, m_audio);
         UI::ApplyKeyBindings(options.controls.keys, m_inputBindings);
+        ApplyGameplayOptions(options.gameplay);
         ApplyFieldOfView();
         if (!display.isFPSShown)
             m_gameUI.SetFPSCounter(std::nullopt);
 
         // The menu offers the resolutions the monitor has.
         m_gameUI.SetDisplayResolutions(resolutions);
+    }
+
+    void Application::ApplyGameplayOptions(const UI::GameplayOptions& options)
+    {
+        m_gameplay.isScreenShakeEnabled = options.isScreenShakeEnabled;
+        m_gameplay.isLandingDipEnabled = options.isLandingDipEnabled;
+        if (m_registry.valid(m_gameplay.player))
+            if (auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player))
+                weaponViewModel->isSwayEnabled = options.isWeaponSwayEnabled;
+        m_gameUI.SetGameplayOptions(options);
     }
 
     void Application::TakeBindingInput()
@@ -2182,7 +2193,7 @@ namespace Abomination
             float blowAberration = 0.0f;
             if (m_registry.valid(m_gameplay.player))
                 if (const auto* reaction = m_registry.try_get<Gameplay::DamageReaction>(m_gameplay.player))
-                    blowAberration = reaction->aberration;
+                    blowAberration = m_options.gameplay.arePainEffectsEnabled ? reaction->aberration : 0.0f;
             {
                 Renderer::GLDebugGroup group("Present");
                 const Renderer::SceneFramebuffer::PresentShaders presentShaders{

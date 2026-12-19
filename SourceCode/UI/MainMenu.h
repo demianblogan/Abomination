@@ -4,6 +4,7 @@
 #include "UI/AudioOptionRows.h"
 #include "UI/ControlOptionRows.h"
 #include "UI/DisplayOptionRows.h"
+#include "UI/GameplayOptionRows.h"
 #include "UI/GameOptions.h"
 #include "UI/GraphicsOptionRows.h"
 #include "UI/MenuMotion.h"
@@ -14,6 +15,7 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -129,7 +131,7 @@ namespace Abomination::UI
 
     private:
         // The items of the document, in the order of MenuItems (see MainMenu.cpp).
-        static constexpr int ItemCount = 64;
+        static constexpr int ItemCount = 72;
 
         // The most rows a page of options has (the Audio page).
         static constexpr int MaxRowCount = 7;
@@ -213,9 +215,11 @@ namespace Abomination::UI
         void SetRowSteps(MenuPage page, int row, int steps);
         void ResetOptions(MenuPage page);
 
-        // The tab of a page shown (Graphics or Controls), round past the ends; GAMEPAD cannot be chosen yet.
+        // The tab of a page shown (Graphics, Controls or Gameplay), round past the ends; GAMEPAD cannot be chosen yet. The
+        // tabs of a page in its strip.
         void ChooseTab(MenuPage page, int tab);
         [[nodiscard]] int GetTab(MenuPage page) const;
+        [[nodiscard]] std::span<Rml::Element* const> GetTabElements(MenuPage page) const;
 
         // KEY BINDINGS: the line a place of the window shows now (see ControlOptionRows), -1 for the rule. The selection
         // a line up or down, scrolling the window: false past the first or the last line (the selection leaves the
@@ -242,18 +246,20 @@ namespace Abomination::UI
 
         // The pages (see MenuPage), in the same place: the ones not shown are taken out of the layout (display: none), or
         // they would lie over the shown one and take its mouse. The letter of the Credits page.
-        std::array<Rml::Element*, 9> m_pages{};
+        std::array<Rml::Element*, 10> m_pages{};
         Rml::Element* m_creditsLetter = nullptr;
 
-        // The pages of options (Display, Graphics, Audio, Controls), the dark on the left of the screen and the darker one
-        // under the warning. The tabs of the Graphics and Controls pages and the ones chosen.
-        std::array<OptionsPageElements, 4> m_optionsPages{};
+        // The pages of options (Display, Graphics, Audio, Controls, Gameplay), the dark on the left of the screen and the
+        // darker one under the warning. The tabs of the Graphics, Controls and Gameplay pages and the ones chosen.
+        std::array<OptionsPageElements, 5> m_optionsPages{};
         Rml::Element* m_optionsShade = nullptr;
         Rml::Element* m_warningShade = nullptr;
         std::array<Rml::Element*, GraphicsTabCount> m_tabs{};
         GraphicsTab m_tab = GraphicsTab::View;
         std::array<Rml::Element*, 3> m_controlsTabs{};
         ControlsTab m_controlsTab = ControlsTab::Mouse;
+        std::array<Rml::Element*, GameplayTabCount> m_gameplayTabs{};
+        GameplayTab m_gameplayTab = GameplayTab::View;
 
         // The Controls page: the rows of the mouse and the list of the keys (one of them shown, by the tab), the lines of
         // the list, its scroll (the first entry seen), the rail of the scroll, the words under the list.

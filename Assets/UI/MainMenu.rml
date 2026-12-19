@@ -642,6 +642,68 @@
         </div>
     </div>
 
+    <!-- The gameplay: VIEW (what moves the view and the weapon) and HUD (what is drawn over the picture), on two tabs like
+         those of the Graphics page. -->
+    <div class="page" id="gameplay-page">
+        <div class="options-title" id="gameplay-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>GAMEPLAY</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="item tabs" id="gameplay-tabs">
+            <div class="rail"></div>
+            <div class="tab" id="gameplay-tab-0">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>VIEW
+            </div>
+            <div class="tab" id="gameplay-tab-1">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>HUD
+            </div>
+            <div class="knot first"><div class="knot-top"></div></div>
+        </div>
+        <div class="rows">
+            <div class="item row" id="gameplay-row-0">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="gameplay-row-1">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="gameplay-row-2">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="gameplay-row-3">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div class="hint" id="gameplay-hint">
+            <div class="hint-title" id="gameplay-hint-title"></div>
+            <div id="gameplay-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="gameplay-save">SAVE</div>
+            <div class="item" id="gameplay-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="gameplay-back">BACK</div>
+        </div>
+    </div>
+
     <!-- Over a page of options, when the player leaves it with changes not saved: the screen darker still, and a frame
          in the middle asking whether to save them, its answers side by side at the bottom, the selected one between two
          small diamonds. -->

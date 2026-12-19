@@ -78,7 +78,7 @@ body
 
 /* The crosshair: a point in the middle of the screen; its parts are placed around it by code (the circle is as wide as
    the spread of the weapon, the markers move and fade, the arcs turn towards blows). */
-#crosshair
+#crosshair, #damage-arcs
 {
     position: absolute;
     left: 50%;

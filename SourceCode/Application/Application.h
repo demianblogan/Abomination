@@ -199,6 +199,9 @@ namespace Abomination
         void ApplyGameOptions(const UI::GameOptions& options);
         void ApplyFieldOfView();
 
+        // The options of the Gameplay page: the view, the weapon in the hands and the HUD.
+        void ApplyGameplayOptions(const UI::GameplayOptions& options);
+
         // KEY BINDINGS of the menu waiting for a key: the key or the button of the mouse pressed, or Esc.
         void TakeBindingInput();
 

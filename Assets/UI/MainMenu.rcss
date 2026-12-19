@@ -136,7 +136,7 @@ body
 }
 
 /* A page of options covers the screen: its parts are placed on it, not in the column of the other pages. */
-#display-page, #graphics-page, #audio-page, #controls-page
+#display-page, #graphics-page, #audio-page, #controls-page, #gameplay-page
 {
     top: 0;
     height: 100%;
@@ -179,7 +179,7 @@ body
 }
 
 /* On the Graphics and Controls pages the rows begin lower, under the strip of the tabs (TabbedFirstRowTop). */
-#graphics-page .rows, #controls-page .rows
+#graphics-page .rows, #controls-page .rows, #gameplay-page .rows
 {
     top: 260dp;
 }
@@ -224,6 +224,18 @@ body
 .tab.on
 {
     color: #f0e6cc;
+}
+
+/* The strip of the Gameplay page has two tabs: two thirds as long, the middle of the strip under the title. */
+#gameplay-tabs
+{
+    width: 580dp;
+    margin: 0 0 0 -290dp;
+}
+
+#gameplay-tabs .rail
+{
+    width: 580dp;
 }
 
 /* A tab not available yet (GAMEPAD). */

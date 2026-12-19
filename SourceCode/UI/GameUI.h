@@ -96,6 +96,9 @@ namespace Abomination::UI
         void ScrollMainMenu(float notches);
         void SetMainMenuMouseHeld(bool isHeld);
 
+        // What the Gameplay options let the HUD show (see HUD::SetGameplayOptions).
+        void SetGameplayOptions(const GameplayOptions& options);
+
         // The options of the main menu (see MainMenu): the options now and the resolutions of the monitor; the options
         // after each change, once; whether to save them, once; how much of the title of the menu is seen.
         void SetMainMenuOptions(const GameOptions& options);

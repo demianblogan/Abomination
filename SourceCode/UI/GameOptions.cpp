@@ -23,6 +23,7 @@ namespace Abomination::UI
         constexpr std::array<std::string_view, 3> QualityNames = {"low", "medium", "high"};
         constexpr std::array<std::string_view, 2> UpscalingNames = {"bilinear", "fsr"};
         constexpr std::array<std::string_view, 3> WheelModeNames = {"off", "next_previous", "previous_next"};
+        constexpr std::array<std::string_view, 4> CrosshairColorNames = {"white", "yellow", "green", "cyan"};
 
         // The names of the rebindable actions in the file, in the order of RebindableActions.
         constexpr std::array<std::string_view, RebindableActions.size()> ActionNames = {
@@ -97,6 +98,16 @@ namespace Abomination::UI
         file.Bind("audio.voice", audio.voice);
         file.Bind("audio.ambient", audio.ambient);
         file.Bind("audio.interface", audio.interfaceSounds);
+
+        GameplayOptions& gameplay = options.gameplay;
+        file.Bind("gameplay.screen_shake", gameplay.isScreenShakeEnabled);
+        file.Bind("gameplay.weapon_sway", gameplay.isWeaponSwayEnabled);
+        file.Bind("gameplay.landing_dip", gameplay.isLandingDipEnabled);
+        file.Bind("gameplay.pain_effects", gameplay.arePainEffectsEnabled);
+        file.Bind("gameplay.hud", gameplay.isHUDShown);
+        file.Bind("gameplay.crosshair", gameplay.isCrosshairShown);
+        file.Bind("gameplay.crosshair_color", gameplay.crosshairColor, CrosshairColorNames);
+        file.Bind("gameplay.hit_markers", gameplay.areHitMarkersShown);
 
         MouseOptions& mouse = options.controls.mouse;
         file.Bind("mouse.sensitivity", mouse.sensitivity);

@@ -259,6 +259,12 @@ namespace Abomination::UI
         m_mainMenu->SetMouseHeld(isHeld);
     }
 
+    void GameUI::SetGameplayOptions(const GameplayOptions& options)
+    {
+        if (m_hud != nullptr)
+            m_hud->SetGameplayOptions(options);
+    }
+
     void GameUI::SetMainMenuOptions(const GameOptions& options)
     {
         m_mainMenu->SetOptions(options);

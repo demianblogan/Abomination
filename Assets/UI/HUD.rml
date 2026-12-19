@@ -47,6 +47,10 @@
         <div class="marker" id="marker-1"></div>
         <div class="marker" id="marker-2"></div>
         <div class="marker" id="marker-3"></div>
+    </div>
+    <!-- The arcs of the damage direction, around the middle like the crosshair, but apart from it: they stay when the
+         crosshair is switched off in the options. -->
+    <div id="damage-arcs">
         <img class="damage-arc" id="damage-arc-0" src="Images/DamageArc.png"/>
         <img class="damage-arc" id="damage-arc-1" src="Images/DamageArc.png"/>
         <img class="damage-arc" id="damage-arc-2" src="Images/DamageArc.png"/>
@@ -76,7 +80,7 @@
         <div id="wheel-ammo"><img id="wheel-ammo-icon" src="Icons/Shells.png"/><span id="wheel-ammo-number">0</span></div>
     </div>
 
-    <div class="counters right">
+    <div class="counters right" id="counters-right">
         <div class="counter" id="ammo-counter" data-class-low="ammo <= 10">
             <span>{{ammo}}</span><img data-attr-src="ammoIcon"/>
         </div>

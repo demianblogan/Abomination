@@ -1,11 +1,14 @@
 #pragma once
 
+#include "UI/GameOptions.h"
+
 #include <RmlUi/Core/DataModelHandle.h>
 #include <RmlUi/Core/Types.h>
 
 #include <entt/entt.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
 
 #include <array>
 #include <memory>
@@ -51,6 +54,10 @@ namespace Abomination::UI
         // Once per frame, before the context updates. viewportSize in pixels, deltaTime in seconds.
         void Update(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
                     float deltaTime);
+
+        // What the Gameplay options let the HUD show: the counters, the crosshair and its color, the hit markers, the red
+        // vignette of a blow (a pain effect).
+        void SetGameplayOptions(const GameplayOptions& options);
 
         // Hides the HUD outside the level (in the menu), instead of Update.
         void Hide();
@@ -103,6 +110,9 @@ namespace Abomination::UI
         // spring of a kill, or hides them.
         void UpdateCorners(const Gameplay::CrosshairSettings* settings, float circleRadius, float pixelsPerDp);
 
+        // The color of the crosshair the options chose, as opaque as the tuned one (tuned in Player.settings).
+        [[nodiscard]] glm::vec4 GetCrosshairColor(const glm::vec4& tuned) const;
+
         // Places the dots of the pellets that hit inside the circle of circleRadius pixels, fading them out.
         void UpdatePelletDots(const Gameplay::CrosshairSettings& settings, bool isShown, float circleRadius,
                               float pixelsPerDp, float deltaTime);
@@ -130,6 +140,7 @@ namespace Abomination::UI
         Rml::Element* m_damageVignette = nullptr;
         Rml::Element* m_healVignette = nullptr;
         Rml::Element* m_leftCounters = nullptr;
+        Rml::Element* m_rightCounters = nullptr;
         Rml::Element* m_healthCounter = nullptr;
         Rml::Element* m_ammoCounter = nullptr;
         Rml::Element* m_crosshairCircle = nullptr;
@@ -137,6 +148,9 @@ namespace Abomination::UI
         std::array<Rml::Element*, 4> m_markers{};
         std::array<DamageArc, 4> m_damageArcs{};
         Rml::Element* m_crosshair = nullptr;
+
+        // The Gameplay options (see SetGameplayOptions).
+        GameplayOptions m_gameplayOptions;
         std::array<Corner, 4> m_corners{};
         std::array<PelletDot, 12> m_pelletDots{};
         std::size_t m_nextPelletDot = 0;

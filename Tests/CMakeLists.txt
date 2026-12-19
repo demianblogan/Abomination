@@ -115,6 +115,7 @@ set(TEST_SOURCES
 
     UI/AudioOptionRowsTests.cpp
     UI/ControlOptionRowsTests.cpp
+    UI/GameplayOptionRowsTests.cpp
     UI/DisplayOptionRowsTests.cpp
     UI/GameFontsTests.cpp
     UI/GameOptionsTests.cpp

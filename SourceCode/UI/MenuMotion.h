@@ -25,6 +25,8 @@ namespace Abomination::UI
         Audio,
         // The strip of the tabs of the controls, the rows of the mouse or the lines of the keys, SAVE, RESET, BACK.
         Controls,
+        // The strip of the tabs of the gameplay options, the rows of the tab chosen, SAVE, RESET TO DEFAULTS, BACK.
+        Gameplay,
     };
 
     // The timing of the items of the main menu, apart from RmlUi (so it can be tested): when each item of the page has

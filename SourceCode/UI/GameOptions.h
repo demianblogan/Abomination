@@ -149,6 +149,30 @@ namespace Abomination::UI
         bool operator==(const ControlsOptions&) const = default;
     };
 
+    // The colors the crosshair can have (see GetCrosshairColor).
+    enum class CrosshairColor
+    {
+        White,
+        Yellow,
+        Green,
+        Cyan,
+    };
+
+    // The options of the Gameplay page (see GameplayOptionRows): what moves the view and what the HUD shows.
+    struct GameplayOptions
+    {
+        bool isScreenShakeEnabled = true;
+        bool isWeaponSwayEnabled = true;
+        bool isLandingDipEnabled = true;
+        bool arePainEffectsEnabled = true;
+        bool isHUDShown = true;
+        bool isCrosshairShown = true;
+        CrosshairColor crosshairColor = CrosshairColor::White;
+        bool areHitMarkersShown = true;
+
+        bool operator==(const GameplayOptions&) const = default;
+    };
+
     // Everything the player sets in the options menu, kept in Options.settings in their own folder (see
     // Platform::GetUserDataDirectory). The pages of the other sections come in their own steps.
     struct GameOptions
@@ -157,6 +181,7 @@ namespace Abomination::UI
         GraphicsOptions graphics;
         AudioOptions audio;
         ControlsOptions controls;
+        GameplayOptions gameplay;
     };
 
     // The graphics options a game starts with: on a video card built into the processor the world is drawn at 75% (and

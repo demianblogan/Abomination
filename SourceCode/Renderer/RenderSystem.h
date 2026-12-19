@@ -302,5 +302,5 @@ namespace Abomination::Renderer
                                          const SceneLighting& lighting, SkinningBuffer& skinning,
                                          std::span<const ModelPartOffset> partOffsets = {}, const ModelPose* pose = nullptr,
                                          bool clearsDepth = true, const View* worldView = nullptr,
-                                         bool drawsDepthOnly = false);
+                                         bool drawsDepthOnly = false, const glm::vec2& screenShift = glm::vec2(0.0f));
 }

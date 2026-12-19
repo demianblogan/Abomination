@@ -17,6 +17,7 @@
 #include "Renderer/OpenGL/RenderCommands.h"
 #include "Renderer/OpenGL/ShaderInterface.h"
 #include "Renderer/StainedGlass.h"
+#include "Renderer/TemporalAntiAliasing.h"
 
 #include <glad/gl.h>
 #include <glm/ext/matrix_clip_space.hpp>
@@ -695,7 +696,7 @@ namespace Abomination::Renderer
                                          const SceneLighting& lighting, SkinningBuffer& skinning,
                                          std::span<const ModelPartOffset> partOffsets,
                                          const ModelPose* pose, bool clearsDepth, const View* worldView,
-                                         bool drawsDepthOnly)
+                                         bool drawsDepthOnly, const glm::vec2& screenShift)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Weapon in the hands");
@@ -724,8 +725,12 @@ namespace Abomination::Renderer
             .systemShaders = systemShaders,
             .settings = settings,
             .viewMatrix = worldView != nullptr ? worldView->viewMatrix : glm::mat4(1.0f),
-            .projectionMatrix = worldView != nullptr ? worldView->projectionMatrix
-                                                     : CalculateWeaponViewModelProjection(verticalFOV, aspectRatio),
+            // Shifted like the world under temporal anti-aliasing (see TemporalAntiAliasing::JitterProjection), so its
+            // edges are smoothed as well.
+            .projectionMatrix = worldView != nullptr
+                                    ? worldView->projectionMatrix
+                                    : TemporalAntiAliasing::JitterProjection(
+                                          CalculateWeaponViewModelProjection(verticalFOV, aspectRatio), screenShift),
             .lighting = lighting,
             .statistics = statistics,
             .skinning = skinning,

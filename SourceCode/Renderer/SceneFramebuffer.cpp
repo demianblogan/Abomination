@@ -136,6 +136,11 @@ namespace Abomination::Renderer
         const glm::vec2 pictureSize(static_cast<float>(pictureWidth), static_cast<float>(pictureHeight));
         const glm::vec2 screenSize(static_cast<float>(screenWidthInPixels), static_cast<float>(screenHeightInPixels));
         program.SetUniform(PresentInverseScreenSizeUniform, 1.0f / pictureSize);
+        // Temporal anti-aliasing softens the picture a little: at the size of the screen Present sharpens it as it reads
+        // it (smaller, the sharpening of the stretching does).
+        const bool sharpensHere = settings.antiAliasing == AntiAliasing::TAA && !usesSharpen && !isSmaller;
+        // A stop softer than after FSR: the edges are smooth already, and more would light a rim along them.
+        program.SetUniform(PresentSharpnessUniform, sharpensHere ? std::exp2(-settings.fsrSharpnessStops - 1.0f) : 0.0f);
 
         m_framebuffer->BindColorTexture(SceneColorTextureUnit);
         m_emptyVertexArray.Bind();
@@ -222,6 +227,16 @@ namespace Abomination::Renderer
         assert(m_framebuffer.has_value() && picture.GetWidth() == m_framebuffer->GetWidth() &&
                picture.GetHeight() == m_framebuffer->GetHeight());
         m_framebuffer->CopyColorFrom(picture.GetID());
+    }
+
+    void SceneFramebuffer::SwapColorTexture(GLTexture& picture)
+    {
+        assert(m_framebuffer.has_value() && picture.GetWidth() == m_framebuffer->GetWidth() &&
+               picture.GetHeight() == m_framebuffer->GetHeight());
+        std::uint32_t textureID = 0;
+        picture.SwapID(textureID);
+        m_framebuffer->SwapColorTexture(textureID);
+        picture.SwapID(textureID);
     }
 
     void SceneFramebuffer::CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const

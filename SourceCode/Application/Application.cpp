@@ -553,6 +553,15 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Motion blur not created: {}", motionBlur.error());
 
+        // Temporal anti-aliasing. Without it the TAA of the settings leaves the edges as they are.
+        if (std::expected<Renderer::TemporalAntiAliasing, std::string> temporalAntiAliasing =
+                Renderer::TemporalAntiAliasing::Create(m_assetsDirectory / "Shaders" / "TemporalAntiAliasing.comp");
+            temporalAntiAliasing.has_value())
+            m_temporalAntiAliasing = std::move(*temporalAntiAliasing);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Temporal anti-aliasing not created: {}",
+                             temporalAntiAliasing.error());
+
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
 
@@ -1932,7 +1941,7 @@ namespace Abomination
             // The camera is drawn from where it is between the last two ticks, like every other interpolated entity.
             const Core::Transform cameraTransform =
                 Gameplay::CalculateViewTransform(m_gameplay, m_registry, interpolationFactor);
-            const Renderer::View view =
+            Renderer::View view =
                 Renderer::CalculateView(cameraTransform, Gameplay::GetViewLens(m_gameplay, m_registry), aspectRatio);
 
             // The ears are where the eyes are: 3D sounds are heard from the place the scene is seen from.
@@ -1950,6 +1959,21 @@ namespace Abomination
             Renderer::StillScene& stillScene = m_menuSceneRenderer.GetStillScene();
             stillScene.BeginFrame(m_screenFlow.GetScreen() == GameScreen::MainMenu, m_renderSettings, sceneWidth,
                                   sceneHeight, view.viewMatrix);
+
+            // Temporal anti-aliasing: the camera of this frame shifted by its jitter, for every pass that draws the
+            // scene; the motion of the pixels is measured with the camera as it is (see TemporalAntiAliasing).
+            const glm::mat4 unjitteredViewProjection = view.projectionMatrix * view.viewMatrix;
+            const bool usesTemporalAntiAliasing = m_temporalAntiAliasing.has_value() &&
+                                                  m_renderSettings.antiAliasing == Renderer::AntiAliasing::TAA;
+            m_screenShift = glm::vec2(0.0f);
+            if (usesTemporalAntiAliasing)
+            {
+                m_screenShift = Renderer::TemporalAntiAliasing::ToScreenShift(m_temporalAntiAliasing->GetJitter(),
+                                                                             sceneWidth, sceneHeight);
+                view.projectionMatrix = Renderer::TemporalAntiAliasing::JitterProjection(view.projectionMatrix, m_screenShift);
+            }
+            else if (m_temporalAntiAliasing.has_value())
+                m_temporalAntiAliasing->Reset();
             // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
             // whatever space the weapon is drawn in. The wind first: the grass sways in the shadow map too.
             Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
@@ -2092,6 +2116,8 @@ namespace Abomination
 
             const Renderer::PlanarReflection* waterReflection =
                 DrawWaterReflection(view, lighting, hasClouds, interpolationFactor, sceneWidth, sceneHeight);
+            if (usesTemporalAntiAliasing)
+                m_temporalAntiAliasing->BeginFrame(m_sceneFramebuffer, sceneWidth, sceneHeight);
             m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
             lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
 
@@ -2155,6 +2181,13 @@ namespace Abomination
                 m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix, m_renderSettings.motionBlur);
             }
 
+            // Where the pixels of the world were a frame ago, before the weapon clears the depth of the world.
+            if (usesTemporalAntiAliasing)
+            {
+                Renderer::GLDebugGroup group("TAA motion");
+                m_temporalAntiAliasing->CaptureMotion(m_sceneFramebuffer, unjitteredViewProjection);
+            }
+
             AddDebugLines(interpolationFactor);
             const glm::vec2 viewportSize(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
             const glm::vec2 sceneSize(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
@@ -2177,6 +2210,12 @@ namespace Abomination
                 weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
                 weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;
                 DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting);
+            }
+            // The frame blended into the frames before, the weapon with it (the edges of everything drawn so far).
+            if (usesTemporalAntiAliasing)
+            {
+                Renderer::GLDebugGroup group("TAA resolve");
+                m_temporalAntiAliasing->Resolve(m_sceneFramebuffer, FindWeaponProjection(aspectRatio).has_value());
             }
             // How bright the finished scene is, before it goes onto the screen. In a still scene it settles and stays.
             if (m_eyeAdaptation.has_value() && stillScene.NeedsPass(Renderer::StillPass::EyeAdaptation))
@@ -2623,7 +2662,7 @@ namespace Abomination
             weaponViewModel->model, eyesInWorld * Gameplay::CalculateWeaponViewModelMatrix(*weaponViewModel),
             weaponViewModel->verticalFOV, aspectRatio, m_renderAssets, weaponViewModel->shaderProgram, m_systemShaders,
             m_renderSettings, lighting, m_skinningBuffer, partOffsets, nullptr, isSeenByPlayer, worldView,
-            drawsDepthOnly);
+            drawsDepthOnly, drawsDepthOnly ? glm::vec2(0.0f) : m_screenShift);
 
         // The hands, posed for the weapon as it is now and drawn with it (its depth kept, so they hold it, not cover it).
         if (weaponViewModel->hands.isVisible && weaponViewModel->hasHands)
@@ -2635,7 +2674,7 @@ namespace Abomination
                 eyesInWorld * Gameplay::CalculateWeaponHandsMatrix(*weaponViewModel, handsModel),
                 weaponViewModel->verticalFOV, aspectRatio, m_renderAssets, weaponViewModel->shaderProgram, m_systemShaders,
                 m_renderSettings, lighting, m_skinningBuffer, {}, &weaponViewModel->hands.pose, false, worldView,
-                drawsDepthOnly);
+                drawsDepthOnly, drawsDepthOnly ? glm::vec2(0.0f) : m_screenShift);
         }
 
         if (drawsDepthOnly || !isSeenByPlayer)

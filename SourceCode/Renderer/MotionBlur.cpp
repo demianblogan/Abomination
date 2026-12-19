@@ -56,7 +56,9 @@ namespace Abomination::Renderer
         scene.BindColorTexture(MotionBlurSceneTextureUnit);
         scene.BindDepthTexture(MotionBlurDepthTextureUnit);
         m_blurred->BindAsReadWriteImage(MotionBlurTargetImageUnit);
-        m_program.SetUniform(MotionBlurCurrentToPreviousUniform, previousViewProjection * glm::inverse(viewProjection));
+        // In double, as TemporalAntiAliasing::CalculateCurrentToPrevious: in float a camera standing still moves far points.
+        m_program.SetUniform(MotionBlurCurrentToPreviousUniform, 
+                             glm::mat4(glm::dmat4(previousViewProjection) * glm::inverse(glm::dmat4(viewProjection))));
         m_program.SetUniform(MotionBlurStrengthUniform, settings.strength);
         m_program.SetUniform(MotionBlurMaxLengthUniform, settings.maxLengthInPixels);
         glDispatchCompute((width + WorkGroupSize - 1) / WorkGroupSize, (height + WorkGroupSize - 1) / WorkGroupSize, 1);

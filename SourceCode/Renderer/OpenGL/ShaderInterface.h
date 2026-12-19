@@ -405,6 +405,8 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t PresentScreenBlurUniform = 11;
     inline constexpr std::uint32_t PresentBlurLevelUniform = 12;
     inline constexpr std::uint32_t PresentBlurScaleUniform = 13;
+    // How strongly the scene is sharpened as it is read (float, 0 not at all; after temporal anti-aliasing).
+    inline constexpr std::uint32_t PresentSharpnessUniform = 14;
 
     // --- Fxaa (see SceneFramebuffer and RenderSettings::antiAliasing) ---
 
@@ -454,6 +456,23 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t MotionBlurCurrentToPreviousUniform = 0;
     inline constexpr std::uint32_t MotionBlurStrengthUniform = 1;
     inline constexpr std::uint32_t MotionBlurMaxLengthUniform = 2;
+
+    // --- TemporalAntiAliasing.comp (see Renderer::TemporalAntiAliasing) ---
+
+    // It reads the scene, its depth, the history and the motion (sampler2D each) and writes the result (layout(binding
+    // = 0, rgba16f) image2D) or the motion (layout(binding = 1, rg16f) image2D). Uniforms: the step (int: 0 the motion,
+    // 1 the resolve), from a point of this frame to the screen of the last one (mat4), whether there is a history (bool)
+    // and whether the weapon was drawn over the world (bool).
+    inline constexpr std::uint32_t TemporalAntiAliasingSceneTextureUnit = 0;
+    inline constexpr std::uint32_t TemporalAntiAliasingDepthTextureUnit = 1;
+    inline constexpr std::uint32_t TemporalAntiAliasingHistoryTextureUnit = 2;
+    inline constexpr std::uint32_t TemporalAntiAliasingMotionTextureUnit = 3;
+    inline constexpr std::uint32_t TemporalAntiAliasingTargetImageUnit = 0;
+    inline constexpr std::uint32_t TemporalAntiAliasingMotionImageUnit = 1;
+    inline constexpr std::uint32_t TemporalAntiAliasingStageUniform = 0;
+    inline constexpr std::uint32_t TemporalAntiAliasingCurrentToPreviousUniform = 1;
+    inline constexpr std::uint32_t TemporalAntiAliasingHasHistoryUniform = 2;
+    inline constexpr std::uint32_t TemporalAntiAliasingHasWeaponLayerUniform = 3;
 
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 

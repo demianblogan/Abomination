@@ -63,6 +63,12 @@ namespace Abomination::Renderer
         void BindDepthTexture(std::uint32_t unit) const;
         void CopyColorFrom(const GLTexture& picture);
 
+        // Exchanges the colors of the scene with picture, of the size of the scene and four half floats
+        // (GLTexture::CreateColorImage): picture becomes the scene, and the scene picture. Faster than CopyColorFrom when
+        // the old scene is still needed (the frames before of temporal anti-aliasing). Only once the scene is made (by its
+        // first Begin).
+        void SwapColorTexture(GLTexture& picture);
+
         // The picture of the scene for a compute shader that adds to it in place (see SunShafts). Only after Begin().
         void BindColorAsImage(std::uint32_t unit) const;
 

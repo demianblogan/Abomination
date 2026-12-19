@@ -43,4 +43,18 @@ namespace Abomination::UI
         EXPECT_TRUE(read.display.isFPSShown);
         EXPECT_EQ(read.display.brightness, 7);
     }
+
+    TEST(GameOptions, TheOldSwitchOfFXAAIsReadAndNotWrittenAgain)
+    {
+        GameOptions options;
+        Core::SettingsFile file;
+        BindGameOptions(file, options);
+        ASSERT_TRUE(file.Read("graphics.fxaa = false\ngraphics.bloom = false\n").has_value());
+        EXPECT_EQ(options.graphics.antiAliasing, GraphicsAntiAliasing::Off);
+        EXPECT_FALSE(options.graphics.isBloomEnabled);
+
+        const std::string text = file.Write();
+        EXPECT_EQ(text.find("graphics.fxaa"), std::string::npos);
+        EXPECT_NE(text.find("graphics.anti_aliasing = off"), std::string::npos);
+    }
 }

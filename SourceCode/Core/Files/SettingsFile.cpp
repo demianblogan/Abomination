@@ -88,6 +88,11 @@ namespace Abomination::Core
         m_entries.push_back({std::string(name), std::move(write), std::move(read)});
     }
 
+    void SettingsFile::BindRetired(std::string_view name, std::function<bool(std::string_view)> read)
+    {
+        m_entries.push_back({std::string(name), nullptr, std::move(read)});
+    }
+
     void SettingsFile::Bind(std::string_view name, std::string& value)
     {
         m_entries.push_back({std::string(name), [&value] { return value; },
@@ -197,7 +202,8 @@ namespace Abomination::Core
         }
 
         for (const Entry& entry : m_entries)
-            text += std::format("{} = {}{}", entry.name, entry.write(), LineEnd);
+            if (entry.write)
+                text += std::format("{} = {}{}", entry.name, entry.write(), LineEnd);
         return text;
     }
 }

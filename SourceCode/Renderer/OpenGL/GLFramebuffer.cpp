@@ -152,6 +152,12 @@ namespace Abomination::Renderer
                            m_height, 1);
     }
 
+    void GLFramebuffer::SwapColorTexture(std::uint32_t& textureID)
+    {
+        std::swap(m_colorTextureID, textureID);
+        glNamedFramebufferTexture(m_framebufferID, GL_COLOR_ATTACHMENT0, m_colorTextureID, 0);
+    }
+
     void GLFramebuffer::CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const
     {
         glCopyImageSubData(m_colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, m_width,

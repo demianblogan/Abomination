@@ -363,6 +363,11 @@ namespace Abomination::UI
             if (ImGui::RadioButton("FXAA", settings.antiAliasing == Renderer::AntiAliasing::FXAA))
                 settings.antiAliasing = Renderer::AntiAliasing::FXAA;
             ImGui::SetItemTooltip("Edges found in the finished picture and blended across: one cheap pass.");
+            ImGui::SameLine();
+            if (ImGui::RadioButton("TAA", settings.antiAliasing == Renderer::AntiAliasing::TAA))
+                settings.antiAliasing = Renderer::AntiAliasing::TAA;
+            ImGui::SetItemTooltip("The camera jittered by a fraction of a pixel, the frames blended over time,\n"
+                                  "then sharpened.");
             ImGui::Checkbox("Specular anti-aliasing", &settings.isSpecularAntiAliasingEnabled);
             ImGui::SetItemTooltip("Widens highlights where the surface turns fast from pixel to pixel,\n"
                                   "so they do not flicker when the camera moves.");

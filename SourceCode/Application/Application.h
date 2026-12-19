@@ -252,7 +252,7 @@ namespace Abomination
         void AddDebugLines(float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
                                  const Renderer::SceneLighting& lighting, bool drawsDepthOnly = false,
-                                 const Renderer::View* depthView = nullptr);
+                                 const Renderer::View* depthView = nullptr, Renderer::ObjectMotion* objectMotion = nullptr);
         [[nodiscard]] std::optional<glm::mat4> FindWeaponProjection(float aspectRatio) const;
 
         // The only frame drawn while the lightmap bakes: a dark screen with the progress of the bake (see Run).
@@ -426,6 +426,10 @@ namespace Abomination
         // FSR 3, in place of the TAA resolve while it is carried over (see RenderSettings::isFsr3Enabled), and the frames it
         // has jittered since it was switched on.
         std::optional<Renderer::Fsr3> m_fsr3;
+        // Where the moving objects were drawn the frame before, for the motion the depth prepass writes.
+        Renderer::ObjectMotion m_objectMotion;
+        // The same for the weapon in the hands and the hands, relative to the eyes (see Renderer::DrawWeaponViewModel).
+        Renderer::ObjectMotion m_weaponMotion;
         std::uint32_t m_fsr3FrameIndex = 0;
         glm::vec2 m_screenShift{0.0f};
 

@@ -327,7 +327,7 @@ namespace Abomination::Renderer
                 .internalUpscaled = {Texture(GL_RGBA16F, dw, dh), Texture(GL_RGBA16F, dw, dh)},
                 .spdMips = Texture(GL_RG16F, w / 2, h / 2, spdLevelCount),
                 .farthestDepthMip1 = Texture(GL_R16F, w / 2, h / 2),
-                .lumaHistory = {Texture(GL_RGBA16F, w, h), Texture(GL_RGBA16F, w, h)},
+                .lumaHistory = {Texture(GL_RGBA8, w, h), Texture(GL_RGBA8, w, h)},
                 .dilatedReactiveMasks = Texture(GL_RGBA8, w, h),
                 .dilatedDepth = Texture(GL_R32F, w, h),
                 .dilatedMotionVectors = Texture(GL_RG16F, w, h),

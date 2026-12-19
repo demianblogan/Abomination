@@ -121,7 +121,7 @@ namespace Abomination::Renderer
             std::array<Texture, 2> internalUpscaled;     // rgba16f, display size: the history (colour and lock)
             Texture spdMips;                             // rg16f, half render size, every level: the pyramids
             Texture farthestDepthMip1;                   // r16f, half render size
-            std::array<Texture, 2> lumaHistory;          // rgba16f, render size
+            std::array<Texture, 2> lumaHistory;          // rgba8, render size
             Texture dilatedReactiveMasks;                // rgba8, render size
             Texture dilatedDepth;                        // r32f, render size
             Texture dilatedMotionVectors;                // rg16f, render size

@@ -104,6 +104,7 @@ set(TEST_SOURCES
     Renderer/ShadowMapTests.cpp
     Renderer/StillSceneTests.cpp
     Renderer/Fsr3Tests.cpp
+    Renderer/ObjectMotionTests.cpp
     Renderer/TemporalAntiAliasingTests.cpp
     Renderer/WeaponShadowTests.cpp
     Renderer/AmbientOcclusionTests.cpp

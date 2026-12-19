@@ -20,6 +20,7 @@ namespace Abomination::Renderer
         // The steps of the shader (TemporalAntiAliasingStageUniform).
         constexpr int MotionStage = 0;
         constexpr int ResolveStage = 1;
+        constexpr int WeaponMotionStage = 2;
 
         // The number at an index of the Halton sequence of a base, 0..1: the digits of the index in that base read
         // backwards after the point (index 1 in base 2 is 1 -> 0.1 = 0.5, 2 is 10 -> 0.01 = 0.25, 3 is 11 -> 0.11 = 0.75).
@@ -126,9 +127,32 @@ namespace Abomination::Renderer
         m_program.Use();
         scene.BindDepthTexture(TemporalAntiAliasingDepthTextureUnit);
         m_motion->BindAsMotionImage(TemporalAntiAliasingMotionImageUnit);
+        const GLTexture* objectMotion = scene.GetObjectMotion();
+        if (objectMotion != nullptr)
+            objectMotion->Bind(TemporalAntiAliasingObjectMotionTextureUnit);
+        m_program.SetUniform(TemporalAntiAliasingHasObjectMotionUniform, objectMotion != nullptr);
         m_program.SetUniform(TemporalAntiAliasingCurrentToPreviousUniform, 
                              CalculateCurrentToPrevious(previous, viewProjection));
         Dispatch(m_program, MotionStage, width, height);
+    }
+
+    void TemporalAntiAliasing::CaptureWeaponMotion(const SceneFramebuffer& scene)
+    {
+        PROFILE_ZONE();
+        PROFILE_GPU_ZONE("TAA weapon motion");
+
+        const GLTexture* objectMotion = scene.GetObjectMotion();
+        const int width = scene.GetWidth();
+        const int height = scene.GetHeight();
+        if (objectMotion == nullptr || !m_motion.has_value() || m_motion->GetWidth() != width ||
+            m_motion->GetHeight() != height)
+            return;
+
+        m_program.Use();
+        scene.BindDepthTexture(TemporalAntiAliasingDepthTextureUnit);
+        objectMotion->Bind(TemporalAntiAliasingObjectMotionTextureUnit);
+        m_motion->BindAsMotionImage(TemporalAntiAliasingMotionImageUnit);
+        Dispatch(m_program, WeaponMotionStage, width, height);
     }
 
     void TemporalAntiAliasing::Resolve(SceneFramebuffer& scene, bool hasWeaponLayer)

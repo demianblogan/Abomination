@@ -51,6 +51,11 @@ namespace Abomination::Renderer
         // read as the color of this framebuffer, and textureID is the old one. No texel is copied.
         void SwapColorTexture(std::uint32_t& textureID);
 
+        // A second color texture (attachment 1), owned by the caller, or none (0); and which of the two the draws write:
+        // the first only (the default), or the second only (see SceneFramebuffer::BeginObjectMotion).
+        void AttachSecondColorTexture(std::uint32_t textureID);
+        void DrawIntoSecondColorOnly(bool isSecondOnly);
+
         // Copies the colors and the depths into two textures of the same size and formats (RGBA16F, DEPTH_COMPONENT32F).
         void CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const;
 

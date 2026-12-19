@@ -141,6 +141,10 @@ namespace Abomination
         // under a grey sky its side away from the sun was a dark blur, the grey barrel and the brown wood one color.
         constexpr float WeaponAmbientScale = 1.6f;
 
+        // Under what the weapon and the hands are tracked in Application::m_weaponMotion (any two different keys).
+        constexpr entt::entity WeaponMotionKey{0};
+        constexpr entt::entity HandsMotionKey{1};
+
         // How often a Debug build looks for changed shader files (seconds); a saved shader is used 0.5-1 s later.
         constexpr float ShaderCheckInterval = 0.5f;
 
@@ -2025,9 +2029,20 @@ namespace Abomination
             if (usesDepthPrepass)
             {
                 Renderer::GLDebugGroup group("Depth prepass");
-                m_renderStatistics += Renderer::DrawDepthPrepass(m_registry, view, interpolationFactor, m_renderAssets,
-                                                                m_systemShaders, m_renderSettings, lighting,
-                                                                m_skinningBuffer);
+                // With temporal anti-aliasing (TAA or FSR 3) it also writes how far every pixel moved with its object.
+                const bool writesObjectMotion = usesTemporalAntiAliasing || usesFsr3;
+                if (writesObjectMotion)
+                {
+                    m_objectMotion.BeginFrame(lighting.windTime);
+                    m_sceneFramebuffer.BeginObjectMotion();
+                }
+                m_renderStatistics += Renderer::DrawDepthPrepass(
+                    m_registry, view, interpolationFactor, m_renderAssets, m_systemShaders, m_renderSettings, lighting,
+                    m_skinningBuffer, writesObjectMotion ? &m_objectMotion : nullptr,
+                    writesObjectMotion ? m_temporalAntiAliasing->GetPreviousViewProjection(unjitteredViewProjection)
+                                       : unjitteredViewProjection);
+                if (writesObjectMotion)
+                    m_sceneFramebuffer.EndObjectMotion();
             }
 
             // The ambient occlusion needs the depth of the scene before the scene is drawn: from the depth prepass, or
@@ -2249,6 +2264,18 @@ namespace Abomination
                 weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
                 weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;
                 DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting);
+
+                // With temporal anti-aliasing, how far the pixels of the weapon moved with it, in place of the motion of the
+                // world behind them (the motion of the world was captured above).
+                if ((usesTemporalAntiAliasing || usesFsr3) && FindWeaponProjection(aspectRatio).has_value())
+                {
+                    m_weaponMotion.BeginFrame(0.0f);
+                    m_sceneFramebuffer.BeginObjectMotion();
+                    DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting, false, nullptr,
+                                        &m_weaponMotion);
+                    m_sceneFramebuffer.EndObjectMotion();
+                    m_temporalAntiAliasing->CaptureWeaponMotion(m_sceneFramebuffer);
+                }
             }
             // The frame blended into the frames before, the weapon with it (the edges of everything drawn so far).
             if (usesTemporalAntiAliasing)
@@ -2676,7 +2703,7 @@ namespace Abomination
 
     void Application::DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
                                           const Renderer::SceneLighting& lighting, bool drawsDepthOnly,
-                                          const Renderer::View* depthView)
+                                          const Renderer::View* depthView, Renderer::ObjectMotion* objectMotion)
     {
         PROFILE_ZONE();
 
@@ -2700,7 +2727,7 @@ namespace Abomination
                 Gameplay::CalculatePlayerEyeTransform(body, m_registry.get<Gameplay::LookAngles>(m_gameplay.player)));
         }
         const Renderer::View* worldView = isSeenByPlayer ? nullptr : &view;
-        if (drawsDepthOnly && !isSeenByPlayer)
+        if ((drawsDepthOnly || objectMotion != nullptr) && !isSeenByPlayer)
             return;
         // Seen through depthView (the shadow map of the weapon), the weapon stays where it is relative to the eyes.
         if (depthView != nullptr)
@@ -2715,7 +2742,7 @@ namespace Abomination
             weaponViewModel->model, eyesInWorld * Gameplay::CalculateWeaponViewModelMatrix(*weaponViewModel),
             weaponViewModel->verticalFOV, aspectRatio, m_renderAssets, weaponViewModel->shaderProgram, m_systemShaders,
             m_renderSettings, lighting, m_skinningBuffer, partOffsets, nullptr, isSeenByPlayer, worldView,
-            drawsDepthOnly, drawsDepthOnly ? glm::vec2(0.0f) : m_screenShift);
+            drawsDepthOnly, drawsDepthOnly ? glm::vec2(0.0f) : m_screenShift, objectMotion, WeaponMotionKey);
 
         // The hands, posed for the weapon as it is now and drawn with it (its depth kept, so they hold it, not cover it).
         if (weaponViewModel->hands.isVisible && weaponViewModel->hasHands)
@@ -2727,10 +2754,10 @@ namespace Abomination
                 eyesInWorld * Gameplay::CalculateWeaponHandsMatrix(*weaponViewModel, handsModel),
                 weaponViewModel->verticalFOV, aspectRatio, m_renderAssets, weaponViewModel->shaderProgram, m_systemShaders,
                 m_renderSettings, lighting, m_skinningBuffer, {}, &weaponViewModel->hands.pose, false, worldView,
-                drawsDepthOnly, drawsDepthOnly ? glm::vec2(0.0f) : m_screenShift);
+                drawsDepthOnly, drawsDepthOnly ? glm::vec2(0.0f) : m_screenShift, objectMotion, HandsMotionKey);
         }
 
-        if (drawsDepthOnly || !isSeenByPlayer)
+        if (drawsDepthOnly || objectMotion != nullptr || !isSeenByPlayer)
             return;
 
         // The muzzle flash and the trail of the axe, drawn with the weapon: with the projection of the weapon, so they sit

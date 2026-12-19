@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Renderer/OpenGL/GLFramebuffer.h"
+#include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/OpenGL/GLVertexArray.h"
 #include "Renderer/RenderSettings.h"
 
@@ -14,7 +15,6 @@ namespace Abomination::Renderer
     class Bloom;
     class EyeAdaptation;
     class GLShaderProgram;
-    class GLTexture;
 
     // Where the 3D scene is drawn before it reaches the screen: an HDR framebuffer of the size of the window (see
     // GLFramebuffer), holding linear values that may be brighter than 1. A frame:
@@ -90,8 +90,18 @@ namespace Abomination::Renderer
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;
 
+        // Around the depth prepass: the draws write the second output of their shader (how far a pixel moved with its
+        // object, see ObjectMotion) into a picture of its own (rg16f, cleared to no motion), and nothing into the colors.
+        void BeginObjectMotion();
+        void EndObjectMotion();
+        // That picture, once the prepass wrote it in this frame (since Begin); none otherwise.
+        [[nodiscard]] const GLTexture* GetObjectMotion() const noexcept;
+
     private:
         std::optional<GLFramebuffer> m_framebuffer;
+
+        std::optional<GLTexture> m_objectMotion;
+        bool m_hasObjectMotion = false;
 
         // The finished picture before FXAA and FSR (of the size of the scene with FSR, else of the screen), the picture
         // after FXAA when FSR follows, and the picture stretched by FSR before it is sharpened. Each made by the first

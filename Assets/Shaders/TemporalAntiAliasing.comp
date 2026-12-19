@@ -2,9 +2,15 @@
 
 // Temporal anti-aliasing (see Renderer::TemporalAntiAliasing): the camera moves by a different fraction of a pixel every
 // frame, and the frames are blended over time, so an edge gets the share of every pixel it really covers. Two steps:
-//   0. motion: where every pixel of the world was a frame ago, from its depth and the cameras of both frames;
+//   0. motion: where every pixel of the world was a frame ago, from its depth and the cameras of both frames, and how far
+//      it moved with its object (written by the depth prepass, see Renderer::ObjectMotion);
 //   1. resolve: the frame blended into the frames before (the history), read where the pixel was, the old color kept
-//      within the colors around the pixel now (no ghosts behind what moved by itself).
+//      within the colors around the pixel now (no ghosts behind what moved by itself);
+//   2. weapon motion: on the pixels of the weapon in the hands, drawn after step 0, how far they moved with it (relative to
+//      the eyes, see DrawWeaponViewModel), in place of the motion of the world behind them.
+// The alpha of the result marks the pixels of the weapon (1) apart from the world (0): a pixel of the world whose history
+// was the weapon (the place the axe swung through) takes the frame of now, and so does a pixel of the weapon whose history
+// was the world. No trail of the weapon behind it, and no world seen through it.
 // In linear HDR values, before the eye adaptation and the bloom.
 
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -13,6 +19,8 @@ layout(binding = 0) uniform sampler2D uniScene;
 layout(binding = 1) uniform sampler2D uniDepth;
 layout(binding = 2) uniform sampler2D uniHistory;
 layout(binding = 3) uniform sampler2D uniMotion;
+// How far every pixel moved with its object, beyond the camera (see ShadowDepth.frag); read only with uniHasObjectMotion.
+layout(binding = 4) uniform sampler2D uniObjectMotion;
 // The blended picture (step 1) and the motion (step 0).
 layout(binding = 0, rgba16f) uniform writeonly image2D uniTarget;
 layout(binding = 1, rg16f) uniform writeonly image2D uniMotionTarget;
@@ -24,8 +32,10 @@ layout(location = 1) uniform mat4 uniCurrentToPrevious;
 // motion was captured (its pixels have a depth then: the depth of the world was cleared under it).
 layout(location = 2) uniform bool uniHasHistory;
 layout(location = 3) uniform bool uniHasWeaponLayer;
+layout(location = 4) uniform bool uniHasObjectMotion;
 
 const int MotionStage = 0;
+const int WeaponMotionStage = 2;
 
 // How much of the new frame goes into the result: about the last 10 frames make it up. Less is smoother and slower to
 // follow a change.
@@ -82,7 +92,7 @@ void main()
     ivec2 size = textureSize(uniDepth, 0);
 
     // The tile is filled by all 64 threads of the group, 100 texels, before anyone returns (the barrier waits for all).
-    if (uniStage != MotionStage)
+    if (uniStage != MotionStage && uniStage != WeaponMotionStage)
     {
         ivec2 tileOrigin = ivec2(gl_WorkGroupID.xy) * 8 - 1;
         for (int index = int(gl_LocalInvocationIndex); index < TileSize * TileSize; index += 64)
@@ -104,15 +114,29 @@ void main()
         float depth = texelFetch(uniDepth, texel, 0).r;
         vec4 previous = uniCurrentToPrevious * vec4(coordinates * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
         vec2 previousCoordinates = previous.xy / previous.w * 0.5 + 0.5;
-        imageStore(uniMotionTarget, texel, vec4(previousCoordinates - coordinates, 0.0, 0.0));
+        vec2 motion = previousCoordinates - coordinates;
+        // The object's own motion on top: 0 for whatever stands still, and for what the prepass did not draw (the sky).
+        if (uniHasObjectMotion)
+            motion += texelFetch(uniObjectMotion, texel, 0).rg;
+        imageStore(uniMotionTarget, texel, vec4(motion, 0.0, 0.0));
+        return;
+    }
+
+    if (uniStage == WeaponMotionStage)
+    {
+        // The depth of the world was cleared under the weapon: what has a depth now is the weapon (or the hands).
+        if (texelFetch(uniDepth, texel, 0).r < 1.0)
+            imageStore(uniMotionTarget, texel, vec4(texelFetch(uniObjectMotion, texel, 0).rg, 0.0, 0.0));
         return;
     }
 
     ivec2 inTile = ivec2(gl_LocalInvocationID.xy) + 1;
     vec3 current = tile[inTile.y * TileSize + inTile.x];
+    bool isWeapon = uniHasWeaponLayer && texelFetch(uniDepth, texel, 0).r < 1.0;
+    float weaponMark = isWeapon ? 1.0 : 0.0;
     if (!uniHasHistory)
     {
-        imageStore(uniTarget, texel, vec4(Uncompress(FromYCoCg(current)), 1.0));
+        imageStore(uniTarget, texel, vec4(Uncompress(FromYCoCg(current)), weaponMark));
         return;
     }
 
@@ -131,10 +155,8 @@ void main()
     vec3 boxMin = mean - BoxWidth * deviation;
     vec3 boxMax = mean + BoxWidth * deviation;
 
-    // Where the pixel was a frame ago. A pixel of the weapon in the hands moves with the eyes: where it is now.
-    bool isWeapon = uniHasWeaponLayer && texelFetch(uniDepth, texel, 0).r < 1.0;
-    vec2 motion = isWeapon ? vec2(0.0) : texelFetch(uniMotion, texel, 0).rg;
-    vec2 previousCoordinates = coordinates + motion;
+    // Where the pixel was a frame ago (for the weapon, where it was relative to the eyes: step 2).
+    vec2 previousCoordinates = coordinates + texelFetch(uniMotion, texel, 0).rg;
 
     // A pixel that came onto the screen this frame has no past.
     vec3 result = current;
@@ -142,11 +164,17 @@ void main()
     {
         // Blended between the 2 x 2 texels around the point: a little softer every frame, which the sharpening of Present
         // makes up for (a curve through 4 x 4, sharper, cost a sixth of the pass more on the Intel laptop).
-        vec3 history = ToYCoCg(Compress(texture(uniHistory, previousCoordinates).rgb));
+        vec4 historyWithMark = texture(uniHistory, previousCoordinates);
+        vec3 history = ToYCoCg(Compress(historyWithMark.rgb));
         history = ClipToBox(history, boxMin, boxMax);
-        result = mix(history, current, NewFrameWeight);
+        // How much of the 2 x 2 texels read was the other layer (the weapon for a pixel of the world, or the other way
+        // round): mostly the other, and the history is let go. At an edge of the weapon, which the jitter covers in some
+        // frames and not in others, half of it is the other layer, and the history is still kept.
+        float otherLayer = abs(historyWithMark.a - weaponMark);
+        float newFrameWeight = mix(NewFrameWeight, 1.0, smoothstep(0.5, 1.0, otherLayer));
+        result = mix(history, current, newFrameWeight);
     }
     // A color moved into the box of YCoCg can lie outside the colors of red, green and blue (a channel below 0): no
     // negative light, which would show as a black rim round a small bright thing.
-    imageStore(uniTarget, texel, vec4(Uncompress(max(FromYCoCg(result), vec3(0.0))), 1.0));
+    imageStore(uniTarget, texel, vec4(Uncompress(max(FromYCoCg(result), vec3(0.0))), weaponMark));
 }

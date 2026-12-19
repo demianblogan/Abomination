@@ -279,6 +279,8 @@ set(LIBRARY_SOURCES
     Renderer/StillScene.cpp
     Renderer/SunShafts.h
     Renderer/SunShafts.cpp
+    Renderer/ObjectMotion.h
+    Renderer/ObjectMotion.cpp
     Renderer/Fsr3.h
     Renderer/Fsr3.cpp
     Renderer/TemporalAntiAliasing.h

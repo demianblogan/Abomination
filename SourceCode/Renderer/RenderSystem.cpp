@@ -90,6 +90,10 @@ namespace Abomination::Renderer
             bool isDepthPrepass = false;
             bool followsDepthPrepass = false;
 
+            // The depth prepass that also writes the motion of the objects (see MeshSelection::objectMotion).
+            ObjectMotion* objectMotion = nullptr;
+            glm::mat4 previousViewProjection{1.0f};
+
             // Only the surfaces that cut shapes out of themselves (see ShadowCasters::SceneCutOuts).
             bool isCutOutsOnly = false;
 
@@ -112,16 +116,30 @@ namespace Abomination::Renderer
         // cuts out (see ShadowDepth.frag). A surface that cuts nothing out (its texture has no transparent texel, its color
         // factor is opaque) and lets no colored light through is drawn with the shader that reads nothing, so the GPU drops
         // its hidden pixels early (see OPAQUE in ShadowDepth.frag).
+        // With the motion of the objects (MeshPass::objectMotion), previousModelMatrix is where the mesh was the frame
+        // before (none: where it is now).
         void DrawShadowMesh(const MeshPass& pass, const Material& material, const Mesh& mesh, const glm::mat4& modelMatrix,
-                            bool isSkinned, float windSway, glm::vec2 windHeights)
+                            bool isSkinned, float windSway, glm::vec2 windHeights, const glm::mat4* previousModelMatrix)
         {
             const GLTexture& baseColor = pass.assets.textures.Get(material.baseColor);
             const bool isOpaque = IsOpaque(pass.assets.textures, material) && pass.glassClarity == 0.0f;
-            if ((pass.isDepthPrepass && !isOpaque) || (pass.isCutOutsOnly && isOpaque))
+            // The motion is written only by the shader of opaque surfaces (see MOTION in ShadowDepth.frag): the others,
+            // whose shader has no second output, would write nothing defined into its picture.
+            const bool isOpaqueOnly = pass.isDepthPrepass || pass.objectMotion != nullptr;
+            if ((isOpaqueOnly && !isOpaque) || (pass.isCutOutsOnly && isOpaque))
                 return;
-            const GLShaderProgram& program =
-                pass.assets.shaders.Get(isOpaque ? pass.systemShaders.shadowDepthOpaque : pass.systemShaders.shadowDepth);
+            const bool writesMotion = pass.objectMotion != nullptr && isOpaque;
+            const ShaderHandle shader = writesMotion ? pass.systemShaders.depthPrepassMotion
+                                        : isOpaque   ? pass.systemShaders.shadowDepthOpaque
+                                                     : pass.systemShaders.shadowDepth;
+            const GLShaderProgram& program = pass.assets.shaders.Get(shader);
             program.Use();
+            if (writesMotion)
+            {
+                program.SetUniform(PreviousModelUniform, previousModelMatrix != nullptr ? *previousModelMatrix : modelMatrix);
+                program.SetUniform(PreviousViewProjectionUniform, pass.previousViewProjection);
+                program.SetUniform(PreviousWindTimeUniform, pass.objectMotion->GetPreviousWindTime());
+            }
             program.SetUniform(ModelUniform, modelMatrix);
             program.SetUniform(ViewUniform, pass.viewMatrix);
             program.SetUniform(ProjectionUniform, pass.projectionMatrix);
@@ -275,12 +293,13 @@ namespace Abomination::Renderer
         // In wireframe mode every mesh is drawn with the wireframe shader instead of its own, which reads no material.
         void DrawMesh(const MeshPass& pass, ShaderHandle shader, const Material& material, MeshHandle meshHandle,
                       const glm::mat4& modelMatrix, bool isSkinned = false, bool usesLightmap = false,
-                      float windSway = 0.0f, glm::vec2 windHeights = glm::vec2(0.0f))
+                      float windSway = 0.0f, glm::vec2 windHeights = glm::vec2(0.0f),
+                      const glm::mat4* previousModelMatrix = nullptr)
         {
             if (pass.isShadowPass)
             {
                 DrawShadowMesh(pass, material, pass.assets.meshes.Get(meshHandle), modelMatrix, isSkinned, windSway,
-                               windHeights);
+                               windHeights, previousModelMatrix);
                 return;
             }
 
@@ -362,8 +381,11 @@ namespace Abomination::Renderer
         // transform is on the right. A model with a skeleton is drawn in pose (the matrix of every joint, see ModelPose)
         // or, without one, at rest: its skinned parts are bent by the joints, and a part held by a joint goes where that
         // joint is. partOffsets move parts by name in the coordinates of the model (the pump of the shotgun).
+        // previous: where the model was the frame before and in what pose, for the motion of the objects (see
+        // MeshPass::objectMotion); none: where it is now.
         void DrawModel(const MeshPass& outerPass, const Model& model, ShaderHandle shader, const glm::mat4& placement,
-                       const ModelPose* pose, std::span<const ModelPartOffset> partOffsets = {}, float windSway = 0.0f)
+                       const ModelPose* pose, std::span<const ModelPartOffset> partOffsets = {}, float windSway = 0.0f,
+                       const ObjectMotion::Previous* previous = nullptr)
         {
             // A model that sways in the wind: its foot in the world (the bottom of its box, which is centered on its
             // origin) and its height, as placement scales it.
@@ -408,17 +430,28 @@ namespace Abomination::Renderer
 
             // The pose goes to the video card once for the whole model, before its parts are drawn.
             const bool hasSkinnedParts = std::ranges::any_of(model.parts, &ModelPart::isSkinned);
+            // The pose of the frame before, when the motion of the objects is written: the same number of joints, or the
+            // pose of now.
+            const bool writesMotion = pass.objectMotion != nullptr && previous != nullptr;
+            std::span<const glm::mat4> previousJointMatrices = jointMatrices;
+            if (writesMotion && previous->joints.size() == jointMatrices.size())
+                previousJointMatrices = previous->joints;
             if (model.skeleton.has_value() && hasSkinnedParts)
+            {
                 pass.skinning.UploadPose(*model.skeleton, jointMatrices);
+                if (writesMotion)
+                    pass.skinning.UploadPreviousPose(*model.skeleton, previousJointMatrices);
+            }
 
-            for (const ModelPart& part : model.parts)
+            // Where a part is in the model in a pose (joints): held by its joint, if it has one.
+            const auto placePart = [&](const ModelPart& part, std::span<const glm::mat4> joints)
             {
                 glm::mat4 partMatrix = part.transform;
-                if (part.parentJoint.has_value() && *part.parentJoint < jointMatrices.size())
+                if (part.parentJoint.has_value() && *part.parentJoint < joints.size())
                 {
                     // The adjustment is in meters, but the joint's space may be scaled (a model in other units):
                     // it is scaled into that space first, so a centimeter stays a centimeter.
-                    const glm::mat4& joint = jointMatrices[*part.parentJoint];
+                    const glm::mat4& joint = joints[*part.parentJoint];
                     glm::mat4 adjustment(1.0f);
                     if (pose != nullptr && pose->heldPartAdjustment != glm::mat4(1.0f))
                     {
@@ -432,9 +465,17 @@ namespace Abomination::Renderer
                 for (const ModelPartOffset& partOffset : partOffsets)
                     if (partOffset.partName == part.name)
                         partMatrix = glm::translate(glm::mat4(1.0f), partOffset.offset) * partMatrix;
+                return partMatrix;
+            };
 
+            for (const ModelPart& part : model.parts)
+            {
+                const glm::mat4 partMatrix = placePart(part, jointMatrices);
+                const glm::mat4 previousPartMatrix =
+                    writesMotion ? previous->placement * placePart(part, previousJointMatrices) : glm::mat4(1.0f);
                 DrawMesh(pass, shader, part.material, part.mesh, placement * partMatrix,
-                         part.isSkinned && model.skeleton.has_value(), false, windSway, windHeights);
+                         part.isSkinned && model.skeleton.has_value(), false, windSway, windHeights,
+                         writesMotion ? &previousPartMatrix : nullptr);
             }
         }
     }
@@ -458,6 +499,7 @@ namespace Abomination::Renderer
             .water = shaders.Load("Shaders/Water"),
             .shadowDepth = shaders.Load("Shaders/ShadowDepth"),
             .shadowDepthOpaque = shaders.Load("Shaders/ShadowDepth#OPAQUE"),
+            .depthPrepassMotion = shaders.Load("Shaders/ShadowDepth#OPAQUE#MOTION"),
             .lit = shaders.Load("Shaders/Lit"),
             .litOpaque = shaders.Load("Shaders/Lit#OPAQUE"),
             .litLevel = shaders.Load("Shaders/Lit#OPAQUE#LIGHTMAPPED"),
@@ -520,6 +562,8 @@ namespace Abomination::Renderer
             .isShadowPass = selection.isDepthPrepass,
             .isDepthPrepass = selection.isDepthPrepass,
             .followsDepthPrepass = selection.followsDepthPrepass,
+            .objectMotion = selection.isDepthPrepass ? selection.objectMotion : nullptr,
+            .previousViewProjection = selection.previousViewProjection,
         };
 
         // An EnTT view (not to be confused with the camera View): all entities that have both components (const: this
@@ -549,8 +593,12 @@ namespace Abomination::Renderer
                         return;
                 }
                 const glm::mat4 modelMatrix = Core::CalculateModelMatrix(calculateDrawnTransform(entity));
+                // Only what can move is tracked: what has no previous transform is where it always was.
+                glm::mat4 previousModelMatrix = modelMatrix;
+                if (pass.objectMotion != nullptr && registry.all_of<Core::PreviousTransform>(entity))
+                    previousModelMatrix = pass.objectMotion->Track(entity, modelMatrix).placement;
                 DrawMesh(pass, meshRenderer.shaderProgram, meshRenderer.material, meshRenderer.mesh, modelMatrix, false,
-                         lighting.lightmap != nullptr, meshRenderer.windSway);
+                         lighting.lightmap != nullptr, meshRenderer.windSway, glm::vec2(0.0f), &previousModelMatrix);
             });
         }
 
@@ -581,8 +629,15 @@ namespace Abomination::Renderer
                 if (!IsSphereInFrustum(frustum, glm::vec3(entityMatrix[3]),
                                        glm::length(model.size) / 2.0f * scale * AnimationMargin))
                     return;
-                DrawModel(pass, model, modelRenderer.shaderProgram, entityMatrix, registry.try_get<ModelPose>(entity), {},
-                          modelRenderer.windSway);
+                // A model that moves or has a pose (a dog) is tracked; one that stands still is where it was.
+                const ModelPose* pose = registry.try_get<ModelPose>(entity);
+                ObjectMotion::Previous previous{.placement = entityMatrix, .joints = {}};
+                if (pass.objectMotion != nullptr && (pose != nullptr || registry.all_of<Core::PreviousTransform>(entity)))
+                    previous = pass.objectMotion->Track(entity, entityMatrix,
+                                                        pose != nullptr ? std::span<const glm::mat4>(pose->jointMatrices)
+                                                                        : std::span<const glm::mat4>());
+                DrawModel(pass, model, modelRenderer.shaderProgram, entityMatrix, pose, {}, modelRenderer.windSway,
+                          pass.objectMotion != nullptr ? &previous : nullptr);
             });
         }
 
@@ -600,7 +655,8 @@ namespace Abomination::Renderer
     RenderStatistics DrawDepthPrepass(const entt::registry& registry, const View& view, float interpolationFactor,
                                       const RenderAssets& assets, const SystemShaders& systemShaders,
                                       const RenderSettings& settings, const SceneLighting& lighting,
-                                      SkinningBuffer& skinning)
+                                      SkinningBuffer& skinning, ObjectMotion* objectMotion,
+                                      const glm::mat4& previousViewProjection)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Depth prepass");
@@ -608,12 +664,18 @@ namespace Abomination::Renderer
         // The same choice of meshes and models as the lit pass, by DrawMeshes itself, with the shadow depth shader. The
         // colors are not written: the shader of the depth writes a color of the light that glass lets through, which
         // would blacken the scene. The faces seen by the camera only, no offset, as the lit pass draws them.
-        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        // With the motion of the objects the colors are written, but only into the picture of the motion (the framebuffer
+        // draws into nothing else then, see SceneFramebuffer::BeginObjectMotion).
+        const GLboolean writesColor = objectMotion != nullptr ? GL_TRUE : GL_FALSE;
+        glColorMask(writesColor, writesColor, writesColor, writesColor);
         glDepthMask(GL_TRUE);
         glDepthFunc(GL_LESS);
         glDisable(GL_POLYGON_OFFSET_FILL);
         const RenderStatistics statistics = DrawMeshes(registry, view, interpolationFactor, assets, systemShaders,
-                                                       settings, lighting, skinning, {.isDepthPrepass = true});
+                                                       settings, lighting, skinning,
+                                                       {.isDepthPrepass = true,
+                                                        .objectMotion = objectMotion,
+                                                        .previousViewProjection = previousViewProjection});
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         return statistics;
     }
@@ -749,7 +811,8 @@ namespace Abomination::Renderer
                                          const SceneLighting& lighting, SkinningBuffer& skinning,
                                          std::span<const ModelPartOffset> partOffsets,
                                          const ModelPose* pose, bool clearsDepth, const View* worldView,
-                                         bool drawsDepthOnly, const glm::vec2& screenShift)
+                                         bool drawsDepthOnly, const glm::vec2& screenShift, ObjectMotion* objectMotion,
+                                         entt::entity motionKey)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Weapon in the hands");
@@ -758,12 +821,19 @@ namespace Abomination::Renderer
 
         // What the world drew into the depth buffer is forgotten: the weapon is drawn over everything, so it never goes
         // into a wall however close the player stands to it. Its own depth still sorts its parts among themselves.
-        if (clearsDepth)
+        if (clearsDepth && objectMotion == nullptr)
             ClearDepth();
         BeginMeshPass(settings);
+        // The motion is drawn over the depth of the weapon just drawn, exactly on its pixels (the same positions, see
+        // invariant in ShadowDepth.vert), without changing it.
+        if (objectMotion != nullptr)
+        {
+            glDepthFunc(GL_LEQUAL);
+            glDepthMask(GL_FALSE);
+        }
         // Only the depth: the faces as they are (no wireframe), not pushed away as in a shadow map (see DrawDepth), both
         // sides of them (seen from a light, the inside of a sleeve is the side the light falls on).
-        if (drawsDepthOnly)
+        if (drawsDepthOnly && objectMotion == nullptr)
         {
             glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
             glDisable(GL_POLYGON_OFFSET_FILL);
@@ -773,6 +843,15 @@ namespace Abomination::Renderer
         // The weapon is placed relative to the eyes, so no view matrix is needed (the identity: the eyes are at the
         // origin, looking along -Z). Its projection has its own field of view: a wider field of view of the world does
         // not stretch the weapon. The aspect ratio is that of the window, so the weapon is not squeezed either.
+        // Where the weapon was a frame ago, seen by its projection without the jitter: relative to the eyes, so the turns
+        // of the camera do not move it.
+        const glm::mat4 unjitteredProjection = CalculateWeaponViewModelProjection(verticalFOV, aspectRatio);
+        ObjectMotion::Previous previous{.placement = eyeSpaceMatrix, .joints = {}};
+        if (objectMotion != nullptr)
+            previous = objectMotion->Track(motionKey, eyeSpaceMatrix,
+                                           pose != nullptr ? std::span<const glm::mat4>(pose->jointMatrices)
+                                                           : std::span<const glm::mat4>());
+
         const MeshPass pass{
             .assets = assets,
             .systemShaders = systemShaders,
@@ -783,16 +862,24 @@ namespace Abomination::Renderer
             .projectionMatrix = worldView != nullptr
                                     ? worldView->projectionMatrix
                                     : TemporalAntiAliasing::JitterProjection(
-                                          CalculateWeaponViewModelProjection(verticalFOV, aspectRatio), screenShift),
+                                          unjitteredProjection, screenShift),
             .lighting = lighting,
             .statistics = statistics,
             .skinning = skinning,
-            .isShadowPass = drawsDepthOnly,
+            .isShadowPass = drawsDepthOnly || objectMotion != nullptr,
+            .objectMotion = objectMotion,
+            .previousViewProjection = unjitteredProjection,
         };
 
         // A moved part (the pump) is shifted in the coordinates of the model, before the model is placed at the eyes.
-        DrawModel(pass, assets.models.Get(model), shader, eyeSpaceMatrix, pose, partOffsets);
+        DrawModel(pass, assets.models.Get(model), shader, eyeSpaceMatrix, pose, partOffsets, 0.0f,
+                  objectMotion != nullptr ? &previous : nullptr);
 
+        if (objectMotion != nullptr)
+        {
+            glDepthFunc(GL_LESS);
+            glDepthMask(GL_TRUE);
+        }
         EndMeshPass();
 
         return statistics;

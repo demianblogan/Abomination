@@ -64,8 +64,20 @@ namespace Abomination::Renderer
         void BeginFrame(SceneFramebuffer& scene, int width, int height);
 
         // Where every pixel of the scene was a frame ago, from the depth of the world: viewProjection is the camera of this
-        // frame without its jitter (the jitter is not a motion). Before the weapon clears the depth.
+        // frame without its jitter (the jitter is not a motion), plus how far it moved with its object (see
+        // SceneFramebuffer::GetObjectMotion), if the depth prepass wrote that. Before the weapon clears the depth.
         void CaptureMotion(const SceneFramebuffer& scene, const glm::mat4& viewProjection);
+
+        // On the pixels of the weapon in the hands, drawn after CaptureMotion, how far they moved with it: from the motion
+        // DrawWeaponViewModel drew into SceneFramebuffer::GetObjectMotion. After the weapon, before Resolve.
+        void CaptureWeaponMotion(const SceneFramebuffer& scene);
+
+        // The camera of the last frame without its jitter: the one the depth prepass sees the places of the frame before by
+        // (see MeshSelection::previousViewProjection). This frame's before the first.
+        [[nodiscard]] glm::mat4 GetPreviousViewProjection(const glm::mat4& viewProjection) const noexcept
+        {
+            return m_hasPrevious ? m_previousViewProjection : viewProjection;
+        }
 
         // Blends the scene into the frames before and writes the result back into the scene. hasWeaponLayer: the weapon in
         // the hands was drawn over the world after CaptureMotion; its pixels (those with a depth now) move with the eyes,

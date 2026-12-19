@@ -13,6 +13,7 @@
 #include <glm/vec2.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 
@@ -30,6 +31,34 @@ namespace Abomination::Renderer
 
         m_framebuffer->Bind();
         ClearFrame(clearColor);
+        m_hasObjectMotion = false;
+    }
+
+    void SceneFramebuffer::BeginObjectMotion()
+    {
+        assert(m_framebuffer.has_value());
+        const int width = m_framebuffer->GetWidth();
+        const int height = m_framebuffer->GetHeight();
+        if (!m_objectMotion.has_value() || m_objectMotion->GetWidth() != width || m_objectMotion->GetHeight() != height)
+        {
+            m_objectMotion = GLTexture::CreateMotionImage(width, height);
+            m_framebuffer->AttachSecondColorTexture(m_objectMotion->GetID());
+        }
+        const std::array<float, 2> noMotion{0.0f, 0.0f};
+        glClearTexImage(m_objectMotion->GetID(), 0, GL_RG, GL_FLOAT, noMotion.data());
+        m_framebuffer->DrawIntoSecondColorOnly(true);
+        m_hasObjectMotion = true;
+    }
+
+    void SceneFramebuffer::EndObjectMotion()
+    {
+        assert(m_framebuffer.has_value());
+        m_framebuffer->DrawIntoSecondColorOnly(false);
+    }
+
+    const GLTexture* SceneFramebuffer::GetObjectMotion() const noexcept
+    {
+        return m_hasObjectMotion && m_objectMotion.has_value() ? &*m_objectMotion : nullptr;
     }
 
     void SceneFramebuffer::Resume() const

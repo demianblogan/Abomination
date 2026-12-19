@@ -25,10 +25,21 @@ layout(location = 35) uniform float uniTransmission;
 
 layout(location = 0) out vec4 Transmission;
 
+#ifdef MOTION
+// See ShadowDepth.vert: where this point of the object was minus where it is, both seen by the camera of the frame before,
+// in 0..1 of the screen (half the -1..1 of OpenGL). 0 for whatever did not move by itself.
+layout(location = 1) in vec4 PlaceNow;
+layout(location = 2) in vec4 PlaceBefore;
+layout(location = 1) out vec2 ObjectMotion;
+#endif
+
 const float AlphaCutoff = 0.5;
 
 void main()
 {
+#ifdef MOTION
+    ObjectMotion = (PlaceBefore.xy / PlaceBefore.w - PlaceNow.xy / PlaceNow.w) * 0.5;
+#endif
 #ifdef OPAQUE
     Transmission = vec4(0.0, 0.0, 0.0, 1.0);
 #else

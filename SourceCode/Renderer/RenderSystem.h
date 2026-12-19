@@ -8,6 +8,7 @@
 #include "Renderer/LightBuffer.h"
 #include "Renderer/LightProbeVolume.h"
 #include "Renderer/ModelPose.h"
+#include "Renderer/ObjectMotion.h"
 #include "Renderer/ReflectionProbes.h"
 #include "Renderer/OpenGL/GLTexture.h"
 #include "Renderer/RenderSettings.h"
@@ -197,6 +198,8 @@ namespace Abomination::Renderer
         // ShadowDepth.frag).
         ShaderHandle shadowDepth;
         ShaderHandle shadowDepthOpaque;
+        // The depth prepass of an opaque surface that also writes how far it moved with its object (see ObjectMotion).
+        ShaderHandle depthPrepassMotion;
 
         // The Lit shader most meshes and models choose, and its variant for surfaces that cut nothing out of themselves,
         // which the render system draws them with instead (see OPAQUE in Lit.frag): the GPU then tests the depth of a
@@ -241,6 +244,12 @@ namespace Abomination::Renderer
 
         // Only the depth of the opaque surfaces (see DrawDepthPrepass).
         bool isDepthPrepass = false;
+
+        // With isDepthPrepass: also how far every pixel moved with its object, into the second output of the shader (see
+        // SceneFramebuffer::BeginObjectMotion). Where the objects were is tracked in objectMotion; both places are seen by
+        // previousViewProjection, the camera of the frame before without its jitter.
+        ObjectMotion* objectMotion = nullptr;
+        glm::mat4 previousViewProjection{1.0f};
     };
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
@@ -286,7 +295,8 @@ namespace Abomination::Renderer
     RenderStatistics DrawDepthPrepass(const entt::registry& registry, const View& view, float interpolationFactor,
                                       const RenderAssets& assets, const SystemShaders& systemShaders,
                                       const RenderSettings& settings, const SceneLighting& lighting,
-                                      SkinningBuffer& skinning);
+                                      SkinningBuffer& skinning, ObjectMotion* objectMotion = nullptr,
+                                      const glm::mat4& previousViewProjection = glm::mat4(1.0f));
 
     // Draws the depth of everything DrawMeshes would draw for view into the framebuffer that is bound (the ambient
     // occlusion works from it, see AmbientOcclusion), with the shadow depth shader: only the front of every face, culled
@@ -318,11 +328,16 @@ namespace Abomination::Renderer
     // draws it in the world instead, seen through that view, eyeSpaceMatrix then placing it in the world (the free-fly
     // camera looking at the weapon in the hands of the player). drawsDepthOnly draws only its depth, with the shadow depth
     // shader (the ambient occlusion of the weapon works from it, see AmbientOcclusion).
+    //
+    // objectMotion draws, instead of the colors, how far every pixel of it moved on the screen since the frame before
+    // (into the picture of SceneFramebuffer::BeginObjectMotion, over the depth the weapon has just drawn): where it was is
+    // tracked in objectMotion under motionKey (one for the weapon, one for the hands).
     RenderStatistics DrawWeaponViewModel(ModelHandle model, const glm::mat4& eyeSpaceMatrix, float verticalFOV,
                                          float aspectRatio, const RenderAssets& assets, ShaderHandle shader,
                                          const SystemShaders& systemShaders, const RenderSettings& settings,
                                          const SceneLighting& lighting, SkinningBuffer& skinning,
                                          std::span<const ModelPartOffset> partOffsets = {}, const ModelPose* pose = nullptr,
                                          bool clearsDepth = true, const View* worldView = nullptr,
-                                         bool drawsDepthOnly = false, const glm::vec2& screenShift = glm::vec2(0.0f));
+                                         bool drawsDepthOnly = false, const glm::vec2& screenShift = glm::vec2(0.0f),
+                                         ObjectMotion* objectMotion = nullptr, entt::entity motionKey = entt::null);
 }

@@ -36,6 +36,8 @@ namespace Abomination::Renderer
     // shader storage buffer: layout(std430, binding = 0) readonly buffer. Unlike a uniform array, it has no small size
     // limit, and the whole array is uploaded with one call.
     inline constexpr std::uint32_t JointMatricesStorageBinding = 0;
+    // The same for the pose of the frame before, read by the variant MOTION of ShadowDepth.vert (see ObjectMotion).
+    inline constexpr std::uint32_t PreviousJointMatricesStorageBinding = 6;
 
     // The texture unit of uniAlbedoTexture: layout(binding = 0) uniform sampler2D. Also the color of a Lit material.
     inline constexpr std::uint32_t AlbedoTextureUnit = 0;
@@ -143,6 +145,11 @@ namespace Abomination::Renderer
     // (vec2, meters). Its top sways most, its foot not at all. A height of 0: the mesh is grass, its tips at the top of
     // its texture (v = 1).
     inline constexpr std::uint32_t WindHeightsUniform = 70;
+    // The variant MOTION of ShadowDepth.vert (the depth prepass, see ObjectMotion): the frame before's placement of the
+    // mesh (mat4), camera without its jitter (mat4) and time of the wind (float).
+    inline constexpr std::uint32_t PreviousModelUniform = 76;
+    inline constexpr std::uint32_t PreviousViewProjectionUniform = 77;
+    inline constexpr std::uint32_t PreviousWindTimeUniform = 78;
     inline constexpr std::uint32_t NormalScaleUniform = 71;
     inline constexpr std::uint32_t SpecularFactorUniform = 72;
 
@@ -467,12 +474,14 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t TemporalAntiAliasingDepthTextureUnit = 1;
     inline constexpr std::uint32_t TemporalAntiAliasingHistoryTextureUnit = 2;
     inline constexpr std::uint32_t TemporalAntiAliasingMotionTextureUnit = 3;
+    inline constexpr std::uint32_t TemporalAntiAliasingObjectMotionTextureUnit = 4;
     inline constexpr std::uint32_t TemporalAntiAliasingTargetImageUnit = 0;
     inline constexpr std::uint32_t TemporalAntiAliasingMotionImageUnit = 1;
     inline constexpr std::uint32_t TemporalAntiAliasingStageUniform = 0;
     inline constexpr std::uint32_t TemporalAntiAliasingCurrentToPreviousUniform = 1;
     inline constexpr std::uint32_t TemporalAntiAliasingHasHistoryUniform = 2;
     inline constexpr std::uint32_t TemporalAntiAliasingHasWeaponLayerUniform = 3;
+    inline constexpr std::uint32_t TemporalAntiAliasingHasObjectMotionUniform = 4;
 
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 

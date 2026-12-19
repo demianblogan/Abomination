@@ -233,6 +233,14 @@ namespace Abomination::Renderer
 
         // Meters: what lies wholly farther from the eyes is left out (0: nothing is).
         float maximumDistance = 0.0f;
+
+        // The depth of the opaque surfaces was drawn already (DrawDepthPrepass, with the same view): they are drawn only
+        // where they are that depth (GL_EQUAL), without writing it again, so a pixel is lit only for the face in front.
+        // What cuts shapes out of itself (leaves, grilles) is drawn as before, with its own depth.
+        bool followsDepthPrepass = false;
+
+        // Only the depth of the opaque surfaces (see DrawDepthPrepass).
+        bool isDepthPrepass = false;
     };
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
@@ -267,6 +275,15 @@ namespace Abomination::Renderer
                                        const RenderAssets& assets, const SystemShaders& systemShaders,
                                        const RenderSettings& settings, const SceneLighting& lighting,
                                        SkinningBuffer& skinning, ShadowCasters casters = ShadowCasters::Everything);
+
+    // The depth prepass: the depth of the opaque surfaces of what DrawMeshes draws for view (chosen and placed exactly as
+    // it chooses and places them), into the framebuffer that is bound, its colors left alone. DrawMeshes with
+    // followsDepthPrepass then lights each pixel once. What cuts shapes out of itself is left to DrawMeshes: its shapes
+    // there are read after the relief of the surface, and would not match. Returns how much was drawn.
+    RenderStatistics DrawDepthPrepass(const entt::registry& registry, const View& view, float interpolationFactor,
+                                      const RenderAssets& assets, const SystemShaders& systemShaders,
+                                      const RenderSettings& settings, const SceneLighting& lighting,
+                                      SkinningBuffer& skinning);
 
     // Draws the depth of everything DrawMeshes would draw for view into the framebuffer that is bound (the ambient
     // occlusion works from it, see AmbientOcclusion), with the shadow depth shader: only the front of every face, culled

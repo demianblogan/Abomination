@@ -85,6 +85,11 @@ namespace Abomination::Renderer
             bool isShadowPass = false;
             float glassClarity = 0.0f;
 
+            // The depth prepass (a shadow pass of the opaque surfaces only), and the lit pass after it (see
+            // MeshSelection::followsDepthPrepass).
+            bool isDepthPrepass = false;
+            bool followsDepthPrepass = false;
+
             // The lights a model is lit by (see GatherLampsReaching), set by DrawModel for its parts; without a list
             // (hasLampList false) the shader goes through all lights, or only the dynamic ones for a face with a lightmap.
             bool hasLampList = false;
@@ -109,6 +114,8 @@ namespace Abomination::Renderer
         {
             const GLTexture& baseColor = pass.assets.textures.Get(material.baseColor);
             const bool isOpaque = IsOpaque(pass.assets.textures, material) && pass.glassClarity == 0.0f;
+            if (pass.isDepthPrepass && !isOpaque)
+                return;
             const GLShaderProgram& program =
                 pass.assets.shaders.Get(isOpaque ? pass.systemShaders.shadowDepthOpaque : pass.systemShaders.shadowDepth);
             program.Use();
@@ -274,9 +281,19 @@ namespace Abomination::Renderer
                 return;
             }
 
+            // After the depth prepass an opaque surface is drawn only where its own depth is (it was drawn by the same
+            // test as there, IsOpaque), without writing it: the faces behind it fail the test before they are lit. One
+            // that cuts out shapes writes its depth, as without the prepass.
+            const bool isOpaque = IsOpaque(pass.assets.textures, material);
+            if (pass.followsDepthPrepass)
+            {
+                glDepthFunc(isOpaque ? GL_EQUAL : GL_LESS);
+                glDepthMask(isOpaque ? GL_FALSE : GL_TRUE);
+            }
+
             // The Lit shader of a surface that cuts nothing out of itself is its variant that tests the depth first (see
             // SystemShaders::litOpaque).
-            if (shader == pass.systemShaders.lit && IsOpaque(pass.assets.textures, material))
+            if (shader == pass.systemShaders.lit && isOpaque)
                 shader = pass.systemShaders.litOpaque;
             // A face of the level with its lightmap, the smaller variant of that (see SystemShaders::litLevel); not in the
             // views of the data, which it leaves out.
@@ -497,6 +514,9 @@ namespace Abomination::Renderer
             .lighting = lighting,
             .statistics = statistics,
             .skinning = skinning,
+            .isShadowPass = selection.isDepthPrepass,
+            .isDepthPrepass = selection.isDepthPrepass,
+            .followsDepthPrepass = selection.followsDepthPrepass,
         };
 
         // An EnTT view (not to be confused with the camera View): all entities that have both components (const: this
@@ -564,7 +584,34 @@ namespace Abomination::Renderer
         }
 
         EndMeshPass();
+        // What is drawn next tests and writes its depth as usual.
+        if (selection.followsDepthPrepass)
+        {
+            glDepthFunc(GL_LESS);
+            glDepthMask(GL_TRUE);
+        }
 
+        return statistics;
+    }
+
+    RenderStatistics DrawDepthPrepass(const entt::registry& registry, const View& view, float interpolationFactor,
+                                      const RenderAssets& assets, const SystemShaders& systemShaders,
+                                      const RenderSettings& settings, const SceneLighting& lighting,
+                                      SkinningBuffer& skinning)
+    {
+        PROFILE_ZONE();
+        PROFILE_GPU_ZONE("Depth prepass");
+
+        // The same choice of meshes and models as the lit pass, by DrawMeshes itself, with the shadow depth shader. The
+        // colors are not written: the shader of the depth writes a color of the light that glass lets through, which
+        // would blacken the scene. The faces seen by the camera only, no offset, as the lit pass draws them.
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glDepthMask(GL_TRUE);
+        glDepthFunc(GL_LESS);
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        const RenderStatistics statistics = DrawMeshes(registry, view, interpolationFactor, assets, systemShaders,
+                                                       settings, lighting, skinning, {.isDepthPrepass = true});
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         return statistics;
     }
 

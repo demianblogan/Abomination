@@ -45,6 +45,7 @@ namespace Abomination
                             [](Settings& s) { s.film.isVignetteEnabled = s.film.isGrainEnabled = false; }},
             RenderSweepStep{"fxaa", "FXAA off", [](Settings& s) { s.antiAliasing = Renderer::AntiAliasing::None; }},
             RenderSweepStep{"taa", "TAA instead of FXAA", [](Settings& s) { s.antiAliasing = Renderer::AntiAliasing::TAA; }},
+            RenderSweepStep{"prepass", "Depth prepass off", [](Settings& s) { s.isDepthPrepassEnabled = false; }},
             RenderSweepStep{"aberration", "Chromatic aberration at full",
                             [](Settings& s) { s.film.chromaticAberrationTest = 1.0f; }},
             RenderSweepStep{"motionblur", "Motion blur on", [](Settings& s) { s.motionBlur.isEnabled = true; }},

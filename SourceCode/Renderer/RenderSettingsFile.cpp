@@ -107,6 +107,7 @@ namespace Abomination::Renderer
         // Anti-aliasing and scale.
         file.Bind("anti_aliasing", settings.antiAliasing, AntiAliasingNames);
         file.Bind("specular_anti_aliasing", settings.isSpecularAntiAliasingEnabled);
+        file.Bind("depth_prepass", settings.isDepthPrepassEnabled);
         file.Bind("render_scale", settings.renderScale);
         file.Bind("render_scale_integrated", settings.integratedRenderScale);
         file.Bind("upscaling", settings.upscaling, UpscalingNames);

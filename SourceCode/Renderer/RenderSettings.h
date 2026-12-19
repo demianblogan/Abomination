@@ -417,6 +417,10 @@ namespace Abomination::Renderer
         // (see Lit.frag).
         bool isSpecularAntiAliasingEnabled = true;
 
+        // The depth of the opaque world drawn first (see DrawDepthPrepass), so the lit pass lights every pixel once: the
+        // faces hidden behind others are never lit. Off in wireframe (its edges are not where the faces are).
+        bool isDepthPrepassEnabled = true;
+
         bool operator==(const RenderSettings&) const = default;
     };
 }

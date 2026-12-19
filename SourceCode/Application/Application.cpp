@@ -2128,10 +2128,21 @@ namespace Abomination
             lighting.screenReflections = usesScreenReflections && m_screenReflections.HasHistory(sceneWidth, sceneHeight)
                                              ? &m_screenReflections
                                              : nullptr;
+            // The depth of the opaque world first, so the world below lights every pixel only once (not in wireframe:
+            // its edges are not where the faces are).
+            const bool usesDepthPrepass = m_renderSettings.isDepthPrepassEnabled && !m_renderSettings.isWireframeEnabled;
+            if (usesDepthPrepass)
+            {
+                Renderer::GLDebugGroup group("Depth prepass");
+                m_renderStatistics += Renderer::DrawDepthPrepass(m_registry, view, interpolationFactor, m_renderAssets,
+                                                                m_systemShaders, m_renderSettings, lighting,
+                                                                m_skinningBuffer);
+            }
             {
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics += Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
-                                                          m_systemShaders, m_renderSettings, lighting, m_skinningBuffer);
+                                                          m_systemShaders, m_renderSettings, lighting, m_skinningBuffer,
+                                                          {.followsDepthPrepass = usesDepthPrepass});
             }
             {
                 Renderer::GLDebugGroup group("Sky");

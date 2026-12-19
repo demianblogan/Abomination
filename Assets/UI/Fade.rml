@@ -1,0 +1,21 @@
+<rml>
+<head>
+    <title>Fade</title>
+    <link type="text/rcss" href="Base.rcss"/>
+    <style>
+        /* Black over the whole screen, above every other document (z-index), its opacity set by the code. It never
+           takes the mouse, so a menu under it can still be pointed at while it fades in. */
+        body
+        {
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            z-index: 1000;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<!-- The black between two screens of the game (see UI::GameUI::SetFade, Application/ScreenFlow.h). -->
+<body>
+</body>
+</rml>

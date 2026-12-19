@@ -32,6 +32,14 @@ namespace Abomination::Input
         Escape = 41,
         Space = 44,
         Grave = 53, // ` and ~, left of 1
+        Delete = 76,
+
+        // Arrows, and Enter of the number pad
+        Right = 79,
+        Left = 80,
+        Down = 81,
+        Up = 82,
+        KeypadEnter = 88,
 
         // Function keys
         F1 = 58,

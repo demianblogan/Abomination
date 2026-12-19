@@ -14,6 +14,8 @@ namespace Abomination::World
     //     name = Purgatory
     //     color_grade = ColorGrades/Episode1.grade
     //     levels = Maps/Chapel.map, Maps/Crypt.map
+    //     level_names = Chapel, Crypt
+    //     loading_bar = UI/Images/LoadingBarEpisode1.png
     struct Episode
     {
         // As the Levels menu shows it.
@@ -25,6 +27,14 @@ namespace Abomination::World
 
         // The maps, relative to the assets, in the order they are played.
         std::vector<std::string> levelPaths;
+
+        // The names of the levels as the loading screen shows them, in the order of levelPaths. A level without one
+        // (the list is shorter) is called by the name of its map (see GetLevelName).
+        std::vector<std::string> levelNames;
+
+        // The picture of the bars at the top and the bottom of the loading screen, relative to the assets: every episode
+        // has its own (see Tools/Blender/MakeLoadingBars.py). Empty for none.
+        std::string loadingBarPath;
     };
 
     // Reads an episode from the text of its file. An episode without a name or without levels is an error.

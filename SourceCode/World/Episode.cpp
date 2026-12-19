@@ -16,6 +16,8 @@ namespace Abomination::World
         file.Bind("name", episode.name);
         file.Bind("color_grade", episode.colorGradePath);
         file.Bind("levels", episode.levelPaths);
+        file.Bind("level_names", episode.levelNames);
+        file.Bind("loading_bar", episode.loadingBarPath);
         if (const std::expected<void, std::string> read = file.Read(text); !read.has_value())
             return std::unexpected(read.error());
 

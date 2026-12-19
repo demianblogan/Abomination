@@ -1,0 +1,46 @@
+#include "UI/GameOptions.h"
+
+#include "Core/Files/SettingsFile.h"
+
+#include <gtest/gtest.h>
+
+namespace Abomination::UI
+{
+    TEST(GameOptions, TheMiddleStepsChangeNothing)
+    {
+        EXPECT_FLOAT_EQ(GetBrightnessStops(5), 0.0f);
+    }
+
+    TEST(GameOptions, TheEndsOfTheBars)
+    {
+        EXPECT_FLOAT_EQ(GetBrightnessStops(0), -1.0f);
+        EXPECT_FLOAT_EQ(GetBrightnessStops(10), 1.0f);
+        EXPECT_FLOAT_EQ(GetBrightnessStops(99), 1.0f);
+    }
+
+    TEST(GameOptions, AreWrittenAndReadBack)
+    {
+        GameOptions written;
+        written.display.windowMode = Platform::ScreenMode::Fullscreen;
+        written.display.resolution = {1600, 900};
+        written.display.vSync = Platform::VSyncMode::Adaptive;
+        written.display.fpsLimit = 144;
+        written.display.isFPSShown = true;
+        written.display.brightness = 7;
+        Core::SettingsFile writer;
+        BindGameOptions(writer, written);
+        const std::string text = writer.Write();
+
+        GameOptions read;
+        Core::SettingsFile reader;
+        BindGameOptions(reader, read);
+        ASSERT_TRUE(reader.Read(text).has_value());
+
+        EXPECT_EQ(read.display.windowMode, Platform::ScreenMode::Fullscreen);
+        EXPECT_EQ(read.display.resolution, (Platform::WindowSize{1600, 900}));
+        EXPECT_EQ(read.display.vSync, Platform::VSyncMode::Adaptive);
+        EXPECT_EQ(read.display.fpsLimit, 144);
+        EXPECT_TRUE(read.display.isFPSShown);
+        EXPECT_EQ(read.display.brightness, 7);
+    }
+}

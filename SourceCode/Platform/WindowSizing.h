@@ -1,11 +1,26 @@
 #pragma once
 
+#include <vector>
+
 namespace Abomination::Platform
 {
     struct WindowSize
     {
         int width = 0;
         int height = 0;
+
+        friend bool operator==(const WindowSize&, const WindowSize&) = default;
+    };
+
+    // The sizes the options offer, in pixels, from the smallest: the modes of the monitor for exclusive fullscreen, and
+    // the sizes a window can have (those smaller than the desktop, and the size the window gets by default). The desktop
+    // is what borderless always uses.
+    struct DisplayResolutions
+    {
+        std::vector<WindowSize> fullscreen;
+        std::vector<WindowSize> windowed;
+        WindowSize desktop;
+        WindowSize defaultWindowed;
     };
 
     // Part of the usable area of the monitor a window in windowed mode takes: big enough to play in, small enough to

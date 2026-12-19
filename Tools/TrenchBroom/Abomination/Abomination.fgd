@@ -20,6 +20,7 @@
 @PointClass size(-16 -16 -24, 16 16 32) color(0 255 0) = info_player_start : "Player start"
 [
     angle(integer) : "Direction the player looks, in degrees around the vertical axis" : 0
+    pitch(float) : "How far the player looks up, in degrees (down below 0)" : 0
 ]
 
 // A model standing in the level, drawn as it is (it does not move and cannot be picked up). The model is a glTF file

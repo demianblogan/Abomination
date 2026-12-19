@@ -47,6 +47,15 @@ namespace Abomination
         // chapel, its nave), or looking at the sun. An argument that is not four or five numbers is unknown.
         std::optional<std::array<double, 5>> startPlace;
 
+        // --screenshot: the game opens as usual, and after ScreenshotDelay seconds on the main menu it saves the picture of
+        // the scene behind the menu (without the menu and the title: ScreenshotFileName next to the executable) and closes.
+        // For pictures of the scene: to try things over it, for the README.
+        bool isScreenshot = false;
+
+        // --map=Maps/MainMenu.map: the game goes straight into this map (relative to the assets folder) instead of the
+        // start map; with --bake, bakes its light (the scene of the main menu has its own lightmap). Empty without it.
+        std::string mapPath;
+
         // Not from the command line: the Assets folder of the repository this executable was built from, when it is still
         // there (set by main(), empty on any other computer). A lightmap baked by a Release build is saved there too, so
         // the fast Release bake reaches the Debug build and the repository (see Application::UpdateLightmapBake).
@@ -59,9 +68,17 @@ namespace Abomination
     // How long a benchmark runs, in seconds of game time.
     constexpr int BenchmarkDuration = 20;
 
+    // --screenshot: how long the menu is seen before its scene is saved, and the file (next to the executable).
+    constexpr float ScreenshotDelay = 3.0f;
+    constexpr std::string_view ScreenshotFileName = "MenuScene.png";
+
     // The frame the benchmark saves halfway, next to the executable (Tools/Profiling/Capture.ps1 keeps it with the capture).
     constexpr std::string_view BenchmarkScreenshotFileName = "Benchmark.png";
 
     // arguments: the command line without the name of the executable (argv[1] ... argv[argc - 1]).
     [[nodiscard]] LaunchOptions ParseLaunchOptions(std::span<const std::string_view> arguments);
+
+    // Whether the game goes straight into the level, past the main menu: the benchmark, the route, the sweep, a bake, a
+    // start place and a map are run for measuring or by hand, again and again, and need nobody to press New Game.
+    [[nodiscard]] bool StartsInLevel(const LaunchOptions& options);
 }

@@ -527,6 +527,11 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t CloudsJitterUniform = 8;
     inline constexpr std::uint32_t CloudsFirstColumnUniform = 9;
 
+    // The quality of the clouds (see CloudSettings): how many of the steps of the walk through the layer are taken
+    // (float, 0.5..1) and how many towards the sun (int).
+    inline constexpr std::uint32_t CloudsViewStepScaleUniform = 10;
+    inline constexpr std::uint32_t CloudsSunStepsUniform = 11;
+
     // How far the small forms at the edges have drifted against the large ones (vec3, meters), and the look of the clouds
     // (float each, see CloudSettings): the coverage, the density, the bottom and the top of the layer (meters).
     inline constexpr std::uint32_t CloudsDetailOffsetUniform = 13;
@@ -640,4 +645,41 @@ namespace Abomination::Renderer
 
     // Per segment (vec4[8]): what it shows (0 locked, 1 ready, 2 empty), how far it is lifted, how far it has appeared.
     inline constexpr std::uint32_t WeaponWheelSegmentsUniform = 7;
+
+    // --- MenuTitle (see MenuTitleRenderer) ---
+
+    // The size of the screen in pixels (vec2), the place of the picture of the title on it (vec4: x and y of its top left
+    // corner, width, height, in pixels from the top left), the seconds the menu has been seen (float), the height of the
+    // screen / 1080 (float), how much of the title is seen (float, 0..1), and the texture units of the picture and of its
+    // soft masks.
+    inline constexpr std::uint32_t MenuTitleScreenSizeUniform = 0;
+    inline constexpr std::uint32_t MenuTitleRectUniform = 1;
+    inline constexpr std::uint32_t MenuTitleTimeUniform = 2;
+    inline constexpr std::uint32_t MenuTitleScaleUniform = 3;
+    inline constexpr std::uint32_t MenuTitleOpacityUniform = 4;
+    inline constexpr std::uint32_t MenuTitleTextureUnit = 0;
+    inline constexpr std::uint32_t MenuTitleMasksTextureUnit = 1;
+
+    // --- MenuFog (see MenuFogRenderer) ---
+
+    // The size of the screen in pixels (vec2), the box of the item (vec4: x and y of its top left corner, width, height,
+    // in pixels from the top left), the seconds the menu has been seen (float), the height of the screen / 1080 (float),
+    // how thick the fog is (float, 0..1), and a number of the item's own (float).
+    inline constexpr std::uint32_t MenuFogScreenSizeUniform = 0;
+    inline constexpr std::uint32_t MenuFogRectUniform = 1;
+    inline constexpr std::uint32_t MenuFogTimeUniform = 2;
+    inline constexpr std::uint32_t MenuFogScaleUniform = 3;
+    inline constexpr std::uint32_t MenuFogStrengthUniform = 4;
+    inline constexpr std::uint32_t MenuFogSeedUniform = 5;
+
+    // --- LoadingFill (see LoadingFillRenderer) ---
+
+    // The size of the screen in pixels (vec2), the slot of the groove (vec4: x and y of its top left corner, width,
+    // height, in pixels from the top left), the seconds the loading screen has been seen (float), how much of the slot is
+    // filled (float, 0..1), and the opacity of the fill (float, 0..1).
+    inline constexpr std::uint32_t LoadingFillScreenSizeUniform = 0;
+    inline constexpr std::uint32_t LoadingFillRectUniform = 1;
+    inline constexpr std::uint32_t LoadingFillTimeUniform = 2;
+    inline constexpr std::uint32_t LoadingFillProgressUniform = 3;
+    inline constexpr std::uint32_t LoadingFillOpacityUniform = 4;
 }

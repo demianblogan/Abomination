@@ -16,6 +16,39 @@ namespace Abomination
         EXPECT_FALSE(options.isFlashlightOn);
         EXPECT_FALSE(options.isSweep);
         EXPECT_TRUE(options.unknownArguments.empty());
+        EXPECT_FALSE(StartsInLevel(options));
+    }
+
+    TEST(LaunchOptions, MeasuringGoesStraightIntoTheLevel)
+    {
+        for (const std::string_view argument : {"--benchmark", "--route", "--sweep", "--bake", "--start=0,0,0,90",
+                                                   "--map=Maps/Test.map"})
+        {
+            const std::array<std::string_view, 1> arguments{argument};
+
+            EXPECT_TRUE(StartsInLevel(ParseLaunchOptions(arguments))) << argument;
+        }
+    }
+
+    TEST(LaunchOptions, ScreenshotOpensTheMenu)
+    {
+        const std::array<std::string_view, 1> arguments{"--screenshot"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_TRUE(options.isScreenshot);
+        EXPECT_FALSE(StartsInLevel(options));
+    }
+
+    TEST(LaunchOptions, MapIsRecognized)
+    {
+        const std::array<std::string_view, 2> arguments{"--bake", "--map=Maps/MainMenu.map"};
+
+        const LaunchOptions options = ParseLaunchOptions(arguments);
+
+        EXPECT_TRUE(options.isBake);
+        EXPECT_EQ(options.mapPath, "Maps/MainMenu.map");
+        EXPECT_TRUE(options.unknownArguments.empty());
     }
 
     TEST(LaunchOptions, BenchmarkIsRecognized)

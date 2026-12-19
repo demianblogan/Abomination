@@ -1,0 +1,107 @@
+/* The loading screen. Sizes are in dp, like the HUD: 1 dp is 1 pixel in a window 1080 pixels high. */
+
+/* Black behind the picture: on a screen wider or narrower than 16:9 it shows at the sides. */
+body
+{
+    width: 100%;
+    height: 100%;
+    background-color: #000000;
+    font-family: Alegreya SC Lining;
+    font-weight: bold;
+}
+
+/* The picture of the level as high as the screen, its width following its proportions, in the middle. */
+#picture
+{
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 100%;
+    transform: translateX(-50%);
+}
+
+/* The bars of the episode across the whole width; the code gives them their picture (the bottom one flipped, so the
+   outer edge of the picture is at the edge of the screen on both). */
+.bar
+{
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: 150dp;
+}
+
+#top-bar
+{
+    top: 0;
+}
+
+#bottom-bar
+{
+    bottom: 0;
+}
+
+/* Every text centered across the screen, pale bone, with a dark outline so it reads over the iron. */
+.label
+{
+    position: absolute;
+    left: 0;
+    width: 100%;
+    text-align: center;
+    text-transform: uppercase;
+    color: #d8d2c4;
+    font-effect: outline(2dp #000000c0);
+}
+
+/* "LEVEL 1-1" (the episode, then the level in it), smaller and dimmer, above the name of the level. */
+#level-number
+{
+    top: 22dp;
+    font-size: 28dp;
+    color: #b8b2a4;
+}
+
+#level-name
+{
+    top: 54dp;
+    font-size: 52dp;
+}
+
+/* The loading at the bottom: the word, and the groove under it. Both above the bronze strip of the bottom bar (20 dp from
+   the bottom of the screen): the end caps of the groove start 4 dp above the bottom of its picture. */
+#loading-text
+{
+    bottom: 92dp;
+    font-size: 28dp;
+}
+
+/* The empty groove (Images/LoadingGroove.png, 1000 x 100, see Tools/Blender/MakeLoadingBars.py), centered by a margin
+   of half its width: not by a transform, which RmlUi leaves out of the place of #fill the fill is drawn at. */
+#groove
+{
+    position: absolute;
+    left: 50%;
+    bottom: 24dp;
+    width: 700dp;
+    height: 70dp;
+    margin-left: -350dp;
+    decorator: image(Images/LoadingGroove.png);
+}
+
+/* The slot of the groove, where the fill is drawn: the same share of the picture as the slot of the model (8.7 of
+   9.6 units wide, 0.42 of 0.96 high, in the middle). */
+#fill
+{
+    position: absolute;
+    left: 4.7%;
+    top: 28%;
+    width: 90.6%;
+    height: 44%;
+}
+
+/* When the level is ready, in place of the loading; it breathes (its opacity, set by UI::LoadingScreen). */
+#press
+{
+    bottom: 48dp;
+    font-size: 44dp;
+    display: none;
+}

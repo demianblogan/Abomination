@@ -48,13 +48,21 @@ namespace Abomination::Renderer
         return Clouds(std::move(*program), GLTexture::CreatePanorama(MapWidth, MapHeight), std::move(noise));
     }
 
+    namespace
+    {
+        // The longest time one update moves the clouds by, in seconds (see Update).
+        constexpr float MaximumElapsed = 0.25f;
+    }
+
     void Clouds::Update(float time, const CloudSettings& settings, const Sun& sun, const glm::vec3& horizonColor,
                         const glm::vec3& topColor, int parts)
     {
         PROFILE_ZONE();
 
-        // The time since the last frame; none when the time went back (a new level starts it again).
-        const float elapsed = std::max(time - m_lastTime, 0.0f);
+        // The time since the last frame; none when the time went back (a new level starts it again). No more than a
+        // quarter of a second: after the clouds stood still (see Renderer::StillScene) they go on from where they
+        // stopped, not with a jump across the time they stood.
+        const float elapsed = std::clamp(time - m_lastTime, 0.0f, MaximumElapsed);
         m_lastTime = time;
         m_windOffset += WindDirection * settings.windSpeed * elapsed;
         m_detailOffset += DetailDrift * settings.windSpeed * elapsed;
@@ -90,6 +98,8 @@ namespace Abomination::Renderer
         m_program.SetUniform(CloudsSunLightUniform, sun.color * sun.intensity);
         m_program.SetUniform(CloudsHorizonColorUniform, horizonColor);
         m_program.SetUniform(CloudsTopColorUniform, topColor);
+        m_program.SetUniform(CloudsViewStepScaleUniform, std::clamp(settings.viewStepScale, 0.25f, 1.0f));
+        m_program.SetUniform(CloudsSunStepsUniform, std::clamp(settings.sunSteps, 1, 6));
 
         // Where along its first step every walk begins: the fractions of the frame number times the golden ratio (0.62,
         // 0.24, 0.85, ...), which never bunch up, so the walks of a texel over the frames fill its first step evenly.

@@ -82,6 +82,12 @@ namespace Abomination::Core
                              [&value](std::string_view text) { return ReadNumbers(text, &value.x, 4); }});
     }
 
+    void SettingsFile::BindText(std::string_view name, std::function<std::string()> write,
+                                std::function<bool(std::string_view)> read)
+    {
+        m_entries.push_back({std::string(name), std::move(write), std::move(read)});
+    }
+
     void SettingsFile::Bind(std::string_view name, std::string& value)
     {
         m_entries.push_back({std::string(name), [&value] { return value; },

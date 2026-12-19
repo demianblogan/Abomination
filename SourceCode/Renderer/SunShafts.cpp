@@ -45,7 +45,7 @@ namespace Abomination::Renderer
 
     void SunShafts::Apply(SceneFramebuffer& scene, const View& view, const Fog& fog, const LevelSunShadow& levelSunShadow,
                           const glm::vec3& towardsSun, const glm::vec3& fogSunLight, float forwardScattering,
-                          float shaftStrength, int divisor)
+                          float shaftStrength, int divisor, bool keepsBeams)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Sun shafts");
@@ -59,6 +59,7 @@ namespace Abomination::Renderer
         {
             m_shafts = GLTexture::CreateColorImage(halfWidth, halfHeight);
             m_blurred = GLTexture::CreateColorImage(halfWidth, halfHeight);
+            keepsBeams = false;
         }
 
         m_program.Use();
@@ -79,14 +80,17 @@ namespace Abomination::Renderer
         m_program.SetUniform(ShaftsReachUniform, Reach);
 
         // The walk into the smaller picture; blurred across into the second one, down back into the first.
-        m_shafts->BindAsReadWriteImage(ShaftsOutImageUnit);
-        Dispatch(m_program, MarchStage, halfWidth, halfHeight);
-        m_shafts->Bind(ShaftsInTextureUnit);
-        m_blurred->BindAsReadWriteImage(ShaftsOutImageUnit);
-        Dispatch(m_program, BlurAcrossStage, halfWidth, halfHeight);
-        m_blurred->Bind(ShaftsInTextureUnit);
-        m_shafts->BindAsReadWriteImage(ShaftsOutImageUnit);
-        Dispatch(m_program, BlurDownStage, halfWidth, halfHeight);
+        if (!keepsBeams)
+        {
+            m_shafts->BindAsReadWriteImage(ShaftsOutImageUnit);
+            Dispatch(m_program, MarchStage, halfWidth, halfHeight);
+            m_shafts->Bind(ShaftsInTextureUnit);
+            m_blurred->BindAsReadWriteImage(ShaftsOutImageUnit);
+            Dispatch(m_program, BlurAcrossStage, halfWidth, halfHeight);
+            m_blurred->Bind(ShaftsInTextureUnit);
+            m_shafts->BindAsReadWriteImage(ShaftsOutImageUnit);
+            Dispatch(m_program, BlurDownStage, halfWidth, halfHeight);
+        }
 
         // Onto the scene, at its every pixel.
         m_shafts->Bind(ShaftsInTextureUnit);

@@ -2,6 +2,7 @@
 
 #include "Platform/ScreenMode.h"
 #include "Platform/VSyncMode.h"
+#include "Platform/WindowSizing.h"
 
 #include <expected>
 #include <string>
@@ -81,6 +82,14 @@ namespace Abomination::Platform
         void SetScreenMode(ScreenMode mode);
 
         [[nodiscard]] ScreenMode GetScreenMode() const noexcept;
+
+        // Like SetScreenMode, with a size in pixels: of the window in windowed mode (centered on the monitor), of the mode
+        // of the monitor in exclusive fullscreen (the closest one it has); borderless always takes the desktop. A size of 0
+        // keeps the one there is (a window) or takes the desktop (fullscreen).
+        void SetScreenMode(ScreenMode mode, WindowSize size);
+
+        // The sizes the options offer on the monitor of the window (see DisplayResolutions).
+        [[nodiscard]] DisplayResolutions GetDisplayResolutions() const;
 
         // Asks to close the window, like its close button does: IsCloseRequested() becomes true and the main loop ends.
         void RequestClose() noexcept;

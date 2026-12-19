@@ -132,11 +132,11 @@ namespace Abomination::Gameplay
         DogSounds LoadDogSounds(Audio::AudioEngine& audio)
         {
             DogSounds sounds;
-            sounds.bark = LoadGameSound(audio, "Sounds/Enemies/Dog/Bark", 1, Audio::SoundGroup::Effects, 2);
-            sounds.bite = LoadGameSound(audio, "Sounds/Enemies/Dog/Bite", 1, Audio::SoundGroup::Effects, 2);
-            sounds.land = LoadGameSound(audio, "Sounds/Enemies/Dog/Land", 1, Audio::SoundGroup::Effects, 2);
-            sounds.hurt = LoadGameSound(audio, "Sounds/Enemies/Dog/Hurt", 1, Audio::SoundGroup::Effects, 2);
-            sounds.death = LoadGameSound(audio, "Sounds/Enemies/Dog/Death", 1, Audio::SoundGroup::Effects, 2);
+            sounds.bark = LoadGameSound(audio, "Sounds/Enemies/Dog/Bark", 1, Audio::SoundGroup::Monsters, 2);
+            sounds.bite = LoadGameSound(audio, "Sounds/Enemies/Dog/Bite", 1, Audio::SoundGroup::Monsters, 2);
+            sounds.land = LoadGameSound(audio, "Sounds/Enemies/Dog/Land", 1, Audio::SoundGroup::Monsters, 2);
+            sounds.hurt = LoadGameSound(audio, "Sounds/Enemies/Dog/Hurt", 1, Audio::SoundGroup::Monsters, 2);
+            sounds.death = LoadGameSound(audio, "Sounds/Enemies/Dog/Death", 1, Audio::SoundGroup::Monsters, 2);
             return sounds;
         }
 

@@ -23,6 +23,8 @@ set(LIBRARY_SOURCES
     Application/Application.cpp
     Application/BenchmarkRoute.h
     Application/BenchmarkRoute.cpp
+    Application/ScreenFlow.h
+    Application/ScreenFlow.cpp
     Application/LaunchOptions.h
     Application/LaunchOptions.cpp
     Application/RenderSweep.h
@@ -202,6 +204,8 @@ set(LIBRARY_SOURCES
     Physics/CharacterMovement.cpp
     Platform/ImGuiPlatformBackend.h
     Platform/ImGuiPlatformBackend.cpp
+    Platform/KeyLabels.h
+    Platform/KeyLabels.cpp
     Platform/RmlUiFileInterface.h
     Platform/RmlUiFileInterface.cpp
     Platform/RmlUiPlatformBackend.h
@@ -271,6 +275,8 @@ set(LIBRARY_SOURCES
     Renderer/ColorGrade.cpp
     Renderer/MotionBlur.h
     Renderer/MotionBlur.cpp
+    Renderer/StillScene.h
+    Renderer/StillScene.cpp
     Renderer/SunShafts.h
     Renderer/SunShafts.cpp
     Renderer/ShadowMap.h
@@ -286,6 +292,14 @@ set(LIBRARY_SOURCES
     Renderer/Sprites/SpriteBatch.cpp
     Renderer/Sprites/SpriteRenderer.h
     Renderer/Sprites/SpriteRenderer.cpp
+    Renderer/LoadingFillRenderer.h
+    Renderer/LoadingFillRenderer.cpp
+    Renderer/MenuSceneRenderer.h
+    Renderer/MenuSceneRenderer.cpp
+    Renderer/MenuFogRenderer.h
+    Renderer/MenuFogRenderer.cpp
+    Renderer/MenuTitleRenderer.h
+    Renderer/MenuTitleRenderer.cpp
     Renderer/WeaponWheelRenderer.h
     Renderer/WeaponWheelRenderer.cpp
     Renderer/Animation/AnimationSampling.h
@@ -355,6 +369,26 @@ set(LIBRARY_SOURCES
 
     UI/DeathScreen.h
     UI/DeathScreen.cpp
+    UI/AudioOptionRows.h
+    UI/AudioOptionRows.cpp
+    UI/ControlOptionRows.h
+    UI/ControlOptionRows.cpp
+    UI/DisplayOptionRows.h
+    UI/DisplayOptionRows.cpp
+    UI/LanguageOptionRows.h
+    UI/LanguageOptionRows.cpp
+    UI/GameplayOptionRows.h
+    UI/GameplayOptionRows.cpp
+    UI/GameOptions.h
+    UI/GameOptions.cpp
+    UI/GraphicsOptionRows.h
+    UI/GraphicsOptionRows.cpp
+    UI/LoadingScreen.h
+    UI/LoadingScreen.cpp
+    UI/MainMenu.h
+    UI/MainMenu.cpp
+    UI/MenuMotion.h
+    UI/MenuMotion.cpp
     UI/DebugOverlay.h
     UI/DebugOverlay.cpp
     UI/GameUI.h

@@ -68,6 +68,10 @@ namespace Abomination::Core
                 std::vector<std::string_view>(names.begin(), names.end()));
         }
 
+        // A value of any other kind, by its own text: write gives the text of the value, read sets the value from a text
+        // and returns false for a text that is not one.
+        void BindText(std::string_view name, std::function<std::string()> write, std::function<bool(std::string_view)> read);
+
         // Sets the bound variables from the text of a file. Stops at the first line it cannot read and returns it as
         // "line 4: unknown name "brightness"": the lines above it are already read.
         [[nodiscard]] std::expected<void, std::string> Read(std::string_view text) const;

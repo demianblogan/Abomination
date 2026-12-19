@@ -58,6 +58,11 @@ layout(location = 8) uniform float uniJitter;
 // The first column of the map this frame computes: one half of the map a frame (see Renderer::Clouds).
 layout(location = 9) uniform int uniFirstColumn;
 
+// The quality of the clouds (see CloudSettings): the steps of the walk through the layer are MinViewSteps..MaxViewSteps
+// times this (0.5..1), and the walk from every point towards the sun takes this many steps.
+layout(location = 10) uniform float uniViewStepScale;
+layout(location = 11) uniform int uniSunSteps;
+
 const float Pi = 3.14159265;
 
 // The radius of the Earth the layer of cloud lies on: far away the layer curves down to the horizon, so the clouds there
@@ -66,12 +71,11 @@ const float PlanetRadius = 6360000.0;
 
 // How long a step of the walk through the layer should be (meters), and how many steps it may take: straight up the
 // layer is 2 km thick (MinViewSteps), towards the horizon the ray goes through 70 km of it, there in MaxViewSteps steps of
-// 1.1 km (there the haze hides most of the clouds, and every step costs as much as overhead). And the steps of the walk
-// from every point towards the sun.
+// 1.1 km (there the haze hides most of the clouds, and every step costs as much as overhead). Both at the highest
+// quality: lower, fewer (uniViewStepScale).
 const float ViewStepLength = 60.0;
 const int MinViewSteps = 32;
 const int MaxViewSteps = 64;
-const int SunSteps = 6;
 
 // The noise is laid over the sky at these sizes: one repeat of the shape texture spans ShapeScale meters, of the detail
 // DetailScale. So a texel of the shape is 140 m wide and of the detail 50 m.
@@ -93,8 +97,9 @@ const float SunScale = 2.0;
 // How much light a density of 1 takes away over a meter (the extinction coefficient).
 const float Extinction = 0.004;
 
-// The far look towards the sun: after the walk of SunSteps (1.5 km) one more point at this distance, standing for this
-// much of the way. A cloud far between the point and the sun (a big tower, 3 km away) still throws its shadow.
+// The far look towards the sun: after the walk of uniSunSteps (1 km, half the layer) one more point at this distance,
+// standing for this much of the way. A cloud far between the point and the sun (a big tower, 3 km away) still throws
+// its shadow.
 const float FarShadowDistance = 3000.0;
 const float FarShadowLength = 1500.0;
 
@@ -206,7 +211,9 @@ void main()
     // The part of the ray inside the layer, cut into equal steps.
     float start = FindShellDistance(direction, uniCloudBottom);
     float end = FindShellDistance(direction, uniCloudTop);
-    int stepCount = clamp(int((end - start) / ViewStepLength), MinViewSteps, MaxViewSteps);
+    // Example: at the scale 0.5 the walk takes 16 to 32 steps, each twice as long.
+    int stepCount = clamp(int((end - start) / ViewStepLength * uniViewStepScale), int(float(MinViewSteps) * uniViewStepScale),
+                          int(float(MaxViewSteps) * uniViewStepScale));
 
     // Far clouds sink into the haze of the horizon (the air in front of them), and those almost all hidden are not walked.
     float haze = 1.0 - exp(-start / HazeDistance);
@@ -223,7 +230,7 @@ void main()
     vec3 sunLight = uniSunLight * SunScale;
     float toSun = dot(direction, uniTowardsSun);
 
-    float sunStep = (uniCloudTop - uniCloudBottom) / float(SunSteps) * 0.5;
+    float sunStep = (uniCloudTop - uniCloudBottom) / float(uniSunSteps) * 0.5;
 
     // The phase of every octave of the scattering is the same for the whole walk (the angle to the sun does not change).
     float phases[ScatteringOctaves];
@@ -245,7 +252,7 @@ void main()
             // How much cloud lies between the point and the sun, and so how much of the sun reaches it (Beer-Lambert:
             // light falls off exponentially with the cloud it goes through).
             float towardsSunDensity = 0.0;
-            for (int j = 1; j <= SunSteps; ++j)
+            for (int j = 1; j <= uniSunSteps; ++j)
                 towardsSunDensity += CalculateDensity(point + uniTowardsSun * sunStep * float(j), j < 2, sunStep);
             float sunDepth = towardsSunDensity * sunStep * Extinction * Absorption;
             sunDepth += CalculateDensity(point + uniTowardsSun * FarShadowDistance, false, FarShadowLength) *

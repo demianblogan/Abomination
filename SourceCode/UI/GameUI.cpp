@@ -8,6 +8,7 @@
 #include "Platform/Window.h"
 #include "Renderer/RmlUiRendererBackend.h"
 #include "UI/HUD.h"
+#include "UI/StyleValues.h"
 
 #include <RmlUi/Core.h>
 
@@ -24,13 +25,21 @@ namespace Abomination::UI
     namespace
     {
         // The fonts of the game (relative to the assets folder): Oswald for the HUD and every ordinary text, Cormorant SC
-        // for titles. Documents choose them by their family names, "Oswald" and "Cormorant SC". Both have every letter of
-        // the five languages of the game (a test checks it).
-        constexpr std::array<std::string_view, 2> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf"};
+        // for titles, Alegreya SC Lining for the items of the menus (Alegreya SC with digits as tall as its capitals, see
+        // Documentation/ASSETS.md), Alegreya for paragraphs (a variable font: RmlUi loads all its weights, regular
+        // to black). Documents choose them by their family names, "Oswald", "Cormorant SC", "Alegreya SC Lining" and
+        // "Alegreya". All have every letter of the five languages of the game (a test checks it).
+        constexpr std::array<std::string_view, 4> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf",
+                                                               "Fonts/AlegreyaSCLiningBold.ttf", "Fonts/Alegreya.ttf"};
 
         // The documents, relative to the assets folder.
         constexpr std::string_view HUDDocumentPath = "UI/HUD.rml";
         constexpr std::string_view DeathScreenDocumentPath = "UI/DeathScreen.rml";
+        constexpr std::string_view MainMenuDocumentPath = "UI/MainMenu.rml";
+        constexpr std::string_view FadeDocumentPath = "UI/Fade.rml";
+        constexpr std::string_view LoadingScreenDocumentPath = "UI/LoadingScreen.rml";
+        constexpr std::string_view FPSCounterDocumentPath = "UI/FPSCounter.rml";
+        constexpr std::string_view SplashDocumentPath = "UI/Splash.rml";
 
         // The window height the sizes in the documents are written for: 1 dp is 1 pixel in a window 1080 pixels high.
         constexpr float ReferenceHeight = 1080.0f;
@@ -73,6 +82,20 @@ namespace Abomination::UI
         gameUI.m_hud = HUD::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / HUDDocumentPath));
         gameUI.m_deathScreen =
             DeathScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / DeathScreenDocumentPath));
+        gameUI.m_mainMenu = MainMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / MainMenuDocumentPath));
+        gameUI.m_loadingScreen =
+            LoadingScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / LoadingScreenDocumentPath));
+        gameUI.m_splashDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / SplashDocumentPath));
+        if (gameUI.m_splashDocument == nullptr)
+            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "Splash screen not loaded: {}", SplashDocumentPath);
+        gameUI.m_fadeDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / FadeDocumentPath));
+        if (gameUI.m_fadeDocument == nullptr)
+            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "Fade not loaded: {}", FadeDocumentPath);
+        gameUI.m_fpsDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / FPSCounterDocumentPath));
+        if (gameUI.m_fpsDocument == nullptr)
+            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "FPS counter not loaded: {}", FPSCounterDocumentPath);
+        else
+            gameUI.m_fpsText = gameUI.m_fpsDocument->GetElementById("fps");
         gameUI.m_platformBackend->SetContext(gameUI.m_context);
 
         Core::Log::Write(LogCategory::UI, LogLevel::Info, "Game interface started (RmlUi {})", Rml::GetVersion());
@@ -88,6 +111,13 @@ namespace Abomination::UI
         , m_context(std::exchange(other.m_context, nullptr))
         , m_hud(std::move(other.m_hud))
         , m_deathScreen(std::exchange(other.m_deathScreen, DeathScreen{}))
+        , m_loadingScreen(std::exchange(other.m_loadingScreen, LoadingScreen{}))
+        , m_mainMenu(std::move(other.m_mainMenu))
+        , m_splashDocument(std::exchange(other.m_splashDocument, nullptr))
+        , m_fadeDocument(std::exchange(other.m_fadeDocument, nullptr))
+        , m_fpsDocument(std::exchange(other.m_fpsDocument, nullptr))
+        , m_fpsText(std::exchange(other.m_fpsText, nullptr))
+        , m_shownFPS(std::exchange(other.m_shownFPS, std::nullopt))
     {}
 
     GameUI& GameUI::operator=(GameUI&& other) noexcept
@@ -101,6 +131,13 @@ namespace Abomination::UI
             m_context = std::exchange(other.m_context, nullptr);
             m_hud = std::move(other.m_hud);
             m_deathScreen = std::exchange(other.m_deathScreen, DeathScreen{});
+            m_loadingScreen = std::exchange(other.m_loadingScreen, LoadingScreen{});
+            m_mainMenu = std::move(other.m_mainMenu);
+            m_splashDocument = std::exchange(other.m_splashDocument, nullptr);
+            m_fadeDocument = std::exchange(other.m_fadeDocument, nullptr);
+            m_fpsDocument = std::exchange(other.m_fpsDocument, nullptr);
+            m_fpsText = std::exchange(other.m_fpsText, nullptr);
+            m_shownFPS = std::exchange(other.m_shownFPS, std::nullopt);
         }
 
         return *this;
@@ -123,6 +160,12 @@ namespace Abomination::UI
         m_context = nullptr;
         m_hud.reset();
         m_deathScreen = DeathScreen{};
+        m_loadingScreen = LoadingScreen{};
+        m_mainMenu.reset();
+        m_splashDocument = nullptr;
+        m_fadeDocument = nullptr;
+        m_fpsDocument = nullptr;
+        m_fpsText = nullptr;
     }
 
     void GameUI::Update(glm::vec2 viewportSize, bool isInputEnabled)
@@ -141,12 +184,177 @@ namespace Abomination::UI
     }
 
     void GameUI::UpdateHUD(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
-                           float deltaTime)
+                           float deltaTime, bool isInLevel)
     {
         PROFILE_ZONE();
 
+        if (!isInLevel)
+        {
+            m_hud->Hide();
+            m_deathScreen.Hide();
+            return;
+        }
+
         m_hud->Update(gameplay, registry, viewportSize, deltaTime);
         m_deathScreen.Update(gameplay);
+    }
+
+    void GameUI::ShowMainMenu(bool isShown)
+    {
+        m_mainMenu->SetShown(isShown);
+    }
+
+    void GameUI::UpdateMainMenu(float deltaTime)
+    {
+        m_mainMenu->Update(deltaTime);
+    }
+
+    void GameUI::MoveInMainMenu(int step)
+    {
+        m_mainMenu->MoveSelection(step);
+    }
+
+    void GameUI::PressInMainMenu()
+    {
+        m_mainMenu->PressSelected();
+    }
+
+    void GameUI::GoBackInMainMenu()
+    {
+        m_mainMenu->GoBack();
+    }
+
+    void GameUI::ChangeInMainMenu(int step)
+    {
+        m_mainMenu->ChangeSelected(step);
+    }
+
+    bool GameUI::IsMainMenuWaitingForInput() const
+    {
+        return m_mainMenu->IsWaitingForInput();
+    }
+
+    void GameUI::BindInMainMenu(const BoundInput& input)
+    {
+        m_mainMenu->BindInput(input);
+    }
+
+    void GameUI::CancelBindingInMainMenu()
+    {
+        m_mainMenu->CancelBinding();
+    }
+
+    void GameUI::ClearBindingInMainMenu()
+    {
+        m_mainMenu->ClearSelectedBinding();
+    }
+
+    void GameUI::ScrollMainMenu(float notches)
+    {
+        m_mainMenu->Scroll(notches);
+    }
+
+    void GameUI::SetMainMenuMouseHeld(bool isHeld)
+    {
+        m_mainMenu->SetMouseHeld(isHeld);
+    }
+
+    void GameUI::SetGameplayOptions(const GameplayOptions& options)
+    {
+        if (m_hud != nullptr)
+            m_hud->SetGameplayOptions(options);
+    }
+
+    void GameUI::SetMainMenuOptions(const GameOptions& options)
+    {
+        m_mainMenu->SetOptions(options);
+    }
+
+    void GameUI::SetMainMenuDefaultGraphics(const GraphicsOptions& options)
+    {
+        m_mainMenu->SetDefaultGraphicsOptions(options);
+    }
+
+    void GameUI::SetDisplayResolutions(const Platform::DisplayResolutions& resolutions)
+    {
+        m_mainMenu->SetDisplayResolutions(resolutions);
+    }
+
+    std::optional<GameOptions> GameUI::TakeChangedOptions()
+    {
+        return m_mainMenu->TakeChangedOptions();
+    }
+
+    bool GameUI::TakeOptionsToSave()
+    {
+        return m_mainMenu->TakeOptionsToSave();
+    }
+
+    float GameUI::GetMainMenuTitleOpacity() const
+    {
+        return m_mainMenu->GetTitleOpacity();
+    }
+
+    void GameUI::SetFPSCounter(std::optional<int> framesPerSecond)
+    {
+        if (m_fpsDocument == nullptr || framesPerSecond == m_shownFPS)
+            return;
+        m_shownFPS = framesPerSecond;
+        UI::SetShown(*m_fpsDocument, framesPerSecond.has_value());
+        if (framesPerSecond.has_value() && m_fpsText != nullptr)
+            m_fpsText->SetInnerRML(std::format("{} FPS", *framesPerSecond));
+    }
+
+
+    MainMenuChoice GameUI::TakeMainMenuChoice()
+    {
+        return m_mainMenu->TakeChoice();
+    }
+
+    std::vector<MenuFog> GameUI::GetMainMenuFogs()
+    {
+        return m_mainMenu->GetFogs();
+    }
+
+    void GameUI::ShowLoadingScreen(bool isShown)
+    {
+        m_loadingScreen.SetShown(isShown);
+    }
+
+    void GameUI::SetLoadingLevel(const LoadingLevel& level)
+    {
+        m_loadingScreen.SetLevel(level);
+    }
+
+    void GameUI::SetLevelLoaded()
+    {
+        m_loadingScreen.SetLoaded();
+    }
+
+    void GameUI::UpdateLoadingScreen(float deltaTime)
+    {
+        m_loadingScreen.Update(deltaTime);
+    }
+
+    std::optional<glm::vec4> GameUI::GetLoadingFillRect() const
+    {
+        return m_loadingScreen.GetFillRect();
+    }
+
+    void GameUI::ShowSplash(bool isShown)
+    {
+        if (m_splashDocument != nullptr)
+            UI::SetShown(*m_splashDocument, isShown);
+    }
+
+    void GameUI::SetFade(float darkness)
+    {
+        if (m_fadeDocument == nullptr)
+            return;
+
+        // Fully clear, the black is hidden: a document that is not drawn costs nothing.
+        UI::SetShown(*m_fadeDocument, darkness > 0.0f);
+        SetOpacity(m_fadeDocument, darkness);
     }
 
     int GameUI::Render(glm::vec2 viewportSize, const Renderer::GLShaderProgram& program)

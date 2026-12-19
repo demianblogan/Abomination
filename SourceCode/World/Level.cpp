@@ -105,7 +105,13 @@ namespace Abomination::World
                 return PlayerStart{};
             }
 
-            return ReadCharacterStart(*entity);
+            // The player may start looking up (degrees, down below 0): the camera of the menu scene does.
+            PlayerStart start = ReadCharacterStart(*entity);
+            double pitchDegrees = 0.0;
+            if (const std::string* pitch = FindProperty(*entity, "pitch"); pitch != nullptr)
+                std::from_chars(pitch->data(), pitch->data() + pitch->size(), pitchDegrees);
+            start.pitch = glm::radians(static_cast<float>(pitchDegrees));
+            return start;
         }
 
         // A model standing in the level, in the Level lifetime group like the textures and meshes.
@@ -136,9 +142,17 @@ namespace Abomination::World
     }
 
     Level Level::Create(entt::registry& registry, Renderer::RenderAssets& assets, const MapData& map,
-                        const std::string& mapPath)
+                        const std::string& mapPath, const std::function<void(float)>& reportProgress)
     {
         Level level;
+
+        // After every step, how much of the loading is done. The shares are the times of the steps in Chapel, the largest
+        // level (673, 342, 114, 210, 198, 486 and 80 ms): the loading screen moves on as evenly as the time goes.
+        const auto report = [&reportProgress](float fraction)
+        {
+            if (reportProgress)
+                reportProgress(fraction);
+        };
         level.m_playerStart = ReadPlayerStart(map);
 
         // How long every step of the loading takes, for the log: a level that loads slowly says where the time goes.
@@ -179,6 +193,7 @@ namespace Abomination::World
         }
         LevelMesh levelMesh = BuildLevelMesh(*world, getTextureSize, ReadMapFires(map));
         loadSteps.Finish("level mesh and lightmap layout");
+        report(0.32f);
         loadSteps.AddNote(std::format("textures {:.0f} ms of it", textureTime.count()));
         level.m_statistics = levelMesh.statistics;
 
@@ -204,6 +219,7 @@ namespace Abomination::World
         // so the game starts without waiting for it; CollectNavMesh takes it when it is done. Until then the dogs run
         // straight at the player (see Gameplay::UpdateMonsters).
         loadSteps.Finish("collision brushes");
+        report(0.48f);
         auto buildNavMesh = [geometry = BuildNavMeshGeometry(solidWorld), mapPath]
         {
             const auto start = std::chrono::steady_clock::now();
@@ -219,6 +235,7 @@ namespace Abomination::World
         // maps lie next to it, see Renderer::LoadMaterialByFileNames). The colors were loaded above, so their handles are
         // only returned now.
         loadSteps.Finish("navmesh geometry");
+        report(0.535f);
         const Renderer::ShaderHandle shaderProgram = assets.shaders.Load("Shaders/Lit");
         for (const LevelMeshPart& part : levelMesh.parts)
         {
@@ -262,6 +279,7 @@ namespace Abomination::World
         }
 
         loadSteps.Finish("meshes and materials");
+        report(0.635f);
 
         // The water: one mesh of all its surfaces, its own shader, no lightmap (see Renderer::WaterRenderer).
         if (std::optional<WaterSurfaceData> water = BuildWaterSurface(map))
@@ -285,6 +303,7 @@ namespace Abomination::World
         }
 
         loadSteps.Finish("water");
+        report(0.73f);
 
         // The grass: tufts scattered over the grassy ground (see BuildGrassMesh), one more mesh of the level lit by its
         // lightmap. The brushes that stop shots stand on the ground (walls, graves); clip does not, so grass grows
@@ -328,6 +347,7 @@ namespace Abomination::World
         }
 
         loadSteps.Finish("grass");
+        report(0.96f);
 
         // Models standing in the level (like the textures and meshes, they belong to the Level lifetime group), lights,
         // and the places of the monsters.
@@ -426,6 +446,7 @@ namespace Abomination::World
         }
 
         loadSteps.Finish("models, lights and monsters");
+        report(1.0f);
 
         // The triangles of the models for shots, read and sorted on a thread of their own (see BuildModelHitTree).
         level.m_modelHitsBuild = std::async(std::launch::async,

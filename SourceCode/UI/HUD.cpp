@@ -11,6 +11,7 @@
 #include "Gameplay/Weapons/Ammo.h"
 #include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/Crosshair.h"
+#include "UI/GameplayOptionRows.h"
 #include "Gameplay/Weapons/Weapon.h"
 #include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponWheel.h"
@@ -109,6 +110,7 @@ namespace Abomination::UI
         hud.m_damageVignette = document.GetElementById("vignette-damage");
         hud.m_healVignette = document.GetElementById("vignette-heal");
         hud.m_leftCounters = document.GetElementById("counters-left");
+        hud.m_rightCounters = document.GetElementById("counters-right");
         hud.m_healthCounter = document.GetElementById("health-counter");
         hud.m_ammoCounter = document.GetElementById("ammo-counter");
         hud.m_crosshairCircle = document.GetElementById("crosshair-circle");
@@ -143,6 +145,15 @@ namespace Abomination::UI
         return hudPointer;
     }
 
+    void HUD::Hide()
+    {
+        if (m_document != nullptr)
+            SetShown(*m_document, false);
+
+        // Back in the level, the counts are taken as they are then, without reacting to them.
+        m_hasSeenCounts = false;
+    }
+
     void HUD::Update(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
                      float deltaTime)
     {
@@ -164,6 +175,11 @@ namespace Abomination::UI
             m_hasSeenCounts = false;
             return;
         }
+
+        // What the options switched off: the counters, the crosshair (the arcs of a blow stay).
+        SetVisible(m_leftCounters, m_gameplayOptions.isHUDShown);
+        SetVisible(m_rightCounters, m_gameplayOptions.isHUDShown);
+        SetProperty(m_crosshair, "display", m_gameplayOptions.isCrosshairShown ? "block" : "none");
 
         UpdateReactions(gameplay, registry, viewportSize, deltaTime);
         UpdateWeaponWheel(gameplay, registry, viewportSize);
@@ -275,7 +291,7 @@ namespace Abomination::UI
         // The vignettes fade out evenly.
         m_damageVignetteStrength = std::max(0.0f, m_damageVignetteStrength - VignetteFadeRate * deltaTime);
         m_healVignetteStrength = std::max(0.0f, m_healVignetteStrength - HealVignetteFadeRate * deltaTime);
-        SetOpacity(m_damageVignette, m_damageVignetteStrength);
+        SetOpacity(m_damageVignette, m_gameplayOptions.arePainEffectsEnabled ? m_damageVignetteStrength : 0.0f);
         SetOpacity(m_healVignette, m_healVignetteStrength);
 
         // The shake: back and forth sideways, dying down evenly.
@@ -482,9 +498,9 @@ namespace Abomination::UI
         Core::UpdateDampedSpring(m_pulse, m_pulseVelocity, settings.pulseStiffness, deltaTime);
         Core::UpdateDampedSpring(m_cornerKick, m_cornerKickVelocity, settings.killStiffness, deltaTime);
         UpdateCorners(isShotgun ? &settings : nullptr, circleRadius, pixelsPerDp);
-        UpdatePelletDots(settings, isShotgun, circleRadius, pixelsPerDp, deltaTime);
+        UpdatePelletDots(settings, isShotgun && m_gameplayOptions.areHitMarkersShown, circleRadius, pixelsPerDp, deltaTime);
 
-        const std::string color = ToRCSSColor(settings.color);
+        const std::string color = ToRCSSColor(GetCrosshairColor(settings.color));
 
         // The circle: a square box with a border, rounded into a ring. The middle of its border lies on the radius, so
         // the box is 2 * radius - thickness wide inside the border and starts half a border outside the radius.
@@ -517,8 +533,9 @@ namespace Abomination::UI
             SetProperty(m_crosshairDot, "background-color", color);
         }
 
-        // The line markers are the axe's. A kill marker covers a hit marker of the same blow.
-        if (isShotgun)
+        // The line markers are the axe's. A kill marker covers a hit marker of the same blow. None without them in the
+        // options.
+        if (isShotgun || !m_gameplayOptions.areHitMarkersShown)
             UpdateMarker(nullptr, 0.0f, circleRadius, pixelsPerDp);
         else if (m_secondsSinceKill < settings.killMarker.duration)
             UpdateMarker(&settings.killMarker, m_secondsSinceKill, circleRadius, pixelsPerDp);
@@ -526,6 +543,17 @@ namespace Abomination::UI
             UpdateMarker(&settings.hitMarker, m_secondsSinceHit, circleRadius, pixelsPerDp);
         else
             UpdateMarker(nullptr, 0.0f, circleRadius, pixelsPerDp);
+    }
+
+    void HUD::SetGameplayOptions(const GameplayOptions& options)
+    {
+        m_gameplayOptions = options;
+    }
+
+    glm::vec4 HUD::GetCrosshairColor(const glm::vec4& tuned) const
+    {
+        // The color of the options, as opaque as the tuned one.
+        return {UI::GetCrosshairColor(m_gameplayOptions.crosshairColor), tuned.a};
     }
 
     void HUD::UpdateCorners(const Gameplay::CrosshairSettings* settings, float circleRadius, float pixelsPerDp)
@@ -553,7 +581,7 @@ namespace Abomination::UI
         const float along = distance / std::numbers::sqrt2_v<float>;
         constexpr std::array<glm::vec2, 4> Diagonals = {glm::vec2(1.0f, -1.0f), glm::vec2(1.0f, 1.0f),
                                                         glm::vec2(-1.0f, 1.0f), glm::vec2(-1.0f, -1.0f)};
-        const std::string barColor = ToRCSSColor(settings->color);
+        const std::string barColor = ToRCSSColor(GetCrosshairColor(settings->color));
         const std::string outlineColor = ToRCSSColor(settings->outlineColor);
 
         // An arm is a bar from the point, turned to its angle around the point. It starts half a thickness behind the

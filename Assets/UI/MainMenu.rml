@@ -1,0 +1,749 @@
+<rml>
+<head>
+    <title>Main menu</title>
+    <link type="text/rcss" href="Base.rcss"/>
+    <link type="text/rcss" href="MainMenu.rcss"/>
+</head>
+<!-- The main menu (see UI::MainMenu): its items in the middle, on pages in the same place; the menu shows
+     the items of one page at a time, and moves and colors them. The title over them and the fog behind an item under
+     the mouse are drawn by the renderer (see Renderer::MenuTitleRenderer and MenuFogRenderer). -->
+<body>
+    <!-- Dark from the left over the scene behind the pages of options, so their rows read; its opacity set by the menu. -->
+    <div id="options-shade"><div class="near"></div><div class="far"></div></div>
+
+    <div class="page" id="main-page">
+        <div class="item" id="play">PLAY</div>
+        <div class="item" id="options">OPTIONS</div>
+        <div class="item" id="achievements">ACHIEVEMENTS</div>
+        <div class="item" id="credits">CREDITS</div>
+        <div class="item" id="quit">QUIT</div>
+    </div>
+
+    <div class="page" id="play-page">
+        <div class="item" id="new-game">NEW GAME</div>
+        <div class="item" id="continue">CONTINUE</div>
+        <div class="item" id="load-game">LOAD GAME</div>
+        <div class="item" id="select-level">SELECT LEVEL</div>
+        <div class="item" id="back">BACK</div>
+    </div>
+
+    <!-- The Credits: an old letter from the author, and BACK under it. -->
+    <div class="page" id="credits-page">
+        <div id="credits-letter">
+            <div class="paragraph">My name is Demian Blogan, and this is the fourth game in my portfolio. For a long time I
+                dreamed of making a shooter in the style of Quake and writing my own graphics engine along the way. And it
+                looks like I made it. I hope you enjoy the game.</div>
+            <div class="paragraph">The game is written in C++ with OpenGL 4.6, SDL3, EnTT, RmlUi, Dear ImGui, miniaudio,
+                GLM and Recast &amp; Detour.</div>
+            <div id="credits-heading">MY SOCIAL MEDIA</div>
+            <div class="link"><span class="label">The Game Code</span>github.com/demianblogan/Abomination</div>
+            <div class="link"><span class="label">My Portfolio</span>github.com/demianblogan</div>
+            <div class="link"><span class="label">My Instagram</span>instagram.com/demianblogan</div>
+            <div class="link"><span class="label">My LinkedIn</span>linkedin.com/in/demianblogan</div>
+            <div class="link"><span class="label">My Facebook</span>facebook.com/demianblogan</div>
+            <div class="link"><span class="label">My Programming Channel</span>youtube.com/@BloganProgramming</div>
+            <div class="link"><span class="label">My Gaming Channel</span>youtube.com/@BloganGaming</div>
+        </div>
+        <div id="credits-items">
+            <div class="item" id="credits-back">BACK</div>
+        </div>
+    </div>
+
+    <!-- The options: the sections, each a page of its own. -->
+    <div class="page" id="options-page">
+        <div class="item" id="options-display">DISPLAY</div>
+        <div class="item" id="options-graphics">GRAPHICS</div>
+        <div class="item" id="options-audio">AUDIO</div>
+        <div class="item" id="options-controls">CONTROLS</div>
+        <div class="item" id="options-gameplay">GAMEPLAY</div>
+        <div class="item" id="options-language">LANGUAGE</div>
+        <div class="item" id="options-back">BACK</div>
+    </div>
+
+    <!-- The display options: the title between two ornaments, a row for every option (its name and a carousel: an arrow
+         either side of a word or of a bar of ten diamonds, filled by the menu), the letter of the hint beside the selected
+         row, RESET TO DEFAULTS and BACK at the bottom. -->
+    <div class="page" id="display-page">
+        <div class="options-title" id="display-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>DISPLAY</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="rows">
+            <div class="item row" id="display-row-0">
+                <div class="name">WINDOW MODE</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="display-row-1">
+                <div class="name">RESOLUTION</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="display-row-2">
+                <div class="name">V-SYNC</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="display-row-3">
+                <div class="name">FPS LIMIT</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="display-row-4">
+                <div class="name">SHOW FPS</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="display-row-5">
+                <div class="name">BRIGHTNESS</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div class="hint" id="display-hint">
+            <div class="hint-title" id="display-hint-title"></div>
+            <div id="display-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="display-save">SAVE</div>
+            <div class="item" id="display-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="display-back">BACK</div>
+        </div>
+    </div>
+
+    <!-- The graphics options: the title, under it the strip of the tabs on a bronze rail (the tab chosen golden on it,
+         between two diamonds; a post with a diamond between two tabs), the rows of the tab chosen (named and filled by
+         the menu, the ones the tab does not use taken away), the letter of the hint, SAVE, RESET TO DEFAULTS and BACK. -->
+    <div class="page" id="graphics-page">
+        <div class="options-title" id="graphics-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>GRAPHICS</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="item tabs" id="graphics-tabs">
+            <div class="rail"></div>
+            <div class="tab" id="graphics-tab-0">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>VIEW
+            </div>
+            <div class="tab" id="graphics-tab-1">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>LIGHTING
+            </div>
+            <div class="tab" id="graphics-tab-2">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>POST EFFECTS
+            </div>
+            <div class="knot first"><div class="knot-top"></div></div>
+            <div class="knot second"><div class="knot-top"></div></div>
+        </div>
+        <div class="rows">
+            <div class="item row" id="graphics-row-0">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="graphics-row-1">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="graphics-row-2">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="graphics-row-3">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="graphics-row-4">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="graphics-row-5">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div class="hint" id="graphics-hint">
+            <div class="hint-title" id="graphics-hint-title"></div>
+            <div id="graphics-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="graphics-save">SAVE</div>
+            <div class="item" id="graphics-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="graphics-back">BACK</div>
+        </div>
+    </div>
+
+    <!-- The audio options: the title, a row for the volume of everything and one for every group of sounds (a bar of ten
+         diamonds each), the letter of the hint, SAVE, RESET TO DEFAULTS and BACK. -->
+    <div class="page" id="audio-page">
+        <div class="options-title" id="audio-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>AUDIO</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="rows">
+            <div class="item row" id="audio-row-0">
+                <div class="name">MASTER VOLUME</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-1">
+                <div class="name">MUSIC</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-2">
+                <div class="name">EFFECTS</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-3">
+                <div class="name">MONSTERS</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-4">
+                <div class="name">VOICE</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-5">
+                <div class="name">AMBIENT</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-6">
+                <div class="name">INTERFACE</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div class="hint" id="audio-hint">
+            <div class="hint-title" id="audio-hint-title"></div>
+            <div id="audio-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="audio-save">SAVE</div>
+            <div class="item" id="audio-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="audio-back">BACK</div>
+        </div>
+    </div>
+
+    <!-- The controls: MOUSE (rows like the other pages), KEY BINDINGS (a list of the actions in a window of seven lines
+         that scrolls, a key or a button of the mouse in two columns; the keys that cannot be changed grey at its end, under
+         a rule) and GAMEPAD (grey until the game takes a gamepad), on tabs like those of the Graphics page. -->
+    <div class="page" id="controls-page">
+        <div class="options-title" id="controls-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>CONTROLS</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="item tabs" id="controls-tabs">
+            <div class="rail"></div>
+            <div class="tab" id="controls-tab-0">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>MOUSE
+            </div>
+            <div class="tab" id="controls-tab-1">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>KEY BINDINGS
+            </div>
+            <div class="tab grey" id="controls-tab-2">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>GAMEPAD
+            </div>
+            <div class="knot first"><div class="knot-top"></div></div>
+            <div class="knot second"><div class="knot-top"></div></div>
+        </div>
+        <div class="rows" id="controls-mouse">
+            <div class="item row" id="controls-row-0">
+                <div class="name">SENSITIVITY</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="controls-row-1">
+                <div class="name">INVERT Y</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="controls-row-2">
+                <div class="name">SMOOTHING</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="controls-row-3">
+                <div class="name">WHEEL</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div id="controls-keys">
+            <div class="binding-heads"><div class="head-action">ACTION</div><div class="head">PRIMARY</div><div
+                class="head">ALTERNATE</div></div>
+            <div class="item binding" id="controls-line-0">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-1">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-2">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-3">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-4">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-5">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-6">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="scroll-rail"><div class="scroll-thumb" id="controls-thumb"></div></div>
+            <img class="more up" id="controls-more-up" src="Images/OptionsArrow.png"/>
+            <img class="more down" id="controls-more-down" src="Images/OptionsArrow.png"/>
+        </div>
+        <div id="controls-notice"></div>
+        <div class="hint" id="controls-hint">
+            <div class="hint-title" id="controls-hint-title"></div>
+            <div id="controls-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="controls-save">SAVE</div>
+            <div class="item" id="controls-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="controls-back">BACK</div>
+        </div>
+    </div>
+
+    <!-- The gameplay: VIEW (what moves the view and the weapon) and HUD (what is drawn over the picture), on two tabs like
+         those of the Graphics page. -->
+    <div class="page" id="gameplay-page">
+        <div class="options-title" id="gameplay-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>GAMEPLAY</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="item tabs" id="gameplay-tabs">
+            <div class="rail"></div>
+            <div class="tab" id="gameplay-tab-0">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>VIEW
+            </div>
+            <div class="tab" id="gameplay-tab-1">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>HUD
+            </div>
+            <div class="knot first"><div class="knot-top"></div></div>
+        </div>
+        <div class="rows">
+            <div class="item row" id="gameplay-row-0">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="gameplay-row-1">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="gameplay-row-2">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="gameplay-row-3">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div class="hint" id="gameplay-hint">
+            <div class="hint-title" id="gameplay-hint-title"></div>
+            <div id="gameplay-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="gameplay-save">SAVE</div>
+            <div class="item" id="gameplay-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="gameplay-back">BACK</div>
+        </div>
+    </div>
+
+    <!-- The language of the game: one carousel of the languages. -->
+    <div class="page" id="language-page">
+        <div class="options-title" id="language-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>LANGUAGE</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="rows">
+            <div class="item row" id="language-row-0">
+                <div class="name">LANGUAGE</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div class="hint" id="language-hint">
+            <div class="hint-title" id="language-hint-title"></div>
+            <div id="language-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="language-save">SAVE</div>
+            <div class="item" id="language-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="language-back">BACK</div>
+        </div>
+    </div>
+
+    <!-- Over a page of options, when the player leaves it with changes not saved: the screen darker still, and a frame
+         in the middle asking whether to save them, its answers side by side at the bottom, the selected one between two
+         small diamonds. -->
+    <div class="page" id="warning-page">
+        <div id="warning-shade"></div>
+        <div class="warning-frame">
+            <div class="warning-title">WARNING!</div>
+            <div class="warning-text">DO YOU WANT TO SAVE THE CHANGES?</div>
+            <div class="warning-buttons">
+                <div class="item" id="warning-yes"><div class="mark left"></div>YES<div class="mark right"></div></div>
+                <div class="item" id="warning-no"><div class="mark left"></div>NO<div class="mark right"></div></div>
+            </div>
+        </div>
+    </div>
+</body>
+</rml>

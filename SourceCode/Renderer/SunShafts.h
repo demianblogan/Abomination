@@ -40,9 +40,11 @@ namespace Abomination::Renderer
         // levelSunShadow, with the phase forwardScattering and shaftStrength of the sun in the beams (see ShadowSettings).
         // The beams are walked in a picture divisor times smaller than the scene each way: 2, or 4 on a video card built
         // into the processor (the Intel laptop: 1.5 ms instead of 2.9, and no difference seen, the beams are soft anyway).
+        // With keepsBeams the beams walked in an earlier frame are only added again (a still scene, see StillScene), if
+        // they were walked at this size.
         void Apply(SceneFramebuffer& scene, const View& view, const Fog& fog, const LevelSunShadow& levelSunShadow,
                    const glm::vec3& towardsSun, const glm::vec3& fogSunLight, float forwardScattering,
-                   float shaftStrength, int divisor);
+                   float shaftStrength, int divisor, bool keepsBeams = false);
 
     private:
         explicit SunShafts(GLShaderProgram program) noexcept;

@@ -10,6 +10,8 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 
+#include <algorithm>
+#include <cmath>
 #include <format>
 #include <utility>
 
@@ -365,6 +367,103 @@ namespace Abomination::Platform
     ScreenMode Window::GetScreenMode() const noexcept
     {
         return m_screenMode;
+    }
+
+    void Window::SetScreenMode(ScreenMode mode, WindowSize size)
+    {
+        // SDL sizes windows and modes in screen coordinates; on a screen whose Windows scale makes several pixels of one
+        // coordinate (the pixel density), the size in pixels is divided by it.
+        const float density = std::max(SDL_GetWindowPixelDensity(m_window), 1.0f);
+        const int width = static_cast<int>(std::lround(static_cast<float>(size.width) / density));
+        const int height = static_cast<int>(std::lround(static_cast<float>(size.height) / density));
+        const bool hasSize = width > 0 && height > 0;
+
+        if (mode == ScreenMode::Windowed && hasSize)
+        {
+            // A window in fullscreen takes the new size when it leaves it, so the size is asked for first.
+            const bool isSuccessful = SDL_SetWindowSize(m_window, width, height) && SDL_SetWindowFullscreen(m_window, false) &&
+                                      SDL_SetWindowPosition(m_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+            if (!isSuccessful)
+            {
+                Core::Log::Write(LogCategory::Platform, LogLevel::Error, "Could not make the window {} x {}: {}",
+                                 size.width, size.height, SDL_GetError());
+                return;
+            }
+            m_screenMode = mode;
+            Core::Log::Write(LogCategory::Platform, LogLevel::Info, "Screen mode: windowed, {} x {}", size.width, size.height);
+            return;
+        }
+
+        if (mode == ScreenMode::Fullscreen && hasSize)
+        {
+            // The mode of the monitor closest to the size, at the refresh rate of the desktop (0).
+            SDL_DisplayMode closest{};
+            const bool isSuccessful =
+                SDL_GetClosestFullscreenDisplayMode(SDL_GetDisplayForWindow(m_window), width, height, 0.0f, true, &closest) &&
+                SDL_SetWindowFullscreenMode(m_window, &closest) && SDL_SetWindowFullscreen(m_window, true);
+            if (!isSuccessful)
+            {
+                Core::Log::Write(LogCategory::Platform, LogLevel::Error, "Could not switch the monitor to {} x {}: {}",
+                                 size.width, size.height, SDL_GetError());
+                return;
+            }
+            m_screenMode = mode;
+            Core::Log::Write(LogCategory::Platform, LogLevel::Info, "Screen mode: fullscreen, {} x {}", size.width,
+                             size.height);
+            return;
+        }
+
+        SetScreenMode(mode);
+    }
+
+    DisplayResolutions Window::GetDisplayResolutions() const
+    {
+        DisplayResolutions resolutions;
+        const SDL_DisplayID display = SDL_GetDisplayForWindow(m_window);
+        const auto toPixels = [](int width, int height, float density)
+        {
+            return WindowSize{.width = static_cast<int>(std::lround(static_cast<float>(width) * density)),
+                              .height = static_cast<int>(std::lround(static_cast<float>(height) * density))};
+        };
+        const auto byArea = [](const WindowSize& first, const WindowSize& second)
+        {
+            return std::pair(first.width, first.height) < std::pair(second.width, second.height);
+        };
+
+        if (const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(display); desktop != nullptr)
+            resolutions.desktop = toPixels(desktop->w, desktop->h, desktop->pixel_density);
+
+        // Every mode of the monitor, once per size (it lists each size at every refresh rate), at least 1024 wide.
+        int count = 0;
+        if (SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(display, &count); modes != nullptr)
+        {
+            for (int index = 0; index < count; ++index)
+            {
+                const WindowSize size = toPixels(modes[index]->w, modes[index]->h, modes[index]->pixel_density);
+                if (size.width >= 1024 && !std::ranges::contains(resolutions.fullscreen, size))
+                    resolutions.fullscreen.push_back(size);
+            }
+            SDL_free(modes);
+        }
+        std::ranges::sort(resolutions.fullscreen, byArea);
+
+        // A window must fit in the usable area (without the taskbar), with its title bar: only the smaller sizes, and the
+        // size it gets by default (see CalculateWindowedSize).
+        SDL_Rect usableArea{};
+        if (SDL_GetDisplayUsableBounds(display, &usableArea))
+        {
+            const float density = std::max(SDL_GetWindowPixelDensity(m_window), 1.0f);
+            const WindowSize usable = toPixels(usableArea.w, usableArea.h, density);
+            const WindowSize fitting = CalculateWindowedSize({.width = usableArea.w, .height = usableArea.h});
+            resolutions.defaultWindowed = toPixels(fitting.width, fitting.height, density);
+            for (const WindowSize& size : resolutions.fullscreen)
+                if (size.width < usable.width && size.height < usable.height)
+                    resolutions.windowed.push_back(size);
+            if (!std::ranges::contains(resolutions.windowed, resolutions.defaultWindowed))
+                resolutions.windowed.push_back(resolutions.defaultWindowed);
+            std::ranges::sort(resolutions.windowed, byArea);
+        }
+        return resolutions;
     }
 
     void Window::RequestClose() noexcept

@@ -7,6 +7,7 @@ set(TEST_SOURCES
     Application/BenchmarkRouteTests.cpp
     Application/LaunchOptionsTests.cpp
     Application/RenderSweepTests.cpp
+    Application/ScreenFlowTests.cpp
     Audio/AudioEngineTests.cpp
     Audio/SoundStoreTests.cpp
     Audio/VoiceSelectionTests.cpp
@@ -101,6 +102,7 @@ set(TEST_SOURCES
     Renderer/FogTests.cpp
     Renderer/LightBufferTests.cpp
     Renderer/ShadowMapTests.cpp
+    Renderer/StillSceneTests.cpp
     Renderer/WeaponShadowTests.cpp
     Renderer/AmbientOcclusionTests.cpp
     Renderer/Debug/DebugLinesTests.cpp
@@ -112,7 +114,15 @@ set(TEST_SOURCES
 
     ThirdParty/EnTTTests.cpp
 
+    UI/AudioOptionRowsTests.cpp
+    UI/ControlOptionRowsTests.cpp
+    UI/GameplayOptionRowsTests.cpp
+    UI/LanguageOptionRowsTests.cpp
+    UI/DisplayOptionRowsTests.cpp
     UI/GameFontsTests.cpp
+    UI/GameOptionsTests.cpp
+    UI/GraphicsOptionRowsTests.cpp
+    UI/MenuMotionTests.cpp
     UI/StyleValuesTests.cpp
 
     World/BrushGeometryTests.cpp

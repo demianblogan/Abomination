@@ -55,6 +55,10 @@ namespace Abomination::Gameplay
         std::array<WeaponInHands, WeaponSlotCount> slotDefaults{};
         WeaponSlot slot = WeaponSlot::Shotgun;
 
+        // The sway, the bob and the breath of the weapon (see WeaponViewModelMotion), switched off in the Gameplay
+        // options: the weapon then stays still in the hands but for the kick of a shot.
+        bool isSwayEnabled = true;
+
         // Whether the hands are drawn on the weapon in the hands: only the shotgun has a pose of the hands.
         bool hasHands = true;
 

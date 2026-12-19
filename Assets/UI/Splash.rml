@@ -1,0 +1,29 @@
+<rml>
+<head>
+    <title>Splash</title>
+    <link type="text/rcss" href="Base.rcss"/>
+    <style>
+        /* Black behind the picture: on a screen wider or narrower than 16:9 it shows at the sides or above and below. */
+        body
+        {
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+        }
+
+        /* The picture as high as the screen, its width following its proportions, in the middle. */
+        #picture
+        {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            height: 100%;
+            transform: translateX(-50%);
+        }
+    </style>
+</head>
+<!-- The splash screen: the picture of the studio, before the main menu (see Application/ScreenFlow.h). -->
+<body>
+    <img id="picture" src="Images/Splash.png"/>
+</body>
+</rml>

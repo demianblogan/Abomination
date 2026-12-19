@@ -1,18 +1,24 @@
 #pragma once
 
 #include "UI/DeathScreen.h"
+#include "UI/LoadingScreen.h"
+#include "UI/MainMenu.h"
 
 #include <entt/entt.hpp>
 #include <glm/vec2.hpp>
+#include <glm/vec4.hpp>
 
 #include <expected>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace Rml
 {
     class Context;
+    class ElementDocument;
 }
 
 namespace Abomination::Gameplay
@@ -67,9 +73,60 @@ namespace Abomination::UI
         void Update(glm::vec2 viewportSize, bool isInputEnabled);
 
         // Once per frame, before Update: the HUD shows the state of the player (see HUD), the death screen their death
-        // (see DeathScreen).
+        // (see DeathScreen). Both only in the level (isInLevel); in the menu they are hidden.
         void UpdateHUD(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
-                       float deltaTime);
+                       float deltaTime, bool isInLevel);
+
+        // The main menu (see MainMenu): shown on its screen; moved on by the real time of the frame; the keys of its
+        // selection (an arrow: step -1 up, 1 down; Enter; Esc); the item chosen since the last call, once; the fogs behind
+        // its selected item.
+        void ShowMainMenu(bool isShown);
+        void UpdateMainMenu(float deltaTime);
+        void MoveInMainMenu(int step);
+        void PressInMainMenu();
+        void GoBackInMainMenu();
+        void ChangeInMainMenu(int step);
+
+        // KEY BINDINGS of the main menu (see MainMenu::BindInput): whether a key waits; the key or button pressed for it;
+        // Esc for it; Delete; the wheel of the mouse (notches); whether a button of the mouse is held.
+        [[nodiscard]] bool IsMainMenuWaitingForInput() const;
+        void BindInMainMenu(const BoundInput& input);
+        void CancelBindingInMainMenu();
+        void ClearBindingInMainMenu();
+        void ScrollMainMenu(float notches);
+        void SetMainMenuMouseHeld(bool isHeld);
+
+        // What the Gameplay options let the HUD show (see HUD::SetGameplayOptions).
+        void SetGameplayOptions(const GameplayOptions& options);
+
+        // The options of the main menu (see MainMenu): the options now and the resolutions of the monitor; the options
+        // after each change, once; whether to save them, once; how much of the title of the menu is seen.
+        void SetMainMenuOptions(const GameOptions& options);
+        void SetMainMenuDefaultGraphics(const GraphicsOptions& options);
+        void SetDisplayResolutions(const Platform::DisplayResolutions& resolutions);
+        [[nodiscard]] std::optional<GameOptions> TakeChangedOptions();
+        [[nodiscard]] bool TakeOptionsToSave();
+        [[nodiscard]] float GetMainMenuTitleOpacity() const;
+
+        // The frames a second in the corner of the screen (Assets/UI/FPSCounter.rml); empty hides them.
+        void SetFPSCounter(std::optional<int> framesPerSecond);
+
+        [[nodiscard]] MainMenuChoice TakeMainMenuChoice();
+        [[nodiscard]] std::vector<MenuFog> GetMainMenuFogs();
+
+        // The loading screen (see LoadingScreen): shown on its screen; the level that loads; the level ready; moved on by
+        // the real time of the frame; the slot its fill is drawn into, empty when there is none.
+        void ShowLoadingScreen(bool isShown);
+        void SetLoadingLevel(const LoadingLevel& level);
+        void SetLevelLoaded();
+        void UpdateLoadingScreen(float deltaTime);
+        [[nodiscard]] std::optional<glm::vec4> GetLoadingFillRect() const;
+
+        // The splash screen, the picture of the studio (Assets/UI/Splash.rml).
+        void ShowSplash(bool isShown);
+
+        // The black between two screens of the game, over everything: 0 (none) .. 1 (all black). See ScreenFlow.
+        void SetFade(float darkness);
 
         // Draws the visible documents over the game with the program (Shaders/GameUI). Returns the number of draw calls.
         int Render(glm::vec2 viewportSize, const Renderer::GLShaderProgram& program);
@@ -96,5 +153,22 @@ namespace Abomination::UI
 
         // Owned by the context (its document), like the HUD.
         DeathScreen m_deathScreen;
+
+        // Owned by the context (its document), like the death screen.
+        LoadingScreen m_loadingScreen;
+
+        // On the heap: RmlUi keeps its address as the listener of the clicks (see MainMenu).
+        std::unique_ptr<MainMenu> m_mainMenu;
+
+        // Owned by the context: the splash screen.
+        Rml::ElementDocument* m_splashDocument = nullptr;
+
+        // Owned by the context: the black of the fades (Assets/UI/Fade.rml).
+        Rml::ElementDocument* m_fadeDocument = nullptr;
+
+        // Owned by the context: the frames a second, and the number it shows now (so it is set only when it changes).
+        Rml::ElementDocument* m_fpsDocument = nullptr;
+        Rml::Element* m_fpsText = nullptr;
+        std::optional<int> m_shownFPS;
     };
 }

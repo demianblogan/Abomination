@@ -22,7 +22,10 @@ namespace Abomination::Gameplay
     {
         glm::vec3 position = weaponViewModel.offset + swing.offset;
         const glm::vec3& rotation = weaponViewModel.rotation;
-        position += CalculateWeaponViewModelMotionOffset(weaponViewModel.motion, weaponViewModel.motionSettings);
+        const WeaponViewModelMotion& motion = weaponViewModel.motion;
+        position += weaponViewModel.isSwayEnabled
+                        ? CalculateWeaponViewModelMotionOffset(motion, weaponViewModel.motionSettings)
+                        : glm::vec3(0.0f, 0.0f, motion.recoilBack);
         position.y -= weaponViewModel.lowered + weaponViewModel.switchDrop;
 
         // The matrices apply from the right (the last one first): the model is tilted on its side around its barrel (+Z:

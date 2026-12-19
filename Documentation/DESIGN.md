@@ -1,32 +1,32 @@
 # Game Design
 
-> **Draft.** What the demo holds, and the story and the episodes of the full
-> game it comes from. Names, places and details change when the game needs
+> **Draft.** What version 0.6 holds, and the story and the episodes of the
+> full game. Names, places and details change when the game needs
 > it. How things look is in [ART_DIRECTION.md](ART_DIRECTION.md); when they
 > are built is in [ROADMAP.md](ROADMAP.md).
 
-## The demo
+## Version 0.6
 
-Abomination is made as a **demo** first (version 0.6): one complete level,
-enough to show the renderer, the movement and the fights. The full game below
-may follow it, one episode a version, with no date (see the sketches at the
-end of [ROADMAP.md](ROADMAP.md#after-the-demo)).
+Abomination grows one level at a time. Version 0.6 is the first complete
+level, with the menus around it. The full game below follows it, one episode
+a version, with no date (see the sketches at the end of
+[ROADMAP.md](ROADMAP.md#later-versions)).
 
 | Part | What |
 |------|------|
-| Splash screen | A picture with a sound |
-| Main menu | After the author's description (with the options); written here when its branch starts |
-| Loading screen | While the level loads, a few seconds |
+| Splash screen | The picture of the studio, Alone Bull, for 2 s (any key skips it); a sound later |
+| Main menu | A still view up at the church of level 1-1 in the fog, the title ABOMINATION in tarnished bronze over drifting smoke and embers. PLAY (NEW GAME; CONTINUE, LOAD GAME and SELECT LEVEL once there are saves), OPTIONS, ACHIEVEMENTS (later), CREDITS (a letter from the author), QUIT. The options: DISPLAY, GRAPHICS, AUDIO, CONTROLS, GAMEPLAY, LANGUAGE; no difficulty setting, the game grows harder through the campaign |
+| Loading screen | A picture of the level between two bars of blackened iron, its number and name, a groove filling with blood; then a key to start |
 | Level 1-1 | The finished level (below): the axe and the shotgun, switched by the wheel, <kbd>1</kbd> and <kbd>2</kbd> or a weapon wheel on <kbd>Q</kbd>; two breeds of dogs and villagers (men and women in three kinds of clothes); health, armor and shells; music and the sounds of the place |
 | Pause | <kbd>Esc</kbd> stops the game: go on, the options, the main menu, quit |
-| The end | The door of the cellar under the church: a screen of the level complete, the end of the demo with the credits, then the main menu |
+| The end | The door of the cellar under the church: a screen of the level complete with the credits, then the main menu |
 
 The light of the level is a **foggy morning**, the first of the four levels
 of episode 1 (foggy morning, catacombs, a rainy evening, a night storm).
 
 ## Story
 
-The story of the full game. The demo does not tell it; it sets its mood.
+The story of the full game. Level 1-1 does not tell it; it sets its mood.
 
 ### Before the game
 
@@ -101,8 +101,7 @@ before the final boss of episode 4.
 ## How the levels are built
 
 Twenty different levels are months of work for one person, so the game grew
-from **one complete level** (a vertical slice), and that level is now the
-demo: level 1-1 is made as close to its concept art as possible, and every
+from **one complete level** (a vertical slice): level 1-1 is made as close to its concept art as possible, and every
 version made it bigger.
 
 | Version | Level 1-1 |
@@ -110,7 +109,7 @@ version made it bigger.
 | 0.4 | The nave of the flooded chapel |
 | 0.5 | The player starts outside: a causeway, a courtyard and a graveyard around the chapel, so the sun and the sky are seen outside and the fire inside; the chapel grown into the arena of the level; props (pews, graves, chains, lanterns, torches) |
 | 0.5 (later) | The town around the lake: crooked streets, houses, hills and forest close the view from the courtyard; the square before the bridge |
-| 0.6 | The final level after the author's drawing: the start, the axe and the shotgun, the pickups, the dogs and the villagers, the end of the demo |
+| 0.6 | The final level after the author's drawing: the start, the axe and the shotgun, the pickups, the dogs and the villagers, the level complete screen |
 
 - **Concept art** comes from ChatGPT: the mood of every part of the level
   (the alley, the street, the church outside and inside).

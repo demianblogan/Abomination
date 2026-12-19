@@ -44,6 +44,8 @@ namespace Abomination
                 options.isBake = true;
             else if (argument == "--bake=draft")
                 options.isBake = options.isBakeDraft = true;
+            else if (argument == "--screenshot")
+                options.isScreenshot = true;
             else if (argument == "--flashlight")
                 options.isFlashlightOn = true;
             else if (argument == "--sweep")
@@ -59,10 +61,18 @@ namespace Abomination
             else if (constexpr std::string_view Start = "--start="; argument.starts_with(Start) &&
                                                                      ParseStartNumbers(argument.substr(Start.size())))
                 options.startPlace = ParseStartNumbers(argument.substr(Start.size()));
+            else if (constexpr std::string_view Map = "--map="; argument.starts_with(Map) && argument.size() > Map.size())
+                options.mapPath = argument.substr(Map.size());
             else
                 options.unknownArguments.emplace_back(argument);
         }
 
         return options;
+    }
+
+    bool StartsInLevel(const LaunchOptions& options)
+    {
+        return options.isBenchmark || options.isRoute || options.isSweep || options.isBake || options.startPlace.has_value() ||
+               !options.mapPath.empty();
     }
 }

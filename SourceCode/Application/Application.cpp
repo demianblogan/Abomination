@@ -32,6 +32,7 @@
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Gameplay/Weapons/WeaponWheel.h"
 #include "Platform/SystemServices.h"
+#include "Renderer/Camera/CameraLens.h"
 #include "Renderer/Camera/View.h"
 #include "Renderer/Assets/GLTFLoader.h"
 #include "Renderer/ColorSpace.h"
@@ -50,6 +51,9 @@
 #include "Renderer/Sky.h"
 #include "Renderer/StainedGlass.h"
 #include "Renderer/SunShafts.h"
+#include "UI/AudioOptionRows.h"
+#include "UI/ControlOptionRows.h"
+#include "UI/GraphicsOptionRows.h"
 #include "World/CollisionTrace.h"
 #include "World/Episode.h"
 #include "World/Level.h"
@@ -93,6 +97,19 @@ namespace Abomination
         // ("Maps/Chapel.map#Episode1/Wall_MossyBlocks"). Test.map, the first test room, stays for experiments.
         const std::string StartMapPath = "Maps/Chapel.map";
 
+        // The scene behind the main menu: a copy of the start map with only what its still camera sees (made by
+        // Tools/MenuScene), lit by a lightmap of its own and graded like the start map.
+        const std::string MenuMapPath = "Maps/MainMenu.map";
+
+        // The map loaded when the game starts: the scene of the menu, or a level straight away (--map, or the start map for
+        // a run that skips the menu).
+        std::string ChooseFirstMapPath(const LaunchOptions& options)
+        {
+            if (!options.mapPath.empty())
+                return options.mapPath;
+            return StartsInLevel(options) ? StartMapPath : MenuMapPath;
+        }
+
         // How long a frame lasts while the lightmap bakes (see Run): four frames a second are enough for a progress bar
         // and a Cancel button, and leave the computer to the baker.
         constexpr std::chrono::milliseconds BakeScreenFrameTime{250};
@@ -104,6 +121,11 @@ namespace Abomination
         // The settings saved from the windows of the debug overlay, relative to the assets: the Graphics windows (see
         // Renderer::BindRenderSettings), the Player, Enemies and World windows (see Gameplay::BindPlayerSettings, ...).
         const std::string GraphicsSettingsPath = "Settings/Graphics.settings";
+
+        // The options of the player, in their own folder (see Platform::GetUserDataDirectory), with a line at the top.
+        constexpr std::string_view GameOptionsFileName = "Options.settings";
+        constexpr std::string_view GameOptionsComment =
+            "# The options of the game, as chosen in its menu; names left out keep the defaults.\r\n";
         const std::string PlayerSettingsPath = "Settings/Player.settings";
         const std::string EnemySettingsPath = "Settings/Enemies.settings";
         const std::string WorldSettingsPath = "Settings/World.settings";
@@ -380,7 +402,8 @@ namespace Abomination
         // the longest step here (30 MB of text, about a second). Its entities are created in the constructor, where the
         // registry exists. The sound card starts in another thread for the same reason (half a second to open it).
         std::future<std::expected<World::MapData, std::string>> mapLoading =
-            std::async(std::launch::async, [path = assetsDirectory / StartMapPath] { return World::LoadMapFile(path); });
+            std::async(std::launch::async,
+                       [path = assetsDirectory / ChooseFirstMapPath(options)] { return World::LoadMapFile(path); });
         std::future<Audio::AudioEngine> audioStarting =
             std::async(std::launch::async, [&assetsDirectory] { return Audio::AudioEngine(assetsDirectory); });
 
@@ -461,6 +484,8 @@ namespace Abomination
         Core::StepTimes steps;
         m_systemShaders = Renderer::LoadSystemShaders(m_renderAssets.shaders);
 
+        m_menuSceneRenderer.Load(m_renderAssets.textures);
+
         // The fog volume, lit by the light probes once the level has them. Without it (its shader failed) the fog keeps the
         // color of the map everywhere.
         if (std::expected<Renderer::FogVolume, std::string> fogVolume =
@@ -536,13 +561,18 @@ namespace Abomination
         // lying on the floor), so the store learns how they are split first.
         Gameplay::PrepareGameplayModels(m_renderAssets);
         steps.Finish("effects of the renderer");
-        m_levelPath = StartMapPath;
+        m_levelPath = ChooseFirstMapPath(options);
         std::future<LevelFiles> levelFiles =
             std::async(std::launch::async, &Application::ReadLevelFiles, m_assetsDirectory / m_levelPath);
         m_level = World::Level::Create(m_registry, m_renderAssets, map, m_levelPath);
         steps.Finish("level");
         LoadLevelLightmap(std::move(levelFiles));
         steps.Finish("lightmap");
+
+        // The game opens on the splash, then the main menu; a run for measuring goes straight into the level, with no fade.
+        m_isScreenshotRun = options.isScreenshot;
+        if (StartsInLevel(options))
+            m_screenFlow = ScreenFlow(GameScreen::Level, false);
 
         // --start: somewhere else than the map says, placed like an info_player_start there.
         if (options.startPlace.has_value())
@@ -573,6 +603,7 @@ namespace Abomination
         // The saved settings, now that the player and their weapon are there to take theirs.
         m_renderSettings.isIntegratedGPU = Renderer::IsIntegratedGPU(Renderer::GetGraphicsDeviceInfo());
         LoadSettings();
+        LoadGameOptions();
 
         // --flashlight: the light is on from the start (UpdateFlashlight places it at the eyes in the first frame).
         if (options.isFlashlightOn)
@@ -646,9 +677,20 @@ namespace Abomination
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
             m_frameDeltaTime = frameTimer.GetDeltaTime();
+            UpdateFPSCounter();
 
             // 2. Everything that happens once per frame.
             Update();
+
+            // On the loading screen nothing of the game runs and no scene is drawn: only the screen itself (the level
+            // loads in Update, drawing it between its steps).
+            if (m_screenFlow.GetScreen() == GameScreen::Loading)
+            {
+                RenderLoadingScreen(m_screenFlow.GetDarkness());
+                Platform::SleepPrecisely(m_frameLimiter.GetWaitTime(frameStartTime, Core::Clock::now()));
+                PROFILE_FRAME_MARK();
+                continue;
+            }
 
             // While the lightmap bakes, the game stands still and draws only the progress, four times a second: no ticks,
             // no world, no overlay. The baker uses every core, and on a laptop the CPU and the GPU share one limit of
@@ -668,7 +710,8 @@ namespace Abomination
             //    would be lost, so presses that matter (jumping) are collected every frame in Update() (see
             //    Gameplay::PlayerController::CollectFrameInput).
             //    With the weapon wheel open the game runs slower: its time goes by more slowly than the real one.
-            const float gameDeltaTime = frameTimer.GetDeltaTime() * GetGameTimeScale();
+            //    Outside the level (the menu) the game does not run at all.
+            const float gameDeltaTime = IsInLevel() ? frameTimer.GetDeltaTime() * GetGameTimeScale() : 0.0f;
             const int tickCount = m_fixedTimestep.Advance(gameDeltaTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(m_fixedTimestep.GetTickDuration());
@@ -812,9 +855,118 @@ namespace Abomination
         m_window.RequestClose();
     }
 
+    void Application::UpdateScreens()
+    {
+        m_screenFlow.Update(m_frameDeltaTime);
+
+        // The screen that has just begun, at full black. The loading screen starts over with the level it loads (the
+        // loading itself waits until the screen is seen, below).
+        if (const std::optional<GameScreen> begunScreen = m_screenFlow.TakeBegunScreen())
+        {
+            m_gameUI.ShowSplash(*begunScreen == GameScreen::Splash);
+            m_gameUI.ShowMainMenu(*begunScreen == GameScreen::MainMenu);
+            m_gameUI.ShowLoadingScreen(*begunScreen == GameScreen::Loading);
+            if (*begunScreen == GameScreen::Loading)
+            {
+                m_gameUI.SetLoadingLevel(DescribeLoadingLevel(StartMapPath));
+                m_loadingScreenStart = Core::Clock::now();
+                m_loadingProgress = 0.0f;
+                m_isLevelLoaded = false;
+            }
+        }
+
+        // The splash goes on to the menu after its time, or at once at a key or a button (seen it a hundred times).
+        if (m_screenFlow.GetScreen() == GameScreen::Splash)
+        {
+            const bool isSkipped =
+                m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
+            if (isSkipped || m_screenFlow.GetTimeShown() >= SplashDuration)
+                m_screenFlow.GoTo(GameScreen::MainMenu);
+            return;
+        }
+
+        // The loading screen: once it has come out of the black, the level loads (the screen is drawn between the steps);
+        // then any key or button goes on into it. A key held down during the loading does not: only one pressed after.
+        if (m_screenFlow.GetScreen() == GameScreen::Loading)
+        {
+            m_gameUI.UpdateLoadingScreen(m_frameDeltaTime);
+            if (!m_isLevelLoaded && m_screenFlow.GetTimeShown() > 0.0f)
+            {
+                LoadLevelOnLoadingScreen(StartMapPath);
+                m_isLevelLoaded = true;
+                m_gameUI.SetLevelLoaded();
+            }
+            else if (m_isLevelLoaded && !m_screenFlow.IsLeaving() &&
+                     (m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed()))
+            {
+                m_screenFlow.GoTo(GameScreen::Level);
+            }
+            return;
+        }
+
+        // Quitting: the screen goes black, then the game closes; nothing else is done meanwhile.
+        if (m_quitTime.has_value())
+        {
+            *m_quitTime += m_frameDeltaTime;
+            if (*m_quitTime >= QuitFadeDuration)
+                m_window.RequestClose();
+            return;
+        }
+
+        // A key of KEY BINDINGS waiting: the first key or button of the mouse pressed is its new one; Esc leaves it.
+        const Input::Mouse& mouse = m_inputDevices.mouse;
+        const bool isMenuShown = m_screenFlow.GetScreen() == GameScreen::MainMenu && !m_screenFlow.IsLeaving();
+        if (isMenuShown && m_gameUI.IsMainMenuWaitingForInput())
+            TakeBindingInput();
+        // The keys of the menu: the arrows move its selection, Enter presses it, Esc goes back a page, Delete empties a
+        // key of KEY BINDINGS; the wheel scrolls its list.
+        else if (isMenuShown)
+        {
+            const Input::Keyboard& keyboard = m_inputDevices.keyboard;
+            if (keyboard.WasKeyPressed(Input::Key::Delete))
+                m_gameUI.ClearBindingInMainMenu();
+            m_gameUI.ScrollMainMenu(mouse.GetWheelMovement());
+            if (keyboard.WasKeyPressed(Input::Key::Up))
+                m_gameUI.MoveInMainMenu(-1);
+            if (keyboard.WasKeyPressed(Input::Key::Down))
+                m_gameUI.MoveInMainMenu(1);
+            if (keyboard.WasKeyPressed(Input::Key::Left))
+                m_gameUI.ChangeInMainMenu(-1);
+            if (keyboard.WasKeyPressed(Input::Key::Right))
+                m_gameUI.ChangeInMainMenu(1);
+            if (keyboard.WasKeyPressed(Input::Key::Enter) || keyboard.WasKeyPressed(Input::Key::KeypadEnter))
+                m_gameUI.PressInMainMenu();
+            if (m_actionStates.WasActionStarted(Input::Action::Quit))
+                m_gameUI.GoBackInMainMenu();
+        }
+        bool isMouseButtonHeld = false;
+        for (int button = 1; button <= 5; ++button)
+            isMouseButtonHeld = isMouseButtonHeld || mouse.IsButtonHeld(static_cast<Input::MouseButton>(button));
+        m_gameUI.SetMainMenuMouseHeld(isMouseButtonHeld);
+
+        // A choice of the main menu, unless the menu is already on its way out (a second click). The menu moves by the
+        // real time of the frame: the game itself stands still behind it.
+        m_gameUI.UpdateMainMenu(m_frameDeltaTime);
+        UpdateOptions();
+        const UI::MainMenuChoice choice = m_gameUI.TakeMainMenuChoice();
+        if (m_screenFlow.IsLeaving() || m_screenFlow.GetScreen() != GameScreen::MainMenu)
+            return;
+        if (choice == UI::MainMenuChoice::NewGame)
+            m_screenFlow.GoTo(GameScreen::Loading);
+        else if (choice == UI::MainMenuChoice::Quit)
+            m_quitTime = 0.0f;
+    }
+
+    bool Application::IsInLevel() const noexcept
+    {
+        return m_screenFlow.GetScreen() == GameScreen::Level;
+    }
+
     void Application::Update()
     {
         PROFILE_ZONE();
+
+        UpdateScreens();
 
         if (m_isLevelReloadRequested)
         {
@@ -836,7 +988,8 @@ namespace Abomination
         // through the debug overlay or the console, which take the keys for themselves.
         const bool isAnyInputPressed =
             m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
-        if (Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && isAnyInputPressed && !m_debugOverlay.IsVisible() &&
+        if (IsInLevel() && Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && isAnyInputPressed &&
+            !m_debugOverlay.IsVisible() &&
             !m_debugOverlay.IsConsoleOpen())
         {
             ReloadLevel();
@@ -845,15 +998,23 @@ namespace Abomination
 
         // Actions of the application itself (not of the game), so they are handled here. Quitting only asks the window to
         // close: the frame is finished as usual and the main loop ends before the next one.
-        if (m_actionStates.WasActionStarted(Input::Action::Quit))
+        // Only in the level: on the splash Esc skips it, like any key; in the menu it goes back a page (QUIT closes the game).
+        if (m_actionStates.WasActionStarted(Input::Action::Quit) && m_screenFlow.GetScreen() == GameScreen::Level)
             m_window.RequestClose();
 
         // Alt+Enter, like in most Windows games: windowed <-> borderless. Exclusive fullscreen is chosen only in the menu, so
         // from it the shortcut goes to windowed.
         if (m_actionStates.WasActionStarted(Input::Action::ToggleScreenMode))
         {
+            // The options follow (and are saved): the next start opens the window as the player left it.
             const bool isWindowed = m_window.GetScreenMode() == Platform::ScreenMode::Windowed;
-            m_window.SetScreenMode(isWindowed ? Platform::ScreenMode::Borderless : Platform::ScreenMode::Windowed);
+            m_options.display.windowMode = isWindowed ? Platform::ScreenMode::Borderless : Platform::ScreenMode::Windowed;
+            m_options.display.resolution = UI::GetDefaultResolution(m_options.display.windowMode,
+                                                                    m_window.GetDisplayResolutions());
+            // Saved with whatever else the menu has changed, so the menu has nothing left to save.
+            ApplyGameOptions(m_options);
+            SaveGameOptions();
+            m_gameUI.SetMainMenuOptions(m_options);
         }
 
         if (m_actionStates.WasActionStarted(Input::Action::ToggleDebugOverlay))
@@ -862,13 +1023,15 @@ namespace Abomination
         if (m_actionStates.WasActionStarted(Input::Action::ToggleConsole))
             m_debugOverlay.ToggleConsole();
 
-        if (m_actionStates.WasActionStarted(Input::Action::ToggleFreeFlyCamera))
+        // The keys of the player and of the free-fly camera work only in the level.
+        const bool isInLevel = IsInLevel();
+        if (isInLevel && m_actionStates.WasActionStarted(Input::Action::ToggleFreeFlyCamera))
             Gameplay::ToggleFreeFlyCamera(m_gameplay, m_registry);
 
-        if (m_actionStates.WasActionStarted(Input::Action::ToggleFlashlight))
+        if (isInLevel && m_actionStates.WasActionStarted(Input::Action::ToggleFlashlight))
             Gameplay::ToggleFlashlight(m_gameplay);
 
-        if (m_actionStates.WasActionStarted(Input::Action::CopyPlace))
+        if (isInLevel && m_actionStates.WasActionStarted(Input::Action::CopyPlace))
             CopyPlayerPlace();
 
         // The mouse is captured (hidden, locked inside the window, reporting only movement) while it turns a view: always
@@ -877,9 +1040,11 @@ namespace Abomination
         // window belongs to the application; the controllers only turn views.
         const bool isPlayerControlled = m_gameplay.controlMode == Gameplay::ControlMode::Player;
         // Not while the lightmap bakes either: the game is paused then, and the cursor is needed for its Cancel button.
-        const bool isPlaying = isPlayerControlled && !m_debugOverlay.IsVisible() && !m_debugOverlay.IsConsoleOpen() &&
-                               !m_lightmapBake.IsRunning();
-        const bool shouldCaptureMouse = isPlaying || m_actionStates.IsActionActive(Input::Action::LookAroundMode);
+        // In the menu the cursor is always free, for the menu.
+        const bool isPlaying = isInLevel && isPlayerControlled && !m_debugOverlay.IsVisible() &&
+                               !m_debugOverlay.IsConsoleOpen() && !m_lightmapBake.IsRunning();
+        const bool shouldCaptureMouse =
+            isPlaying || (isInLevel && m_actionStates.IsActionActive(Input::Action::LookAroundMode));
 
         // Switching into relative mode can report one big jump of movement in that frame: it is not used for turning.
         const bool isCaptureStarting = shouldCaptureMouse && !m_isMouseCaptured;
@@ -893,7 +1058,15 @@ namespace Abomination
         // depend on time. In ticks, the movement of a frame without ticks would be lost and applied twice in a frame
         // with two ticks. Only what is controlled now turns.
         const bool doesMouseTurnPlayer = m_isMouseCaptured && !isCaptureStarting;
-        const glm::vec2 mouseMovement = doesMouseTurnPlayer ? m_inputDevices.mouse.GetMovement() : glm::vec2(0.0f);
+        const glm::vec2 mouseMovement = doesMouseTurnPlayer ? ShapeMouseMovement(m_inputDevices.mouse.GetMovement())
+                                                            : glm::vec2(0.0f);
+
+        // Nothing of the game is controlled from the menu.
+        if (!isInLevel)
+        {
+            m_canPlayerShoot = false;
+            return;
+        }
 
         // The weapon wheel, open while Q is held: then the mouse points at a weapon instead of turning the view, and the
         // player does not shoot. It counts real time: the game slows down while it is open (see GetGameTimeScale).
@@ -926,7 +1099,8 @@ namespace Abomination
         // The player shoots only while playing (and alive): a click on the debug overlay or in the console is not a shot.
         m_canPlayerShoot = canUseWeapons && !isWheelOpen;
         Gameplay::CollectWeaponInput(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot,
-                                     m_inputDevices.mouse.GetWheelMovement());
+                                     m_inputDevices.mouse.GetWheelMovement() *
+                                         UI::GetWheelDirection(m_options.controls.mouse.wheel));
     }
 
     void Application::FixedUpdate(float tickDuration)
@@ -984,6 +1158,13 @@ namespace Abomination
     {
         PROFILE_ZONE();
 
+        // Behind the menu the game stands still (deltaTime 0), but the fires keep burning in real time.
+        if (!IsInLevel())
+        {
+            Gameplay::UpdateFires(m_registry, m_gameplay.effects, m_frameDeltaTime);
+            return;
+        }
+
         // On the route the view turns in ticks; drawn between the last two of them, it turns smoothly at any frame rate.
         if (m_route.has_value())
         {
@@ -1025,8 +1206,17 @@ namespace Abomination
         m_renderAssets.shaders.ReloadChangedPrograms();
     }
 
-    bool Application::ReloadLevel()
+    bool Application::ReloadLevel(const std::function<void(float)>& reportProgress)
     {
+        // How much of the loading is done, after every step. The shares are the times of the steps for Chapel, the largest
+        // level: reading the map about 5%, building the level 57% (its own steps, see World::Level::Create), the lightmap
+        // 36%, the monsters the rest.
+        const auto report = [&reportProgress](float fraction)
+        {
+            if (reportProgress)
+                reportProgress(fraction);
+        };
+
         // The new map is read before anything is removed: a map with an error (for example saved in the middle of editing)
         // leaves the current level as it is.
         std::expected<World::MapData, std::string> map = World::LoadMapFile(m_assetsDirectory / m_levelPath);
@@ -1036,6 +1226,7 @@ namespace Abomination
 
             return false;
         }
+        report(0.05f);
 
         // The monsters first: their models belong to the level and are removed with it.
         Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
@@ -1046,10 +1237,12 @@ namespace Abomination
         m_lightmapBake.Cancel();
         std::future<LevelFiles> levelFiles =
             std::async(std::launch::async, &Application::ReadLevelFiles, m_assetsDirectory / m_levelPath);
-        m_level = World::Level::Create(m_registry, m_renderAssets, *map, m_levelPath);
-        LoadLevelLightmap(std::move(levelFiles));
+        m_level = World::Level::Create(m_registry, m_renderAssets, *map, m_levelPath,
+                                       [&report](float fraction) { report(0.05f + 0.57f * fraction); });
+        LoadLevelLightmap(std::move(levelFiles), [&report](float fraction) { report(0.62f + 0.36f * fraction); });
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
+        report(1.0f);
         return true;
     }
 
@@ -1089,8 +1282,15 @@ namespace Abomination
                           .lightmap = Core::ReadBinaryFile(Baking::GetLightmapPath(mapPath))};
     }
 
-    void Application::LoadLevelLightmap(std::future<LevelFiles> files)
+    void Application::LoadLevelLightmap(std::future<LevelFiles> files, const std::function<void(float)>& reportProgress)
     {
+        // After every step, how much is done: the shares are the times of the steps for Chapel (the file 138 ms, the
+        // textures 324, the light probes 964).
+        const auto report = [&reportProgress](float fraction)
+        {
+            if (reportProgress)
+                reportProgress(fraction);
+        };
         m_lightBlockedCache.clear();
         m_lightmapTexture.reset();
         m_fireLightmapTexture.reset();
@@ -1109,6 +1309,7 @@ namespace Abomination
         if (read.lightmap.has_value())
             loaded = Baking::LoadLightmap(*read.lightmap, m_level.GetLightmapAtlas(), signature);
         steps.Finish("file");
+        report(0.1f);
         if (!loaded.has_value())
         {
             Core::Log::Write(LogCategory::World, LogLevel::Info,
@@ -1118,9 +1319,11 @@ namespace Abomination
         m_lightmapTexture = Renderer::GLTexture::CreateLightmap(loaded->texels, World::LightmapAtlasSize);
         m_fireLightmapTexture = Renderer::GLTexture::CreateFireLightmap(loaded->fireTexels, World::LightmapAtlasSize);
         steps.Finish("textures");
+        report(0.32f);
         m_lightProbes = CreateLightProbeVolume(loaded->probes, loaded->coarseProbes, m_level.GetSun(),
                                                m_level.GetShotBrushes().brushes);
         steps.Finish("light probes and the light of the fog");
+        report(1.0f);
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Lightmap of {} loaded: {}", m_levelPath, steps.GetText());
     }
 
@@ -1190,8 +1393,14 @@ namespace Abomination
         // The other way than --start (see Initialize): the center of the box back into map units (x, y, z) <- game
         // (x, -z, y), down to the origin of the entity; the yaw (radians counter-clockwise from -z, the map angle 90) back
         // into the map angle; the pitch into degrees.
-        const glm::vec3 center = m_registry.get<Core::Transform>(m_gameplay.player).position;
-        const Gameplay::LookAngles& look = m_registry.get<Gameplay::LookAngles>(m_gameplay.player);
+        // In the free-fly camera its place is copied: a player standing there would have their eyes where the camera is,
+        // so the center of their box is PlayerEyeHeight lower.
+        const bool isFlying = m_gameplay.controlMode == Gameplay::ControlMode::FreeFlyCamera;
+        const entt::entity viewer = isFlying ? m_gameplay.freeFlyCamera : m_gameplay.player;
+        glm::vec3 center = m_registry.get<Core::Transform>(viewer).position;
+        if (isFlying)
+            center.y -= Gameplay::PlayerEyeHeight;
+        const Gameplay::LookAngles& look = m_registry.get<Gameplay::LookAngles>(viewer);
         const double x = Core::MetersToMapUnits(static_cast<double>(center.x));
         const double y = Core::MetersToMapUnits(-static_cast<double>(center.z));
         const double z = Core::MetersToMapUnits(static_cast<double>(center.y)) - World::PlayerBoxCenterAboveOrigin -
@@ -1368,7 +1577,8 @@ namespace Abomination
         // Neutral first: a level of an episode without a grade (the test rooms) shows the colors as the tone mapping
         // leaves them, whatever the episode before had.
         m_renderSettings.colorGrade.grade = Renderer::ColorGrade();
-        const World::Episode* episode = FindEpisode(m_levelPath);
+        // The scene of the menu is a part of the start map and looks like it.
+        const World::Episode* episode = FindEpisode(m_levelPath == MenuMapPath ? StartMapPath : m_levelPath);
         if (episode == nullptr || episode->colorGradePath.empty())
             return;
 
@@ -1377,11 +1587,11 @@ namespace Abomination
         ReadSettingsFile(file, episode->colorGradePath, true);
     }
 
-    void Application::ChangeLevel(const std::string& levelPath)
+    void Application::ChangeLevel(const std::string& levelPath, const std::function<void(float)>& reportProgress)
     {
         // Back to the old path if the new map cannot be read: the old level stays, and so does its grade.
         const std::string oldLevelPath = std::exchange(m_levelPath, levelPath);
-        if (!ReloadLevel())
+        if (!ReloadLevel(reportProgress))
         {
             m_levelPath = oldLevelPath;
             return;
@@ -1390,6 +1600,145 @@ namespace Abomination
         Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
         LoadColorGrade();
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} loaded", m_levelPath);
+    }
+
+    void Application::LoadGameOptions()
+    {
+        // A file of the player that is missing (the first start) or not read leaves the options of the code.
+        // The graphics start as the video card can bear (see GetDefaultGraphicsOptions).
+        const std::filesystem::path path = Platform::GetUserDataDirectory() / GameOptionsFileName;
+        const UI::GraphicsOptions defaultGraphics = UI::GetDefaultGraphicsOptions(m_renderSettings.isIntegratedGPU);
+        m_gameUI.SetMainMenuDefaultGraphics(defaultGraphics);
+        UI::GameOptions options;
+        options.graphics = defaultGraphics;
+        if (std::filesystem::exists(path))
+        {
+            Core::SettingsFile file;
+            UI::BindGameOptions(file, options);
+            const std::expected<std::string, std::string> text = Core::ReadTextFile(path);
+            const std::expected<void, std::string> read =
+                text.has_value() ? file.Read(*text) : std::expected<void, std::string>(std::unexpected(text.error()));
+            if (!read.has_value())
+                Core::Log::Write(LogCategory::Core, LogLevel::Error, "Options not read ({}): {}", path.string(),
+                                 read.error());
+        }
+        ApplyGameOptions(options);
+        // The menu starts from them as saved.
+        m_gameUI.SetMainMenuOptions(m_options);
+    }
+
+    void Application::ApplyGameOptions(const UI::GameOptions& options)
+    {
+        const UI::DisplayOptions& display = options.display;
+        const UI::DisplayOptions old = m_options.display;
+        const bool isFirst = !m_areOptionsApplied;
+        m_areOptionsApplied = true;
+        m_options = options;
+
+        // The window only when its mode or size changed: changing it blinks the screen.
+        const Platform::DisplayResolutions resolutions = m_window.GetDisplayResolutions();
+        const Platform::WindowSize size = UI::GetResolutionInUse(display, resolutions);
+        if (isFirst || display.windowMode != old.windowMode || size != UI::GetResolutionInUse(old, resolutions))
+            m_window.SetScreenMode(display.windowMode, size);
+        if (isFirst || display.vSync != old.vSync)
+            m_window.SetVSyncMode(display.vSync);
+        m_frameLimiter.SetMaxFPS(UI::IsFPSLimitUsed(display) ? display.fpsLimit : 0);
+        m_renderSettings.brightnessStops = UI::GetBrightnessStops(display.brightness);
+        UI::ApplyGraphicsOptions(options.graphics, m_renderSettings);
+        UI::ApplyAudioOptions(options.audio, m_audio);
+        UI::ApplyKeyBindings(options.controls.keys, m_inputBindings);
+        ApplyGameplayOptions(options.gameplay);
+        ApplyFieldOfView();
+        if (!display.isFPSShown)
+            m_gameUI.SetFPSCounter(std::nullopt);
+
+        // The menu offers the resolutions the monitor has.
+        m_gameUI.SetDisplayResolutions(resolutions);
+    }
+
+    void Application::ApplyGameplayOptions(const UI::GameplayOptions& options)
+    {
+        m_gameplay.isScreenShakeEnabled = options.isScreenShakeEnabled;
+        m_gameplay.isLandingDipEnabled = options.isLandingDipEnabled;
+        if (m_registry.valid(m_gameplay.player))
+            if (auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player))
+                weaponViewModel->isSwayEnabled = options.isWeaponSwayEnabled;
+        m_gameUI.SetGameplayOptions(options);
+    }
+
+    void Application::TakeBindingInput()
+    {
+        const Input::Keyboard& keyboard = m_inputDevices.keyboard;
+        if (keyboard.WasKeyPressed(Input::Key::Escape))
+        {
+            m_gameUI.CancelBindingInMainMenu();
+            return;
+        }
+        // The buttons of the mouse, then the keys (by their places, see Input::Key), the first pressed this frame.
+        for (int button = 1; button <= 5; ++button)
+            if (m_inputDevices.mouse.WasButtonPressed(static_cast<Input::MouseButton>(button)))
+            {
+                m_gameUI.BindInMainMenu(static_cast<Input::MouseButton>(button));
+                return;
+            }
+        for (std::size_t key = 1; key < Input::KeyCount; ++key)
+            if (keyboard.WasKeyPressed(static_cast<Input::Key>(key)))
+            {
+                m_gameUI.BindInMainMenu(static_cast<Input::Key>(key));
+                return;
+            }
+    }
+
+    glm::vec2 Application::ShapeMouseMovement(glm::vec2 movement)
+    {
+        // Smoothing: the movement of this frame and of the one before, averaged; a jerk of one frame is spread over two.
+        const UI::MouseOptions& mouse = m_options.controls.mouse;
+        const glm::vec2 previous = std::exchange(m_previousMouseMovement, movement);
+        glm::vec2 shaped = mouse.isSmoothed ? (movement + previous) * 0.5f : movement;
+        // Inverted: the mouse pushed forward (up the screen, -y) looks down.
+        if (mouse.isYInverted)
+            shaped.y = -shaped.y;
+        return shaped * UI::GetMouseSensitivityScale(mouse.sensitivity);
+    }
+
+    void Application::ApplyFieldOfView()
+    {
+        // The player's eyes (the player is made once, before the options are first applied).
+        if (Renderer::CameraLens* lens = m_registry.try_get<Renderer::CameraLens>(m_gameplay.player))
+            lens->verticalFOV = UI::CalculateVerticalFOV(m_options.graphics.fieldOfView);
+    }
+
+    void Application::SaveGameOptions() const
+    {
+        UI::GameOptions options = m_options;
+        Core::SettingsFile file;
+        UI::BindGameOptions(file, options);
+        const std::filesystem::path path = Platform::GetUserDataDirectory() / GameOptionsFileName;
+        if (const std::expected<void, std::string> written = Core::WriteTextFile(path, file.Write(GameOptionsComment));
+            !written.has_value())
+            Core::Log::Write(LogCategory::Core, LogLevel::Error, "Options not saved: {}", written.error());
+    }
+
+    void Application::UpdateOptions()
+    {
+        if (const std::optional<UI::GameOptions> changed = m_gameUI.TakeChangedOptions())
+            ApplyGameOptions(*changed);
+        if (m_gameUI.TakeOptionsToSave())
+            SaveGameOptions();
+    }
+
+    void Application::UpdateFPSCounter()
+    {
+        // Every whole second the frames counted in it are shown, so the number stays still enough to read.
+        if (!m_options.display.isFPSShown)
+            return;
+        ++m_countedFrames;
+        m_countedTime += m_frameDeltaTime;
+        if (m_countedTime < 1.0f)
+            return;
+        m_gameUI.SetFPSCounter(static_cast<int>(std::lround(static_cast<float>(m_countedFrames) / m_countedTime)));
+        m_countedFrames = 0;
+        m_countedTime = 0.0f;
     }
 
     void Application::ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const
@@ -1597,6 +1946,10 @@ namespace Abomination
             const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
             const int sceneHeight =
                 std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
+            // The scene of the main menu stands still: several passes below make their result once and keep it.
+            Renderer::StillScene& stillScene = m_menuSceneRenderer.GetStillScene();
+            stillScene.BeginFrame(m_screenFlow.GetScreen() == GameScreen::MainMenu, m_renderSettings, sceneWidth,
+                                  sceneHeight, view.viewMatrix);
             // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
             // whatever space the weapon is drawn in. The wind first: the grass sways in the shadow map too.
             Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
@@ -1617,13 +1970,16 @@ namespace Abomination
             }
 
             // The ambient occlusion needs the depth of the scene before the scene is drawn: it has its own framebuffer too.
+            // A still scene keeps the occlusion it made (it was made with these same settings, so it is on).
             if (m_ambientOcclusion.has_value())
             {
                 Renderer::GLDebugGroup group("Ambient occlusion");
-                if (m_ambientOcclusion->Update(m_registry, view, interpolationFactor, m_renderAssets, m_systemShaders,
-                                               m_renderSettings, lighting, m_skinningBuffer, sceneWidth, sceneHeight,
-                                               m_renderStatistics))
+                const bool isKept = !stillScene.NeedsPass(Renderer::StillPass::AmbientOcclusion);
+                if (isKept || m_ambientOcclusion->Update(m_registry, view, interpolationFactor, m_renderAssets,
+                                                         m_systemShaders, m_renderSettings, lighting, m_skinningBuffer,
+                                                         sceneWidth, sceneHeight, m_renderStatistics))
                 {
+                    stillScene.CountPass(Renderer::StillPass::AmbientOcclusion);
                     lighting.ambientOcclusion = &*m_ambientOcclusion;
                     lighting.ambientOcclusionStrength =
                         std::clamp(m_renderSettings.ambientOcclusion.strength, 0.0f, 4.0f);
@@ -1680,11 +2036,16 @@ namespace Abomination
             }
 
             // This frame's part of the map of the clouds, before the scene: the sky reads it.
+            // In a still scene they stop once made (counted only when the map is there: its noise is made on a thread).
             const bool hasClouds = m_clouds.has_value() && m_renderSettings.clouds.isEnabled;
-            if (hasClouds)
+            if (hasClouds && stillScene.NeedsPass(Renderer::StillPass::Clouds))
+            {
                 m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
                                  Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB),
-                                 m_renderSettings.isIntegratedGPU ? 4 : 2);
+                                 m_renderSettings.clouds.updateParts);
+                if (m_clouds->IsReady())
+                    stillScene.CountPass(Renderer::StillPass::Clouds);
+            }
 
             // What shiny surfaces reflect: seen from the probes once, after the clouds (they are in the sky it reflects).
             lighting.reflections = UpdateReflectionProbes(lighting, hasClouds, interpolationFactor);
@@ -1766,21 +2127,29 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Sun shafts");
                 m_sunShafts->Apply(m_sceneFramebuffer, view, lighting.fog, *levelSunShadow, m_level.GetSun().towardsSun,
                                    lighting.probes->fogSunLight, m_renderSettings.shadows.forwardScattering,
-                                   m_renderSettings.shadows.lightShaftStrength, m_renderSettings.isIntegratedGPU ? 4 : 2);
+                                   m_renderSettings.shadows.lightShaftStrength, m_renderSettings.isIntegratedGPU ? 4 : 2,
+                                   !stillScene.NeedsPass(Renderer::StillPass::SunShafts));
+                stillScene.CountPass(Renderer::StillPass::SunShafts);
             }
 
             // The picture so far is what the next frame's puddles reflect: before the motion blur smears it and before
             // the weapon, which the depth of the scene does not hold.
+            // A still scene keeps the first picture it took.
             if (usesScreenReflections)
             {
-                Renderer::GLDebugGroup group("Screen reflections history");
-                m_screenReflections.Capture(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix);
+                if (stillScene.NeedsPass(Renderer::StillPass::ScreenReflections))
+                {
+                    Renderer::GLDebugGroup group("Screen reflections history");
+                    m_screenReflections.Capture(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix);
+                    stillScene.CountPass(Renderer::StillPass::ScreenReflections);
+                }
             }
             else
                 m_screenReflections.Reset();
 
             // The world smeared along the motion of the camera, before what moves with the eyes: the weapon in the hands.
-            if (m_motionBlur.has_value())
+            // Nothing to smear in a still scene.
+            if (m_motionBlur.has_value() && !stillScene.IsStill())
             {
                 Renderer::GLDebugGroup group("Motion blur");
                 m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix, m_renderSettings.motionBlur);
@@ -1809,11 +2178,12 @@ namespace Abomination
                 weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;
                 DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting);
             }
-            // How bright the finished scene is, before it goes onto the screen.
-            if (m_eyeAdaptation.has_value())
+            // How bright the finished scene is, before it goes onto the screen. In a still scene it settles and stays.
+            if (m_eyeAdaptation.has_value() && stillScene.NeedsPass(Renderer::StillPass::EyeAdaptation))
             {
                 Renderer::GLDebugGroup group("Eye adaptation");
                 m_eyeAdaptation->Update(m_sceneFramebuffer, m_renderSettings.eyeAdaptation, deltaTime);
+                stillScene.CountPass(Renderer::StillPass::EyeAdaptation);
             }
             // The screen blurred behind the weapon wheel, as it opens (made from the chain of bloom, see Present).
             float screenBlur = 0.0f;
@@ -1839,7 +2209,7 @@ namespace Abomination
             float blowAberration = 0.0f;
             if (m_registry.valid(m_gameplay.player))
                 if (const auto* reaction = m_registry.try_get<Gameplay::DamageReaction>(m_gameplay.player))
-                    blowAberration = reaction->aberration;
+                    blowAberration = m_options.gameplay.arePainEffectsEnabled ? reaction->aberration : 0.0f;
             {
                 Renderer::GLDebugGroup group("Present");
                 const Renderer::SceneFramebuffer::PresentShaders presentShaders{
@@ -1855,12 +2225,38 @@ namespace Abomination
                                            blowAberration, widthInPixels, heightInPixels, screenBlur);
             }
 
+            // --screenshot: the scene alone, before the interface is drawn over it.
+            if (m_isScreenshotRun && m_screenFlow.GetScreen() == GameScreen::MainMenu &&
+                m_screenFlow.GetTimeShown() >= ScreenshotDelay)
+                SaveMenuSceneScreenshot();
+
+            // The title of the main menu and the fog behind its items under the mouse: under their text and under the
+            // fade, which are in the interface.
+            if (m_screenFlow.GetScreen() == GameScreen::MainMenu)
+            {
+                std::vector<Renderer::MenuFogPatch> patches;
+                for (const UI::MenuFog& fog : m_gameUI.GetMainMenuFogs())
+                    patches.push_back({.rect = fog.rect, .strength = fog.strength, .seed = fog.seed});
+                m_renderStatistics.drawCallCount +=
+                    m_menuSceneRenderer.Draw(m_renderAssets, m_systemShaders, viewportSize, m_screenFlow.GetTimeShown(),
+                                             m_gameUI.GetMainMenuTitleOpacity(), patches);
+            }
+
             // The ring of the weapon wheel, under the icons the HUD puts on it.
-            DrawWeaponWheel(viewportSize);
+            if (IsInLevel())
+                DrawWeaponWheel(viewportSize);
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay
             // is open).
-            m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, deltaTime);
+            m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, deltaTime, IsInLevel());
+            // The black between screens, or of quitting (smoothstep over QuitFadeDuration, like the fades of ScreenFlow).
+            float darkness = m_screenFlow.GetDarkness();
+            if (m_quitTime.has_value())
+            {
+                const float t = std::clamp(*m_quitTime / QuitFadeDuration, 0.0f, 1.0f);
+                darkness = std::max(darkness, t * t * (3.0f - 2.0f * t));
+            }
+            m_gameUI.SetFade(darkness);
             m_gameUI.Update(viewportSize, !m_isMouseCaptured);
             {
                 Renderer::GLDebugGroup group("Game interface");
@@ -1936,6 +2332,73 @@ namespace Abomination
         m_window.SwapBuffers();
     }
 
+    UI::LoadingLevel Application::DescribeLoadingLevel(std::string_view levelPath) const
+    {
+        UI::LoadingLevel level{.name = World::GetLevelName(levelPath)};
+
+        // Its number: the episode, then the level in it, both from 1 ("1-1"); its name and bars from its episode.
+        for (std::size_t episodeIndex = 0; episodeIndex < m_episodes.size(); ++episodeIndex)
+        {
+            const World::Episode& episode = m_episodes[episodeIndex];
+            const auto found = std::ranges::find(episode.levelPaths, levelPath);
+            if (found == episode.levelPaths.end())
+                continue;
+
+            const auto levelIndex = static_cast<std::size_t>(found - episode.levelPaths.begin());
+            level.number = std::format("{}-{}", episodeIndex + 1, levelIndex + 1);
+            if (levelIndex < episode.levelNames.size() && !episode.levelNames[levelIndex].empty())
+                level.name = episode.levelNames[levelIndex];
+            level.barPath = episode.loadingBarPath;
+            break;
+        }
+
+        const std::string picturePath = std::format("UI/Images/Loading/{}.png", World::GetLevelName(levelPath));
+        if (std::filesystem::exists(m_assetsDirectory / picturePath))
+            level.picturePath = picturePath;
+        return level;
+    }
+
+    void Application::LoadLevelOnLoadingScreen(const std::string& levelPath)
+    {
+        // Between the steps the screen is drawn with the groove filled as far as the loading has got. The window takes its
+        // events meanwhile, so Windows does not take the game for hung; a key pressed then is forgotten in the next frame.
+        ChangeLevel(levelPath, [this](float progress)
+        {
+            m_loadingProgress = progress;
+            m_window.ProcessEvents(m_inputDevices);
+            RenderLoadingScreen(0.0f);
+        });
+        m_loadingProgress = 1.0f;
+    }
+
+    void Application::RenderLoadingScreen(float darkness)
+    {
+        PROFILE_ZONE();
+
+        // A minimized window has nothing to draw into; the loading goes on anyway.
+        const int widthInPixels = m_window.GetWidthInPixels();
+        const int heightInPixels = m_window.GetHeightInPixels();
+        if (widthInPixels > 0 && heightInPixels > 0)
+        {
+            const glm::vec2 viewportSize(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
+            Renderer::SetViewport(widthInPixels, heightInPixels);
+            Renderer::ClearFrame(glm::vec4(0.0f, 0.0f, 0.0f, 1.0f));
+
+            // The black of the fade is a document of the interface, under the fill drawn after it: the fill fades by its
+            // own opacity instead.
+            m_gameUI.SetFade(darkness);
+            m_gameUI.Update(viewportSize, false);
+            m_gameUI.Render(viewportSize, m_renderAssets.shaders.Get(m_systemShaders.gameUI));
+            if (const std::optional<glm::vec4> rect = m_gameUI.GetLoadingFillRect())
+            {
+                const float time = std::chrono::duration<float>(Core::Clock::now() - m_loadingScreenStart).count();
+                m_loadingFillRenderer.Draw(*rect, viewportSize, time, m_loadingProgress, 1.0f - darkness,
+                                           m_renderAssets.shaders.Get(m_systemShaders.loadingFill));
+            }
+        }
+        m_window.SwapBuffers();
+    }
+
     void Application::SaveBenchmarkScreenshot()
     {
         // A minimized window has no pixels to read.
@@ -1948,6 +2411,21 @@ namespace Abomination
             Core::Log::Write(LogCategory::Core, LogLevel::Error, "Benchmark screenshot not saved: {}", saved.error());
         else
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Benchmark screenshot saved: {}", Core::ToUTF8String(path));
+    }
+
+    void Application::SaveMenuSceneScreenshot()
+    {
+        m_isScreenshotRun = false;
+        m_window.RequestClose();
+        if (m_window.GetWidthInPixels() <= 0 || m_window.GetHeightInPixels() <= 0)
+            return;
+
+        const std::filesystem::path path = Platform::GetExecutableDirectory() / ScreenshotFileName;
+        const Core::Image frame = Renderer::ReadFramePixels(m_window.GetWidthInPixels(), m_window.GetHeightInPixels());
+        if (const std::expected<void, std::string> saved = Core::SaveImageFile(path, frame); !saved.has_value())
+            Core::Log::Write(LogCategory::Core, LogLevel::Error, "Screenshot not saved: {}", saved.error());
+        else
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Screenshot saved: {}", Core::ToUTF8String(path));
     }
 
     entt::entity Application::DrawShadowMap(const Renderer::View& view, float interpolationFactor,
@@ -2098,7 +2576,7 @@ namespace Abomination
     {
         // As DrawWeaponViewModel decides: a weapon, not lowered out of sight, seen by the player (not the free-fly camera).
         const auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player);
-        if (weaponViewModel == nullptr || Gameplay::CalculateWeaponLowering(m_gameplay.playerDeath) >= 1.0f ||
+        if (!IsInLevel() || weaponViewModel == nullptr || Gameplay::CalculateWeaponLowering(m_gameplay.playerDeath) >= 1.0f ||
             m_gameplay.controlMode != Gameplay::ControlMode::Player)
             return std::nullopt;
         return Renderer::CalculateWeaponViewModelProjection(weaponViewModel->verticalFOV, aspectRatio);
@@ -2113,7 +2591,8 @@ namespace Abomination
         auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player);
         // Dead, the player lowers the weapon out of sight (see PlayerDeath), then it is not drawn at all.
         const float lowering = Gameplay::CalculateWeaponLowering(m_gameplay.playerDeath);
-        if (weaponViewModel == nullptr || lowering >= 1.0f)
+        // No weapon in the hands behind the menu.
+        if (!IsInLevel() || weaponViewModel == nullptr || lowering >= 1.0f)
             return;
         weaponViewModel->lowered = lowering * m_gameplay.playerDeath.settings.weaponLowerDistance;
 
@@ -2203,7 +2682,8 @@ namespace Abomination
         const bool usesEyeAdaptation = m_eyeAdaptation.has_value() && m_renderSettings.eyeAdaptation.isEnabled;
         if (usesEyeAdaptation)
             m_eyeAdaptation->BindState();
-        const Renderer::ScreenExposure screenExposure{.multiplier = std::exp2(m_renderSettings.exposureStops),
+        const float exposureStops = m_renderSettings.exposureStops + m_renderSettings.brightnessStops;
+        const Renderer::ScreenExposure screenExposure{.multiplier = std::exp2(exposureStops),
                                                       .usesEyeAdaptation = usesEyeAdaptation};
         m_renderStatistics.drawCallCount +=
             m_spriteRenderer.Draw(m_sprites, view.viewMatrix, projection, m_renderAssets.textures,

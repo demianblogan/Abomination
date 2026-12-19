@@ -28,6 +28,9 @@ namespace Abomination::UI
         // Once per frame: shown only while the player is dead.
         void Update(const Gameplay::GameplayState& gameplay);
 
+        // Hides the screen outside the level (in the menu), instead of Update.
+        void Hide();
+
     private:
         Rml::ElementDocument* m_document = nullptr;
         Rml::Element* m_vignette = nullptr;

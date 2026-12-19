@@ -165,7 +165,7 @@ It is filled in automatically when a PR is opened on GitHub.
 | Stage               | Versions                  | Meaning                           |
 |---------------------|---------------------------|-----------------------------------|
 | Development         | `0.1.0` … `0.5.0`         | One minor version per milestone   |
-| The demo            | `0.6.0`                   | Level 1-1 with its menus          |
+| Level 1-1           | `0.6.0`                   | Level 1-1 with its menus          |
 | The episodes        | `0.7.0` … `0.9.0`         | One episode per version           |
 | Release             | `1.0.0`                   | The full game                     |
 | After release       | `1.0.1`, `1.0.2`, …       | Bug fixes                         |

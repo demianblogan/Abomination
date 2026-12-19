@@ -3,9 +3,11 @@
 #include "Application/BenchmarkRoute.h"
 #include "Application/LaunchOptions.h"
 #include "Application/RenderSweep.h"
+#include "Application/ScreenFlow.h"
 #include "Audio/AudioEngine.h"
 #include "Baking/LightmapBaker.h"
 #include "Core/Scene/Transform.h"
+#include "Core/Time/Clock.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
 #include "Gameplay/GameplayState.h"
@@ -41,19 +43,24 @@
 #include "Renderer/SkinningBuffer.h"
 #include "Renderer/Sprites/SpriteBatch.h"
 #include "Renderer/Sprites/SpriteRenderer.h"
+#include "Renderer/LoadingFillRenderer.h"
+#include "Renderer/MenuSceneRenderer.h"
 #include "Renderer/WeaponWheelRenderer.h"
 #include "UI/DebugOverlay.h"
+#include "UI/GameOptions.h"
 #include "UI/GameUI.h"
 #include "World/CollisionDebug.h"
 #include "World/Episode.h"
 #include "World/Level.h"
 
 #include <entt/entt.hpp>
+#include <glm/vec2.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <optional>
 #include <string>
@@ -108,6 +115,11 @@ namespace Abomination
         void Update();
         void FixedUpdate(float tickDuration);
 
+        // The screens of the game, at the start of Update: the fades go on, a screen that has just begun is prepared, a
+        // choice of the main menu is followed.
+        void UpdateScreens();
+        [[nodiscard]] bool IsInLevel() const noexcept;
+
         // Once per frame after the ticks: what only moves the picture (the view, the weapon in the hands, the animated
         // models, the shells and gibs), so it is as smooth as the view. deltaTime: the length of the frame (seconds).
         void UpdateVisuals(float deltaTime);
@@ -118,14 +130,15 @@ namespace Abomination
 
         // Reads the map of the level (m_levelPath) again and replaces the loaded level with it: the old entities and Level
         // assets are removed, the new ones created. The camera stays where it is. If the map cannot be read, the old level
-        // stays and the result is false.
-        bool ReloadLevel();
+        // stays and the result is false. reportProgress, if given, hears how much is done (0..1) after every step of the
+        // loading (see LoadLevelOnLoadingScreen).
+        bool ReloadLevel(const std::function<void(float)>& reportProgress = nullptr);
 
         // The levels of the episodes (see World::Episode):
         //   ChangeLevel    - loads another map, puts the player at its start and takes the grade of its episode;
         //   FindEpisode    - the episode a level belongs to; nullptr for a map of no episode;
         //   LoadColorGrade - the grade of the episode of the level, neutral without one.
-        void ChangeLevel(const std::string& levelPath);
+        void ChangeLevel(const std::string& levelPath, const std::function<void(float)>& reportProgress = nullptr);
         [[nodiscard]] const World::Episode* FindEpisode(std::string_view levelPath) const;
         void LoadColorGrade();
 
@@ -143,7 +156,7 @@ namespace Abomination
             std::expected<std::vector<std::byte>, std::string> lightmap;
         };
         [[nodiscard]] static LevelFiles ReadLevelFiles(const std::filesystem::path& mapPath);
-        void LoadLevelLightmap(std::future<LevelFiles> files);
+        void LoadLevelLightmap(std::future<LevelFiles> files, const std::function<void(float)>& reportProgress = nullptr);
 
         // Whether a wall of the level stands between from and to (world positions, game meters): a model and a lamp
         // (see Renderer::SceneLighting::isLightBlocked). A ray through the brushes that stop shots (light goes through
@@ -173,6 +186,29 @@ namespace Abomination
                                                                             const Renderer::SceneLighting& frameLighting,
                                                                             bool hasClouds, float interpolationFactor,
                                                                             int sceneWidth, int sceneHeight);
+
+        // The options of the player (see UI::GameOptions), in Options.settings in their own folder:
+        //   LoadGameOptions  - at the start: reads them and applies them;
+        //   ApplyGameOptions - puts them into the window, the frame limiter, the picture and the interface;
+        //   ApplyFieldOfView - the field of view of the options on the player's eyes;
+        //   SaveGameOptions  - writes them (SAVE in the menu, Alt+Enter);
+        //   UpdateOptions    - once per frame in the menu: applies what the menu changed, saves when it asks;
+        //   UpdateFPSCounter - once per frame: counts the frames of the last second for SHOW FPS.
+        void LoadGameOptions();
+        void ApplyGameOptions(const UI::GameOptions& options);
+        void ApplyFieldOfView();
+
+        // The options of the Gameplay page: the view, the weapon in the hands and the HUD.
+        void ApplyGameplayOptions(const UI::GameplayOptions& options);
+
+        // KEY BINDINGS of the menu waiting for a key: the key or the button of the mouse pressed, or Esc.
+        void TakeBindingInput();
+
+        // The movement of the mouse of this frame as the options shape it: smoothed, inverted, faster or slower.
+        [[nodiscard]] glm::vec2 ShapeMouseMovement(glm::vec2 movement);
+        void SaveGameOptions() const;
+        void UpdateOptions();
+        void UpdateFPSCounter();
 
         // The settings files (see Core::SettingsFile), relative paths in the assets folder:
         //   LoadSettings          - in the constructor, once the player is there: the graphics, the color grade of the
@@ -220,8 +256,21 @@ namespace Abomination
         // The only frame drawn while the lightmap bakes: a dark screen with the progress of the bake (see Run).
         void RenderBakeScreen();
 
+        // The loading screen (see UI::LoadingScreen):
+        //   DescribeLoadingLevel      - what it shows of a level: its number in its episode, its name, its picture
+        //                               (UI/Images/Loading/<map name>.png, if there is one) and the bars of the episode;
+        //   LoadLevelOnLoadingScreen  - loads the level, drawing the screen between the steps of the loading;
+        //   RenderLoadingScreen       - the only frame drawn on that screen: the interface and the fill of the groove,
+        //                               no scene (the level is not there yet, or not seen), under the black of darkness.
+        [[nodiscard]] UI::LoadingLevel DescribeLoadingLevel(std::string_view levelPath) const;
+        void LoadLevelOnLoadingScreen(const std::string& levelPath);
+        void RenderLoadingScreen(float darkness);
+
         // Saves the frame drawn so far (before the buffers are swapped) as BenchmarkScreenshotFileName next to the executable.
         void SaveBenchmarkScreenshot();
+
+        // Saves the frame drawn so far (the scene, before the interface) as the scene of the menu, and closes the game.
+        void SaveMenuSceneScreenshot();
 
         // After every frame of a sweep (--sweep): counts the frame, and once all steps are measured writes the report
         // (RenderSweepFileName next to the executable) and closes the game.
@@ -263,6 +312,10 @@ namespace Abomination
         Renderer::SpriteBatch m_sprites;
         Renderer::SpriteRenderer m_spriteRenderer;
         Renderer::WeaponWheelRenderer m_weaponWheelRenderer;
+
+        // The scene behind the main menu: its title, the fog behind its items, and what it keeps while it stands still.
+        Renderer::MenuSceneRenderer m_menuSceneRenderer;
+        Renderer::LoadingFillRenderer m_loadingFillRenderer;
 
         // The joint matrices of the skinned mesh being drawn (characters bent by their skeletons).
         Renderer::SkinningBuffer m_skinningBuffer;
@@ -399,6 +452,27 @@ namespace Abomination
         // The real length of this frame (seconds), not slowed by GetGameTimeScale: for what counts real time in Update.
         float m_frameDeltaTime = 0.0f;
 
+        // The options of the player as they are applied now.
+        UI::GameOptions m_options;
+        bool m_areOptionsApplied = false;
+
+        // SHOW FPS: the frames counted since the last whole second, and how long that has been (seconds).
+        int m_countedFrames = 0;
+        float m_countedTime = 0.0f;
+
+        // The screen of the game (the splash, the main menu, the loading or the level) and the fades between them. The
+        // level runs only on its own screen; in the menu it stands still behind it.
+        ScreenFlow m_screenFlow{GameScreen::Splash};
+
+        // The loading screen: when it began (its fill moves by the real time since), how much of the level has loaded
+        // (0..1), and whether it is ready (then a key goes on into the level).
+        Core::TimePoint m_loadingScreenStart{};
+        float m_loadingProgress = 0.0f;
+        bool m_isLevelLoaded = false;
+
+        // QUIT was chosen in the menu: the seconds the screen has been going black since (see QuitFadeDuration).
+        std::optional<float> m_quitTime;
+
         UI::DebugOverlay m_debugOverlay;
 
         // The game interface (the HUD, later the menus), drawn over the game and under the debug overlay. Declared after the
@@ -410,6 +484,8 @@ namespace Abomination
 
         // Which keys and buttons trigger which actions, and the state of every action for the current frame.
         Input::InputBindings m_inputBindings = Input::InputBindings::CreateDefault();
+        // The movement of the mouse of the frame before, for the smoothing (see ShapeMouseMovement).
+        glm::vec2 m_previousMouseMovement{0.0f};
         Input::ActionStates m_actionStates;
 
         // Keeps the frame rate at or below the limit chosen in the debug overlay (no limit by default).
@@ -433,6 +509,9 @@ namespace Abomination
 
         // Set halfway through the benchmark: the next frame is saved (see SaveBenchmarkScreenshot).
         bool m_isBenchmarkScreenshotDue = false;
+
+        // --screenshot: the scene of the menu is saved once it has been seen for ScreenshotDelay (see LaunchOptions).
+        bool m_isScreenshotRun = false;
 
         // Started with --sweep: the steps of the render sweep, and the timer of the GPU it measures frames with.
         std::optional<RenderSweep> m_renderSweep;

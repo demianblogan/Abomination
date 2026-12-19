@@ -30,6 +30,68 @@ body
     transform-origin: center;
 }
 
+/* The main page and the sections of the options: their items further apart, so each reads on its own; the last one
+   (QUIT, BACK) further still, apart, under a short bronze line with a diamond in its middle (in the item, so it appears
+   and fades with it). The options higher than the other pages: they are more. */
+#main-page
+{
+    top: 40%;
+}
+
+#options-page
+{
+    top: 33%;
+}
+
+#main-page .item, #options-page .item
+{
+    margin: 20dp auto;
+}
+
+#main-page .item.apart, #options-page .item.apart
+{
+    position: relative;
+    margin-top: 70dp;
+}
+
+.item.apart .separator
+{
+    position: absolute;
+    left: 50%;
+    top: -38dp;
+    width: 300dp;
+    height: 2dp;
+    margin-left: -150dp;
+}
+
+/* Two gradients from the middle outwards (the interface draws gradients of two colors only): the line fades at its ends. */
+.item.apart .half
+{
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 150dp;
+    height: 2dp;
+    decorator: horizontal-gradient(#8c7a5800 #8c7a58);
+}
+
+.item.apart .half.right
+{
+    left: 150dp;
+    decorator: horizontal-gradient(#8c7a58 #8c7a5800);
+}
+
+.item.apart .gem
+{
+    position: absolute;
+    left: 145dp;
+    top: -4dp;
+    width: 10dp;
+    height: 10dp;
+    background-color: #b89a64;
+    transform: rotate(45deg);
+}
+
 /* Not available yet: ignores the mouse. */
 .item.grey
 {
@@ -244,20 +306,21 @@ body
     color: #4e4a42;
 }
 
-.tab .gold
+/* The line under the name on the rail and the diamonds at its ends: the menu grows the line under the mouse, on to the
+   whole width and golden when the tab is chosen, and brings in the diamonds then (UI::MainMenu::UpdateTabs). */
+.tab .line
 {
-    display: none;
     position: absolute;
-    left: 30dp;
-    top: 52dp;
-    width: 230dp;
-    height: 5dp;
-    background-color: #c9a45e;
+    left: 145dp;
+    top: 53dp;
+    width: 0;
+    height: 3dp;
+    background-color: #8c7a58;
 }
 
 .tab .mark
 {
-    display: none;
+    opacity: 0;
     position: absolute;
     top: 48dp;
     width: 12dp;
@@ -274,11 +337,6 @@ body
 .tab .mark.right
 {
     left: 256dp;
-}
-
-.tab.on .gold, .tab.on .mark
-{
-    display: block;
 }
 
 /* The posts between the tabs, on the borders of the three. */
@@ -319,14 +377,16 @@ body
     display: flex;
     align-items: center;
     margin: 0;
-    width: 830dp;
+    width: 940dp;
     height: 60dp;
     font-size: 36dp;
 }
 
+/* Wide enough for the longest name on one line (CHROMATIC ABERRATION, grown on the selected row). */
 .row .name
 {
-    width: 430dp;
+    width: 540dp;
+    white-space: nowrap;
     transform-origin: left center;
 }
 
@@ -373,29 +433,73 @@ body
     text-align: center;
 }
 
-/* A bar of ten diamonds: empty ones dark with a bronze edge, filled ones the color of blood with a bright edge. */
+/* A slider: a dark groove with a bronze edge, filled the color of blood up to the knob, a diamond; its number on the
+   right. The menu sets how far the fill and the knob go (UI::MainMenu); the mouse clicks or drags along the track. */
 .row .bar
 {
     flex: 1;
-    justify-content: center;
     align-items: center;
+    margin: 0 14dp;
 }
 
-.step
+.bar .track
 {
-    display: block;
-    width: 22dp;
-    height: 22dp;
-    margin: 0 2.5dp;
-    border: 2dp #6d5f48;
-    background-color: #00000088;
-    transform: rotate(45deg) scale(0.8);
+    position: relative;
+    flex: 1;
+    height: 30dp;
 }
 
-.step.filled
+.bar .groove
 {
-    border-color: #d9b36a;
+    position: absolute;
+    left: 0;
+    top: 12dp;
+    width: 100%;
+    height: 6dp;
+    box-sizing: border-box;
+    border: 1dp #6d5f48;
+    background-color: #00000099;
+}
+
+.bar .fill
+{
+    position: absolute;
+    left: 0;
+    top: 13dp;
+    height: 4dp;
+    background-color: #9a3a32;
+}
+
+.row.selected .bar .fill
+{
     background-color: #b8443a;
+}
+
+.bar .knob
+{
+    position: absolute;
+    top: 6dp;
+    width: 18dp;
+    height: 18dp;
+    margin-left: -9dp;
+    box-sizing: border-box;
+    border: 2dp #8c7a58;
+    background-color: #2a2219;
+    transform: rotate(45deg);
+}
+
+.row.selected .bar .knob
+{
+    border-color: #e0bd72;
+    background-color: #b8443a;
+}
+
+.bar .number
+{
+    width: 80dp;
+    margin-left: 12dp;
+    font-size: 30dp;
+    text-align: right;
 }
 
 /* The letter of the hint beside the selected row (the paper of the Credits, smaller), its words in dark ink. The menu

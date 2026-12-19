@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <utility>
 
 namespace Abomination::UI
@@ -40,7 +41,9 @@ namespace Abomination::UI
         if (volume == nullptr)
             return {};
         const int steps = std::clamp(*volume, 0, OptionStepCount);
-        return {.isBar = true, .filledSteps = steps, .canDecrease = steps > 0, .canIncrease = steps < OptionStepCount};
+        // 0 to 10 steps shown as 0% to 100% of the loudness.
+        return {.text = std::format("{}%", steps * 10), .isBar = true, .filledSteps = steps, .canDecrease = steps > 0,
+                .canIncrease = steps < OptionStepCount};
     }
 
     bool ChangeAudioRow(int row, int step, AudioOptions& options)

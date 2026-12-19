@@ -19,6 +19,15 @@ namespace Abomination::UI
 {
     namespace
     {
+        // Whether element is part of container: container itself or something inside it (false for no container).
+        bool IsInside(const Rml::Element* element, const Rml::Element* container)
+        {
+            for (; element != nullptr && container != nullptr; element = element->GetParentNode())
+                if (element == container)
+                    return true;
+            return false;
+        }
+
         // What an item does when its press is over.
         enum class ItemAction
         {
@@ -216,6 +225,26 @@ namespace Abomination::UI
         constexpr float HoverGrowth = 0.06f;
         constexpr float PulseGrowth = 0.08f;
 
+        // A tab: its name dim at rest, light under the mouse, lightest when chosen. Under the mouse a thin dim line grows
+        // out from the middle under the name; chosen, it grows on to the whole width, thicker, and turns golden, and
+        // the diamonds at its ends appear (dp, see MainMenu.rcss: a tab is 290 dp wide, the rail 53 dp under its top).
+        constexpr glm::vec4 TabRestColor{0.549f, 0.510f, 0.439f, 1.0f};
+        constexpr glm::vec4 TabHoverColor{0.902f, 0.839f, 0.690f, 1.0f};
+        constexpr glm::vec4 TabChosenColor{0.941f, 0.902f, 0.800f, 1.0f};
+        constexpr glm::vec4 TabLineColor{0.549f, 0.478f, 0.345f, 1.0f};
+        constexpr glm::vec4 TabGoldColor{0.788f, 0.643f, 0.369f, 1.0f};
+        constexpr float TabWidth = 290.0f;
+        constexpr float TabHoverLineWidth = 170.0f;
+        constexpr float TabChosenLineWidth = 230.0f;
+        constexpr float TabHoverDuration = 0.2f;
+        constexpr float TabChooseDuration = 0.25f;
+
+        // Starts and ends softly: 0 and 1 stay, the middle is passed faster (smoothstep).
+        float Ease(float value)
+        {
+            return value * value * (3.0f - 2.0f * value);
+        }
+
         // The rows of options: where the first one is on the Display and on the Graphics page (under its tabs) and how
         // far apart they are (dp, see MainMenu.rcss), and where the letter of the hint stands beside the selected one (its
         // top, that far above the row; on the Graphics page never higher than under the strip of the tabs).
@@ -394,12 +423,12 @@ namespace Abomination::UI
                 parts.name = element->QuerySelector(".name");
                 parts.text = element->QuerySelector(".text");
                 parts.bar = element->QuerySelector(".bar");
+                parts.track = element->QuerySelector(".track");
+                parts.fill = element->QuerySelector(".fill");
+                parts.knob = element->QuerySelector(".knob");
+                parts.number = element->QuerySelector(".number");
                 parts.decrease = element->QuerySelector(".decrease");
                 parts.increase = element->QuerySelector(".increase");
-                Rml::ElementList steps;
-                element->GetElementsByClassName(steps, "step");
-                for (std::size_t step = 0; step < parts.steps.size() && step < steps.size(); ++step)
-                    parts.steps[step] = steps[step];
             }
         }
 
@@ -414,8 +443,15 @@ namespace Abomination::UI
                 continue;
             element->SetClass("grey", !IsAvailable(item));
             if (IsAvailable(item))
+            {
                 element->AddEventListener(Rml::EventId::Click, menu.get());
+                // A press on a slider takes hold of it (see m_draggedSlider).
+                element->AddEventListener(Rml::EventId::Mousedown, menu.get());
+            }
         }
+        // A slider held follows the mouse over the whole window, and is let go wherever the button is released.
+        menu->m_document->AddEventListener(Rml::EventId::Mousemove, menu.get());
+        menu->m_document->AddEventListener(Rml::EventId::Mouseup, menu.get());
         return menu;
     }
 
@@ -535,13 +571,13 @@ namespace Abomination::UI
                 growing = m_bindingLines[static_cast<std::size_t>(item.slot)].name;
             else if (item.action == ItemAction::Tabs)
             {
-                const std::span<Rml::Element* const> tabs = GetTabElements(item.page);
-                growing = tabs[static_cast<std::size_t>(GetTab(item.page))];
-                for (Rml::Element* tab : tabs)
-                    if (tab != growing)
-                        SetProperty(tab, "transform", "scale(1.000)");
+                // The tabs grow each by itself: the mouse over the strip selects it, but only the tab under the mouse
+                // grows; from the keyboard the tab chosen does.
+                UpdateTabs(item.page, m_isSelectedByMouse ? 0.0f : hover, reveal, deltaTime);
+                growing = nullptr;
             }
-            SetProperty(growing, "transform", std::format("scale({:.3f})", scale));
+            if (growing != nullptr)
+                SetProperty(growing, "transform", std::format("scale({:.3f})", scale));
             SetProperty(element, "color", ToRCSSColor(color));
             element->SetClass("selected", m_selected == index);
         }
@@ -604,7 +640,7 @@ namespace Abomination::UI
             UpdateBindings(deltaTime);
         }
 
-        // Every row shows its value: a word, or the bar of diamonds; an arrow is dim where the value can go no further.
+        // Every row shows its value: a word, or a slider and its number; an arrow is dim where the value can go no further.
         // On the Graphics page every row has the name of its row of the tab chosen, and the rows the tab does not use
         // are taken away.
         for (int row = 0; row < MaxRowCount; ++row)
@@ -626,14 +662,19 @@ namespace Abomination::UI
             const OptionRowView view = DescribeRow(page, row);
             SetProperty(parts.text, "display", view.isBar ? "none" : "block");
             SetProperty(parts.bar, "display", view.isBar ? "flex" : "none");
-            if (!view.isBar && parts.text != nullptr && view.text != parts.shownText)
+            Rml::Element* shownText = view.isBar ? parts.number : parts.text;
+            if (shownText != nullptr && view.text != parts.shownText)
             {
-                parts.text->SetInnerRML(view.text);
+                shownText->SetInnerRML(view.text);
                 parts.shownText = view.text;
             }
-            for (int step = 0; step < OptionStepCount; ++step)
-                if (Rml::Element* diamond = parts.steps[static_cast<std::size_t>(step)])
-                    diamond->SetClass("filled", step < view.filledSteps);
+            // The fill of the slider up to its knob, both by the share of the steps along the track.
+            if (view.isBar)
+            {
+                const std::string share = std::format("{}%", view.filledSteps * 100 / OptionStepCount);
+                SetProperty(parts.fill, "width", share);
+                SetProperty(parts.knob, "left", share);
+            }
             if (parts.decrease != nullptr)
                 parts.decrease->SetClass("off", !view.canDecrease);
             if (parts.increase != nullptr)
@@ -958,6 +999,18 @@ namespace Abomination::UI
             m_areOptionsChanged = true;
     }
 
+    void MainMenu::SetRowStepsAt(MenuPage page, int row, float mouseX)
+    {
+        Rml::Element* track = FindOptionsPage(page)->rows[static_cast<std::size_t>(row)].track;
+        if (track == nullptr)
+            return;
+        // Where the mouse is along the track: 0 at its left end, 1 at its right end; the nearest of the steps.
+        const float left = track->GetAbsoluteOffset(Rml::BoxArea::Border).x;
+        const float width = std::max(track->GetBox().GetSize(Rml::BoxArea::Border).x, 1.0f);
+        const float share = std::clamp((mouseX - left) / width, 0.0f, 1.0f);
+        SetRowSteps(page, row, static_cast<int>(std::lround(share * static_cast<float>(OptionStepCount))));
+    }
+
     void MainMenu::ResetOptions(MenuPage page)
     {
         if (page == MenuPage::Display)
@@ -978,6 +1031,51 @@ namespace Abomination::UI
             m_areOptionsChanged = true;
         else if (page == MenuPage::Language && std::exchange(m_options.language, Language::English) != Language::English)
             m_areOptionsChanged = true;
+    }
+
+    void MainMenu::UpdateTabs(MenuPage page, float focus, float reveal, float deltaTime)
+    {
+        const std::span<Rml::Element* const> tabs = GetTabElements(page);
+        const int chosenTab = GetTab(page);
+        for (std::size_t index = 0; index < tabs.size(); ++index)
+        {
+            Rml::Element* tab = tabs[index];
+            if (tab == nullptr)
+                continue;
+            TabMotion& motion = m_tabMotions[tab];
+            if (motion.line == nullptr)
+            {
+                motion.line = tab->QuerySelector(".line");
+                motion.marks = {tab->QuerySelector(".mark.left"), tab->QuerySelector(".mark.right")};
+            }
+
+            // Towards being under the mouse (not a grey tab, nor while a key waits) and towards being chosen.
+            const bool isGrey = tab->IsClassSet("grey");
+            const bool isUnderMouse = !isGrey && reveal >= 1.0f && !m_waitingLine.has_value() && tab->IsPseudoClassSet("hover");
+            const bool isChosen = static_cast<int>(index) == chosenTab;
+            motion.hover = MoveTowards(motion.hover, isUnderMouse ? 1.0f : 0.0f,
+                                       deltaTime / (isUnderMouse ? TabHoverDuration : HoverOutDuration));
+            motion.chosen = MoveTowards(motion.chosen, isChosen ? 1.0f : 0.0f, deltaTime / TabChooseDuration);
+            const float hover = Ease(motion.hover);
+            const float chosen = Ease(motion.chosen);
+
+            // The name grows under the mouse, or chosen while the keyboard is on the strip.
+            const float growth = std::max(hover, isChosen ? focus : 0.0f);
+            SetProperty(tab, "transform", std::format("scale({:.3f})", 1.0f + HoverGrowth * growth));
+            if (!isGrey)
+                SetProperty(tab, "color", ToRCSSColor(glm::mix(glm::mix(TabRestColor, TabHoverColor, hover),
+                                                                 TabChosenColor, chosen)));
+
+            // The line: as long as the mouse has grown it, on to the whole width as it is chosen; centered under the name.
+            const float width = glm::mix(TabHoverLineWidth * hover, TabChosenLineWidth, chosen);
+            SetProperty(motion.line, "width", std::format("{:.1f}dp", width));
+            SetProperty(motion.line, "left", std::format("{:.1f}dp", (TabWidth - width) * 0.5f));
+            SetProperty(motion.line, "top", std::format("{:.1f}dp", glm::mix(53.0f, 52.0f, chosen)));
+            SetProperty(motion.line, "height", std::format("{:.1f}dp", glm::mix(3.0f, 5.0f, chosen)));
+            SetProperty(motion.line, "background-color", ToRCSSColor(glm::mix(TabLineColor, TabGoldColor, chosen)));
+            for (Rml::Element* mark : motion.marks)
+                SetOpacity(mark, chosen);
+        }
     }
 
     void MainMenu::ChooseTab(MenuPage page, int tab)
@@ -1273,9 +1371,25 @@ namespace Abomination::UI
 
     void MainMenu::ProcessEvent(Rml::Event& event)
     {
+        // A slider held is let go wherever the button is released, whatever else happens.
+        if (event.GetId() == Rml::EventId::Mouseup)
+        {
+            m_draggedSlider.reset();
+            return;
+        }
+
         // No click while a key waits (a button of the mouse is the key then), nor the one letting go of the button bound.
         if (m_waitingLine.has_value() || m_isClickSwallowed)
             return;
+
+        // A slider held follows the mouse until the button is let go, wherever the mouse is.
+        if (event.GetId() == Rml::EventId::Mousemove)
+        {
+            if (m_draggedSlider.has_value() && m_draggedSlider->page == m_motion.GetPage())
+                SetRowStepsAt(m_draggedSlider->page, m_draggedSlider->row, event.GetParameter("mouse_x", 0.0f));
+            return;
+        }
+
         const Rml::String& id = event.GetCurrentElement()->GetId();
         for (int index = 0; index < ItemCount; ++index)
         {
@@ -1283,6 +1397,20 @@ namespace Abomination::UI
             const int place = FindPlaceOnPage(index);
             if (id != item.id || item.page != m_motion.GetPage() || m_motion.GetReveal(place) < 1.0f || !m_motion.CanPress())
                 continue;
+
+            // A press: only one on the track of a slider does something (takes hold of it, and moves it there at once);
+            // the rest waits for the click.
+            if (event.GetId() == Rml::EventId::Mousedown)
+            {
+                if (item.row >= 0 && IsInside(event.GetTargetElement(),
+                                              FindOptionsPage(item.page)->rows[static_cast<std::size_t>(item.row)].track))
+                {
+                    Select(index, true);
+                    m_draggedSlider = DraggedSlider{.page = item.page, .row = item.row};
+                    SetRowStepsAt(item.page, item.row, event.GetParameter("mouse_x", 0.0f));
+                }
+                continue;
+            }
             Select(index, true);
 
             // The strip of the tabs: the tab clicked (the tab or a part of it, its text or its marks); not GAMEPAD yet.
@@ -1317,21 +1445,18 @@ namespace Abomination::UI
                 continue;
             }
 
-            // A row of options: what in it was clicked. An arrow moves the value a step; a diamond of a bar sets it to
-            // so many steps; elsewhere in the carousel, its left half a step back and its right half a step on (an arrow
-            // is small: a click just beside it must not go the other way); the name moves it on like Enter.
+            // A row of options: what in it was clicked. An arrow moves the value a step; the track of a slider was set
+            // already by the press (see above); elsewhere in the carousel, its left half a step back and its right half a
+            // step on (an arrow is small: a click just beside it must not go the other way); the name moves it on like
+            // Enter.
             const RowElements& parts = FindOptionsPage(item.page)->rows[static_cast<std::size_t>(item.row)];
-            const Rml::Element* target = event.GetTargetElement();
-            const auto diamond = std::ranges::find(parts.steps, target);
+            Rml::Element* target = event.GetTargetElement();
             Rml::Element* carousel = parts.decrease != nullptr ? parts.decrease->GetParentNode() : nullptr;
-            bool isInCarousel = false;
-            for (const Rml::Element* parent = target; parent != nullptr; parent = parent->GetParentNode())
-                isInCarousel = isInCarousel || parent == carousel;
             if (target == parts.decrease || target == parts.increase)
                 ChangeRow(item.page, item.row, target == parts.decrease ? -1 : 1, false);
-            else if (diamond != parts.steps.end())
-                SetRowSteps(item.page, item.row, static_cast<int>(diamond - parts.steps.begin()) + 1);
-            else if (isInCarousel)
+            else if (IsInside(target, parts.track))
+                continue;
+            else if (IsInside(target, carousel))
             {
                 // The middle of the carousel on the screen, against where the mouse was (pixels from the left).
                 const float middle = carousel->GetAbsoluteOffset(Rml::BoxArea::Border).x +

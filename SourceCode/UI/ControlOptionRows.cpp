@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <string>
 #include <utility>
 
@@ -103,8 +104,11 @@ namespace Abomination::UI
         {
             case SensitivityRow:
             {
+                // The number is how many times the speed of the game the view turns (see GetMouseSensitivityScale):
+                // 1.0 in the middle, 0.3 to 4.0 at the ends.
                 const int steps = std::clamp(options.sensitivity, 0, OptionStepCount);
-                return {.isBar = true, .filledSteps = steps, .canDecrease = steps > 0, .canIncrease = steps < OptionStepCount};
+                return {.text = std::format("{:.1f}", GetMouseSensitivityScale(steps)), .isBar = true,
+                        .filledSteps = steps, .canDecrease = steps > 0, .canIncrease = steps < OptionStepCount};
             }
             case InvertYRow:
                 return Carousel(options.isYInverted ? "ON" : "OFF", options.isYInverted ? 1 : 0, 2);

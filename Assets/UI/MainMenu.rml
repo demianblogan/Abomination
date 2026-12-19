@@ -14,12 +14,15 @@
     <!-- The version of the game in the bottom right corner, "v0.5": set by the menu from the version of the build. -->
     <div id="version"></div>
 
+    <!-- The main page: QUIT apart under the others, below a short bronze line, as BACK of the options. -->
     <div class="page" id="main-page">
         <div class="item" id="play">PLAY</div>
         <div class="item" id="options">OPTIONS</div>
         <div class="item" id="achievements">ACHIEVEMENTS</div>
         <div class="item" id="credits">CREDITS</div>
-        <div class="item" id="quit">QUIT</div>
+        <div class="item apart" id="quit">
+            <div class="separator"><div class="half"></div><div class="half right"></div><div class="gem"></div></div>QUIT
+        </div>
     </div>
 
     <div class="page" id="play-page">
@@ -52,7 +55,7 @@
         </div>
     </div>
 
-    <!-- The options: the sections, each a page of its own. -->
+    <!-- The options: the sections, each a page of its own; BACK apart under them, below a short bronze line. -->
     <div class="page" id="options-page">
         <div class="item" id="options-display">DISPLAY</div>
         <div class="item" id="options-graphics">GRAPHICS</div>
@@ -60,11 +63,13 @@
         <div class="item" id="options-controls">CONTROLS</div>
         <div class="item" id="options-gameplay">GAMEPLAY</div>
         <div class="item" id="options-language">LANGUAGE</div>
-        <div class="item" id="options-back">BACK</div>
+        <div class="item apart" id="options-back">
+            <div class="separator"><div class="half"></div><div class="half right"></div><div class="gem"></div></div>BACK
+        </div>
     </div>
 
     <!-- The display options: the title between two ornaments, a row for every option (its name and a carousel: an arrow
-         either side of a word or of a bar of ten diamonds, filled by the menu), the letter of the hint beside the selected
+         either side of a word or of a slider with its number, set by the menu), the letter of the hint beside the selected
          row, RESET TO DEFAULTS and BACK at the bottom. -->
     <div class="page" id="display-page">
         <div class="options-title" id="display-title">
@@ -78,16 +83,8 @@
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="text"></div>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -98,16 +95,8 @@
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="text"></div>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -118,16 +107,8 @@
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="text"></div>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -138,16 +119,8 @@
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="text"></div>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -158,16 +131,8 @@
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="text"></div>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -178,16 +143,8 @@
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="text"></div>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -215,13 +172,16 @@
         <div class="item tabs" id="graphics-tabs">
             <div class="rail"></div>
             <div class="tab" id="graphics-tab-0">
-                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>VIEW
+                <div class="line"></div>
+                <div class="mark left"></div><div class="mark right"></div>VIEW
             </div>
             <div class="tab" id="graphics-tab-1">
-                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>LIGHTING
+                <div class="line"></div>
+                <div class="mark left"></div><div class="mark right"></div>LIGHTING
             </div>
             <div class="tab" id="graphics-tab-2">
-                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>POST EFFECTS
+                <div class="line"></div>
+                <div class="mark left"></div><div class="mark right"></div>POST EFFECTS
             </div>
             <div class="knot first"><div class="knot-top"></div></div>
             <div class="knot second"><div class="knot-top"></div></div>
@@ -287,8 +247,8 @@
         </div>
     </div>
 
-    <!-- The audio options: the title, a row for the volume of everything and one for every group of sounds (a bar of ten
-         diamonds each), the letter of the hint, SAVE, RESET TO DEFAULTS and BACK. -->
+    <!-- The audio options: the title, a row for the volume of everything and one for every group of sounds (a slider with
+         its number each), the letter of the hint, SAVE, RESET TO DEFAULTS and BACK. -->
     <div class="page" id="audio-page">
         <div class="options-title" id="audio-title">
             <img class="ornament" src="Images/OptionsOrnament.png"/><span>AUDIO</span><img class="ornament right"
@@ -300,16 +260,8 @@
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -319,16 +271,8 @@
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -338,16 +282,8 @@
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -357,16 +293,8 @@
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -376,16 +304,8 @@
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -395,16 +315,8 @@
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -414,16 +326,8 @@
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -451,13 +355,16 @@
         <div class="item tabs" id="controls-tabs">
             <div class="rail"></div>
             <div class="tab" id="controls-tab-0">
-                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>MOUSE
+                <div class="line"></div>
+                <div class="mark left"></div><div class="mark right"></div>MOUSE
             </div>
             <div class="tab" id="controls-tab-1">
-                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>KEY BINDINGS
+                <div class="line"></div>
+                <div class="mark left"></div><div class="mark right"></div>KEY BINDINGS
             </div>
             <div class="tab grey" id="controls-tab-2">
-                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>GAMEPAD
+                <div class="line"></div>
+                <div class="mark left"></div><div class="mark right"></div>GAMEPAD
             </div>
             <div class="knot first"><div class="knot-top"></div></div>
             <div class="knot second"><div class="knot-top"></div></div>
@@ -468,16 +375,8 @@
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="bar">
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
-                        <div class="step"></div>
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
                     </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
@@ -655,10 +554,12 @@
         <div class="item tabs" id="gameplay-tabs">
             <div class="rail"></div>
             <div class="tab" id="gameplay-tab-0">
-                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>VIEW
+                <div class="line"></div>
+                <div class="mark left"></div><div class="mark right"></div>VIEW
             </div>
             <div class="tab" id="gameplay-tab-1">
-                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>HUD
+                <div class="line"></div>
+                <div class="mark left"></div><div class="mark right"></div>HUD
             </div>
             <div class="knot first"><div class="knot-top"></div></div>
         </div>

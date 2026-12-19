@@ -12,6 +12,7 @@ namespace Abomination::UI
     // (OptionStepCount of them, so many filled). An arrow is dim where the value can go no further.
     struct OptionRowView
     {
+        // The word of a carousel; on a slider (isBar), the number beside it.
         std::string text;
         bool isBar = false;
         int filledSteps = 0;

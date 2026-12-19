@@ -14,9 +14,9 @@ a version, with no date (see the sketches at the end of
 
 | Part | What |
 |------|------|
-| Splash screen | A picture with a sound |
-| Main menu | After the author's description (with the options); written here when its branch starts |
-| Loading screen | While the level loads, a few seconds |
+| Splash screen | The picture of the studio, Alone Bull, for 2 s (any key skips it); a sound later |
+| Main menu | A still view up at the church of level 1-1 in the fog, the title ABOMINATION in tarnished bronze over drifting smoke and embers. PLAY (NEW GAME; CONTINUE, LOAD GAME and SELECT LEVEL once there are saves), OPTIONS, ACHIEVEMENTS (later), CREDITS (a letter from the author), QUIT. The options: DISPLAY, GRAPHICS, AUDIO, CONTROLS, GAMEPLAY, LANGUAGE; no difficulty setting, the game grows harder through the campaign |
+| Loading screen | A picture of the level between two bars of blackened iron, its number and name, a groove filling with blood; then a key to start |
 | Level 1-1 | The finished level (below): the axe and the shotgun, switched by the wheel, <kbd>1</kbd> and <kbd>2</kbd> or a weapon wheel on <kbd>Q</kbd>; two breeds of dogs and villagers (men and women in three kinds of clothes); health, armor and shells; music and the sounds of the place |
 | Pause | <kbd>Esc</kbd> stops the game: go on, the options, the main menu, quit |
 | The end | The door of the cellar under the church: a screen of the level complete with the credits, then the main menu |

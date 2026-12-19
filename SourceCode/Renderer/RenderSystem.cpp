@@ -90,6 +90,9 @@ namespace Abomination::Renderer
             bool isDepthPrepass = false;
             bool followsDepthPrepass = false;
 
+            // Only the surfaces that cut shapes out of themselves (see ShadowCasters::SceneCutOuts).
+            bool isCutOutsOnly = false;
+
             // The lights a model is lit by (see GatherLampsReaching), set by DrawModel for its parts; without a list
             // (hasLampList false) the shader goes through all lights, or only the dynamic ones for a face with a lightmap.
             bool hasLampList = false;
@@ -114,7 +117,7 @@ namespace Abomination::Renderer
         {
             const GLTexture& baseColor = pass.assets.textures.Get(material.baseColor);
             const bool isOpaque = IsOpaque(pass.assets.textures, material) && pass.glassClarity == 0.0f;
-            if (pass.isDepthPrepass && !isOpaque)
+            if ((pass.isDepthPrepass && !isOpaque) || (pass.isCutOutsOnly && isOpaque))
                 return;
             const GLShaderProgram& program =
                 pass.assets.shaders.Get(isOpaque ? pass.systemShaders.shadowDepthOpaque : pass.systemShaders.shadowDepth);
@@ -633,7 +636,7 @@ namespace Abomination::Renderer
             // acne"), the depths of the map being rounded to its texels.
             // The depth of the scene for the camera is not compared with itself: it wants the depth as it is, and only the
             // faces the camera sees, as DrawMeshes draws them.
-            const bool isSceneDepth = casters == ShadowCasters::SceneDepth;
+            const bool isSceneDepth = casters == ShadowCasters::SceneDepth || casters == ShadowCasters::SceneCutOuts;
             glEnable(GL_DEPTH_TEST);
             glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
             if (isSceneDepth)
@@ -659,6 +662,7 @@ namespace Abomination::Renderer
                 .skinning = skinning,
                 .isShadowPass = true,
                 .glassClarity = casters == ShadowCasters::StainedGlass ? GlassClarity : 0.0f,
+                .isCutOutsOnly = casters == ShadowCasters::SceneCutOuts,
             };
 
             // Only what may lie in the cone of the light (see DrawMeshes), and the grass only within its draw distance of the
@@ -727,14 +731,16 @@ namespace Abomination::Renderer
 
     RenderStatistics DrawSceneDepth(const entt::registry& registry, const View& view, float interpolationFactor,
                                     const RenderAssets& assets, const SystemShaders& systemShaders,
-                                    const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning)
+                                    const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
+                                    bool isCutOutsOnly)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Scene depth");
 
         // The view and the projection apart, as DrawMeshes gives them to Lit.vert.
         return DrawDepth(registry, view.viewMatrix, view.projectionMatrix, view.position, interpolationFactor, assets,
-                         systemShaders, settings, lighting, skinning, ShadowCasters::SceneDepth);
+                         systemShaders, settings, lighting, skinning,
+                         isCutOutsOnly ? ShadowCasters::SceneCutOuts : ShadowCasters::SceneDepth);
     }
 
     RenderStatistics DrawWeaponViewModel(ModelHandle model, const glm::mat4& eyeSpaceMatrix, float verticalFOV,

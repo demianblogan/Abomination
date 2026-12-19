@@ -256,6 +256,8 @@ namespace Abomination::Renderer
     //   StainedGlass - only the faces of stained glass (see Material::transmission), writing the color they let through;
     //   SceneDepth   - everything, as Everything, but seen by the camera of the frame: only the front of every face, and
     //                  no depth offset (used by DrawSceneDepth only).
+    //   SceneCutOuts - as SceneDepth, only the surfaces that cut shapes out of themselves (the leaves, the grass, the
+    //                  grilles): the depth prepass leaves them out (see DrawDepthPrepass).
     enum class ShadowCasters
     {
         Everything,
@@ -263,6 +265,7 @@ namespace Abomination::Renderer
         StaticLevel,
         StainedGlass,
         SceneDepth,
+        SceneCutOuts,
     };
 
     // Draws every mesh and model of the registry (those casters asks for) that may lie in the view of a light
@@ -287,10 +290,12 @@ namespace Abomination::Renderer
 
     // Draws the depth of everything DrawMeshes would draw for view into the framebuffer that is bound (the ambient
     // occlusion works from it, see AmbientOcclusion), with the shadow depth shader: only the front of every face, culled
-    // and placed as DrawMeshes places them. Returns how much was drawn.
+    // and placed as DrawMeshes places them. isCutOutsOnly: only what the depth prepass leaves out (see
+    // ShadowCasters::SceneCutOuts), over its depth. Returns how much was drawn.
     RenderStatistics DrawSceneDepth(const entt::registry& registry, const View& view, float interpolationFactor,
                                     const RenderAssets& assets, const SystemShaders& systemShaders,
-                                    const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning);
+                                    const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
+                                    bool isCutOutsOnly = false);
 
     // The projection the weapon in the hands is drawn with (see DrawWeaponViewModel): its own vertical field of view (radians)
     // and near and far planes close to the eyes. Sprites drawn with the weapon (its muzzle flash) use it too.

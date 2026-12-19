@@ -4,6 +4,7 @@
 #include "Core/Profiling/ProfileZone.h"
 #include "Renderer/OpenGL/GPUProfileZone.h"
 #include "Renderer/OpenGL/ShaderInterface.h"
+#include "Renderer/SceneFramebuffer.h"
 
 #include <glad/gl.h>
 #include <glm/mat4x4.hpp>
@@ -134,14 +135,22 @@ namespace Abomination::Renderer
     bool AmbientOcclusion::Update(const entt::registry& registry, const View& view, float interpolationFactor,
                                   const RenderAssets& assets, const SystemShaders& systemShaders,
                                   const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
-                                  int sceneWidth, int sceneHeight, RenderStatistics& statistics)
+                                  int sceneWidth, int sceneHeight, RenderStatistics& statistics,
+                                  const SceneFramebuffer* prepassScene)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Ambient occlusion");
 
+        // Called by the other Update with the framebuffer of the depth bound and cleared, at the current size.
         const auto drawSceneDepth = [&] {
+            if (prepassScene != nullptr)
+            {
+                // Each pixel of the half takes the depth of one of the 2 x 2 pixels of the scene it covers: drawn at half
+                // the size the scene too would give one depth per pixel, sampled half a pixel of the scene apart.
+                prepassScene->CopyDepthTo(m_framebufferID, m_width, m_height);
+            }
             statistics += DrawSceneDepth(registry, view, interpolationFactor, assets, systemShaders, settings, lighting,
-                                         skinning);
+                                         skinning, prepassScene != nullptr);
         };
         return Update(drawSceneDepth, view.projectionMatrix, settings.ambientOcclusion.radius, settings, sceneWidth,
                       sceneHeight);

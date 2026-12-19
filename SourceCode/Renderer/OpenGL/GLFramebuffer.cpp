@@ -183,6 +183,15 @@ namespace Abomination::Renderer
         glBindTextureUnit(unit, m_colorTextureID);
     }
 
+    void GLFramebuffer::BlitDepthTo(std::uint32_t targetID, int width, int height) const
+    {
+        // A blit copies a rectangle of one framebuffer into a rectangle of another, scaled to fit. Depths may only be
+        // copied with GL_NEAREST (a depth blended between a wall and the sky far behind it would be a surface that is
+        // nowhere), and only between depths of the same format.
+        glBlitNamedFramebuffer(m_framebufferID, targetID, 0, 0, m_width, m_height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT,
+                               GL_NEAREST);
+    }
+
     int GLFramebuffer::GetWidth() const noexcept
     {
         return m_width;

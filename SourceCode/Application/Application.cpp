@@ -1993,15 +1993,34 @@ namespace Abomination
                 lighting.viewToLevelSun = levelSunShadow->GetWorldToTexture() * glm::inverse(view.viewMatrix);
             }
 
-            // The ambient occlusion needs the depth of the scene before the scene is drawn: it has its own framebuffer too.
-            // A still scene keeps the occlusion it made (it was made with these same settings, so it is on).
+            // The scene begins here, before the passes below: its depth prepass is the depth the ambient occlusion works
+            // from. The frame of temporal anti-aliasing begins before it (the last result kept as the history, not cleared).
+            if (usesTemporalAntiAliasing)
+                m_temporalAntiAliasing->BeginFrame(m_sceneFramebuffer, sceneWidth, sceneHeight);
+            m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
+
+            // The depth of the opaque world first, so the world lights every pixel only once (not in wireframe: its
+            // edges are not where the faces are).
+            const bool usesDepthPrepass = m_renderSettings.isDepthPrepassEnabled && !m_renderSettings.isWireframeEnabled;
+            if (usesDepthPrepass)
+            {
+                Renderer::GLDebugGroup group("Depth prepass");
+                m_renderStatistics += Renderer::DrawDepthPrepass(m_registry, view, interpolationFactor, m_renderAssets,
+                                                                m_systemShaders, m_renderSettings, lighting,
+                                                                m_skinningBuffer);
+            }
+
+            // The ambient occlusion needs the depth of the scene before the scene is drawn: from the depth prepass, or
+            // drawn into its own framebuffer without it. A still scene keeps the occlusion it made (it was made with these
+            // same settings, so it is on).
             if (m_ambientOcclusion.has_value())
             {
                 Renderer::GLDebugGroup group("Ambient occlusion");
                 const bool isKept = !stillScene.NeedsPass(Renderer::StillPass::AmbientOcclusion);
                 if (isKept || m_ambientOcclusion->Update(m_registry, view, interpolationFactor, m_renderAssets,
                                                          m_systemShaders, m_renderSettings, lighting, m_skinningBuffer,
-                                                         sceneWidth, sceneHeight, m_renderStatistics))
+                                                         sceneWidth, sceneHeight, m_renderStatistics,
+                                                         usesDepthPrepass ? &m_sceneFramebuffer : nullptr))
                 {
                     stillScene.CountPass(Renderer::StillPass::AmbientOcclusion);
                     lighting.ambientOcclusion = &*m_ambientOcclusion;
@@ -2116,9 +2135,8 @@ namespace Abomination
 
             const Renderer::PlanarReflection* waterReflection =
                 DrawWaterReflection(view, lighting, hasClouds, interpolationFactor, sceneWidth, sceneHeight);
-            if (usesTemporalAntiAliasing)
-                m_temporalAntiAliasing->BeginFrame(m_sceneFramebuffer, sceneWidth, sceneHeight);
-            m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
+            // Back to the scene, begun above, after the passes that drew into framebuffers of their own.
+            m_sceneFramebuffer.Resume();
             lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
 
             // The reflections found on the screen: over the depth of the ambient occlusion, in the last frame's picture.
@@ -2128,16 +2146,6 @@ namespace Abomination
             lighting.screenReflections = usesScreenReflections && m_screenReflections.HasHistory(sceneWidth, sceneHeight)
                                              ? &m_screenReflections
                                              : nullptr;
-            // The depth of the opaque world first, so the world below lights every pixel only once (not in wireframe:
-            // its edges are not where the faces are).
-            const bool usesDepthPrepass = m_renderSettings.isDepthPrepassEnabled && !m_renderSettings.isWireframeEnabled;
-            if (usesDepthPrepass)
-            {
-                Renderer::GLDebugGroup group("Depth prepass");
-                m_renderStatistics += Renderer::DrawDepthPrepass(m_registry, view, interpolationFactor, m_renderAssets,
-                                                                m_systemShaders, m_renderSettings, lighting,
-                                                                m_skinningBuffer);
-            }
             {
                 Renderer::GLDebugGroup group("World");
                 m_renderStatistics += Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,

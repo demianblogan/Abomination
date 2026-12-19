@@ -110,6 +110,7 @@ set(TEST_SOURCES
     Renderer/Debug/LightDebugLinesTests.cpp
     Renderer/OpenGL/CutOutMipmapsTests.cpp
     Renderer/OpenGL/GLShaderProgramTests.cpp
+    Renderer/OpenGL/ShaderIncludesTests.cpp
     Renderer/OpenGL/GLTextureTests.cpp
     Renderer/OpenGL/OpenGLLoaderTests.cpp
 

@@ -1,6 +1,7 @@
 #include "Renderer/OpenGL/GLShaderProgram.h"
 
 #include "Core/Files/FileSystem.h"
+#include "Renderer/OpenGL/ShaderIncludes.h"
 
 #include <glad/gl.h>
 #include <glm/gtc/type_ptr.hpp>
@@ -162,16 +163,24 @@ namespace Abomination::Renderer
     }
 
     std::expected<GLShaderProgram, std::string> GLShaderProgram::CreateComputeFromFile(
-        const std::filesystem::path& computeShaderPath)
+        const std::filesystem::path& computeShaderPath, std::span<const std::filesystem::path> includeDirectories,
+        std::span<const std::string> defines)
     {
-        const std::expected<std::string, std::string> source = Core::ReadTextFile(computeShaderPath);
-        if (!source.has_value())
-            return std::unexpected(source.error());
+        const std::expected<ExpandedShader, std::string> shader =
+            ExpandShaderIncludes(computeShaderPath, includeDirectories, &Core::ReadTextFile);
+        if (!shader.has_value())
+            return std::unexpected(shader.error());
 
         const std::string debugName = Core::ToUTF8String(computeShaderPath.filename());
-        const std::expected<GLuint, std::string> shaderID = CompileShader(GL_COMPUTE_SHADER, *source, debugName);
+        const std::expected<GLuint, std::string> shaderID =
+            CompileShader(GL_COMPUTE_SHADER, InsertDefines(shader->source, defines), debugName);
         if (!shaderID.has_value())
+        {
+            // A log of a shader made of several files names them by number; the list says which is which.
+            if (shader->files.size() > 1)
+                return std::unexpected(shaderID.error() + "\n" + DescribeShaderFiles(shader->files));
             return std::unexpected(shaderID.error());
+        }
 
         // Linked alone: a compute program has no other stages.
         const GLuint programID = glCreateProgram();

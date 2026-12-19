@@ -2,6 +2,7 @@
 
 #include "Platform/WindowSizing.h"
 #include "UI/AudioOptionRows.h"
+#include "UI/ControlOptionRows.h"
 #include "UI/DisplayOptionRows.h"
 #include "UI/GameOptions.h"
 #include "UI/GraphicsOptionRows.h"
@@ -53,8 +54,11 @@ namespace Abomination::UI
     //
     // The options: pages of rows, each a carousel (◄ VALUE ►) the arrow keys, the arrows of the row and Enter move (see
     // DisplayOptionRows and GraphicsOptionRows), with a letter beside the selected row telling what it does. The Graphics
-    // page has its rows on three tabs, in a strip above the first row: the arrows up and down go to it like to a row,
-    // left and right there choose the tab. The menu keeps a copy of the
+    // and Controls pages have their rows on tabs, in a strip above the first row: the arrows up and down go to it like to
+    // a row, left and right there choose the tab. KEY BINDINGS of the Controls page is a list of the actions in a window
+    // of seven lines that scrolls, each with two keys: left and right choose one, Enter (or a click on it) waits for a new
+    // key, which the application gives (BindInput); a key another action has is refused, its key shaking red, and the
+    // words under the list say whose it is. The menu keeps a copy of the
     // options and of the ones saved; the application takes every change at once (TakeChangedOptions), so the player sees
     // it, and saves them when SAVE is pressed (TakeOptionsToSave). SAVE is grey while nothing differs from the saved ones;
     // leaving the page with changes not saved asks whether to save them, over the page.
@@ -88,6 +92,19 @@ namespace Abomination::UI
         // The keys left and right: the value of the selected row of options a step back or on (step -1 or 1).
         void ChangeSelected(int step);
 
+        // KEY BINDINGS: whether a key of a line waits for a new key; the key or the button of the mouse pressed for it (a
+        // key another action has is refused, and it goes on waiting); Esc: it stays as it was. Delete empties the key
+        // chosen; the wheel of the mouse scrolls the list (notches, positive away from the player: up).
+        [[nodiscard]] bool IsWaitingForInput() const noexcept;
+        void BindInput(const BoundInput& input);
+        void CancelBinding();
+        void ClearSelectedBinding();
+        void Scroll(float notches);
+
+        // Whether a button of the mouse is held now. A button of the mouse bound to an action is let go over the menu, a
+        // click RmlUi reports: the menu takes no click until the buttons are free again.
+        void SetMouseHeld(bool isHeld);
+
         // The options as they are saved (at the start, or changed elsewhere: Alt+Enter), and the resolutions of the monitor.
         void SetOptions(const GameOptions& options);
         // The graphics options RESET TO DEFAULTS gives (they depend on the video card, see GetDefaultGraphicsOptions).
@@ -112,7 +129,7 @@ namespace Abomination::UI
 
     private:
         // The items of the document, in the order of MenuItems (see MainMenu.cpp).
-        static constexpr int ItemCount = 49;
+        static constexpr int ItemCount = 64;
 
         // The most rows a page of options has (the Audio page).
         static constexpr int MaxRowCount = 7;
@@ -142,6 +159,29 @@ namespace Abomination::UI
             Rml::Element* hintTitle = nullptr;
             Rml::Element* hintText = nullptr;
             Rml::Element* title = nullptr;
+            // The words of the hint shown last (RmlUi gives its text back written its own way, so it is kept here).
+            std::string shownHint;
+        };
+
+        // A key of a line of KEY BINDINGS: its cap, the name in it, the small mouse before a button of the mouse.
+        struct KeyCapElements
+        {
+            Rml::Element* cell = nullptr;
+            Rml::Element* cap = nullptr;
+            Rml::Element* label = nullptr;
+            Rml::Element* mouse = nullptr;
+            std::string shownLabel;
+            std::string shownMouse;
+        };
+
+        // One of the seven lines of the window of KEY BINDINGS: the name of its action and its two keys, or the rule
+        // above the keys that cannot be changed (see GetSlotLine).
+        struct BindingLineElements
+        {
+            Rml::Element* name = nullptr;
+            Rml::Element* rule = nullptr;
+            std::array<KeyCapElements, 2> keys{};
+            std::string shownName;
         };
 
         MainMenu() = default;
@@ -173,8 +213,21 @@ namespace Abomination::UI
         void SetRowSteps(MenuPage page, int row, int steps);
         void ResetOptions(MenuPage page);
 
-        // The tab of the Graphics page shown (0..GraphicsTabCount - 1, round past the ends).
-        void ChooseTab(int tab);
+        // The tab of a page shown (Graphics or Controls), round past the ends; GAMEPAD cannot be chosen yet.
+        void ChooseTab(MenuPage page, int tab);
+        [[nodiscard]] int GetTab(MenuPage page) const;
+
+        // KEY BINDINGS: the line a place of the window shows now (see ControlOptionRows), -1 for the rule. The selection
+        // a line up or down, scrolling the window: false past the first or the last line (the selection leaves the
+        // list). A line waits for a key.
+        [[nodiscard]] int GetSlotLine(int slot) const;
+        [[nodiscard]] bool MoveAmongLines(int slot, int step);
+        void SelectSlot(int slot);
+        void StartBinding(int slot);
+
+        // The lines of KEY BINDINGS as they are: the names and keys of the actions, the key waiting, the scroll, the words
+        // under the list.
+        void UpdateBindings(float deltaTime);
 
         // The options saved, or back as they were saved.
         void SaveOptions();
@@ -189,16 +242,39 @@ namespace Abomination::UI
 
         // The pages (see MenuPage), in the same place: the ones not shown are taken out of the layout (display: none), or
         // they would lie over the shown one and take its mouse. The letter of the Credits page.
-        std::array<Rml::Element*, 8> m_pages{};
+        std::array<Rml::Element*, 9> m_pages{};
         Rml::Element* m_creditsLetter = nullptr;
 
-        // The pages of options (Display, Graphics, Audio), the dark on the left of the screen and the darker one under the
-        // warning. The tabs of the Graphics page and the one chosen.
-        std::array<OptionsPageElements, 3> m_optionsPages{};
+        // The pages of options (Display, Graphics, Audio, Controls), the dark on the left of the screen and the darker one
+        // under the warning. The tabs of the Graphics and Controls pages and the ones chosen.
+        std::array<OptionsPageElements, 4> m_optionsPages{};
         Rml::Element* m_optionsShade = nullptr;
         Rml::Element* m_warningShade = nullptr;
         std::array<Rml::Element*, GraphicsTabCount> m_tabs{};
         GraphicsTab m_tab = GraphicsTab::View;
+        std::array<Rml::Element*, 3> m_controlsTabs{};
+        ControlsTab m_controlsTab = ControlsTab::Mouse;
+
+        // The Controls page: the rows of the mouse and the list of the keys (one of them shown, by the tab), the lines of
+        // the list, its scroll (the first entry seen), the rail of the scroll, the words under the list.
+        Rml::Element* m_mouseRows = nullptr;
+        Rml::Element* m_keyList = nullptr;
+        std::array<BindingLineElements, 7> m_bindingLines{};
+        Rml::Element* m_scrollThumb = nullptr;
+        Rml::Element* m_moreUp = nullptr;
+        Rml::Element* m_moreDown = nullptr;
+        Rml::Element* m_notice = nullptr;
+        int m_bindingScroll = 0;
+        float m_wheelLeft = 0.0f;
+        // The key chosen on the selected line (0 primary, 1 alternate); the line waiting for a key, and whether it has
+        // waited a whole frame (the press that started it is not its key); the seconds left of the shake of a key refused
+        // and of the words under the list.
+        int m_bindingColumn = 0;
+        std::optional<int> m_waitingLine;
+        bool m_isWaitingFresh = false;
+        float m_takenShake = 0.0f;
+        float m_noticeTime = 0.0f;
+        bool m_isClickSwallowed = false;
 
         // Where the letter is (dp from the top; it slides to the selected row) and how much of it is seen.
         float m_hintTop = 0.0f;

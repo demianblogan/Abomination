@@ -229,6 +229,36 @@ namespace Abomination::UI
         m_mainMenu->ChangeSelected(step);
     }
 
+    bool GameUI::IsMainMenuWaitingForInput() const
+    {
+        return m_mainMenu->IsWaitingForInput();
+    }
+
+    void GameUI::BindInMainMenu(const BoundInput& input)
+    {
+        m_mainMenu->BindInput(input);
+    }
+
+    void GameUI::CancelBindingInMainMenu()
+    {
+        m_mainMenu->CancelBinding();
+    }
+
+    void GameUI::ClearBindingInMainMenu()
+    {
+        m_mainMenu->ClearSelectedBinding();
+    }
+
+    void GameUI::ScrollMainMenu(float notches)
+    {
+        m_mainMenu->Scroll(notches);
+    }
+
+    void GameUI::SetMainMenuMouseHeld(bool isHeld)
+    {
+        m_mainMenu->SetMouseHeld(isHeld);
+    }
+
     void GameUI::SetMainMenuOptions(const GameOptions& options)
     {
         m_mainMenu->SetOptions(options);

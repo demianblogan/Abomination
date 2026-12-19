@@ -87,6 +87,15 @@ namespace Abomination::UI
         void GoBackInMainMenu();
         void ChangeInMainMenu(int step);
 
+        // KEY BINDINGS of the main menu (see MainMenu::BindInput): whether a key waits; the key or button pressed for it;
+        // Esc for it; Delete; the wheel of the mouse (notches); whether a button of the mouse is held.
+        [[nodiscard]] bool IsMainMenuWaitingForInput() const;
+        void BindInMainMenu(const BoundInput& input);
+        void CancelBindingInMainMenu();
+        void ClearBindingInMainMenu();
+        void ScrollMainMenu(float notches);
+        void SetMainMenuMouseHeld(bool isHeld);
+
         // The options of the main menu (see MainMenu): the options now and the resolutions of the monitor; the options
         // after each change, once; whether to save them, once; how much of the title of the menu is seen.
         void SetMainMenuOptions(const GameOptions& options);

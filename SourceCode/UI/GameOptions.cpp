@@ -6,7 +6,11 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
+#include <format>
+#include <string>
+#include <system_error>
 #include <string_view>
 
 namespace Abomination::UI
@@ -18,6 +22,42 @@ namespace Abomination::UI
         constexpr std::array<std::string_view, 3> VSyncModeNames = {"off", "on", "adaptive"};
         constexpr std::array<std::string_view, 3> QualityNames = {"low", "medium", "high"};
         constexpr std::array<std::string_view, 2> UpscalingNames = {"bilinear", "fsr"};
+        constexpr std::array<std::string_view, 3> WheelModeNames = {"off", "next_previous", "previous_next"};
+
+        // The names of the rebindable actions in the file, in the order of RebindableActions.
+        constexpr std::array<std::string_view, RebindableActions.size()> ActionNames = {
+            "move_forward", "move_backward", "move_left", "move_right", "jump",
+            "attack",       "flashlight",    "weapon_wheel", "axe",      "shotgun"};
+
+        // A bound input as the file keeps it: "none", "key 26" (the scancode: W) or "mouse 1" (the left button).
+        std::string WriteInput(const BoundInput& input)
+        {
+            if (const Input::Key* key = std::get_if<Input::Key>(&input))
+                return std::format("key {}", static_cast<int>(*key));
+            if (const Input::MouseButton* button = std::get_if<Input::MouseButton>(&input))
+                return std::format("mouse {}", static_cast<int>(*button));
+            return "none";
+        }
+
+        bool ReadInput(std::string_view text, BoundInput& input)
+        {
+            int number = 0;
+            const auto readNumber = [&number](std::string_view digits)
+            {
+                const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), number);
+                return error == std::errc() && end == digits.data() + digits.size();
+            };
+            if (text == "none")
+                input = std::monostate();
+            else if (text.starts_with("key ") && readNumber(text.substr(4)) && number > 0 &&
+                     number < static_cast<int>(Input::KeyCount))
+                input = static_cast<Input::Key>(number);
+            else if (text.starts_with("mouse ") && readNumber(text.substr(6)) && number >= 1 && number <= 5)
+                input = static_cast<Input::MouseButton>(number);
+            else
+                return false;
+            return true;
+        }
     }
 
     void BindGameOptions(Core::SettingsFile& file, GameOptions& options)
@@ -57,6 +97,33 @@ namespace Abomination::UI
         file.Bind("audio.voice", audio.voice);
         file.Bind("audio.ambient", audio.ambient);
         file.Bind("audio.interface", audio.interfaceSounds);
+
+        MouseOptions& mouse = options.controls.mouse;
+        file.Bind("mouse.sensitivity", mouse.sensitivity);
+        file.Bind("mouse.invert_y", mouse.isYInverted);
+        file.Bind("mouse.smoothing", mouse.isSmoothed);
+        file.Bind("mouse.wheel", mouse.wheel, WheelModeNames);
+
+        // Every action: its primary and its alternate input ("keys.jump = key 44", "keys.jump_alternate = none").
+        for (std::size_t action = 0; action < RebindableActions.size(); ++action)
+            for (std::size_t column = 0; column < 2; ++column)
+            {
+                BoundInput& input = options.controls.keys[action][column];
+                const std::string name = std::format("keys.{}{}", ActionNames[action], column == 0 ? "" : "_alternate");
+                file.BindText(name, [&input] { return WriteInput(input); },
+                              [&input](std::string_view text) { return ReadInput(text, input); });
+            }
+    }
+
+    KeyBindings GetDefaultKeyBindings()
+    {
+        using Input::Key;
+        KeyBindings keys{};
+        const std::array<BoundInput, RebindableActions.size()> primary = {
+            Key::W, Key::S, Key::A, Key::D, Key::Space, Input::MouseButton::Left, Key::F, Key::Q, Key::Digit1, Key::Digit2};
+        for (std::size_t action = 0; action < keys.size(); ++action)
+            keys[action][0] = primary[action];
+        return keys;
     }
 
     GraphicsOptions GetDefaultGraphicsOptions(bool isIntegratedGPU)

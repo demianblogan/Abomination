@@ -1,8 +1,14 @@
 #pragma once
 
+#include "Input/Action.h"
+#include "Input/Keyboard.h"
+#include "Input/Mouse.h"
 #include "Platform/ScreenMode.h"
 #include "Platform/VSyncMode.h"
 #include "Platform/WindowSizing.h"
+
+#include <array>
+#include <variant>
 
 namespace Abomination::Core
 {
@@ -97,6 +103,52 @@ namespace Abomination::UI
         bool operator==(const AudioOptions&) const = default;
     };
 
+    // What the wheel of the mouse does: nothing, or changes the weapon (turned up: the next one, or the previous one).
+    enum class WheelMode
+    {
+        Off,
+        NextPrevious,
+        PreviousNext,
+    };
+
+    // The options of the MOUSE tab of the Controls page (see ControlOptionRows).
+    struct MouseOptions
+    {
+        // Steps of OptionStepCount; the middle (5) is the turning speed of the game (see GetMouseSensitivityScale).
+        int sensitivity = OptionStepCount / 2;
+        bool isYInverted = false;
+        bool isSmoothed = false;
+        WheelMode wheel = WheelMode::NextPrevious;
+
+        bool operator==(const MouseOptions&) const = default;
+    };
+
+    // A key or a button of the mouse bound to an action, or nothing (monostate). A key is its place on the keyboard (the
+    // scancode), whatever letter the layout puts there.
+    using BoundInput = std::variant<std::monostate, Input::Key, Input::MouseButton>;
+
+    // The actions the player can bind, in the order of the KEY BINDINGS tab; each has a primary and an alternate input.
+    inline constexpr std::array<Input::Action, 10> RebindableActions = {
+        Input::Action::MoveForward,     Input::Action::MoveBackward,  Input::Action::MoveLeft, Input::Action::MoveRight,
+        Input::Action::Jump,            Input::Action::Fire,          Input::Action::ToggleFlashlight,
+        Input::Action::OpenWeaponWheel, Input::Action::SelectWeapon1, Input::Action::SelectWeapon2};
+    inline constexpr int RebindableActionCount = static_cast<int>(RebindableActions.size());
+
+    using KeyBindings = std::array<std::array<BoundInput, 2>, RebindableActions.size()>;
+
+    // The keys the game comes with (see Input::InputBindings::CreateDefault): WASD, Space, the left button, F, Q, 1, 2;
+    // no alternates.
+    [[nodiscard]] KeyBindings GetDefaultKeyBindings();
+
+    // The options of the Controls page.
+    struct ControlsOptions
+    {
+        MouseOptions mouse;
+        KeyBindings keys = GetDefaultKeyBindings();
+
+        bool operator==(const ControlsOptions&) const = default;
+    };
+
     // Everything the player sets in the options menu, kept in Options.settings in their own folder (see
     // Platform::GetUserDataDirectory). The pages of the other sections come in their own steps.
     struct GameOptions
@@ -104,6 +156,7 @@ namespace Abomination::UI
         DisplayOptions display;
         GraphicsOptions graphics;
         AudioOptions audio;
+        ControlsOptions controls;
     };
 
     // The graphics options a game starts with: on a video card built into the processor the world is drawn at 75% (and

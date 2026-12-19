@@ -1,6 +1,7 @@
 #include "UI/MainMenu.h"
 
 #include "Core/Logging/Log.h"
+#include "Platform/KeyLabels.h"
 #include "UI/StyleValues.h"
 
 #include <RmlUi/Core.h>
@@ -9,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -27,14 +29,17 @@ namespace Abomination::UI
             OpenDisplay,
             OpenGraphics,
             OpenAudio,
+            OpenControls,
             // To the page above (see MainMenu::GetParentPage).
             Back,
             NewGame,
             Quit,
             // A row of options: changed at once, without a pulse (see MainMenu::ChangeRow).
             Setting,
-            // The strip of the tabs of the Graphics page: a tab chosen at once, without a pulse.
+            // The strip of the tabs of a page: a tab chosen at once, without a pulse.
             Tabs,
+            // A line of KEY BINDINGS: Enter or a click waits for a key (see MainMenu::BindInput).
+            Binding,
             // The options saved; back as the game comes (not saved yet).
             Save,
             Reset,
@@ -51,6 +56,8 @@ namespace Abomination::UI
             ItemAction action;
             // A row of options: its number on the page (see DisplayOptionRows); -1 for every other item.
             int row = -1;
+            // A line of KEY BINDINGS: its place in the window of the list, from 0 at the top; -1 for every other item.
+            int slot = -1;
         };
 
         constexpr MenuItem MenuItems[] = {
@@ -71,7 +78,7 @@ namespace Abomination::UI
             {"options-display", MenuPage::Options, ItemAction::OpenDisplay},
             {"options-graphics", MenuPage::Options, ItemAction::OpenGraphics},
             {"options-audio", MenuPage::Options, ItemAction::OpenAudio},
-            {"options-controls", MenuPage::Options, ItemAction::None},
+            {"options-controls", MenuPage::Options, ItemAction::OpenControls},
             {"options-gameplay", MenuPage::Options, ItemAction::None},
             {"options-language", MenuPage::Options, ItemAction::None},
             {"options-back", MenuPage::Options, ItemAction::Back},
@@ -106,12 +113,79 @@ namespace Abomination::UI
             {"audio-save", MenuPage::Audio, ItemAction::Save},
             {"audio-reset", MenuPage::Audio, ItemAction::Reset},
             {"audio-back", MenuPage::Audio, ItemAction::Back},
+            {"controls-tabs", MenuPage::Controls, ItemAction::Tabs},
+            {"controls-row-0", MenuPage::Controls, ItemAction::Setting, 0},
+            {"controls-row-1", MenuPage::Controls, ItemAction::Setting, 1},
+            {"controls-row-2", MenuPage::Controls, ItemAction::Setting, 2},
+            {"controls-row-3", MenuPage::Controls, ItemAction::Setting, 3},
+            {"controls-line-0", MenuPage::Controls, ItemAction::Binding, -1, 0},
+            {"controls-line-1", MenuPage::Controls, ItemAction::Binding, -1, 1},
+            {"controls-line-2", MenuPage::Controls, ItemAction::Binding, -1, 2},
+            {"controls-line-3", MenuPage::Controls, ItemAction::Binding, -1, 3},
+            {"controls-line-4", MenuPage::Controls, ItemAction::Binding, -1, 4},
+            {"controls-line-5", MenuPage::Controls, ItemAction::Binding, -1, 5},
+            {"controls-line-6", MenuPage::Controls, ItemAction::Binding, -1, 6},
+            {"controls-save", MenuPage::Controls, ItemAction::Save},
+            {"controls-reset", MenuPage::Controls, ItemAction::Reset},
+            {"controls-back", MenuPage::Controls, ItemAction::Back},
         };
-        static_assert(std::size(MenuItems) == 49);
-        static_assert(DisplayRowCount == 6 && MaxGraphicsRowCount == 6 && AudioRowCount == 7);
+        static_assert(std::size(MenuItems) == 64);
+        static_assert(DisplayRowCount == 6 && MaxGraphicsRowCount == 6 && AudioRowCount == 7 && MouseRowCount == 4);
 
         // The pages of options, each with a page of its own in the document.
-        constexpr MenuPage OptionsPages[] = {MenuPage::Display, MenuPage::Graphics, MenuPage::Audio};
+        constexpr MenuPage OptionsPages[] = {MenuPage::Display, MenuPage::Graphics, MenuPage::Audio, MenuPage::Controls};
+
+        // KEY BINDINGS: the entries of the list, the lines of the actions with the rule above the fixed ones (it comes
+        // after the actions the player binds), and how many of them the window shows.
+        constexpr int RuleEntry = RebindableActionCount;
+        constexpr int BindingEntryCount = BindingLineCount + 1;
+        constexpr int VisibleLineCount = 7;
+        constexpr int MaxBindingScroll = BindingEntryCount - VisibleLineCount;
+
+        // The line of an entry of the list; -1 for the rule (and past the ends).
+        int GetEntryLine(int entry)
+        {
+            if (entry < 0 || entry >= BindingEntryCount || entry == RuleEntry)
+                return -1;
+            return entry < RuleEntry ? entry : entry - 1;
+        }
+
+        // What a key cap shows for an input: its name, and the picture of the mouse before a button of the mouse.
+        struct InputLabel
+        {
+            std::string text;
+            std::string_view mouse;
+        };
+
+        InputLabel DescribeInput(const BoundInput& input)
+        {
+            if (const Input::Key* key = std::get_if<Input::Key>(&input))
+                return {Platform::GetKeyLabel(*key), {}};
+            if (const Input::MouseButton* button = std::get_if<Input::MouseButton>(&input))
+                switch (*button)
+                {
+                    case Input::MouseButton::Left:
+                        return {"LEFT", "Images/MouseLeft.png"};
+                    case Input::MouseButton::Right:
+                        return {"RIGHT", "Images/MouseRight.png"};
+                    case Input::MouseButton::Middle:
+                        return {"MIDDLE", "Images/MouseMiddle.png"};
+                    case Input::MouseButton::Back:
+                        return {"MOUSE 4", "Images/MouseSide.png"};
+                    case Input::MouseButton::Forward:
+                        return {"MOUSE 5", "Images/MouseSide.png"};
+                }
+            // An empty key: a dash.
+            return {"\u2014", {}};
+        }
+
+        // The name of an input in the words under the list: "F", "LEFT BUTTON".
+        std::string NameInput(const BoundInput& input)
+        {
+            const InputLabel label = DescribeInput(input);
+            const bool isMainButton = std::holds_alternative<Input::MouseButton>(input) && !label.text.starts_with("MOUSE");
+            return isMainButton ? label.text + " BUTTON" : label.text;
+        }
 
         // The colors of an item: at rest, under the mouse, and grey (not available).
         constexpr glm::vec4 RestColor{0.784f, 0.761f, 0.706f, 1.0f};
@@ -130,10 +204,22 @@ namespace Abomination::UI
         // far apart they are (dp, see MainMenu.rcss), and where the letter of the hint stands beside the selected one (its
         // top, that far above the row; on the Graphics page never higher than under the strip of the tabs).
         constexpr float DisplayFirstRowTop = 240.0f;
-        constexpr float GraphicsFirstRowTop = 260.0f;
+        constexpr float TabbedFirstRowTop = 260.0f;
         constexpr float RowSpacing = 60.0f;
         constexpr float HintAboveRow = 100.0f;
-        constexpr float GraphicsHintTop = 230.0f;
+        constexpr float TabbedHintTop = 230.0f;
+
+        // KEY BINDINGS: where the first line of the window is (dp, see MainMenu.rcss), and the lowest the letter goes; the
+        // window is 420 dp high, the rail of its scroll as high.
+        constexpr float BindingFirstLineTop = 264.0f;
+        constexpr float BindingHintBottom = 600.0f;
+        constexpr float ScrollRailHeight = 420.0f;
+
+        // A key refused shakes for so long, so far at most (dp); the words under the list stay so long, and fade so long.
+        constexpr float TakenShakeDuration = 0.32f;
+        constexpr float TakenShakeDistance = 7.0f;
+        constexpr float NoticeDuration = 2.2f;
+        constexpr float NoticeFadeDuration = 0.3f;
 
         // How fast the letter slides to another row (the share of the way left it goes in a second, roughly), and how
         // long it takes to come and go; how long the title of the menu takes to give way to the title of a page.
@@ -161,7 +247,7 @@ namespace Abomination::UI
         bool IsOptionsPage(MenuPage page)
         {
             return page == MenuPage::Display || page == MenuPage::Graphics || page == MenuPage::Audio ||
-                   page == MenuPage::SaveWarning;
+                   page == MenuPage::Controls || page == MenuPage::SaveWarning;
         }
 
         // The place of the last item of a page (BACK on the pages of options).
@@ -221,12 +307,42 @@ namespace Abomination::UI
         menu->m_pages = {document.GetElementById("main-page"),    document.GetElementById("play-page"),
                          document.GetElementById("credits-page"), document.GetElementById("options-page"),
                          document.GetElementById("display-page"), document.GetElementById("warning-page"),
-                         document.GetElementById("graphics-page"), document.GetElementById("audio-page")};
+                         document.GetElementById("graphics-page"), document.GetElementById("audio-page"),
+                         document.GetElementById("controls-page")};
         menu->m_creditsLetter = document.GetElementById("credits-letter");
         menu->m_optionsShade = document.GetElementById("options-shade");
         menu->m_warningShade = document.GetElementById("warning-shade");
         for (int tab = 0; tab < GraphicsTabCount; ++tab)
             menu->m_tabs[static_cast<std::size_t>(tab)] = document.GetElementById(std::format("graphics-tab-{}", tab));
+        for (std::size_t tab = 0; tab < menu->m_controlsTabs.size(); ++tab)
+            menu->m_controlsTabs[tab] = document.GetElementById(std::format("controls-tab-{}", tab));
+
+        // The Controls page: its two halves, the lines of the list and their keys (by their classes, see MainMenu.rml).
+        menu->m_mouseRows = document.GetElementById("controls-mouse");
+        menu->m_keyList = document.GetElementById("controls-keys");
+        menu->m_scrollThumb = document.GetElementById("controls-thumb");
+        menu->m_moreUp = document.GetElementById("controls-more-up");
+        menu->m_moreDown = document.GetElementById("controls-more-down");
+        menu->m_notice = document.GetElementById("controls-notice");
+        for (std::size_t slot = 0; slot < menu->m_bindingLines.size(); ++slot)
+        {
+            Rml::Element* line = document.GetElementById(std::format("controls-line-{}", slot));
+            if (line == nullptr)
+                continue;
+            BindingLineElements& parts = menu->m_bindingLines[slot];
+            parts.name = line->QuerySelector(".name");
+            parts.rule = line->QuerySelector(".rule");
+            Rml::ElementList caps;
+            line->GetElementsByClassName(caps, "cap");
+            for (std::size_t column = 0; column < parts.keys.size() && column < caps.size(); ++column)
+            {
+                KeyCapElements& key = parts.keys[column];
+                key.cap = caps[column];
+                key.cell = key.cap->GetParentNode();
+                key.label = key.cap->QuerySelector(".label");
+                key.mouse = key.cap->QuerySelector(".mouse");
+            }
+        }
 
         // The parts of both pages of options, by the ids that begin with the name of the page ("display-hint"); the parts
         // of every row found by their classes inside it (see MainMenu.rml).
@@ -234,7 +350,8 @@ namespace Abomination::UI
         {
             const std::string_view name = page == MenuPage::Display    ? "display"
                                           : page == MenuPage::Graphics ? "graphics"
-                                                                       : "audio";
+                                          : page == MenuPage::Audio    ? "audio"
+                                                                       : "controls";
             OptionsPageElements& elements = *menu->FindOptionsPage(page);
             elements.hint = document.GetElementById(std::format("{}-hint", name));
             elements.hintTitle = document.GetElementById(std::format("{}-hint-title", name));
@@ -354,13 +471,14 @@ namespace Abomination::UI
             }
 
             // The mouse selects an item when it comes onto it (once it has fully appeared), and lets go of an item it
-            // selected when it leaves it.
+            // selected when it leaves it; not while a key waits (the line waiting stays selected).
             const int place = FindPlaceOnPage(index);
             const float reveal = m_motion.GetReveal(place);
             const bool isHovered = IsItemAvailable(index) && reveal >= 1.0f && element->IsPseudoClassSet("hover");
-            if (isHovered && !m_wereHovered[slot] && m_motion.CanPress())
+            const bool canMouseSelect = !m_waitingLine.has_value();
+            if (canMouseSelect && isHovered && !m_wereHovered[slot] && m_motion.CanPress())
                 Select(index, true);
-            else if (!isHovered && m_wereHovered[slot] && m_selected == index && m_isSelectedByMouse)
+            else if (canMouseSelect && !isHovered && m_wereHovered[slot] && m_selected == index && m_isSelectedByMouse)
                 Select(std::nullopt, true);
             m_wereHovered[slot] = isHovered;
 
@@ -372,21 +490,27 @@ namespace Abomination::UI
 
             const float hover = m_hovers[slot];
             const float scale = 1.0f + HoverGrowth * hover + PulseGrowth * m_motion.GetPulse(place);
-            // A row that cannot be changed now (the FPS limit with V-Sync) is grey, but can be selected for its hint.
-            const bool isDisabledRow = item.row >= 0 && DescribeRow(item.page, item.row).isDisabled;
+            // A row that cannot be changed now (the FPS limit with V-Sync) is grey, but can be selected for its hint; so is
+            // a line of the keys that cannot be changed.
+            const bool isDisabledRow = (item.row >= 0 && DescribeRow(item.page, item.row).isDisabled) ||
+                                       (item.slot >= 0 && IsBindingLineFixed(GetSlotLine(item.slot)));
             const glm::vec4 color =
                 IsItemAvailable(index) && !isDisabledRow ? glm::mix(RestColor, LitColor, hover) : GreyColor;
             // Back from the warning the page of options is seen at once, not appearing anew.
             SetOpacity(element, m_isPageKept ? 1.0f : reveal);
-            // A row of options grows by its name alone: its carousel stays where it is. The strip of the tabs by the tab
-            // chosen alone.
+            // A row of options grows by its name alone: its carousel stays where it is; so does a line of the keys. The
+            // strip of the tabs by the tab chosen alone.
             Rml::Element* growing = element;
             if (item.row >= 0)
                 growing = FindOptionsPage(item.page)->rows[static_cast<std::size_t>(item.row)].name;
+            else if (item.slot >= 0)
+                growing = m_bindingLines[static_cast<std::size_t>(item.slot)].name;
             else if (item.action == ItemAction::Tabs)
             {
-                growing = m_tabs[static_cast<std::size_t>(m_tab)];
-                for (Rml::Element* tab : m_tabs)
+                const std::span<Rml::Element* const> tabs =
+                    item.page == MenuPage::Graphics ? std::span<Rml::Element* const>(m_tabs) : m_controlsTabs;
+                growing = tabs[static_cast<std::size_t>(GetTab(item.page))];
+                for (Rml::Element* tab : tabs)
                     if (tab != growing)
                         SetProperty(tab, "transform", "scale(1.000)");
             }
@@ -445,6 +569,17 @@ namespace Abomination::UI
                 if (Rml::Element* element = m_tabs[static_cast<std::size_t>(tab)])
                     element->SetClass("on", tab == static_cast<int>(m_tab));
 
+        // The Controls page shows the rows of the mouse or the list of the keys, by its tab.
+        if (page == MenuPage::Controls)
+        {
+            for (std::size_t tab = 0; tab < m_controlsTabs.size(); ++tab)
+                if (Rml::Element* element = m_controlsTabs[tab])
+                    element->SetClass("on", tab == static_cast<std::size_t>(m_controlsTab));
+            SetProperty(m_mouseRows, "display", m_controlsTab == ControlsTab::Mouse ? "block" : "none");
+            SetProperty(m_keyList, "display", m_controlsTab == ControlsTab::KeyBindings ? "block" : "none");
+            UpdateBindings(deltaTime);
+        }
+
         // Every row shows its value: a word, or the bar of diamonds; an arrow is dim where the value can go no further.
         // On the Graphics page every row has the name of its row of the tab chosen, and the rows the tab does not use
         // are taken away.
@@ -492,30 +627,54 @@ namespace Abomination::UI
 
         // The letter beside the selected row, once the row has fully appeared: it comes and goes softly and slides from
         // row to row. Not for the tabs, SAVE, RESET TO DEFAULTS and BACK, which say what they do.
-        const bool isRowSelected = m_selected.has_value() && MenuItems[*m_selected].page == page;
-        const int selectedRow = isRowSelected ? MenuItems[*m_selected].row : -1;
-        const bool isHintShown = selectedRow >= 0 && m_motion.GetReveal(FindPlaceOnPage(*m_selected)) >= 1.0f;
+        // A line of the keys has one too, with what can be done with it.
+        const bool isOnPage = m_selected.has_value() && MenuItems[*m_selected].page == page;
+        const int selectedRow = isOnPage ? MenuItems[*m_selected].row : -1;
+        const int selectedSlot = isOnPage ? MenuItems[*m_selected].slot : -1;
+        const bool isHintShown =
+            (selectedRow >= 0 || selectedSlot >= 0) && m_motion.GetReveal(FindPlaceOnPage(*m_selected)) >= 1.0f;
         if (isHintShown)
         {
-            const bool isGraphics = page == MenuPage::Graphics;
-            const float firstRowTop = isGraphics ? GraphicsFirstRowTop : DisplayFirstRowTop;
-            float targetTop = firstRowTop + RowSpacing * static_cast<float>(selectedRow) - HintAboveRow;
-            if (isGraphics)
-                targetTop = std::max(targetTop, GraphicsHintTop);
+            const bool isTabbed = page == MenuPage::Graphics || page == MenuPage::Controls;
+            float targetTop = 0.0f;
+            OptionHint hint;
+            std::string words;
+            if (selectedSlot >= 0)
+            {
+                const int line = GetSlotLine(selectedSlot);
+                targetTop = std::clamp(BindingFirstLineTop + RowSpacing * static_cast<float>(selectedSlot) - HintAboveRow,
+                                       TabbedHintTop, BindingHintBottom);
+                hint = GetBindingLineHint(line);
+                const std::string_view help = IsBindingLineFixed(line)  ? "This key cannot be changed."
+                                              : m_waitingLine.has_value() ? "Press a key or a button of the mouse. Esc: "
+                                                                            "leave it as it was."
+                                                                          : "Enter: a new key. Delete: none.";
+                words = std::format("{}<br/><br/>{}", hint.text, help);
+            }
+            else
+            {
+                const float firstRowTop = isTabbed ? TabbedFirstRowTop : DisplayFirstRowTop;
+                targetTop = firstRowTop + RowSpacing * static_cast<float>(selectedRow) - HintAboveRow;
+                if (isTabbed)
+                    targetTop = std::max(targetTop, TabbedHintTop);
+                hint = page == MenuPage::Graphics   ? GetGraphicsRowHint(m_tab, selectedRow)
+                       : page == MenuPage::Audio    ? GetAudioRowHint(selectedRow)
+                       : page == MenuPage::Controls ? GetMouseRowHint(selectedRow)
+                                                    : GetDisplayRowHint(selectedRow);
+                words = hint.text;
+            }
             // Coming out of nothing, it appears in its place; otherwise it slides there, slowing down at the end (the
             // share of the way left it goes this frame: 1 - e^(-speed * time), the same at any frame rate).
             if (m_hintOpacity <= 0.0f)
                 m_hintTop = targetTop;
             else
                 m_hintTop += (targetTop - m_hintTop) * (1.0f - std::exp(-HintSlideSpeed * deltaTime));
-            const OptionHint hint = isGraphics                ? GetGraphicsRowHint(m_tab, selectedRow)
-                                    : page == MenuPage::Audio ? GetAudioRowHint(selectedRow)
-                                                              : GetDisplayRowHint(selectedRow);
-            if (shown->hintTitle != nullptr && shown->hintText != nullptr &&
-                (shown->hintTitle->GetInnerRML() != hint.title || shown->hintText->GetInnerRML() != hint.text))
+            const std::string shownHint = std::format("{}|{}", hint.title, words);
+            if (shown->hintTitle != nullptr && shown->hintText != nullptr && shownHint != shown->shownHint)
             {
                 shown->hintTitle->SetInnerRML(Rml::String(hint.title));
-                shown->hintText->SetInnerRML(Rml::String(hint.text));
+                shown->hintText->SetInnerRML(words);
+                shown->shownHint = shownHint;
             }
         }
         m_hintOpacity = MoveTowards(m_hintOpacity, isHintShown ? 1.0f : 0.0f, deltaTime / HintFadeDuration);
@@ -526,8 +685,22 @@ namespace Abomination::UI
     void MainMenu::MoveSelection(int step)
     {
         // YES and NO of the warning stand side by side: only left and right go between them (see ChangeSelected).
-        if (m_motion.GetPage() != MenuPage::SaveWarning)
-            MoveAmongItems(step);
+        if (m_motion.GetPage() == MenuPage::SaveWarning)
+            return;
+
+        // KEY BINDINGS: up and down go through the whole list, scrolling it, before they leave it; coming into it from
+        // above they go to its first line, from below to its last.
+        const bool isInKeyList = m_motion.GetPage() == MenuPage::Controls && m_controlsTab == ControlsTab::KeyBindings;
+        const bool wasInList = m_selected.has_value() && MenuItems[*m_selected].page == MenuPage::Controls &&
+                               MenuItems[*m_selected].slot >= 0;
+        if (isInKeyList && wasInList && m_isShown && m_motion.CanPress() && MoveAmongLines(MenuItems[*m_selected].slot, step))
+            return;
+        MoveAmongItems(step);
+        if (isInKeyList && !wasInList && m_selected.has_value() && MenuItems[*m_selected].slot >= 0)
+        {
+            m_bindingScroll = step > 0 ? 0 : MaxBindingScroll;
+            SelectSlot(step > 0 ? 0 : VisibleLineCount - 1);
+        }
     }
 
     void MainMenu::MoveAmongItems(int step)
@@ -558,15 +731,18 @@ namespace Abomination::UI
             return;
         // Enter on a row of options moves its value on, round from the last to the first; on the strip of the tabs it
         // chooses the next tab.
+        // On a line of the keys it waits for a new key.
         const MenuItem& item = MenuItems[*m_selected];
-        if (item.row >= 0 || item.action == ItemAction::Tabs)
+        if (item.row >= 0 || item.slot >= 0 || item.action == ItemAction::Tabs)
         {
             if (!m_motion.CanPress())
                 return;
             if (item.row >= 0)
                 ChangeRow(item.page, item.row, 1, true);
+            else if (item.slot >= 0)
+                StartBinding(item.slot);
             else
-                ChooseTab(static_cast<int>(m_tab) + 1);
+                ChooseTab(item.page, GetTab(item.page) + 1);
             return;
         }
         if (!IsItemAvailable(*m_selected))
@@ -599,10 +775,13 @@ namespace Abomination::UI
         const MenuItem& item = MenuItems[*m_selected];
         if (item.page != m_motion.GetPage())
             return;
+        // On a line of the keys left and right choose its key.
         if (item.row >= 0)
             ChangeRow(item.page, item.row, step, false);
+        else if (item.slot >= 0)
+            m_bindingColumn = step > 0 ? 1 : 0;
         else if (item.action == ItemAction::Tabs)
-            ChooseTab(static_cast<int>(m_tab) + step);
+            ChooseTab(item.page, GetTab(item.page) + step);
     }
 
     void MainMenu::SetOptions(const GameOptions& options)
@@ -641,14 +820,20 @@ namespace Abomination::UI
     bool MainMenu::IsItemAvailable(int itemIndex) const
     {
         const MenuItem& item = MenuItems[itemIndex];
-        const bool isRowUsed = item.page != MenuPage::Graphics || item.row < GetGraphicsRowCount(m_tab);
+        bool isRowUsed = item.page != MenuPage::Graphics || item.row < GetGraphicsRowCount(m_tab);
+        // On the Controls page the rows of the mouse on its tab, the lines of the keys (not the rule) on theirs.
+        if (item.page == MenuPage::Controls && item.row >= 0)
+            isRowUsed = m_controlsTab == ControlsTab::Mouse;
+        else if (item.page == MenuPage::Controls && item.slot >= 0)
+            isRowUsed = m_controlsTab == ControlsTab::KeyBindings && GetSlotLine(item.slot) >= 0;
         return IsAvailable(item) && isRowUsed && (item.action != ItemAction::Save || HasUnsavedOptions());
     }
 
     bool MainMenu::HasUnsavedOptions() const
     {
         return !AreSameOnScreen(m_options.display, m_savedOptions.display, m_resolutions) ||
-               m_options.graphics != m_savedOptions.graphics || m_options.audio != m_savedOptions.audio;
+               m_options.graphics != m_savedOptions.graphics || m_options.audio != m_savedOptions.audio ||
+               m_options.controls != m_savedOptions.controls;
     }
 
     void MainMenu::LeavePage(MenuPage page)
@@ -658,6 +843,7 @@ namespace Abomination::UI
             case MenuPage::Display:
             case MenuPage::Graphics:
             case MenuPage::Audio:
+            case MenuPage::Controls:
                 if (HasUnsavedOptions())
                 {
                     m_warnedPage = page;
@@ -684,6 +870,8 @@ namespace Abomination::UI
             return &m_optionsPages[1];
         if (page == MenuPage::Audio)
             return &m_optionsPages[2];
+        if (page == MenuPage::Controls)
+            return &m_optionsPages[3];
         return nullptr;
     }
 
@@ -695,6 +883,8 @@ namespace Abomination::UI
             return DescribeGraphicsRow(m_tab, row, m_options.graphics);
         if (page == MenuPage::Audio)
             return DescribeAudioRow(row, m_options.audio);
+        if (page == MenuPage::Controls)
+            return DescribeMouseRow(row, m_options.controls.mouse);
         return {};
     }
 
@@ -707,6 +897,8 @@ namespace Abomination::UI
             isChanged = ChangeGraphicsRow(m_tab, row, step, wraps, m_options.graphics);
         else if (page == MenuPage::Audio)
             isChanged = ChangeAudioRow(row, step, m_options.audio);
+        else if (page == MenuPage::Controls)
+            isChanged = ChangeMouseRow(row, step, wraps, m_options.controls.mouse);
         if (!isChanged)
             return;
         m_areOptionsChanged = true;
@@ -719,6 +911,8 @@ namespace Abomination::UI
         if (page == MenuPage::Display && SetDisplayRowSteps(row, steps, m_options.display))
             m_areOptionsChanged = true;
         else if (page == MenuPage::Audio && SetAudioRowSteps(row, steps, m_options.audio))
+            m_areOptionsChanged = true;
+        else if (page == MenuPage::Controls && SetMouseRowSteps(row, steps, m_options.controls.mouse))
             m_areOptionsChanged = true;
     }
 
@@ -736,11 +930,229 @@ namespace Abomination::UI
             m_areOptionsChanged = true;
         else if (page == MenuPage::Audio && std::exchange(m_options.audio, AudioOptions{}) != AudioOptions{})
             m_areOptionsChanged = true;
+        else if (page == MenuPage::Controls && std::exchange(m_options.controls, ControlsOptions{}) != ControlsOptions{})
+            m_areOptionsChanged = true;
     }
 
-    void MainMenu::ChooseTab(int tab)
+    void MainMenu::ChooseTab(MenuPage page, int tab)
     {
-        m_tab = static_cast<GraphicsTab>((tab % GraphicsTabCount + GraphicsTabCount) % GraphicsTabCount);
+        if (page == MenuPage::Graphics)
+        {
+            m_tab = static_cast<GraphicsTab>((tab % GraphicsTabCount + GraphicsTabCount) % GraphicsTabCount);
+            return;
+        }
+        // The Controls page: MOUSE and KEY BINDINGS (GAMEPAD comes later); another tab starts the list from its top.
+        constexpr int AvailableTabCount = 2;
+        const auto chosen = static_cast<ControlsTab>((tab % AvailableTabCount + AvailableTabCount) % AvailableTabCount);
+        if (chosen != m_controlsTab)
+        {
+            m_bindingScroll = 0;
+            m_bindingColumn = 0;
+        }
+        m_controlsTab = chosen;
+    }
+
+    int MainMenu::GetTab(MenuPage page) const
+    {
+        return page == MenuPage::Graphics ? static_cast<int>(m_tab) : static_cast<int>(m_controlsTab);
+    }
+
+    int MainMenu::GetSlotLine(int slot) const
+    {
+        return GetEntryLine(m_bindingScroll + slot);
+    }
+
+    void MainMenu::SelectSlot(int slot)
+    {
+        for (int index = 0; index < ItemCount; ++index)
+            if (MenuItems[index].slot == slot)
+                Select(index, false);
+    }
+
+    bool MainMenu::MoveAmongLines(int slot, int step)
+    {
+        // The next entry that way, over the rule; past the ends the selection leaves the list.
+        int entry = m_bindingScroll + slot + step;
+        if (GetEntryLine(entry) < 0)
+            entry += step;
+        if (GetEntryLine(entry) < 0)
+            return false;
+        // The window scrolls so the entry is in it.
+        if (entry < m_bindingScroll)
+            m_bindingScroll = entry;
+        else if (entry >= m_bindingScroll + VisibleLineCount)
+            m_bindingScroll = entry - VisibleLineCount + 1;
+        SelectSlot(entry - m_bindingScroll);
+        return true;
+    }
+
+    void MainMenu::StartBinding(int slot)
+    {
+        const int line = GetSlotLine(slot);
+        if (line < 0 || IsBindingLineFixed(line))
+            return;
+        m_waitingLine = line;
+        m_isWaitingFresh = true;
+        m_takenShake = 0.0f;
+    }
+
+    bool MainMenu::IsWaitingForInput() const noexcept
+    {
+        return m_waitingLine.has_value();
+    }
+
+    void MainMenu::BindInput(const BoundInput& input)
+    {
+        // The press that started the waiting (or the click) is not the key.
+        if (!m_waitingLine.has_value() || m_isWaitingFresh)
+            return;
+
+        // A key another action has (or one the game keeps): refused, the cap shakes red, the words under the list say
+        // whose it is; the line goes on waiting.
+        const int line = *m_waitingLine;
+        if (const std::optional<std::string_view> owner =
+                FindInputOwner(line, m_bindingColumn, input, m_options.controls.keys))
+        {
+            m_takenShake = TakenShakeDuration;
+            m_noticeTime = NoticeDuration;
+            if (m_notice != nullptr)
+                m_notice->SetInnerRML(std::format("{} IS ALREADY ON {}", NameInput(input), *owner));
+            return;
+        }
+        if (SetBoundInput(line, m_bindingColumn, input, m_options.controls.keys))
+            m_areOptionsChanged = true;
+        m_waitingLine.reset();
+        // The button of the mouse is let go over the menu: that click is not a click on it.
+        if (std::holds_alternative<Input::MouseButton>(input))
+            m_isClickSwallowed = true;
+    }
+
+    void MainMenu::CancelBinding()
+    {
+        m_waitingLine.reset();
+    }
+
+    void MainMenu::ClearSelectedBinding()
+    {
+        if (m_waitingLine.has_value() || !m_selected.has_value() || MenuItems[*m_selected].page != m_motion.GetPage())
+            return;
+        const int slot = MenuItems[*m_selected].slot;
+        if (slot >= 0 && SetBoundInput(GetSlotLine(slot), m_bindingColumn, std::monostate(), m_options.controls.keys))
+            m_areOptionsChanged = true;
+    }
+
+    void MainMenu::Scroll(float notches)
+    {
+        if (!m_isShown || m_motion.GetPage() != MenuPage::Controls || m_controlsTab != ControlsTab::KeyBindings ||
+            m_waitingLine.has_value())
+        {
+            m_wheelLeft = 0.0f;
+            return;
+        }
+        // Whole notches, the rest kept for the next ones (a precise wheel gives fractions). Up scrolls up.
+        m_wheelLeft += notches;
+        const float whole = std::trunc(m_wheelLeft);
+        m_wheelLeft -= whole;
+        const int oldScroll = m_bindingScroll;
+        m_bindingScroll = std::clamp(m_bindingScroll - static_cast<int>(whole), 0, MaxBindingScroll);
+        if (m_bindingScroll == oldScroll || !m_selected.has_value() || MenuItems[*m_selected].slot < 0)
+            return;
+
+        // The selected line moves with the list while it is in the window; at its edge the selection stays there.
+        const int entry = oldScroll + MenuItems[*m_selected].slot;
+        int slot = std::clamp(entry - m_bindingScroll, 0, VisibleLineCount - 1);
+        if (GetSlotLine(slot) < 0)
+            slot += slot == 0 ? 1 : -1;
+        SelectSlot(slot);
+    }
+
+    void MainMenu::SetMouseHeld(bool isHeld)
+    {
+        if (!isHeld)
+            m_isClickSwallowed = false;
+    }
+
+    void MainMenu::UpdateBindings(float deltaTime)
+    {
+        m_isWaitingFresh = false;
+        m_takenShake = std::max(m_takenShake - deltaTime, 0.0f);
+        m_noticeTime = std::max(m_noticeTime - deltaTime, 0.0f);
+        SetOpacity(m_notice, std::min(m_noticeTime / NoticeFadeDuration, 1.0f));
+
+        const std::optional<int> selectedSlot =
+            m_selected.has_value() && MenuItems[*m_selected].slot >= 0 ? std::optional(MenuItems[*m_selected].slot)
+                                                                       : std::nullopt;
+        for (std::size_t slot = 0; slot < m_bindingLines.size(); ++slot)
+        {
+            BindingLineElements& parts = m_bindingLines[slot];
+            const int line = GetSlotLine(static_cast<int>(slot));
+            const bool isRule = line < 0;
+            const bool isFixed = IsBindingLineFixed(line);
+            SetProperty(parts.rule, "display", isRule ? "flex" : "none");
+            SetProperty(parts.name, "display", isRule ? "none" : "block");
+            if (parts.name != nullptr)
+                parts.name->GetParentNode()->SetClass("fixed", isFixed);
+            const std::string name(GetBindingLineName(line));
+            if (!isRule && parts.name != nullptr && name != parts.shownName)
+            {
+                parts.name->SetInnerRML(name);
+                parts.shownName = name;
+            }
+
+            for (std::size_t column = 0; column < parts.keys.size(); ++column)
+            {
+                KeyCapElements& key = parts.keys[column];
+                const int columnIndex = static_cast<int>(column);
+                // A fixed line has one key, in the first column; the second one is kept, empty, for the layout.
+                SetProperty(key.cell, "display", isRule ? "none" : "flex");
+                SetVisible(key.cell, !isFixed || column == 0);
+                if (isRule || key.cap == nullptr)
+                    continue;
+
+                const bool isWaiting = m_waitingLine == line && m_bindingColumn == columnIndex;
+                const bool isTaken = isWaiting && m_takenShake > 0.0f;
+                const BoundInput input = GetBoundInput(line, columnIndex, m_options.controls.keys);
+                InputLabel label;
+                if (isFixed)
+                    label.text = column == 0 ? GetFixedLineKeys(line) : "";
+                else if (isWaiting)
+                    label.text = "PRESS A KEY...";
+                else
+                    label = DescribeInput(input);
+                if (label.text != key.shownLabel && key.label != nullptr)
+                {
+                    key.label->SetInnerRML(label.text);
+                    key.shownLabel = label.text;
+                }
+                SetProperty(key.mouse, "display", label.mouse.empty() ? "none" : "inline-block");
+                if (!label.mouse.empty() && label.mouse != key.shownMouse && key.mouse != nullptr)
+                {
+                    key.mouse->SetAttribute("src", Rml::String(label.mouse));
+                    key.shownMouse = label.mouse;
+                }
+
+                const bool isEmpty = !isFixed && !isWaiting && std::holds_alternative<std::monostate>(input);
+                key.cap->SetClass("empty", isEmpty);
+                const bool isChosen = !isFixed && selectedSlot == static_cast<int>(slot) && m_bindingColumn == columnIndex;
+                key.cap->SetClass("chosen", isChosen);
+                key.cap->SetClass("wait", isWaiting && !isTaken);
+                key.cap->SetClass("taken", isTaken);
+
+                // The shake of a key refused: side to side, smaller and smaller, four times over (a sine under a falling
+                // line: at the start 7 dp, at the end nothing).
+                const float gone = 1.0f - m_takenShake / TakenShakeDuration;
+                const float offset = isTaken ? TakenShakeDistance * std::sin(gone * 4.0f * 3.14159265f) * (1.0f - gone) : 0.0f;
+                SetProperty(key.cap, "transform", std::format("translateX({:.2f}dp)", offset));
+            }
+        }
+
+        // The thumb of the scroll: as long as the share of the list seen, as far down as the share of the scroll.
+        const float thumbHeight = ScrollRailHeight * VisibleLineCount / BindingEntryCount;
+        const float thumbTop = (ScrollRailHeight - thumbHeight) * static_cast<float>(m_bindingScroll) / MaxBindingScroll;
+        SetProperty(m_scrollThumb, "height", std::format("{:.1f}dp", thumbHeight));
+        SetProperty(m_scrollThumb, "top", std::format("{:.1f}dp", thumbTop));
+        SetOpacity(m_moreUp, m_bindingScroll > 0 ? 1.0f : 0.2f);
+        SetOpacity(m_moreDown, m_bindingScroll < MaxBindingScroll ? 1.0f : 0.2f);
     }
 
     void MainMenu::SaveOptions()
@@ -795,6 +1207,9 @@ namespace Abomination::UI
 
     void MainMenu::ProcessEvent(Rml::Event& event)
     {
+        // No click while a key waits (a button of the mouse is the key then), nor the one letting go of the button bound.
+        if (m_waitingLine.has_value() || m_isClickSwallowed)
+            return;
         const Rml::String& id = event.GetCurrentElement()->GetId();
         for (int index = 0; index < ItemCount; ++index)
         {
@@ -804,15 +1219,31 @@ namespace Abomination::UI
                 continue;
             Select(index, true);
 
-            // The strip of the tabs: the tab clicked (the tab or a part of it, its text or its marks).
+            // The strip of the tabs: the tab clicked (the tab or a part of it, its text or its marks); not GAMEPAD yet.
             if (item.action == ItemAction::Tabs)
             {
+                const std::span<Rml::Element* const> tabs =
+                    item.page == MenuPage::Graphics ? std::span<Rml::Element* const>(m_tabs) : m_controlsTabs;
                 for (Rml::Element* target = event.GetTargetElement(); target != nullptr; target = target->GetParentNode())
-                    if (const auto tab = std::ranges::find(m_tabs, target); tab != m_tabs.end())
+                    if (const auto tab = std::ranges::find(tabs, target); tab != tabs.end())
                     {
-                        ChooseTab(static_cast<int>(tab - m_tabs.begin()));
+                        const auto chosen = static_cast<int>(tab - tabs.begin());
+                        if (item.page == MenuPage::Graphics || chosen != static_cast<int>(ControlsTab::Gamepad))
+                            ChooseTab(item.page, chosen);
                         break;
                     }
+                continue;
+            }
+
+            // A line of the keys: the key clicked (or the one chosen, for a click beside them) waits for a new key.
+            if (item.slot >= 0)
+            {
+                const BindingLineElements& line = m_bindingLines[static_cast<std::size_t>(item.slot)];
+                for (Rml::Element* target = event.GetTargetElement(); target != nullptr; target = target->GetParentNode())
+                    for (std::size_t column = 0; column < line.keys.size(); ++column)
+                        if (target == line.keys[column].cap)
+                            m_bindingColumn = static_cast<int>(column);
+                StartBinding(item.slot);
                 continue;
             }
             if (item.row < 0)
@@ -852,8 +1283,12 @@ namespace Abomination::UI
                 m_motion.GoTo(MenuPage::Display);
                 break;
             case ItemAction::OpenGraphics:
-                ChooseTab(0);
+                ChooseTab(MenuPage::Graphics, 0);
                 m_motion.GoTo(MenuPage::Graphics);
+                break;
+            case ItemAction::OpenControls:
+                ChooseTab(MenuPage::Controls, 0);
+                m_motion.GoTo(MenuPage::Controls);
                 break;
             case ItemAction::OpenAudio:
                 m_motion.GoTo(MenuPage::Audio);
@@ -877,6 +1312,7 @@ namespace Abomination::UI
                 break;
             case ItemAction::Setting:
             case ItemAction::Tabs:
+            case ItemAction::Binding:
                 break;
             case ItemAction::NewGame:
                 m_choice = MainMenuChoice::NewGame;

@@ -52,6 +52,7 @@
 #include "Renderer/StainedGlass.h"
 #include "Renderer/SunShafts.h"
 #include "UI/AudioOptionRows.h"
+#include "UI/ControlOptionRows.h"
 #include "UI/GraphicsOptionRows.h"
 #include "World/CollisionTrace.h"
 #include "World/Episode.h"
@@ -917,10 +918,19 @@ namespace Abomination
             return;
         }
 
-        // The keys of the menu: the arrows move its selection, Enter presses it, Esc goes back a page.
-        if (m_screenFlow.GetScreen() == GameScreen::MainMenu && !m_screenFlow.IsLeaving())
+        // A key of KEY BINDINGS waiting: the first key or button of the mouse pressed is its new one; Esc leaves it.
+        const Input::Mouse& mouse = m_inputDevices.mouse;
+        const bool isMenuShown = m_screenFlow.GetScreen() == GameScreen::MainMenu && !m_screenFlow.IsLeaving();
+        if (isMenuShown && m_gameUI.IsMainMenuWaitingForInput())
+            TakeBindingInput();
+        // The keys of the menu: the arrows move its selection, Enter presses it, Esc goes back a page, Delete empties a
+        // key of KEY BINDINGS; the wheel scrolls its list.
+        else if (isMenuShown)
         {
             const Input::Keyboard& keyboard = m_inputDevices.keyboard;
+            if (keyboard.WasKeyPressed(Input::Key::Delete))
+                m_gameUI.ClearBindingInMainMenu();
+            m_gameUI.ScrollMainMenu(mouse.GetWheelMovement());
             if (keyboard.WasKeyPressed(Input::Key::Up))
                 m_gameUI.MoveInMainMenu(-1);
             if (keyboard.WasKeyPressed(Input::Key::Down))
@@ -934,6 +944,10 @@ namespace Abomination
             if (m_actionStates.WasActionStarted(Input::Action::Quit))
                 m_gameUI.GoBackInMainMenu();
         }
+        bool isMouseButtonHeld = false;
+        for (int button = 1; button <= 5; ++button)
+            isMouseButtonHeld = isMouseButtonHeld || mouse.IsButtonHeld(static_cast<Input::MouseButton>(button));
+        m_gameUI.SetMainMenuMouseHeld(isMouseButtonHeld);
 
         // A choice of the main menu, unless the menu is already on its way out (a second click). The menu moves by the
         // real time of the frame: the game itself stands still behind it.
@@ -1049,7 +1063,8 @@ namespace Abomination
         // depend on time. In ticks, the movement of a frame without ticks would be lost and applied twice in a frame
         // with two ticks. Only what is controlled now turns.
         const bool doesMouseTurnPlayer = m_isMouseCaptured && !isCaptureStarting;
-        const glm::vec2 mouseMovement = doesMouseTurnPlayer ? m_inputDevices.mouse.GetMovement() : glm::vec2(0.0f);
+        const glm::vec2 mouseMovement = doesMouseTurnPlayer ? ShapeMouseMovement(m_inputDevices.mouse.GetMovement())
+                                                            : glm::vec2(0.0f);
 
         // Nothing of the game is controlled from the menu.
         if (!isInLevel)
@@ -1089,7 +1104,8 @@ namespace Abomination
         // The player shoots only while playing (and alive): a click on the debug overlay or in the console is not a shot.
         m_canPlayerShoot = canUseWeapons && !isWheelOpen;
         Gameplay::CollectWeaponInput(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot,
-                                     m_inputDevices.mouse.GetWheelMovement());
+                                     m_inputDevices.mouse.GetWheelMovement() *
+                                         UI::GetWheelDirection(m_options.controls.mouse.wheel));
     }
 
     void Application::FixedUpdate(float tickDuration)
@@ -1635,12 +1651,48 @@ namespace Abomination
         m_renderSettings.brightnessStops = UI::GetBrightnessStops(display.brightness);
         UI::ApplyGraphicsOptions(options.graphics, m_renderSettings);
         UI::ApplyAudioOptions(options.audio, m_audio);
+        UI::ApplyKeyBindings(options.controls.keys, m_inputBindings);
         ApplyFieldOfView();
         if (!display.isFPSShown)
             m_gameUI.SetFPSCounter(std::nullopt);
 
         // The menu offers the resolutions the monitor has.
         m_gameUI.SetDisplayResolutions(resolutions);
+    }
+
+    void Application::TakeBindingInput()
+    {
+        const Input::Keyboard& keyboard = m_inputDevices.keyboard;
+        if (keyboard.WasKeyPressed(Input::Key::Escape))
+        {
+            m_gameUI.CancelBindingInMainMenu();
+            return;
+        }
+        // The buttons of the mouse, then the keys (by their places, see Input::Key), the first pressed this frame.
+        for (int button = 1; button <= 5; ++button)
+            if (m_inputDevices.mouse.WasButtonPressed(static_cast<Input::MouseButton>(button)))
+            {
+                m_gameUI.BindInMainMenu(static_cast<Input::MouseButton>(button));
+                return;
+            }
+        for (std::size_t key = 1; key < Input::KeyCount; ++key)
+            if (keyboard.WasKeyPressed(static_cast<Input::Key>(key)))
+            {
+                m_gameUI.BindInMainMenu(static_cast<Input::Key>(key));
+                return;
+            }
+    }
+
+    glm::vec2 Application::ShapeMouseMovement(glm::vec2 movement)
+    {
+        // Smoothing: the movement of this frame and of the one before, averaged; a jerk of one frame is spread over two.
+        const UI::MouseOptions& mouse = m_options.controls.mouse;
+        const glm::vec2 previous = std::exchange(m_previousMouseMovement, movement);
+        glm::vec2 shaped = mouse.isSmoothed ? (movement + previous) * 0.5f : movement;
+        // Inverted: the mouse pushed forward (up the screen, -y) looks down.
+        if (mouse.isYInverted)
+            shaped.y = -shaped.y;
+        return shaped * UI::GetMouseSensitivityScale(mouse.sensitivity);
     }
 
     void Application::ApplyFieldOfView()

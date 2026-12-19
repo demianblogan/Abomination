@@ -32,6 +32,7 @@ namespace Abomination::Input
         Escape = 41,
         Space = 44,
         Grave = 53, // ` and ~, left of 1
+        Delete = 76,
 
         // Arrows, and Enter of the number pad
         Right = 79,

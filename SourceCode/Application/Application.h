@@ -55,6 +55,7 @@
 #include "World/Level.h"
 
 #include <entt/entt.hpp>
+#include <glm/vec2.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -197,6 +198,12 @@ namespace Abomination
         void LoadGameOptions();
         void ApplyGameOptions(const UI::GameOptions& options);
         void ApplyFieldOfView();
+
+        // KEY BINDINGS of the menu waiting for a key: the key or the button of the mouse pressed, or Esc.
+        void TakeBindingInput();
+
+        // The movement of the mouse of this frame as the options shape it: smoothed, inverted, faster or slower.
+        [[nodiscard]] glm::vec2 ShapeMouseMovement(glm::vec2 movement);
         void SaveGameOptions() const;
         void UpdateOptions();
         void UpdateFPSCounter();
@@ -478,6 +485,8 @@ namespace Abomination
 
         // Which keys and buttons trigger which actions, and the state of every action for the current frame.
         Input::InputBindings m_inputBindings = Input::InputBindings::CreateDefault();
+        // The movement of the mouse of the frame before, for the smoothing (see ShapeMouseMovement).
+        glm::vec2 m_previousMouseMovement{0.0f};
         Input::ActionStates m_actionStates;
 
         // Keeps the frame rate at or below the limit chosen in the debug overlay (no limit by default).

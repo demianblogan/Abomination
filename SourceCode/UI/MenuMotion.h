@@ -23,6 +23,8 @@ namespace Abomination::UI
         Graphics,
         // The rows of the volumes, SAVE, RESET TO DEFAULTS, BACK.
         Audio,
+        // The strip of the tabs of the controls, the rows of the mouse or the lines of the keys, SAVE, RESET, BACK.
+        Controls,
     };
 
     // The timing of the items of the main menu, apart from RmlUi (so it can be tested): when each item of the page has

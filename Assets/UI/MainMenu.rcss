@@ -136,7 +136,7 @@ body
 }
 
 /* A page of options covers the screen: its parts are placed on it, not in the column of the other pages. */
-#display-page, #graphics-page, #audio-page
+#display-page, #graphics-page, #audio-page, #controls-page
 {
     top: 0;
     height: 100%;
@@ -178,16 +178,16 @@ body
     text-align: left;
 }
 
-/* On the Graphics page the rows begin lower, under the strip of the tabs (GraphicsFirstRowTop). */
-#graphics-page .rows
+/* On the Graphics and Controls pages the rows begin lower, under the strip of the tabs (TabbedFirstRowTop). */
+#graphics-page .rows, #controls-page .rows
 {
     top: 260dp;
 }
 
-/* The strip of the tabs of the Graphics page under its title: three tabs as wide as each other, so the middle one
+/* The strip of the tabs of the Graphics and Controls pages under the title: three tabs as wide as each other, so the middle one
    stands under the title, on a bronze rail as long as the strip. The tab chosen is light, golden on the rail, between
    two diamonds; between two tabs a post rises from the rail, a small diamond on its top. */
-#graphics-tabs
+.item.tabs
 {
     position: absolute;
     top: 160dp;
@@ -199,7 +199,7 @@ body
     font-size: 32dp;
 }
 
-#graphics-tabs .rail
+.tabs .rail
 {
     position: absolute;
     left: 0;
@@ -224,6 +224,12 @@ body
 .tab.on
 {
     color: #f0e6cc;
+}
+
+/* A tab not available yet (GAMEPAD). */
+.tab.grey
+{
+    color: #4e4a42;
 }
 
 .tab .gold
@@ -517,4 +523,230 @@ body
 .warning-buttons .mark.right
 {
     right: 26dp;
+}
+
+/* KEY BINDINGS: the heads of the columns, then a window of seven lines of 60 dp from 264 dp (UI::MainMenu places the hint
+   by these numbers: BindingFirstLineTop, RowSpacing). A line: the name of the action, then its two keys. */
+#controls-keys
+{
+    position: absolute;
+    top: 232dp;
+    left: 250dp;
+    width: 990dp;
+    height: 452dp;
+    text-align: left;
+}
+
+.binding-heads
+{
+    display: flex;
+    height: 32dp;
+    font-size: 22dp;
+    color: #8c7a58;
+    font-effect: outline(2dp #000000c0);
+}
+
+.binding-heads .head-action
+{
+    width: 430dp;
+}
+
+.binding-heads .head
+{
+    width: 260dp;
+    text-align: center;
+}
+
+.item.binding
+{
+    display: flex;
+    align-items: center;
+    margin: 0;
+    width: 990dp;
+    height: 60dp;
+    font-size: 34dp;
+    text-align: left;
+}
+
+.binding .name
+{
+    width: 430dp;
+    transform-origin: left center;
+}
+
+.binding .cell
+{
+    display: flex;
+    justify-content: center;
+    width: 260dp;
+}
+
+/* A key: a cap of dark iron with a bronze edge, the name of the key in it (a small mouse before a button of the mouse).
+   The cell chosen on the selected line has a golden edge between two diamonds. */
+.cap
+{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-width: 64dp;
+    height: 44dp;
+    padding: 0 14dp;
+    box-sizing: border-box;
+    border: 2dp #5a4c38;
+    background-color: #1a1612cc;
+    font-size: 26dp;
+    color: #d8d2c4;
+}
+
+.cap .mouse
+{
+    width: 18dp;
+    height: 26dp;
+    margin-right: 8dp;
+}
+
+.cap .mark
+{
+    display: none;
+    position: absolute;
+    top: 15dp;
+    width: 10dp;
+    height: 10dp;
+    background-color: #c9a45e;
+    transform: rotate(45deg);
+}
+
+.cap .mark.left
+{
+    left: -22dp;
+}
+
+.cap .mark.right
+{
+    right: -22dp;
+}
+
+.cap.empty
+{
+    color: #5a5348;
+    border-color: #3a332a;
+}
+
+.cap.chosen
+{
+    border-color: #d9b36a;
+    color: #ffffff;
+}
+
+.cap.chosen .mark
+{
+    display: block;
+}
+
+/* Waiting for a key: the edge breathes red. A key already taken: the cap red, shaking (UI::MainMenu moves it). */
+.cap.wait
+{
+    color: #f0d0b0;
+    animation: 0.5s quadratic-in-out infinite alternate breathe;
+}
+
+@keyframes breathe
+{
+    from { border-color: #b8443a; }
+    to { border-color: #f08060; }
+}
+
+.cap.taken
+{
+    border-color: #e04030;
+    background-color: #5a1410cc;
+    color: #ffffff;
+}
+
+/* The lines whose keys cannot be changed: grey, under a rule with its words. */
+.binding.fixed .cap
+{
+    color: #7a746a;
+    border-color: #3a332a;
+    background-color: #1a161288;
+}
+
+.binding .rule
+{
+    display: none;
+    align-items: center;
+    width: 990dp;
+    height: 60dp;
+    font-size: 22dp;
+    color: #6d5f48;
+}
+
+.rule-line
+{
+    flex: 1;
+    height: 2dp;
+    background-color: #4a3f30;
+}
+
+.rule-text
+{
+    margin: 0 16dp;
+}
+
+/* The scroll: a thin rail right of the window, its thumb golden; an arrow above and under it, dim when the list goes no
+   further that way. */
+.scroll-rail
+{
+    position: absolute;
+    left: 1024dp;
+    top: 32dp;
+    width: 2dp;
+    height: 420dp;
+    background-color: #4a3f30;
+}
+
+.scroll-thumb
+{
+    position: absolute;
+    left: -4dp;
+    width: 10dp;
+    background-color: #c9a45e;
+}
+
+.more
+{
+    position: absolute;
+    left: 1018dp;
+    width: 14dp;
+    height: 14dp;
+    image-color: #8c7a58;
+}
+
+.more.up
+{
+    top: 10dp;
+    transform: rotate(-90deg);
+}
+
+.more.down
+{
+    top: 458dp;
+    transform: rotate(90deg);
+}
+
+/* What happened to a key, under the list for a moment: in the letters of the hint, which read more easily. */
+#controls-notice
+{
+    position: absolute;
+    top: 690dp;
+    left: 250dp;
+    width: 990dp;
+    text-align: center;
+    font-family: Alegreya;
+    font-weight: normal;
+    font-size: 28dp;
+    color: #e06050;
+    font-effect: outline(2dp #000000c0);
+    opacity: 0;
 }

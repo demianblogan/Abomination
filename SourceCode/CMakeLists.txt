@@ -204,6 +204,8 @@ set(LIBRARY_SOURCES
     Physics/CharacterMovement.cpp
     Platform/ImGuiPlatformBackend.h
     Platform/ImGuiPlatformBackend.cpp
+    Platform/KeyLabels.h
+    Platform/KeyLabels.cpp
     Platform/RmlUiFileInterface.h
     Platform/RmlUiFileInterface.cpp
     Platform/RmlUiPlatformBackend.h
@@ -365,6 +367,8 @@ set(LIBRARY_SOURCES
     UI/DeathScreen.cpp
     UI/AudioOptionRows.h
     UI/AudioOptionRows.cpp
+    UI/ControlOptionRows.h
+    UI/ControlOptionRows.cpp
     UI/DisplayOptionRows.h
     UI/DisplayOptionRows.cpp
     UI/GameOptions.h

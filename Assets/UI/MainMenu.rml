@@ -209,7 +209,7 @@
             <img class="ornament" src="Images/OptionsOrnament.png"/><span>GRAPHICS</span><img class="ornament right"
                 src="Images/OptionsOrnament.png"/>
         </div>
-        <div class="item" id="graphics-tabs">
+        <div class="item tabs" id="graphics-tabs">
             <div class="rail"></div>
             <div class="tab" id="graphics-tab-0">
                 <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>VIEW
@@ -434,6 +434,211 @@
             <div class="item" id="audio-save">SAVE</div>
             <div class="item" id="audio-reset">RESET TO DEFAULTS</div>
             <div class="item" id="audio-back">BACK</div>
+        </div>
+    </div>
+
+    <!-- The controls: MOUSE (rows like the other pages), KEY BINDINGS (a list of the actions in a window of seven lines
+         that scrolls, a key or a button of the mouse in two columns; the keys that cannot be changed grey at its end, under
+         a rule) and GAMEPAD (grey until the game takes a gamepad), on tabs like those of the Graphics page. -->
+    <div class="page" id="controls-page">
+        <div class="options-title" id="controls-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>CONTROLS</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="item tabs" id="controls-tabs">
+            <div class="rail"></div>
+            <div class="tab" id="controls-tab-0">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>MOUSE
+            </div>
+            <div class="tab" id="controls-tab-1">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>KEY BINDINGS
+            </div>
+            <div class="tab grey" id="controls-tab-2">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>GAMEPAD
+            </div>
+            <div class="knot first"><div class="knot-top"></div></div>
+            <div class="knot second"><div class="knot-top"></div></div>
+        </div>
+        <div class="rows" id="controls-mouse">
+            <div class="item row" id="controls-row-0">
+                <div class="name">SENSITIVITY</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="controls-row-1">
+                <div class="name">INVERT Y</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="controls-row-2">
+                <div class="name">SMOOTHING</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="controls-row-3">
+                <div class="name">WHEEL</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div id="controls-keys">
+            <div class="binding-heads"><div class="head-action">ACTION</div><div class="head">PRIMARY</div><div
+                class="head">ALTERNATE</div></div>
+            <div class="item binding" id="controls-line-0">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-1">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-2">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-3">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-4">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-5">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="item binding" id="controls-line-6">
+                <div class="name"></div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="cell">
+                    <div class="cap">
+                        <div class="mark left"></div><div class="mark right"></div><img class="mouse"
+                            src="Images/MouseLeft.png"/><span class="label"></span>
+                    </div>
+                </div>
+                <div class="rule"><div class="rule-line"></div><div class="rule-text">CANNOT BE CHANGED</div><div
+                    class="rule-line"></div></div>
+            </div>
+            <div class="scroll-rail"><div class="scroll-thumb" id="controls-thumb"></div></div>
+            <img class="more up" id="controls-more-up" src="Images/OptionsArrow.png"/>
+            <img class="more down" id="controls-more-down" src="Images/OptionsArrow.png"/>
+        </div>
+        <div id="controls-notice"></div>
+        <div class="hint" id="controls-hint">
+            <div class="hint-title" id="controls-hint-title"></div>
+            <div id="controls-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="controls-save">SAVE</div>
+            <div class="item" id="controls-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="controls-back">BACK</div>
         </div>
     </div>
 

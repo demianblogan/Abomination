@@ -62,6 +62,11 @@ layout(location = 5) out vec2 LightmapTexCoord;
 // flat: whole numbers cannot be blended between the vertices; every vertex of a face carries the same ones anyway.
 layout(location = 6) flat out uvec4 Fires;
 
+// The place on the screen computed exactly as ShadowDepth.vert computes it, to the last bit: the depth prepass (see
+// Renderer::DrawDepthPrepass) draws the depth there, and this pass draws a surface only where its depth is equal to it.
+// Without invariant the compiler may reorder the same arithmetic differently in the two shaders.
+invariant gl_Position;
+
 void main()
 {
     // Skinning: the vertex is moved by each of its joints, as much as that joint's weight. A vertex of an elbow is

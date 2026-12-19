@@ -57,6 +57,10 @@ namespace Abomination::Renderer
         // Writes the colors over the whole of target, stretched or shrunk to its size and blended smoothly (a blit).
         void BlitColorTo(const GLFramebuffer& target) const;
 
+        // Writes the depths over the whole depth of the framebuffer targetID (width x height, DEPTH_COMPONENT32F as these),
+        // shrunk or stretched to its size: every pixel takes the depth of the nearest one here, none blended.
+        void BlitDepthTo(std::uint32_t targetID, int width, int height) const;
+
         [[nodiscard]] int GetWidth() const noexcept;
         [[nodiscard]] int GetHeight() const noexcept;
 

@@ -410,6 +410,9 @@ namespace Abomination::UI
             ImGui::SameLine();
             if (ImGui::RadioButton("Wireframe", settings.isWireframeEnabled))
                 settings.isWireframeEnabled = true;
+            ImGui::Checkbox("Depth prepass", &settings.isDepthPrepassEnabled);
+            ImGui::SetItemTooltip("The depth of the opaque world drawn first, so every pixel is lit only once:\n"
+                                  "the faces hidden behind others are never lit. Off in wireframe.");
             ImGui::Checkbox("World axes", &settings.areWorldAxesVisible);
             ImGui::SetItemTooltip("Arrows along X (red), Y (green, up) and Z (blue) from the origin of the world,\n"
                                   "1 m long, drawn over everything.");

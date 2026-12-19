@@ -233,6 +233,14 @@ namespace Abomination::Renderer
 
         // Meters: what lies wholly farther from the eyes is left out (0: nothing is).
         float maximumDistance = 0.0f;
+
+        // The depth of the opaque surfaces was drawn already (DrawDepthPrepass, with the same view): they are drawn only
+        // where they are that depth (GL_EQUAL), without writing it again, so a pixel is lit only for the face in front.
+        // What cuts shapes out of itself (leaves, grilles) is drawn as before, with its own depth.
+        bool followsDepthPrepass = false;
+
+        // Only the depth of the opaque surfaces (see DrawDepthPrepass).
+        bool isDepthPrepass = false;
     };
     RenderStatistics DrawMeshes(const entt::registry& registry, const View& view, float interpolationFactor,
                                 const RenderAssets& assets, const SystemShaders& systemShaders,
@@ -248,6 +256,8 @@ namespace Abomination::Renderer
     //   StainedGlass - only the faces of stained glass (see Material::transmission), writing the color they let through;
     //   SceneDepth   - everything, as Everything, but seen by the camera of the frame: only the front of every face, and
     //                  no depth offset (used by DrawSceneDepth only).
+    //   SceneCutOuts - as SceneDepth, only the surfaces that cut shapes out of themselves (the leaves, the grass, the
+    //                  grilles): the depth prepass leaves them out (see DrawDepthPrepass).
     enum class ShadowCasters
     {
         Everything,
@@ -255,6 +265,7 @@ namespace Abomination::Renderer
         StaticLevel,
         StainedGlass,
         SceneDepth,
+        SceneCutOuts,
     };
 
     // Draws every mesh and model of the registry (those casters asks for) that may lie in the view of a light
@@ -268,12 +279,23 @@ namespace Abomination::Renderer
                                        const RenderSettings& settings, const SceneLighting& lighting,
                                        SkinningBuffer& skinning, ShadowCasters casters = ShadowCasters::Everything);
 
+    // The depth prepass: the depth of the opaque surfaces of what DrawMeshes draws for view (chosen and placed exactly as
+    // it chooses and places them), into the framebuffer that is bound, its colors left alone. DrawMeshes with
+    // followsDepthPrepass then lights each pixel once. What cuts shapes out of itself is left to DrawMeshes: its shapes
+    // there are read after the relief of the surface, and would not match. Returns how much was drawn.
+    RenderStatistics DrawDepthPrepass(const entt::registry& registry, const View& view, float interpolationFactor,
+                                      const RenderAssets& assets, const SystemShaders& systemShaders,
+                                      const RenderSettings& settings, const SceneLighting& lighting,
+                                      SkinningBuffer& skinning);
+
     // Draws the depth of everything DrawMeshes would draw for view into the framebuffer that is bound (the ambient
     // occlusion works from it, see AmbientOcclusion), with the shadow depth shader: only the front of every face, culled
-    // and placed as DrawMeshes places them. Returns how much was drawn.
+    // and placed as DrawMeshes places them. isCutOutsOnly: only what the depth prepass leaves out (see
+    // ShadowCasters::SceneCutOuts), over its depth. Returns how much was drawn.
     RenderStatistics DrawSceneDepth(const entt::registry& registry, const View& view, float interpolationFactor,
                                     const RenderAssets& assets, const SystemShaders& systemShaders,
-                                    const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning);
+                                    const RenderSettings& settings, const SceneLighting& lighting, SkinningBuffer& skinning,
+                                    bool isCutOutsOnly = false);
 
     // The projection the weapon in the hands is drawn with (see DrawWeaponViewModel): its own vertical field of view (radians)
     // and near and far planes close to the eyes. Sprites drawn with the weapon (its muzzle flash) use it too.

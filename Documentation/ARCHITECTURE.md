@@ -581,22 +581,25 @@ Inside the renderer:
   the uploads reuse their memory, so animating allocates nothing per frame.
   What plays which clip is `Gameplay::Animator` (see section 13).
 - **Debug views window** of the debug overlay (*Graphics > Debug views*):
-  Solid / Wireframe, world axes (arrows along X, Y, Z from the origin, over
-  everything), lights as debug lines, the shading view and a preview of the
-  sun, draw calls and triangles of the last frame, brushes, faces and
-  triangles of the level, and *Reload*, which loads the map again (a Debug
-  build reads it straight from `Assets/` of the repository, so a map saved
-  in TrenchBroom shows at once; the game does not have to be closed). The
-  other settings of the renderer are in the other Graphics windows (see
-  section 4).
+  Solid / Wireframe, the depth prepass on or off, world axes (arrows along
+  X, Y, Z from the origin, over everything), lights as debug lines, the
+  shading view and a preview of the sun, draw calls and triangles of the
+  last frame, brushes, faces and triangles of the level, and *Reload*, which
+  loads the map again (a Debug build reads it straight from `Assets/` of the
+  repository, so a map saved in TrenchBroom shows at once; the game does not
+  have to be closed). The other settings of the renderer are in the other
+  Graphics windows (see section 4).
 
 **The passes of a frame** (`Application::Render`; each one a `GLDebugGroup`):
 
 ```
-Water reflection          the world mirrored under the water, a third of the size, when the water was seen
 SceneFramebuffer::Begin   the HDR framebuffer of the scene (the window times the render scale), cleared; with TAA
                           the picture of the last frame is first taken out of it as the history
-  World                   DrawMeshes: the level and the models
+  Depth prepass           DrawDepthPrepass: only the depth of the opaque world (not in wireframe)
+Ambient occlusion         GTAO from that depth shrunk to half, the cut-outs (leaves, grass) drawn over it
+Water reflection          the world mirrored under the water, a third of the size, when the water was seen
+SceneFramebuffer::Resume  the scene bound again, nothing cleared
+  World                   DrawMeshes: the level and the models, the opaque ones lit only where they are in front
   Sky                     DrawSky: the faces of sky brushes
   Water                   the surface of the lake and the rivers over a copy of the scene
   Effects                 sprites: marks, flames, particles
@@ -1054,8 +1057,21 @@ shadows of everything that does not move; these are the rest:
   colored behind the glass; the probes only outside it. The probes are a
   meter apart, and a cart in the shade of a roof was lit by the one next to
   it in the sun.
+- **Depth prepass** (`DrawDepthPrepass`): the walls of the main menu were
+  lit several times per pixel, each face behind another lit and then
+  covered (17 ms of the GPU on the Intel laptop). Now the depth of the opaque
+  world is drawn first with the shader of the shadow maps, colors off; then
+  the world is drawn with `GL_EQUAL` and no depth written, so only the face
+  in front of a pixel is lit. Both vertex shaders place the vertices the same
+  way to the last bit (`invariant gl_Position`), or the depths would differ
+  and faces flicker. What cuts shapes out of itself (leaves, grilles) is left
+  to the lit pass, which reads its shapes after the relief of the surface.
+  The route: 21.8 → 26.4 FPS; the whole branch saves 7.5 ms of the GPU.
 - **Ambient occlusion** (GTAO, Jimenez et al. 2016): from the depth of the
-  scene at half the pixels each way, 2 directions × 4 steps per pixel turned
+  scene at half the pixels each way (the depth of the prepass shrunk by a
+  blit, only the cut-outs drawn over it: 0.12 ms instead of 2.27 for drawing
+  the scene again; without the prepass the whole scene is drawn into it),
+  2 directions × 4 steps per pixel turned
   by a 4 × 4 pattern, then a 4 × 4 blur of the same surface. It darkens only
   the light from everywhere (the lightmap without its sun, the probes), not
   the sun or the lamps. `Lit.frag` reads it with one filtered read where the

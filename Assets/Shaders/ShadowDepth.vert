@@ -26,6 +26,9 @@ layout(std430, binding = 0) readonly buffer JointMatrices
 // For the cut-out shapes of textures (the blades of grass, the holes of a grille): see ShadowDepth.frag.
 layout(location = 0) out vec2 TexCoord;
 
+// Computed exactly as in Lit.vert (see there): the depth prepass and the lit pass after it must agree to the last bit.
+invariant gl_Position;
+
 void main()
 {
     mat4 skin = mat4(1.0);
@@ -52,5 +55,7 @@ void main()
     }
 
     TexCoord = aTexCoord;
-    gl_Position = uniProjection * uniView * worldPosition;
+    // In the order of Lit.vert: first into the coordinates of the camera, then the projection.
+    vec4 viewPosition = uniView * worldPosition;
+    gl_Position = uniProjection * viewPosition;
 }

@@ -32,6 +32,18 @@ namespace Abomination::Renderer
         ClearFrame(clearColor);
     }
 
+    void SceneFramebuffer::Resume() const
+    {
+        assert(m_framebuffer.has_value());
+        m_framebuffer->Bind();
+    }
+
+    void SceneFramebuffer::CopyDepthTo(std::uint32_t framebufferID, int width, int height) const
+    {
+        assert(m_framebuffer.has_value());
+        m_framebuffer->BlitDepthTo(framebufferID, width, height);
+    }
+
     namespace
     {
         // Binds framebuffer, made first (again) when it is missing or of another size: a picture as the screen shows it

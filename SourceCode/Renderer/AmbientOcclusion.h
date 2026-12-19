@@ -38,6 +38,8 @@ namespace Abomination::Renderer
     //      pattern away.
     // Lit.frag reads the result at its pixel (see the ambient occlusion of the light probes and the lightmap there).
     // Requires a current OpenGL context. Move-only.
+    class SceneFramebuffer;
+
     class AmbientOcclusion
     {
     public:
@@ -53,11 +55,14 @@ namespace Abomination::Renderer
 
         // Computes the occlusion of the frame seen through view, for a scene of sceneWidth x sceneHeight pixels, as
         // settings.ambientOcclusion asks (nothing when it is off: returns false). The meshes and models of registry are
-        // drawn as DrawMeshes draws them (lighting for the wind of the grass), their numbers added to statistics. Leaves
-        // no framebuffer bound for the scene.
+        // drawn as DrawMeshes draws them (lighting for the wind of the grass), their numbers added to statistics. With
+        // prepassScene (the scene after its depth prepass, see DrawDepthPrepass) its depth is shrunk to half and only what
+        // the prepass leaves out (the leaves, the grass) is drawn over it: the scene is not drawn a second time. Leaves no
+        // framebuffer bound for the scene.
         bool Update(const entt::registry& registry, const View& view, float interpolationFactor, const RenderAssets& assets,
                     const SystemShaders& systemShaders, const RenderSettings& settings, const SceneLighting& lighting,
-                    SkinningBuffer& skinning, int sceneWidth, int sceneHeight, RenderStatistics& statistics);
+                    SkinningBuffer& skinning, int sceneWidth, int sceneHeight, RenderStatistics& statistics,
+                    const SceneFramebuffer* prepassScene = nullptr);
 
         // The same for whatever drawDepth draws into the framebuffer it is given (bound, cleared), seen through
         // projection from the eyes, with the surfaces that hide a point looked for within radius (meters): the weapon in

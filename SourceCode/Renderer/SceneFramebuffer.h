@@ -41,6 +41,15 @@ namespace Abomination::Renderer
         // window changes (both greater than 0). clearColor: the background, in linear values; the depth is cleared too.
         void Begin(int widthInPixels, int heightInPixels, const glm::vec4& clearColor);
 
+        // Draws go into the framebuffer again, as Begin left it (nothing cleared), after passes that drew into framebuffers
+        // of their own in between. Only after Begin() in the same frame.
+        void Resume() const;
+
+        // Copies the depth of the scene, shrunk to width x height (every pixel takes the depth of the nearest pixel of the
+        // scene, no blending of depths), into the depth of the framebuffer framebufferID (DEPTH_COMPONENT32F, as the scene's).
+        // Only after Begin().
+        void CopyDepthTo(std::uint32_t framebufferID, int width, int height) const;
+
         // Writes the scene onto the screen through program (Present): the glow of bloom mixed in (when it is given and
         // has one), multiplied by the exposure (the stops of settings, plus those of eyeAdaptation when it is given and
         // switched on), fitted into 0..1 by the tone mapping of settings, converted into sRGB, graded by the color table

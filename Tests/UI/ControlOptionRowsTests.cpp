@@ -29,6 +29,8 @@ namespace Abomination::UI
         const OptionRowView view = DescribeMouseRow(SensitivityRow, options);
         EXPECT_TRUE(view.isBar);
         EXPECT_EQ(view.filledSteps, 5);
+        // The number beside the slider: how many times the speed of the game.
+        EXPECT_EQ(view.text, "1.0");
         EXPECT_FLOAT_EQ(GetMouseSensitivityScale(5), 1.0f);
         EXPECT_FLOAT_EQ(GetMouseSensitivityScale(0), 0.25f);
         EXPECT_FLOAT_EQ(GetMouseSensitivityScale(10), 4.0f);

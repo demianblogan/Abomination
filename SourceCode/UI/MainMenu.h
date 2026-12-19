@@ -18,6 +18,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace Rml
@@ -142,10 +143,15 @@ namespace Abomination::UI
         {
             Rml::Element* name = nullptr;
             Rml::Element* text = nullptr;
+            // The slider: its whole (shown instead of the text), the track the mouse clicks and drags along, the fill
+            // and the knob the menu moves along it, and its number.
             Rml::Element* bar = nullptr;
+            Rml::Element* track = nullptr;
+            Rml::Element* fill = nullptr;
+            Rml::Element* knob = nullptr;
+            Rml::Element* number = nullptr;
             Rml::Element* decrease = nullptr;
             Rml::Element* increase = nullptr;
-            std::array<Rml::Element*, OptionStepCount> steps{};
             // The texts shown last, so they are set again only when they change (that lays the row out anew).
             std::string shownText;
             std::string shownName;
@@ -214,6 +220,8 @@ namespace Abomination::UI
         // the options change at once. RESET TO DEFAULTS on a page: its options as the game comes.
         void ChangeRow(MenuPage page, int row, int step, bool wraps);
         void SetRowSteps(MenuPage page, int row, int steps);
+        // Sets the slider of a row to the step nearest to mouseX (pixels from the left of the window) along its track.
+        void SetRowStepsAt(MenuPage page, int row, float mouseX);
         void ResetOptions(MenuPage page);
 
         // The tab of a page shown (Graphics, Controls or Gameplay), round past the ends; GAMEPAD cannot be chosen yet. The
@@ -221,6 +229,10 @@ namespace Abomination::UI
         void ChooseTab(MenuPage page, int tab);
         [[nodiscard]] int GetTab(MenuPage page) const;
         [[nodiscard]] std::span<Rml::Element* const> GetTabElements(MenuPage page) const;
+        // Lights and grows each tab of the strip of page by its own motion (see TabMotion): the one under the mouse, and
+        // the one chosen when the strip is selected from the keyboard (focus: how lit the strip is, 0..1). reveal: how
+        // far the strip has appeared (the mouse is felt only once it has fully).
+        void UpdateTabs(MenuPage page, float focus, float reveal, float deltaTime);
 
         // KEY BINDINGS: the line a place of the window shows now (see ControlOptionRows), -1 for the rule. The selection
         // a line up or down, scrolling the window: false past the first or the last line (the selection leaves the
@@ -284,6 +296,14 @@ namespace Abomination::UI
         float m_noticeTime = 0.0f;
         bool m_isClickSwallowed = false;
 
+        // The row whose slider the mouse drags (pressed on its track, not yet let go): it follows the mouse anywhere.
+        struct DraggedSlider
+        {
+            MenuPage page = MenuPage::Main;
+            int row = 0;
+        };
+        std::optional<DraggedSlider> m_draggedSlider;
+
         // Where the letter is (dp from the top; it slides to the selected row) and how much of it is seen.
         float m_hintTop = 0.0f;
         float m_hintOpacity = 0.0f;
@@ -312,6 +332,17 @@ namespace Abomination::UI
 
         // How far each item is lit by the mouse, 0..1 (see MenuFog::strength).
         std::array<float, ItemCount> m_hovers{};
+
+        // How far each tab has gone (0..1) into being under the mouse and into being chosen; its line under the name and
+        // the diamonds at the ends of it, found once.
+        struct TabMotion
+        {
+            float hover = 0.0f;
+            float chosen = 0.0f;
+            Rml::Element* line = nullptr;
+            std::array<Rml::Element*, 2> marks{};
+        };
+        std::unordered_map<const Rml::Element*, TabMotion> m_tabMotions;
 
         MenuMotion m_motion;
         bool m_isShown = false;

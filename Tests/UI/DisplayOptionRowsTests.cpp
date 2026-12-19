@@ -107,6 +107,7 @@ namespace Abomination::UI
 
         EXPECT_TRUE(view.isBar);
         EXPECT_EQ(view.filledSteps, 8);
+        EXPECT_EQ(view.text, "80%");
         EXPECT_FALSE(SetDisplayRowSteps(BrightnessRow, 8, options));
         EXPECT_FALSE(SetDisplayRowSteps(VSyncRow, 2, options));
     }

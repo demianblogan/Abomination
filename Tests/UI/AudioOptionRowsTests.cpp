@@ -12,7 +12,7 @@ namespace Abomination::UI
         constexpr int MonstersRow = 3;
     }
 
-    TEST(AudioOptionRows, AreBarsOfDiamondsFullByDefault)
+    TEST(AudioOptionRows, AreSlidersFullByDefault)
     {
         const AudioOptions options;
         for (int row = 0; row < AudioRowCount; ++row)
@@ -20,6 +20,7 @@ namespace Abomination::UI
             const OptionRowView view = DescribeAudioRow(row, options);
             EXPECT_TRUE(view.isBar);
             EXPECT_EQ(view.filledSteps, OptionStepCount);
+            EXPECT_EQ(view.text, "100%");
             EXPECT_FALSE(view.canIncrease);
         }
         EXPECT_EQ(GetAudioRowHint(MonstersRow).title, "MONSTERS");

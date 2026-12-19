@@ -97,7 +97,9 @@ namespace Abomination::UI
 
         OptionRowView Bar(int steps)
         {
-            return {.isBar = true, .filledSteps = steps, .canDecrease = steps > 0, .canIncrease = steps < OptionStepCount};
+            // 0 to 10 steps shown as 0% to 100%.
+            return {.text = std::format("{}%", steps * 10), .isBar = true, .filledSteps = steps, .canDecrease = steps > 0,
+                    .canIncrease = steps < OptionStepCount};
         }
     }
 

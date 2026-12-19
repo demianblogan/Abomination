@@ -3,13 +3,13 @@
 #include "Platform/WindowSizing.h"
 #include "UI/DisplayOptionRows.h"
 #include "UI/GameOptions.h"
+#include "UI/GraphicsOptionRows.h"
 #include "UI/MenuMotion.h"
 
 #include <RmlUi/Core/EventListener.h>
 #include <glm/vec4.hpp>
 
 #include <array>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -50,8 +50,10 @@ namespace Abomination::UI
     // A choice that leaves the menu is remembered until the application takes it (TakeChoice): the menu only tells what
     // was chosen and the application decides what happens.
     //
-    // The options: a page of rows, each a carousel (◄ VALUE ►) the arrow keys, the arrows of the row and Enter move (see
-    // DisplayOptionRows), with a letter beside the selected row telling what it does. The menu keeps a copy of the
+    // The options: pages of rows, each a carousel (◄ VALUE ►) the arrow keys, the arrows of the row and Enter move (see
+    // DisplayOptionRows and GraphicsOptionRows), with a letter beside the selected row telling what it does. The Graphics
+    // page has its rows on three tabs, in a strip above the first row: the arrows up and down go to it like to a row,
+    // left and right there choose the tab. The menu keeps a copy of the
     // options and of the ones saved; the application takes every change at once (TakeChangedOptions), so the player sees
     // it, and saves them when SAVE is pressed (TakeOptionsToSave). SAVE is grey while nothing differs from the saved ones;
     // leaving the page with changes not saved asks whether to save them, over the page.
@@ -87,6 +89,8 @@ namespace Abomination::UI
 
         // The options as they are saved (at the start, or changed elsewhere: Alt+Enter), and the resolutions of the monitor.
         void SetOptions(const GameOptions& options);
+        // The graphics options RESET TO DEFAULTS gives (they depend on the video card, see GetDefaultGraphicsOptions).
+        void SetDefaultGraphicsOptions(const GraphicsOptions& options);
         void SetDisplayResolutions(const Platform::DisplayResolutions& resolutions);
 
         // The options, once after every change in the menu; and once when the player has saved them.
@@ -107,7 +111,7 @@ namespace Abomination::UI
 
     private:
         // The items of the document, in the order of MenuItems (see MainMenu.cpp).
-        static constexpr int ItemCount = 28;
+        static constexpr int ItemCount = 38;
 
         // The parts of a row of options the menu fills in.
         struct RowElements
@@ -118,8 +122,22 @@ namespace Abomination::UI
             Rml::Element* decrease = nullptr;
             Rml::Element* increase = nullptr;
             std::array<Rml::Element*, OptionStepCount> steps{};
-            // The text shown last, so it is set again only when it changes (that lays the row out anew).
+            // The texts shown last, so they are set again only when they change (that lays the row out anew).
             std::string shownText;
+            std::string shownName;
+            // The seconds left of the kick of each arrow after the value moved its way (see ArrowKickDuration).
+            float decreaseKick = 0.0f;
+            float increaseKick = 0.0f;
+        };
+
+        // The parts of a page of options the menu fills in: its rows, the letter of the hint and its title.
+        struct OptionsPageElements
+        {
+            std::array<RowElements, MaxGraphicsRowCount> rows{};
+            Rml::Element* hint = nullptr;
+            Rml::Element* hintTitle = nullptr;
+            Rml::Element* hintText = nullptr;
+            Rml::Element* title = nullptr;
         };
 
         MainMenu() = default;
@@ -133,15 +151,26 @@ namespace Abomination::UI
         // Selects an item (or none), by the mouse or by the keyboard.
         void Select(std::optional<int> itemIndex, bool isByMouse);
 
-        // Whether an item can be pressed: not one of those coming later, and not SAVE with nothing to save.
+        // Whether an item can be pressed: not one of those coming later, not SAVE with nothing to save, and not a row
+        // the tab chosen does not use.
         [[nodiscard]] bool IsItemAvailable(int itemIndex) const;
         [[nodiscard]] bool HasUnsavedOptions() const;
 
-        // BACK (or Esc) on a page: to the page above it, asking first on the display options with changes not saved.
+        // BACK (or Esc) on a page: to the page above it, asking first on a page of options with changes not saved.
         void LeavePage(MenuPage page);
 
-        // Changes a row of display options, through the function of DisplayOptionRows: the options change at once.
-        void ChangeRow(const std::function<bool(DisplayOptions&)>& change);
+        // The pages of options: the parts of one (nullptr for other pages), a row of one as it shows the options.
+        [[nodiscard]] OptionsPageElements* FindOptionsPage(MenuPage page);
+        [[nodiscard]] OptionRowView DescribeRow(MenuPage page, int row) const;
+
+        // Changes a row of options a step (see ChangeDisplayRow and ChangeGraphicsRow), or sets a bar to so many steps:
+        // the options change at once. RESET TO DEFAULTS on a page: its options as the game comes.
+        void ChangeRow(MenuPage page, int row, int step, bool wraps);
+        void SetRowSteps(MenuPage page, int row, int steps);
+        void ResetOptions(MenuPage page);
+
+        // The tab of the Graphics page shown (0..GraphicsTabCount - 1, round past the ends).
+        void ChooseTab(int tab);
 
         // The options saved, or back as they were saved.
         void SaveOptions();
@@ -156,18 +185,16 @@ namespace Abomination::UI
 
         // The pages (see MenuPage), in the same place: the ones not shown are taken out of the layout (display: none), or
         // they would lie over the shown one and take its mouse. The letter of the Credits page.
-        std::array<Rml::Element*, 6> m_pages{};
+        std::array<Rml::Element*, 7> m_pages{};
         Rml::Element* m_creditsLetter = nullptr;
 
-        // The pages of options: the rows, the letter of the hint, the title, the dark on the left of the screen and the
-        // darker one under the warning.
-        std::array<RowElements, DisplayRowCount> m_rows{};
-        Rml::Element* m_hint = nullptr;
-        Rml::Element* m_hintTitle = nullptr;
-        Rml::Element* m_hintText = nullptr;
-        Rml::Element* m_displayTitle = nullptr;
+        // The pages of options (Display, Graphics), the dark on the left of the screen and the darker one under the
+        // warning. The tabs of the Graphics page and the one chosen.
+        std::array<OptionsPageElements, 2> m_optionsPages{};
         Rml::Element* m_optionsShade = nullptr;
         Rml::Element* m_warningShade = nullptr;
+        std::array<Rml::Element*, GraphicsTabCount> m_tabs{};
+        GraphicsTab m_tab = GraphicsTab::View;
 
         // Where the letter is (dp from the top; it slides to the selected row) and how much of it is seen.
         float m_hintTop = 0.0f;
@@ -178,11 +205,13 @@ namespace Abomination::UI
         GameOptions m_options;
         Platform::DisplayResolutions m_resolutions;
         GameOptions m_savedOptions;
+        GraphicsOptions m_defaultGraphics;
         bool m_areOptionsChanged = false;
         bool m_areOptionsToSave = false;
-        // The display options stay seen under the warning, and when it goes back to them, until they have appeared again
-        // (the page would fade out and in otherwise).
-        bool m_isDisplayKept = false;
+        // The page of options the warning was asked over. It stays seen under the warning, and when the warning goes
+        // back to it, until it has appeared again (the page would fade out and in otherwise).
+        MenuPage m_warnedPage = MenuPage::Display;
+        bool m_isPageKept = false;
 
         // The selected item, and whether the mouse selected it (then it is no longer selected when the mouse leaves it;
         // an item the keyboard selected stays). Which items were under the mouse last frame: the mouse selects an item

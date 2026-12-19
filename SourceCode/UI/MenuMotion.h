@@ -15,10 +15,12 @@ namespace Abomination::UI
         Credits,
         // DISPLAY, GRAPHICS, AUDIO, CONTROLS, GAMEPLAY, BACK.
         Options,
-        // The rows of the display options, RESET TO DEFAULTS, BACK.
+        // The rows of the display options, SAVE, RESET TO DEFAULTS, BACK.
         Display,
-        // Over the display options, when the player leaves them unsaved: SAVE THE CHANGES? YES, NO.
+        // Over a page of options, when the player leaves it unsaved: SAVE THE CHANGES? YES, NO.
         SaveWarning,
+        // The strip of the tabs of the graphics options, the rows of the tab chosen, SAVE, RESET TO DEFAULTS, BACK.
+        Graphics,
     };
 
     // The timing of the items of the main menu, apart from RmlUi (so it can be tested): when each item of the page has

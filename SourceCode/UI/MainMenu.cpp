@@ -25,12 +25,15 @@ namespace Abomination::UI
             OpenCredits,
             OpenOptions,
             OpenDisplay,
+            OpenGraphics,
             // To the page above (see MainMenu::GetParentPage).
             Back,
             NewGame,
             Quit,
             // A row of options: changed at once, without a pulse (see MainMenu::ChangeRow).
             Setting,
+            // The strip of the tabs of the Graphics page: a tab chosen at once, without a pulse.
+            Tabs,
             // The options saved; back as the game comes (not saved yet).
             Save,
             Reset,
@@ -65,7 +68,7 @@ namespace Abomination::UI
             {"credits-back", MenuPage::Credits, ItemAction::Back},
             // The sections of the options come one by one, in the next steps of the menu.
             {"options-display", MenuPage::Options, ItemAction::OpenDisplay},
-            {"options-graphics", MenuPage::Options, ItemAction::None},
+            {"options-graphics", MenuPage::Options, ItemAction::OpenGraphics},
             {"options-audio", MenuPage::Options, ItemAction::None},
             {"options-controls", MenuPage::Options, ItemAction::None},
             {"options-gameplay", MenuPage::Options, ItemAction::None},
@@ -81,9 +84,20 @@ namespace Abomination::UI
             {"display-back", MenuPage::Display, ItemAction::Back},
             {"warning-yes", MenuPage::SaveWarning, ItemAction::SaveAndLeave},
             {"warning-no", MenuPage::SaveWarning, ItemAction::DiscardAndLeave},
+            {"graphics-tabs", MenuPage::Graphics, ItemAction::Tabs},
+            {"graphics-row-0", MenuPage::Graphics, ItemAction::Setting, 0},
+            {"graphics-row-1", MenuPage::Graphics, ItemAction::Setting, 1},
+            {"graphics-row-2", MenuPage::Graphics, ItemAction::Setting, 2},
+            {"graphics-row-3", MenuPage::Graphics, ItemAction::Setting, 3},
+            {"graphics-row-4", MenuPage::Graphics, ItemAction::Setting, 4},
+            {"graphics-row-5", MenuPage::Graphics, ItemAction::Setting, 5},
+            {"graphics-save", MenuPage::Graphics, ItemAction::Save},
+            {"graphics-reset", MenuPage::Graphics, ItemAction::Reset},
+            {"graphics-back", MenuPage::Graphics, ItemAction::Back},
         };
-        static_assert(std::size(MenuItems) == 28);
-        static_assert(DisplayRowCount == 6);
+        static_assert(std::size(MenuItems) == 38);
+        // Both pages of options have as many rows in their documents.
+        static_assert(DisplayRowCount == MaxGraphicsRowCount);
 
         // The colors of an item: at rest, under the mouse, and grey (not available).
         constexpr glm::vec4 RestColor{0.784f, 0.761f, 0.706f, 1.0f};
@@ -98,11 +112,14 @@ namespace Abomination::UI
         constexpr float HoverGrowth = 0.06f;
         constexpr float PulseGrowth = 0.08f;
 
-        // The rows of options: where the first one is and how far apart they are (dp, see MainMenu.rcss), and where the
-        // letter of the hint stands beside the selected one (its top, that far above the row).
-        constexpr float FirstRowTop = 240.0f;
+        // The rows of options: where the first one is on the Display and on the Graphics page (under its tabs) and how
+        // far apart they are (dp, see MainMenu.rcss), and where the letter of the hint stands beside the selected one (its
+        // top, that far above the row; on the Graphics page never higher than under the strip of the tabs).
+        constexpr float DisplayFirstRowTop = 240.0f;
+        constexpr float GraphicsFirstRowTop = 260.0f;
         constexpr float RowSpacing = 60.0f;
         constexpr float HintAboveRow = 100.0f;
+        constexpr float GraphicsHintTop = 230.0f;
 
         // How fast the letter slides to another row (the share of the way left it goes in a second, roughly), and how
         // long it takes to come and go; how long the title of the menu takes to give way to the title of a page.
@@ -110,10 +127,36 @@ namespace Abomination::UI
         constexpr float HintFadeDuration = 0.15f;
         constexpr float TitleFadeDuration = 0.25f;
 
+        // When the value of a row moves, the arrow of its way kicks outwards and flashes: how long, and how far at most
+        // (dp).
+        constexpr float ArrowKickDuration = 0.18f;
+        constexpr float ArrowKickDistance = 8.0f;
+
+        // The transform of an arrow kicked: out along its way by sin(pi * share of the kick gone), so it leaves and comes
+        // back smoothly. The left arrow is the right one turned around (see MainMenu.rcss), so it keeps its turn.
+        std::string GetArrowTransform(float kickLeft, bool isDecrease)
+        {
+            const float gone = 1.0f - kickLeft / ArrowKickDuration;
+            const float distance = ArrowKickDistance * std::sin(3.14159265f * std::clamp(gone, 0.0f, 1.0f));
+            if (isDecrease)
+                return std::format("translateX({:.2f}dp) rotate(180deg)", -distance);
+            return std::format("translateX({:.2f}dp)", distance);
+        }
+
         // The pages of options, with a title of their own instead of the title of the menu.
         bool IsOptionsPage(MenuPage page)
         {
-            return page == MenuPage::Display || page == MenuPage::SaveWarning;
+            return page == MenuPage::Display || page == MenuPage::Graphics || page == MenuPage::SaveWarning;
+        }
+
+        // The place of the last item of a page (BACK on the pages of options).
+        int FindLastPlace(MenuPage page)
+        {
+            int count = 0;
+            for (const MenuItem& item : MenuItems)
+                if (item.page == page)
+                    ++count;
+            return count - 1;
         }
 
         // The index of an item by its id (it is there: the ids are the menu's own).
@@ -162,31 +205,40 @@ namespace Abomination::UI
         // In the order of MenuPage.
         menu->m_pages = {document.GetElementById("main-page"),    document.GetElementById("play-page"),
                          document.GetElementById("credits-page"), document.GetElementById("options-page"),
-                         document.GetElementById("display-page"), document.GetElementById("warning-page")};
+                         document.GetElementById("display-page"), document.GetElementById("warning-page"),
+                         document.GetElementById("graphics-page")};
         menu->m_creditsLetter = document.GetElementById("credits-letter");
-        menu->m_hint = document.GetElementById("display-hint");
-        menu->m_hintTitle = document.GetElementById("display-hint-title");
-        menu->m_hintText = document.GetElementById("display-hint-text");
-        menu->m_displayTitle = document.GetElementById("display-title");
         menu->m_optionsShade = document.GetElementById("options-shade");
         menu->m_warningShade = document.GetElementById("warning-shade");
+        for (int tab = 0; tab < GraphicsTabCount; ++tab)
+            menu->m_tabs[static_cast<std::size_t>(tab)] = document.GetElementById(std::format("graphics-tab-{}", tab));
 
-        // The parts of every row, found by their classes inside it (see MainMenu.rml).
-        for (int row = 0; row < DisplayRowCount; ++row)
+        // The parts of both pages of options, by the ids that begin with the name of the page ("display-hint"); the parts
+        // of every row found by their classes inside it (see MainMenu.rml).
+        for (const MenuPage page : {MenuPage::Display, MenuPage::Graphics})
         {
-            Rml::Element* element = document.GetElementById(std::format("display-row-{}", row));
-            if (element == nullptr)
-                continue;
-            RowElements& parts = menu->m_rows[static_cast<std::size_t>(row)];
-            parts.name = element->QuerySelector(".name");
-            parts.text = element->QuerySelector(".text");
-            parts.bar = element->QuerySelector(".bar");
-            parts.decrease = element->QuerySelector(".decrease");
-            parts.increase = element->QuerySelector(".increase");
-            Rml::ElementList steps;
-            element->GetElementsByClassName(steps, "step");
-            for (std::size_t step = 0; step < parts.steps.size() && step < steps.size(); ++step)
-                parts.steps[step] = steps[step];
+            const std::string_view name = page == MenuPage::Display ? "display" : "graphics";
+            OptionsPageElements& elements = *menu->FindOptionsPage(page);
+            elements.hint = document.GetElementById(std::format("{}-hint", name));
+            elements.hintTitle = document.GetElementById(std::format("{}-hint-title", name));
+            elements.hintText = document.GetElementById(std::format("{}-hint-text", name));
+            elements.title = document.GetElementById(std::format("{}-title", name));
+            for (int row = 0; row < MaxGraphicsRowCount; ++row)
+            {
+                Rml::Element* element = document.GetElementById(std::format("{}-row-{}", name, row));
+                if (element == nullptr)
+                    continue;
+                RowElements& parts = elements.rows[static_cast<std::size_t>(row)];
+                parts.name = element->QuerySelector(".name");
+                parts.text = element->QuerySelector(".text");
+                parts.bar = element->QuerySelector(".bar");
+                parts.decrease = element->QuerySelector(".decrease");
+                parts.increase = element->QuerySelector(".increase");
+                Rml::ElementList steps;
+                element->GetElementsByClassName(steps, "step");
+                for (std::size_t step = 0; step < parts.steps.size() && step < steps.size(); ++step)
+                    parts.steps[step] = steps[step];
+            }
         }
 
         // Every available item reports its clicks to the menu. A click is the press and the release of the button over
@@ -247,7 +299,7 @@ namespace Abomination::UI
         const MenuPage page = m_motion.GetPage();
         for (std::size_t index = 0; index < m_pages.size(); ++index)
         {
-            const bool isKept = m_isDisplayKept && index == static_cast<std::size_t>(MenuPage::Display);
+            const bool isKept = m_isPageKept && index == static_cast<std::size_t>(m_warnedPage);
             SetProperty(m_pages[index], "display", static_cast<std::size_t>(page) == index || isKept ? "block" : "none");
         }
 
@@ -278,8 +330,8 @@ namespace Abomination::UI
             if (element == nullptr || !isOnPage)
             {
                 m_hovers[slot] = 0.0f;
-                // The display options under the warning: seen, still.
-                if (element != nullptr && m_isDisplayKept && item.page == MenuPage::Display)
+                // The page of options under the warning: seen, still.
+                if (element != nullptr && m_isPageKept && item.page == m_warnedPage)
                     SetOpacity(element, 1.0f);
                 continue;
             }
@@ -304,14 +356,23 @@ namespace Abomination::UI
             const float hover = m_hovers[slot];
             const float scale = 1.0f + HoverGrowth * hover + PulseGrowth * m_motion.GetPulse(place);
             // A row that cannot be changed now (the FPS limit with V-Sync) is grey, but can be selected for its hint.
-            const bool isDisabledRow =
-                item.row >= 0 && DescribeDisplayRow(item.row, m_options.display, m_resolutions).isDisabled;
+            const bool isDisabledRow = item.row >= 0 && DescribeRow(item.page, item.row).isDisabled;
             const glm::vec4 color =
                 IsItemAvailable(index) && !isDisabledRow ? glm::mix(RestColor, LitColor, hover) : GreyColor;
-            // Back from the warning the display options are seen at once, not appearing anew.
-            SetOpacity(element, m_isDisplayKept ? 1.0f : reveal);
-            // A row of options grows by its name alone: its carousel stays where it is.
-            Rml::Element* growing = item.row >= 0 ? m_rows[static_cast<std::size_t>(item.row)].name : element;
+            // Back from the warning the page of options is seen at once, not appearing anew.
+            SetOpacity(element, m_isPageKept ? 1.0f : reveal);
+            // A row of options grows by its name alone: its carousel stays where it is. The strip of the tabs by the tab
+            // chosen alone.
+            Rml::Element* growing = element;
+            if (item.row >= 0)
+                growing = FindOptionsPage(item.page)->rows[static_cast<std::size_t>(item.row)].name;
+            else if (item.action == ItemAction::Tabs)
+            {
+                growing = m_tabs[static_cast<std::size_t>(m_tab)];
+                for (Rml::Element* tab : m_tabs)
+                    if (tab != growing)
+                        SetProperty(tab, "transform", "scale(1.000)");
+            }
             SetProperty(growing, "transform", std::format("scale({:.3f})", scale));
             SetProperty(element, "color", ToRCSSColor(color));
             element->SetClass("selected", m_selected == index);
@@ -335,30 +396,57 @@ namespace Abomination::UI
         SetOpacity(m_warningShade, warningReveal);
         SetOpacity(m_pages[static_cast<std::size_t>(MenuPage::SaveWarning)], warningReveal);
 
-        // The display options are kept under the warning until they have fully appeared again after it, or another page
-        // comes.
-        // Leaving for the sections of the options, they fade out with the warning.
-        if (page == MenuPage::SaveWarning)
-            m_isDisplayKept = true;
-        else if (page != MenuPage::Display || m_motion.GetReveal(DisplayRowCount + 2) >= 1.0f)
-            m_isDisplayKept = false;
+        // The page of options is kept from when it gives way to the warning (it does not fade out under it) until it has
+        // fully appeared again after it, or another page comes. Leaving for the sections of the options, it fades out
+        // with the warning.
+        if (page == MenuPage::SaveWarning || m_motion.GetNextPage() == MenuPage::SaveWarning)
+            m_isPageKept = true;
+        else if (page != m_warnedPage || m_motion.GetReveal(FindLastPlace(page)) >= 1.0f)
+            m_isPageKept = false;
         const bool isLeavingWarning = page == MenuPage::SaveWarning && m_motion.GetNextPage() == MenuPage::Options;
-        SetOpacity(m_pages[static_cast<std::size_t>(MenuPage::Display)], isLeavingWarning ? warningReveal : 1.0f);
-        if (page == MenuPage::Display)
-            SetOpacity(m_displayTitle, m_isDisplayKept ? 1.0f : m_motion.GetReveal(0));
-
-        if (page != MenuPage::Display)
+        for (const MenuPage optionsPage : {MenuPage::Display, MenuPage::Graphics})
         {
-            m_hintOpacity = 0.0f;
-            SetOpacity(m_hint, 0.0f);
-            return;
+            const bool isFading = isLeavingWarning && optionsPage == m_warnedPage;
+            SetOpacity(m_pages[static_cast<std::size_t>(optionsPage)], isFading ? warningReveal : 1.0f);
         }
 
-        // Every row shows its value: a word, or the bar of diamonds; an arrow is dim where the value can go no further.
-        for (int row = 0; row < DisplayRowCount; ++row)
+        // The hints of the pages not shown are away.
+        OptionsPageElements* shown = FindOptionsPage(page);
+        for (const MenuPage optionsPage : {MenuPage::Display, MenuPage::Graphics})
+            if (optionsPage != page)
+                SetOpacity(FindOptionsPage(optionsPage)->hint, 0.0f);
+        if (shown == nullptr)
         {
-            RowElements& parts = m_rows[static_cast<std::size_t>(row)];
-            const OptionRowView view = DescribeDisplayRow(row, m_options.display, m_resolutions);
+            m_hintOpacity = 0.0f;
+            return;
+        }
+        SetOpacity(shown->title, m_isPageKept ? 1.0f : m_motion.GetReveal(0));
+
+        // The tab chosen is lit, the others dim (see MainMenu.rcss).
+        if (page == MenuPage::Graphics)
+            for (int tab = 0; tab < GraphicsTabCount; ++tab)
+                if (Rml::Element* element = m_tabs[static_cast<std::size_t>(tab)])
+                    element->SetClass("on", tab == static_cast<int>(m_tab));
+
+        // Every row shows its value: a word, or the bar of diamonds; an arrow is dim where the value can go no further.
+        // On the Graphics page every row has the name of its row of the tab chosen, and the rows the tab does not use
+        // are taken away.
+        for (int row = 0; row < MaxGraphicsRowCount; ++row)
+        {
+            RowElements& parts = shown->rows[static_cast<std::size_t>(row)];
+            if (page == MenuPage::Graphics)
+            {
+                const bool isUsed = row < GetGraphicsRowCount(m_tab);
+                if (parts.name != nullptr)
+                    SetProperty(parts.name->GetParentNode(), "display", isUsed ? "flex" : "none");
+                const std::string name(GetGraphicsRowName(m_tab, row));
+                if (isUsed && parts.name != nullptr && name != parts.shownName)
+                {
+                    parts.name->SetInnerRML(name);
+                    parts.shownName = name;
+                }
+            }
+            const OptionRowView view = DescribeRow(page, row);
             SetProperty(parts.text, "display", view.isBar ? "none" : "block");
             SetProperty(parts.bar, "display", view.isBar ? "flex" : "none");
             if (!view.isBar && parts.text != nullptr && view.text != parts.shownText)
@@ -373,31 +461,47 @@ namespace Abomination::UI
                 parts.decrease->SetClass("off", !view.canDecrease);
             if (parts.increase != nullptr)
                 parts.increase->SetClass("off", !view.canIncrease);
+
+            // The kick of the arrows, and their flash while it lasts.
+            parts.decreaseKick = std::max(parts.decreaseKick - deltaTime, 0.0f);
+            parts.increaseKick = std::max(parts.increaseKick - deltaTime, 0.0f);
+            SetProperty(parts.decrease, "transform", GetArrowTransform(parts.decreaseKick, true));
+            SetProperty(parts.increase, "transform", GetArrowTransform(parts.increaseKick, false));
+            if (parts.decrease != nullptr)
+                parts.decrease->SetClass("kicked", parts.decreaseKick > 0.0f);
+            if (parts.increase != nullptr)
+                parts.increase->SetClass("kicked", parts.increaseKick > 0.0f);
         }
 
         // The letter beside the selected row, once the row has fully appeared: it comes and goes softly and slides from
-        // row to row. Not for RESET TO DEFAULTS and BACK, which say what they do.
-        const int selectedRow = m_selected.has_value() ? MenuItems[*m_selected].row : -1;
+        // row to row. Not for the tabs, SAVE, RESET TO DEFAULTS and BACK, which say what they do.
+        const bool isRowSelected = m_selected.has_value() && MenuItems[*m_selected].page == page;
+        const int selectedRow = isRowSelected ? MenuItems[*m_selected].row : -1;
         const bool isHintShown = selectedRow >= 0 && m_motion.GetReveal(FindPlaceOnPage(*m_selected)) >= 1.0f;
         if (isHintShown)
         {
-            const float targetTop = FirstRowTop + RowSpacing * static_cast<float>(selectedRow) - HintAboveRow;
+            const bool isGraphics = page == MenuPage::Graphics;
+            const float firstRowTop = isGraphics ? GraphicsFirstRowTop : DisplayFirstRowTop;
+            float targetTop = firstRowTop + RowSpacing * static_cast<float>(selectedRow) - HintAboveRow;
+            if (isGraphics)
+                targetTop = std::max(targetTop, GraphicsHintTop);
             // Coming out of nothing, it appears in its place; otherwise it slides there, slowing down at the end (the
             // share of the way left it goes this frame: 1 - e^(-speed * time), the same at any frame rate).
             if (m_hintOpacity <= 0.0f)
                 m_hintTop = targetTop;
             else
                 m_hintTop += (targetTop - m_hintTop) * (1.0f - std::exp(-HintSlideSpeed * deltaTime));
-            const OptionHint hint = GetDisplayRowHint(selectedRow);
-            if (m_hintTitle != nullptr && m_hintTitle->GetInnerRML() != hint.title)
+            const OptionHint hint = isGraphics ? GetGraphicsRowHint(m_tab, selectedRow) : GetDisplayRowHint(selectedRow);
+            if (shown->hintTitle != nullptr && shown->hintText != nullptr &&
+                (shown->hintTitle->GetInnerRML() != hint.title || shown->hintText->GetInnerRML() != hint.text))
             {
-                m_hintTitle->SetInnerRML(Rml::String(hint.title));
-                m_hintText->SetInnerRML(Rml::String(hint.text));
+                shown->hintTitle->SetInnerRML(Rml::String(hint.title));
+                shown->hintText->SetInnerRML(Rml::String(hint.text));
             }
         }
         m_hintOpacity = MoveTowards(m_hintOpacity, isHintShown ? 1.0f : 0.0f, deltaTime / HintFadeDuration);
-        SetOpacity(m_hint, m_hintOpacity);
-        SetProperty(m_hint, "top", std::format("{:.1f}dp", m_hintTop));
+        SetOpacity(shown->hint, m_hintOpacity);
+        SetProperty(shown->hint, "top", std::format("{:.1f}dp", m_hintTop));
     }
 
     void MainMenu::MoveSelection(int step)
@@ -433,12 +537,17 @@ namespace Abomination::UI
     {
         if (!m_isShown || !m_selected.has_value() || MenuItems[*m_selected].page != m_motion.GetPage())
             return;
-        // Enter on a row of options moves its value on, round from the last to the first.
-        if (const int row = MenuItems[*m_selected].row; row >= 0)
+        // Enter on a row of options moves its value on, round from the last to the first; on the strip of the tabs it
+        // chooses the next tab.
+        const MenuItem& item = MenuItems[*m_selected];
+        if (item.row >= 0 || item.action == ItemAction::Tabs)
         {
-            if (m_motion.CanPress())
-                ChangeRow([this, row](DisplayOptions& options)
-                          { return ChangeDisplayRow(row, 1, true, options, m_resolutions); });
+            if (!m_motion.CanPress())
+                return;
+            if (item.row >= 0)
+                ChangeRow(item.page, item.row, 1, true);
+            else
+                ChooseTab(static_cast<int>(m_tab) + 1);
             return;
         }
         if (!IsItemAvailable(*m_selected))
@@ -472,14 +581,20 @@ namespace Abomination::UI
         if (item.page != m_motion.GetPage())
             return;
         if (item.row >= 0)
-            ChangeRow([this, &item, step](DisplayOptions& options)
-                      { return ChangeDisplayRow(item.row, step, false, options, m_resolutions); });
+            ChangeRow(item.page, item.row, step, false);
+        else if (item.action == ItemAction::Tabs)
+            ChooseTab(static_cast<int>(m_tab) + step);
     }
 
     void MainMenu::SetOptions(const GameOptions& options)
     {
         m_options = options;
         m_savedOptions = options;
+    }
+
+    void MainMenu::SetDefaultGraphicsOptions(const GraphicsOptions& options)
+    {
+        m_defaultGraphics = options;
     }
 
     void MainMenu::SetDisplayResolutions(const Platform::DisplayResolutions& resolutions)
@@ -507,12 +622,14 @@ namespace Abomination::UI
     bool MainMenu::IsItemAvailable(int itemIndex) const
     {
         const MenuItem& item = MenuItems[itemIndex];
-        return IsAvailable(item) && (item.action != ItemAction::Save || HasUnsavedOptions());
+        const bool isRowUsed = item.page != MenuPage::Graphics || item.row < GetGraphicsRowCount(m_tab);
+        return IsAvailable(item) && isRowUsed && (item.action != ItemAction::Save || HasUnsavedOptions());
     }
 
     bool MainMenu::HasUnsavedOptions() const
     {
-        return !AreSameOnScreen(m_options.display, m_savedOptions.display, m_resolutions);
+        return !AreSameOnScreen(m_options.display, m_savedOptions.display, m_resolutions) ||
+               m_options.graphics != m_savedOptions.graphics;
     }
 
     void MainMenu::LeavePage(MenuPage page)
@@ -520,11 +637,18 @@ namespace Abomination::UI
         switch (page)
         {
             case MenuPage::Display:
-                m_motion.GoTo(HasUnsavedOptions() ? MenuPage::SaveWarning : MenuPage::Options);
+            case MenuPage::Graphics:
+                if (HasUnsavedOptions())
+                {
+                    m_warnedPage = page;
+                    m_motion.GoTo(MenuPage::SaveWarning);
+                }
+                else
+                    m_motion.GoTo(MenuPage::Options);
                 break;
             // Esc on the warning: back to the options, nothing decided.
             case MenuPage::SaveWarning:
-                m_motion.GoTo(MenuPage::Display);
+                m_motion.GoTo(m_warnedPage);
                 break;
             default:
                 m_motion.GoTo(MenuPage::Main);
@@ -532,10 +656,61 @@ namespace Abomination::UI
         }
     }
 
-    void MainMenu::ChangeRow(const std::function<bool(DisplayOptions&)>& change)
+    MainMenu::OptionsPageElements* MainMenu::FindOptionsPage(MenuPage page)
     {
-        if (change(m_options.display))
+        if (page == MenuPage::Display)
+            return &m_optionsPages[0];
+        if (page == MenuPage::Graphics)
+            return &m_optionsPages[1];
+        return nullptr;
+    }
+
+    OptionRowView MainMenu::DescribeRow(MenuPage page, int row) const
+    {
+        if (page == MenuPage::Display)
+            return DescribeDisplayRow(row, m_options.display, m_resolutions);
+        if (page == MenuPage::Graphics)
+            return DescribeGraphicsRow(m_tab, row, m_options.graphics);
+        return {};
+    }
+
+    void MainMenu::ChangeRow(MenuPage page, int row, int step, bool wraps)
+    {
+        bool isChanged = false;
+        if (page == MenuPage::Display)
+            isChanged = ChangeDisplayRow(row, step, wraps, m_options.display, m_resolutions);
+        else if (page == MenuPage::Graphics)
+            isChanged = ChangeGraphicsRow(m_tab, row, step, wraps, m_options.graphics);
+        if (!isChanged)
+            return;
+        m_areOptionsChanged = true;
+        RowElements& parts = FindOptionsPage(page)->rows[static_cast<std::size_t>(row)];
+        (step < 0 ? parts.decreaseKick : parts.increaseKick) = ArrowKickDuration;
+    }
+
+    void MainMenu::SetRowSteps(MenuPage page, int row, int steps)
+    {
+        if (page == MenuPage::Display && SetDisplayRowSteps(row, steps, m_options.display))
             m_areOptionsChanged = true;
+    }
+
+    void MainMenu::ResetOptions(MenuPage page)
+    {
+        if (page == MenuPage::Display)
+        {
+            // The options as the game comes, the resolution its window mode starts with; seen at once, saved by SAVE.
+            const DisplayOptions old = std::exchange(m_options.display, DisplayOptions{});
+            m_options.display.resolution = GetDefaultResolution(m_options.display.windowMode, m_resolutions);
+            if (!AreSameOnScreen(m_options.display, old, m_resolutions))
+                m_areOptionsChanged = true;
+        }
+        else if (page == MenuPage::Graphics && std::exchange(m_options.graphics, m_defaultGraphics) != m_defaultGraphics)
+            m_areOptionsChanged = true;
+    }
+
+    void MainMenu::ChooseTab(int tab)
+    {
+        m_tab = static_cast<GraphicsTab>((tab % GraphicsTabCount + GraphicsTabCount) % GraphicsTabCount);
     }
 
     void MainMenu::SaveOptions()
@@ -570,9 +745,10 @@ namespace Abomination::UI
         {
             const auto slot = static_cast<std::size_t>(index);
             Rml::Element* element = m_elements[slot];
-            // No fog on the warning: its frame is behind its answers (they are outlined instead, see MainMenu.rcss).
+            // No fog on the warning: its frame is behind its answers (they are outlined instead, see MainMenu.rcss). None
+            // behind the strip of the tabs either: the tab chosen is marked on its rail.
             if (element == nullptr || m_hovers[slot] <= 0.0f || MenuItems[index].page != m_motion.GetPage() ||
-                MenuItems[index].page == MenuPage::SaveWarning)
+                MenuItems[index].page == MenuPage::SaveWarning || MenuItems[index].action == ItemAction::Tabs)
                 continue;
 
             // The border box of the item: where it is laid out (its scale is drawn over that, and is small).
@@ -597,6 +773,18 @@ namespace Abomination::UI
             if (id != item.id || item.page != m_motion.GetPage() || m_motion.GetReveal(place) < 1.0f || !m_motion.CanPress())
                 continue;
             Select(index, true);
+
+            // The strip of the tabs: the tab clicked (the tab or a part of it, its text or its marks).
+            if (item.action == ItemAction::Tabs)
+            {
+                for (Rml::Element* target = event.GetTargetElement(); target != nullptr; target = target->GetParentNode())
+                    if (const auto tab = std::ranges::find(m_tabs, target); tab != m_tabs.end())
+                    {
+                        ChooseTab(static_cast<int>(tab - m_tabs.begin()));
+                        break;
+                    }
+                continue;
+            }
             if (item.row < 0)
             {
                 m_motion.Press(place);
@@ -605,26 +793,15 @@ namespace Abomination::UI
 
             // A row of options: what in it was clicked. An arrow moves the value a step; a diamond of a bar sets it to
             // so many steps; anything else (the name, the word) moves it on like Enter.
-            const RowElements& parts = m_rows[static_cast<std::size_t>(item.row)];
+            const RowElements& parts = FindOptionsPage(item.page)->rows[static_cast<std::size_t>(item.row)];
             const Rml::Element* target = event.GetTargetElement();
-            const int row = item.row;
             const auto diamond = std::ranges::find(parts.steps, target);
             if (target == parts.decrease || target == parts.increase)
-            {
-                const int step = target == parts.decrease ? -1 : 1;
-                ChangeRow([this, row, step](DisplayOptions& options)
-                          { return ChangeDisplayRow(row, step, false, options, m_resolutions); });
-            }
+                ChangeRow(item.page, item.row, target == parts.decrease ? -1 : 1, false);
             else if (diamond != parts.steps.end())
-            {
-                const int steps = static_cast<int>(diamond - parts.steps.begin()) + 1;
-                ChangeRow([row, steps](DisplayOptions& options) { return SetDisplayRowSteps(row, steps, options); });
-            }
+                SetRowSteps(item.page, item.row, static_cast<int>(diamond - parts.steps.begin()) + 1);
             else
-            {
-                ChangeRow([this, row](DisplayOptions& options)
-                          { return ChangeDisplayRow(row, 1, true, options, m_resolutions); });
-            }
+                ChangeRow(item.page, item.row, 1, true);
         }
     }
 
@@ -644,6 +821,10 @@ namespace Abomination::UI
             case ItemAction::OpenDisplay:
                 m_motion.GoTo(MenuPage::Display);
                 break;
+            case ItemAction::OpenGraphics:
+                ChooseTab(0);
+                m_motion.GoTo(MenuPage::Graphics);
+                break;
             case ItemAction::Back:
                 LeavePage(MenuItems[itemIndex].page);
                 break;
@@ -651,14 +832,7 @@ namespace Abomination::UI
                 SaveOptions();
                 break;
             case ItemAction::Reset:
-                // The options as the game comes, the resolution its window mode starts with; seen at once, saved by SAVE.
-                ChangeRow(
-                    [this](DisplayOptions& options)
-                    {
-                        const DisplayOptions old = std::exchange(options, DisplayOptions{});
-                        options.resolution = GetDefaultResolution(options.windowMode, m_resolutions);
-                        return !AreSameOnScreen(options, old, m_resolutions);
-                    });
+                ResetOptions(MenuItems[itemIndex].page);
                 break;
             case ItemAction::SaveAndLeave:
                 SaveOptions();
@@ -669,6 +843,7 @@ namespace Abomination::UI
                 m_motion.GoTo(MenuPage::Options);
                 break;
             case ItemAction::Setting:
+            case ItemAction::Tabs:
                 break;
             case ItemAction::NewGame:
                 m_choice = MainMenuChoice::NewGame;

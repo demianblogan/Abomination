@@ -90,6 +90,7 @@ namespace Abomination::UI
         // The options of the main menu (see MainMenu): the options now and the resolutions of the monitor; the options
         // after each change, once; whether to save them, once; how much of the title of the menu is seen.
         void SetMainMenuOptions(const GameOptions& options);
+        void SetMainMenuDefaultGraphics(const GraphicsOptions& options);
         void SetDisplayResolutions(const Platform::DisplayResolutions& resolutions);
         [[nodiscard]] std::optional<GameOptions> TakeChangedOptions();
         [[nodiscard]] bool TakeOptionsToSave();

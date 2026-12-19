@@ -116,6 +116,7 @@ set(TEST_SOURCES
     UI/DisplayOptionRowsTests.cpp
     UI/GameFontsTests.cpp
     UI/GameOptionsTests.cpp
+    UI/GraphicsOptionRowsTests.cpp
     UI/MenuMotionTests.cpp
     UI/StyleValuesTests.cpp
 

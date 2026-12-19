@@ -234,6 +234,11 @@ namespace Abomination::UI
         m_mainMenu->SetOptions(options);
     }
 
+    void GameUI::SetMainMenuDefaultGraphics(const GraphicsOptions& options)
+    {
+        m_mainMenu->SetDefaultGraphicsOptions(options);
+    }
+
     void GameUI::SetDisplayResolutions(const Platform::DisplayResolutions& resolutions)
     {
         m_mainMenu->SetDisplayResolutions(resolutions);

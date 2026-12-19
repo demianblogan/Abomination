@@ -90,6 +90,8 @@ namespace Abomination::Renderer
         m_program.SetUniform(CloudsSunLightUniform, sun.color * sun.intensity);
         m_program.SetUniform(CloudsHorizonColorUniform, horizonColor);
         m_program.SetUniform(CloudsTopColorUniform, topColor);
+        m_program.SetUniform(CloudsViewStepScaleUniform, std::clamp(settings.viewStepScale, 0.25f, 1.0f));
+        m_program.SetUniform(CloudsSunStepsUniform, std::clamp(settings.sunSteps, 1, 6));
 
         // Where along its first step every walk begins: the fractions of the frame number times the golden ratio (0.62,
         // 0.24, 0.85, ...), which never bunch up, so the walks of a texel over the frames fill its first step evenly.

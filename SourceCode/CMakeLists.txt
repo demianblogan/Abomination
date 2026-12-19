@@ -367,6 +367,8 @@ set(LIBRARY_SOURCES
     UI/DisplayOptionRows.cpp
     UI/GameOptions.h
     UI/GameOptions.cpp
+    UI/GraphicsOptionRows.h
+    UI/GraphicsOptionRows.cpp
     UI/LoadingScreen.h
     UI/LoadingScreen.cpp
     UI/MainMenu.h

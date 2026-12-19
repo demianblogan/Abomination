@@ -200,8 +200,92 @@
         </div>
     </div>
 
-    <!-- Over the display options, when the player leaves them with changes not saved: the screen darker still, and a
-         frame in the middle asking whether to save them, its answers side by side at the bottom, the selected one between two small diamonds. -->
+    <!-- The graphics options: the title, under it the strip of the tabs on a bronze rail (the tab chosen golden on it,
+         between two diamonds; a post with a diamond between two tabs), the rows of the tab chosen (named and filled by
+         the menu, the ones the tab does not use taken away), the letter of the hint, SAVE, RESET TO DEFAULTS and BACK. -->
+    <div class="page" id="graphics-page">
+        <div class="options-title" id="graphics-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>GRAPHICS</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="item" id="graphics-tabs">
+            <div class="rail"></div>
+            <div class="tab" id="graphics-tab-0">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>VIEW
+            </div>
+            <div class="tab" id="graphics-tab-1">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>LIGHTING
+            </div>
+            <div class="tab" id="graphics-tab-2">
+                <div class="gold"></div><div class="mark left"></div><div class="mark right"></div>POST EFFECTS
+            </div>
+            <div class="knot first"><div class="knot-top"></div></div>
+            <div class="knot second"><div class="knot-top"></div></div>
+        </div>
+        <div class="rows">
+            <div class="item row" id="graphics-row-0">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="graphics-row-1">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="graphics-row-2">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="graphics-row-3">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="graphics-row-4">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="graphics-row-5">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div class="hint" id="graphics-hint">
+            <div class="hint-title" id="graphics-hint-title"></div>
+            <div id="graphics-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="graphics-save">SAVE</div>
+            <div class="item" id="graphics-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="graphics-back">BACK</div>
+        </div>
+    </div>
+
+    <!-- Over a page of options, when the player leaves it with changes not saved: the screen darker still, and a frame
+         in the middle asking whether to save them, its answers side by side at the bottom, the selected one between two
+         small diamonds. -->
     <div class="page" id="warning-page">
         <div id="warning-shade"></div>
         <div class="warning-frame">

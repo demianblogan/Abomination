@@ -32,6 +32,7 @@
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Gameplay/Weapons/WeaponWheel.h"
 #include "Platform/SystemServices.h"
+#include "Renderer/Camera/CameraLens.h"
 #include "Renderer/Camera/View.h"
 #include "Renderer/Assets/GLTFLoader.h"
 #include "Renderer/ColorSpace.h"
@@ -50,6 +51,7 @@
 #include "Renderer/Sky.h"
 #include "Renderer/StainedGlass.h"
 #include "Renderer/SunShafts.h"
+#include "UI/GraphicsOptionRows.h"
 #include "World/CollisionTrace.h"
 #include "World/Episode.h"
 #include "World/Level.h"
@@ -1591,8 +1593,12 @@ namespace Abomination
     void Application::LoadGameOptions()
     {
         // A file of the player that is missing (the first start) or not read leaves the options of the code.
+        // The graphics start as the video card can bear (see GetDefaultGraphicsOptions).
         const std::filesystem::path path = Platform::GetUserDataDirectory() / GameOptionsFileName;
+        const UI::GraphicsOptions defaultGraphics = UI::GetDefaultGraphicsOptions(m_renderSettings.isIntegratedGPU);
+        m_gameUI.SetMainMenuDefaultGraphics(defaultGraphics);
         UI::GameOptions options;
+        options.graphics = defaultGraphics;
         if (std::filesystem::exists(path))
         {
             Core::SettingsFile file;
@@ -1626,11 +1632,20 @@ namespace Abomination
             m_window.SetVSyncMode(display.vSync);
         m_frameLimiter.SetMaxFPS(UI::IsFPSLimitUsed(display) ? display.fpsLimit : 0);
         m_renderSettings.brightnessStops = UI::GetBrightnessStops(display.brightness);
+        UI::ApplyGraphicsOptions(options.graphics, m_renderSettings);
+        ApplyFieldOfView();
         if (!display.isFPSShown)
             m_gameUI.SetFPSCounter(std::nullopt);
 
         // The menu offers the resolutions the monitor has.
         m_gameUI.SetDisplayResolutions(resolutions);
+    }
+
+    void Application::ApplyFieldOfView()
+    {
+        // The player's eyes (the player is made once, before the options are first applied).
+        if (Renderer::CameraLens* lens = m_registry.try_get<Renderer::CameraLens>(m_gameplay.player))
+            lens->verticalFOV = UI::CalculateVerticalFOV(m_options.graphics.fieldOfView);
     }
 
     void Application::SaveGameOptions() const
@@ -1958,7 +1973,7 @@ namespace Abomination
             if (hasClouds)
                 m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
                                  Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB),
-                                 m_renderSettings.isIntegratedGPU ? 4 : 2);
+                                 m_renderSettings.clouds.updateParts);
 
             // What shiny surfaces reflect: seen from the probes once, after the clouds (they are in the sky it reflects).
             lighting.reflections = UpdateReflectionProbes(lighting, hasClouds, interpolationFactor);

@@ -190,11 +190,13 @@ namespace Abomination
         // The options of the player (see UI::GameOptions), in Options.settings in their own folder:
         //   LoadGameOptions  - at the start: reads them and applies them;
         //   ApplyGameOptions - puts them into the window, the frame limiter, the picture and the interface;
+        //   ApplyFieldOfView - the field of view of the options on the player's eyes;
         //   SaveGameOptions  - writes them (SAVE in the menu, Alt+Enter);
         //   UpdateOptions    - once per frame in the menu: applies what the menu changed, saves when it asks;
         //   UpdateFPSCounter - once per frame: counts the frames of the last second for SHOW FPS.
         void LoadGameOptions();
         void ApplyGameOptions(const UI::GameOptions& options);
+        void ApplyFieldOfView();
         void SaveGameOptions() const;
         void UpdateOptions();
         void UpdateFPSCounter();

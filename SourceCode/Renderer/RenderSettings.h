@@ -132,6 +132,13 @@ namespace Abomination::Renderer
         // The layer of cloud: its bottom above the ground and how thick it is (meters).
         float bottomHeight = 1500.0f;
         float thickness = 2000.0f;
+
+        // The quality (set by the options, see UI::ApplyGraphicsOptions): the share of the steps of the walk through the
+        // layer taken (0.5: half as many, each twice as long), the steps towards the sun, and in how many parts the map
+        // is computed, one a frame (2 or 4, see Clouds::Update).
+        float viewStepScale = 1.0f;
+        int sunSteps = 6;
+        int updateParts = 2;
     };
 
     // How the scene is drawn. Changed from the debug overlay (Renderer in the menu bar); later also by the options menu.

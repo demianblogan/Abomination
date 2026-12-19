@@ -136,7 +136,7 @@ body
 }
 
 /* A page of options covers the screen: its parts are placed on it, not in the column of the other pages. */
-#display-page
+#display-page, #graphics-page
 {
     top: 0;
     height: 100%;
@@ -176,6 +176,123 @@ body
     top: 240dp;
     left: 250dp;
     text-align: left;
+}
+
+/* On the Graphics page the rows begin lower, under the strip of the tabs (GraphicsFirstRowTop). */
+#graphics-page .rows
+{
+    top: 260dp;
+}
+
+/* The strip of the tabs of the Graphics page under its title: three tabs as wide as each other, so the middle one
+   stands under the title, on a bronze rail as long as the strip. The tab chosen is light, golden on the rail, between
+   two diamonds; between two tabs a post rises from the rail, a small diamond on its top. */
+#graphics-tabs
+{
+    position: absolute;
+    top: 160dp;
+    left: 50%;
+    width: 870dp;
+    height: 62dp;
+    margin: 0 0 0 -435dp;
+    display: flex;
+    font-size: 32dp;
+}
+
+#graphics-tabs .rail
+{
+    position: absolute;
+    left: 0;
+    top: 54dp;
+    width: 870dp;
+    height: 2dp;
+    background-color: #5a4c38;
+}
+
+.tab
+{
+    display: block;
+    position: relative;
+    width: 290dp;
+    height: 62dp;
+    text-align: center;
+    color: #8c8270;
+    font-effect: outline(2dp #000000c0);
+    transform-origin: center;
+}
+
+.tab.on
+{
+    color: #f0e6cc;
+}
+
+.tab .gold
+{
+    display: none;
+    position: absolute;
+    left: 30dp;
+    top: 52dp;
+    width: 230dp;
+    height: 5dp;
+    background-color: #c9a45e;
+}
+
+.tab .mark
+{
+    display: none;
+    position: absolute;
+    top: 48dp;
+    width: 12dp;
+    height: 12dp;
+    background-color: #c9a45e;
+    transform: rotate(45deg);
+}
+
+.tab .mark.left
+{
+    left: 22dp;
+}
+
+.tab .mark.right
+{
+    left: 256dp;
+}
+
+.tab.on .gold, .tab.on .mark
+{
+    display: block;
+}
+
+/* The posts between the tabs, on the borders of the three. */
+.knot
+{
+    position: absolute;
+    top: 14dp;
+    width: 2dp;
+    height: 41dp;
+    margin-left: -1dp;
+    background-color: #6d5f48;
+}
+
+.knot.first
+{
+    left: 290dp;
+}
+
+.knot.second
+{
+    left: 580dp;
+}
+
+.knot-top
+{
+    position: absolute;
+    left: -4dp;
+    top: -6dp;
+    width: 10dp;
+    height: 10dp;
+    background-color: #8c7a58;
+    transform: rotate(45deg);
 }
 
 /* A row: its name, then its carousel. The menu grows the name of the selected one; the color is of the whole row. */
@@ -219,6 +336,12 @@ body
 .arrow.off
 {
     opacity: 0.25;
+}
+
+/* An arrow whose way the value has just moved: a flash of light gold while it kicks outwards (UI::MainMenu). */
+.arrow.kicked, .row.selected .arrow.kicked
+{
+    image-color: #fff0b8;
 }
 
 .arrow.decrease

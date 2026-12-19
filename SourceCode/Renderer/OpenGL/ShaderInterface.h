@@ -527,6 +527,11 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t CloudsJitterUniform = 8;
     inline constexpr std::uint32_t CloudsFirstColumnUniform = 9;
 
+    // The quality of the clouds (see CloudSettings): how many of the steps of the walk through the layer are taken
+    // (float, 0.5..1) and how many towards the sun (int).
+    inline constexpr std::uint32_t CloudsViewStepScaleUniform = 10;
+    inline constexpr std::uint32_t CloudsSunStepsUniform = 11;
+
     // How far the small forms at the edges have drifted against the large ones (vec3, meters), and the look of the clouds
     // (float each, see CloudSettings): the coverage, the density, the bottom and the top of the layer (meters).
     inline constexpr std::uint32_t CloudsDetailOffsetUniform = 13;

@@ -1,7 +1,7 @@
 # Makes the soft masks the title of the main menu is drawn with (see Shaders/MenuTitle.frag) from its picture (made by
 # MakeMainTitle.py), so the shader only reads them instead of blurring the letters itself, which shows every sample as a
 # separate copy of the letters:
-#   red   - the outline: the letters grown by about 5 pixels of the picture (3 on a 1080p screen), with a soft edge;
+#   red   - the outline: the letters grown by about 14 pixels of the picture (8 on a 1080p screen), with a soft edge;
 #   green - the glow of fire: the letters blurred over some 22 pixels of the picture (a Gaussian, nearly), 1 at its most.
 # Opaque (alpha 1 everywhere): the masks are data, and the game makes their smaller mipmap levels as for any picture.
 #
@@ -47,9 +47,9 @@ def main():
     width, height = picture.size
     alpha = numpy.array(picture.pixels[:], dtype=numpy.float32).reshape(height, width, 4)[:, :, 3]
 
-    # The outline: the letters blurred a little, then made 3 times as strong, so the blur reaching beyond the edge of a
-    # letter becomes solid near it and fades out further away.
-    outline = numpy.clip(gaussian_blur(alpha, 3) * 3.0, 0.0, 1.0)
+    # The outline: the letters blurred, then made 6 times as strong, so the blur reaching beyond the edge of a letter
+    # becomes solid near it (about 12 pixels of the picture) and fades out further away.
+    outline = numpy.clip(gaussian_blur(alpha, 12) * 6.0, 0.0, 1.0)
 
     # The glow: the letters blurred wide, scaled so its brightest point is 1.
     glow = gaussian_blur(alpha, 22)

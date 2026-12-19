@@ -8,9 +8,10 @@
 
 namespace Abomination::Renderer
 {
-    // Draws the title of the main menu over its scene: the bronze letters of the game's name with a dark outline, over a
-    // band of dark smoke with embers rising through it and a faint glow of fire behind the letters, all moving (made in
-    // the fragment shader, Shaders/MenuTitle, from noise). One quad round the title, blended over what is there.
+    // Draws the title of the main menu over its scene: the letters of the game's name in tarnished bronze, a gleam passing
+    // over them every few seconds, with a dark outline, over a band of dark smoke with embers rising through it and a
+    // faint glow of fire behind the letters, all moving (made in the fragment shader, Shaders/MenuTitle, from noise).
+    // One quad round the title, blended over what is there.
     class MenuTitleRenderer
     {
     public:

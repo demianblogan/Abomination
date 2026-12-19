@@ -1,10 +1,11 @@
 #version 460 core
 
-// The title of the main menu over the scene (see Renderer::MenuTitleRenderer): the bronze letters of the game's name
-// (a picture, Tools/Blender/MakeMainTitle.py) with a dark outline, over a band of dark smoke that slowly rolls and drifts,
-// embers rising through it and a faint flickering glow of fire behind the letters, so they stand out from the bright
-// foggy sky. The smoke and the embers are made here from noise, the outline and the glow are read from soft masks made
-// beforehand; all in the sRGB values of the screen, like the game interface.
+// The title of the main menu over the scene (see Renderer::MenuTitleRenderer): the letters of the game's name in tarnished
+// bronze (a picture, Tools/Blender/MakeMainTitle.py), a gleam passing over them every few seconds, with a dark outline,
+// over a band of dark smoke that slowly rolls and drifts, embers rising through it and a faint flickering glow of fire
+// behind the letters, so they stand out from the bright foggy sky. The smoke and the embers are made here from noise,
+// the outline and the glow are read from soft masks made beforehand; all in the sRGB values of the screen, like the game
+// interface.
 //
 // Measures are written for a screen 1080 pixels high and scaled by uniScale (its height / 1080).
 
@@ -121,6 +122,31 @@ vec3 Embers(vec2 point)
     return light * smoothstep(-0.1, 0.6, Band(point, 0.7));
 }
 
+// --- The gleam -------------------------------------------------------------------------------------------------------
+
+// How long a gleam takes to pass over the title and how often one passes, in seconds; how far it reaches beyond the ends
+// of the title (1080p units from the middle, which the letters reach at about 530), and the slant and the half width of
+// its band.
+const float GleamPassTime = 2.4;
+const float GleamPeriod = 7.0;
+const float GleamReach = 760.0;
+const float GleamSlant = 0.45;
+const float GleamHalfWidth = 38.0;
+
+// The light of the gleam at a point (1080p units from the middle of the letters): a slanted band of light that passes
+// over the letters from left to right, then rests until the next pass. 0..1, strongest in the middle of the band.
+float Gleam(vec2 point)
+{
+    float phase = mod(uniTime, GleamPeriod) / GleamPassTime;
+    if (phase > 1.0)
+        return 0.0;
+    // Smoothstep: it starts and ends gently, faster in the middle of the title.
+    float across = mix(-GleamReach, GleamReach, phase * phase * (3.0 - 2.0 * phase));
+    // The band leans forward: its top is ahead of its foot (y grows down the screen).
+    float distance = point.x - point.y * GleamSlant - across;
+    return exp(-distance * distance / (GleamHalfWidth * GleamHalfWidth));
+}
+
 void main()
 {
     // The pixel in 1080p units from the middle of the letters, so the noise has the same size on every screen.
@@ -138,13 +164,16 @@ void main()
     vec4 title = isInPicture ? texture(uniTitle, uv) : vec4(0.0);
     vec2 masks = isInPicture ? texture(uniTitleMasks, uv).rg : vec2(0.0);
 
-    // The outline: the letters grown by about 3 pixels with a soft edge, nearly black.
-    float outline = masks.r * 0.85;
+    // The outline: the letters grown by about 8 pixels with a soft edge, nearly black.
+    float outline = masks.r * 0.95;
     color = mix(color, vec3(0.0), outline);
     alpha = max(alpha, outline);
 
-    // The letters over the smoke and the outline.
-    color = mix(color, title.rgb, title.a);
+    // The letters over the smoke and the outline, and the gleam passing over them: brightest on the bright metal,
+    // faint on the dark tarnish (by the brightness of the letters at the pixel), in the warm white of polished bronze.
+    float brightness = dot(title.rgb, vec3(0.299, 0.587, 0.114));
+    vec3 gleam = vec3(1.0, 0.9, 0.68) * Gleam(point) * (0.25 + 1.1 * brightness);
+    color = mix(color, min(title.rgb + gleam, vec3(1.0)), title.a);
     alpha = max(alpha, title.a);
 
     // Light, added over all of it but the letters: the embers, and a faint glow of fire behind the letters that

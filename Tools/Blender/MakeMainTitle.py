@@ -2,8 +2,10 @@
 # bronze, the default; see MakeGameOverTitle.py for the title of the death screen, made the same way):
 #   stone  - letters of Cormorant SC carved out of the weathered sandstone of the chapel, moss and lichen in their hollows,
 #            chipped edges, lit from below by a torch;
-#   bronze - letters of Cormorant SC cast in bronze gone green with verdigris, like a plaque on the door of a church, the
-#            raised edges rubbed back to brown metal;
+#   bronze - letters of IM Fell English SC (an old printing type, its edges uneven like ink in paper) cast in bronze
+#            gone dark, like the letters on an old tomb: warm metal darkened almost to black in the hollows and in patches,
+#            a trace of verdigris deep in the hollows, the raised edges rubbed bright (a gleam passes over it in the game,
+#            see Shaders/MenuTitle.frag);
 #   iron   - letters of Oswald as plates of rusty, dented iron with dried blood, like GAME OVER.
 #
 # Run from the repository root:
@@ -23,8 +25,16 @@ STYLE = ARGUMENTS[0] if ARGUMENTS else "bronze"
 OUTPUT = ARGUMENTS[1] if len(ARGUMENTS) > 1 else os.path.join(ROOT, "Assets", "UI", "Images", "MainTitle.png")
 FONTS = {
     "stone": "CormorantSCBold.ttf",
-    "bronze": "CormorantSCBold.ttf",
+    "bronze": "IMFellEnglishSC.ttf",
     "iron": "OswaldBold.ttf",
+}
+# How much the outlines of the letters grow outwards, in units of the text (1 high), before they are extruded (the Offset
+# of a text in Blender): the serif fonts are thin for a title seen across a screen, and IM Fell English SC is made bold
+# this way (it has no bold of its own).
+GROWTH = {
+    "CormorantSCBold.ttf": 0.003,
+    "IMFellEnglishSC.ttf": 0.016,
+    "OswaldBold.ttf": 0.0,
 }
 
 
@@ -96,18 +106,27 @@ def make_stone():
 
 
 def make_bronze():
-    """Old bronze: blue-green verdigris over everything, dark in the hollows, brown metal showing on the sharp edges, where
-    hands and weather rubbed the patina away."""
+    """Tarnished bronze: warm metal gone dark brown, nearly black in the hollows and in patches of tarnish, a trace of
+    verdigris deep in the hollows, the sharp edges rubbed back to bright metal by hands and weather."""
     material = bpy.data.materials.new("Bronze")
     material.use_nodes = True
     nodes, links = material.node_tree.nodes, material.node_tree.links
     shader = nodes["Principled BSDF"]
     coordinates = node(nodes, "ShaderNodeTexCoord", (-1400, 0)).outputs["Object"]
 
-    patina_noise = node(nodes, "ShaderNodeTexNoise", (-1100, 450), Scale=12.0, Detail=12.0, Roughness=0.65)
+    # The metal lighter at the top of the letters, darker at their foot (where the grime gathers): the height of the
+    # point in the letters: the capitals of IM Fell English SC go from 0.24 below the middle of the text to 0.38 above.
+    height = node(nodes, "ShaderNodeSeparateXYZ", (-1300, 700))
+    links.new(coordinates, height.inputs["Vector"])
+    height_factor = node(nodes, "ShaderNodeMapRange", (-1100, 700), **{"From Min": -0.24, "From Max": 0.38})
+    links.new(height.outputs["Y"], height_factor.inputs["Value"])
+    metal = mix_color(nodes, links, (-800, 700), height_factor.outputs["Result"], (0.06, 0.03, 0.012, 1.0),
+                      (0.62, 0.42, 0.18, 1.0))
+    # Patches of tarnish, nearly black, with soft edges.
+    patina_noise = node(nodes, "ShaderNodeTexNoise", (-1100, 450), Scale=7.0, Detail=12.0, Roughness=0.65)
     links.new(coordinates, patina_noise.inputs["Vector"])
-    patina = mix_color(nodes, links, (-800, 450), patina_noise.outputs["Fac"], (0.05, 0.12, 0.09, 1.0),
-                       (0.17, 0.28, 0.21, 1.0))
+    tarnish = ramp(nodes, links, (-900, 450), patina_noise.outputs["Fac"], 0.48, 0.66)
+    patina = mix_color(nodes, links, (-700, 450), tarnish, metal, (0.03, 0.017, 0.008, 1.0))
 
     # The edges: pointiness is high on convex edges (the rim of every stroke).
     geometry = node(nodes, "ShaderNodeNewGeometry", (-1100, 150))
@@ -115,14 +134,14 @@ def make_bronze():
     occlusion = node(nodes, "ShaderNodeAmbientOcclusion", (-1100, -100))
     occlusion.inputs["Distance"].default_value = 0.03
     dirt = ramp(nodes, links, (-800, -100), occlusion.outputs["AO"], 0.55, 0.95)
-    color = mix_color(nodes, links, (-500, 300), bare, patina, (0.30, 0.17, 0.07, 1.0))
-    color = mix_color(nodes, links, (-300, 300), dirt, (0.02, 0.035, 0.025, 1.0), color)
+    color = mix_color(nodes, links, (-500, 300), bare, patina, (0.62, 0.40, 0.17, 1.0))
+    color = mix_color(nodes, links, (-300, 300), dirt, (0.015, 0.03, 0.022, 1.0), color)
     links.new(color, shader.inputs["Base Color"])
 
-    metallic = node(nodes, "ShaderNodeMapRange", (-450, 0), **{"To Min": 0.0, "To Max": 0.95})
+    metallic = node(nodes, "ShaderNodeMapRange", (-450, 0), **{"To Min": 0.6, "To Max": 0.95})
     links.new(bare, metallic.inputs["Value"])
     links.new(metallic.outputs["Result"], shader.inputs["Metallic"])
-    roughness = node(nodes, "ShaderNodeMapRange", (-450, -200), **{"To Min": 0.9, "To Max": 0.35})
+    roughness = node(nodes, "ShaderNodeMapRange", (-450, -200), **{"To Min": 0.6, "To Max": 0.3})
     links.new(bare, roughness.inputs["Value"])
     links.new(roughness.outputs["Result"], shader.inputs["Roughness"])
 
@@ -187,6 +206,7 @@ def make_title(material):
     title.data.space_character = 1.08
     title.data.extrude = 0.07
     title.data.resolution_u = 16
+    title.data.offset = GROWTH[FONTS[STYLE]]
     bpy.ops.object.convert(target="MESH")
 
     remesh = title.modifiers.new("Remesh", "REMESH")
@@ -195,16 +215,8 @@ def make_title(material):
     remesh.adaptivity = 0.0
     smooth = title.modifiers.new("Smooth", "CORRECTIVE_SMOOTH")
     smooth.iterations = 4
-    # The strokes of Cormorant SC are thin for a title seen across a screen: the solid grows a little along its normals
-    # (the serif font only; Oswald is heavy already).
-    is_thin = FONTS[STYLE].startswith("Cormorant")
-    if is_thin:
-        grow = title.modifiers.new("Grow", "DISPLACE")
-        grow.strength = 0.006
     bpy.ops.object.modifier_apply(modifier=remesh.name)
     bpy.ops.object.modifier_apply(modifier=smooth.name)
-    if is_thin:
-        bpy.ops.object.modifier_apply(modifier=grow.name)
     bpy.ops.object.shade_smooth()
 
     title.data.materials.append(material)

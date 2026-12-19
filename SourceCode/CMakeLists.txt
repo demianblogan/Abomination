@@ -294,6 +294,8 @@ set(LIBRARY_SOURCES
     Renderer/Sprites/SpriteRenderer.cpp
     Renderer/LoadingFillRenderer.h
     Renderer/LoadingFillRenderer.cpp
+    Renderer/MenuSceneRenderer.h
+    Renderer/MenuSceneRenderer.cpp
     Renderer/MenuFogRenderer.h
     Renderer/MenuFogRenderer.cpp
     Renderer/MenuTitleRenderer.h

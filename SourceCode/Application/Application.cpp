@@ -484,12 +484,7 @@ namespace Abomination
         Core::StepTimes steps;
         m_systemShaders = Renderer::LoadSystemShaders(m_renderAssets.shaders);
 
-        // The picture of the title of the main menu: drawn in the sRGB values of the screen like the interface (Raw), soft
-        // at any size (Smooth).
-        m_menuTitle = m_renderAssets.textures.Load("UI/Images/MainTitle.png", Core::AssetLifetime::Global,
-                                                   Renderer::TextureEncoding::Raw, Renderer::TextureFiltering::Smooth);
-        m_menuTitleMasks = m_renderAssets.textures.Load("UI/Images/MainTitleGlow.png", Core::AssetLifetime::Global,
-                                                        Renderer::TextureEncoding::Raw, Renderer::TextureFiltering::Smooth);
+        m_menuSceneRenderer.Load(m_renderAssets.textures);
 
         // The fog volume, lit by the light probes once the level has them. Without it (its shader failed) the fog keeps the
         // color of the map everywhere.
@@ -1952,8 +1947,9 @@ namespace Abomination
             const int sceneHeight =
                 std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
             // The scene of the main menu stands still: several passes below make their result once and keep it.
-            m_stillScene.BeginFrame(m_screenFlow.GetScreen() == GameScreen::MainMenu, m_renderSettings, sceneWidth,
-                                    sceneHeight, view.viewMatrix);
+            Renderer::StillScene& stillScene = m_menuSceneRenderer.GetStillScene();
+            stillScene.BeginFrame(m_screenFlow.GetScreen() == GameScreen::MainMenu, m_renderSettings, sceneWidth,
+                                  sceneHeight, view.viewMatrix);
             // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
             // whatever space the weapon is drawn in. The wind first: the grass sways in the shadow map too.
             Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
@@ -1978,12 +1974,12 @@ namespace Abomination
             if (m_ambientOcclusion.has_value())
             {
                 Renderer::GLDebugGroup group("Ambient occlusion");
-                const bool isKept = !m_stillScene.NeedsPass(Renderer::StillPass::AmbientOcclusion);
+                const bool isKept = !stillScene.NeedsPass(Renderer::StillPass::AmbientOcclusion);
                 if (isKept || m_ambientOcclusion->Update(m_registry, view, interpolationFactor, m_renderAssets,
                                                          m_systemShaders, m_renderSettings, lighting, m_skinningBuffer,
                                                          sceneWidth, sceneHeight, m_renderStatistics))
                 {
-                    m_stillScene.CountPass(Renderer::StillPass::AmbientOcclusion);
+                    stillScene.CountPass(Renderer::StillPass::AmbientOcclusion);
                     lighting.ambientOcclusion = &*m_ambientOcclusion;
                     lighting.ambientOcclusionStrength =
                         std::clamp(m_renderSettings.ambientOcclusion.strength, 0.0f, 4.0f);
@@ -2042,13 +2038,13 @@ namespace Abomination
             // This frame's part of the map of the clouds, before the scene: the sky reads it.
             // In a still scene they stop once made (counted only when the map is there: its noise is made on a thread).
             const bool hasClouds = m_clouds.has_value() && m_renderSettings.clouds.isEnabled;
-            if (hasClouds && m_stillScene.NeedsPass(Renderer::StillPass::Clouds))
+            if (hasClouds && stillScene.NeedsPass(Renderer::StillPass::Clouds))
             {
                 m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
                                  Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB),
                                  m_renderSettings.clouds.updateParts);
                 if (m_clouds->IsReady())
-                    m_stillScene.CountPass(Renderer::StillPass::Clouds);
+                    stillScene.CountPass(Renderer::StillPass::Clouds);
             }
 
             // What shiny surfaces reflect: seen from the probes once, after the clouds (they are in the sky it reflects).
@@ -2132,8 +2128,8 @@ namespace Abomination
                 m_sunShafts->Apply(m_sceneFramebuffer, view, lighting.fog, *levelSunShadow, m_level.GetSun().towardsSun,
                                    lighting.probes->fogSunLight, m_renderSettings.shadows.forwardScattering,
                                    m_renderSettings.shadows.lightShaftStrength, m_renderSettings.isIntegratedGPU ? 4 : 2,
-                                   !m_stillScene.NeedsPass(Renderer::StillPass::SunShafts));
-                m_stillScene.CountPass(Renderer::StillPass::SunShafts);
+                                   !stillScene.NeedsPass(Renderer::StillPass::SunShafts));
+                stillScene.CountPass(Renderer::StillPass::SunShafts);
             }
 
             // The picture so far is what the next frame's puddles reflect: before the motion blur smears it and before
@@ -2141,11 +2137,11 @@ namespace Abomination
             // A still scene keeps the first picture it took.
             if (usesScreenReflections)
             {
-                if (m_stillScene.NeedsPass(Renderer::StillPass::ScreenReflections))
+                if (stillScene.NeedsPass(Renderer::StillPass::ScreenReflections))
                 {
                     Renderer::GLDebugGroup group("Screen reflections history");
                     m_screenReflections.Capture(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix);
-                    m_stillScene.CountPass(Renderer::StillPass::ScreenReflections);
+                    stillScene.CountPass(Renderer::StillPass::ScreenReflections);
                 }
             }
             else
@@ -2153,7 +2149,7 @@ namespace Abomination
 
             // The world smeared along the motion of the camera, before what moves with the eyes: the weapon in the hands.
             // Nothing to smear in a still scene.
-            if (m_motionBlur.has_value() && !m_stillScene.IsStill())
+            if (m_motionBlur.has_value() && !stillScene.IsStill())
             {
                 Renderer::GLDebugGroup group("Motion blur");
                 m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix, m_renderSettings.motionBlur);
@@ -2183,11 +2179,11 @@ namespace Abomination
                 DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting);
             }
             // How bright the finished scene is, before it goes onto the screen. In a still scene it settles and stays.
-            if (m_eyeAdaptation.has_value() && m_stillScene.NeedsPass(Renderer::StillPass::EyeAdaptation))
+            if (m_eyeAdaptation.has_value() && stillScene.NeedsPass(Renderer::StillPass::EyeAdaptation))
             {
                 Renderer::GLDebugGroup group("Eye adaptation");
                 m_eyeAdaptation->Update(m_sceneFramebuffer, m_renderSettings.eyeAdaptation, deltaTime);
-                m_stillScene.CountPass(Renderer::StillPass::EyeAdaptation);
+                stillScene.CountPass(Renderer::StillPass::EyeAdaptation);
             }
             // The screen blurred behind the weapon wheel, as it opens (made from the chain of bloom, see Present).
             float screenBlur = 0.0f;
@@ -2234,26 +2230,16 @@ namespace Abomination
                 m_screenFlow.GetTimeShown() >= ScreenshotDelay)
                 SaveMenuSceneScreenshot();
 
-            // The title of the main menu, under its items (and under the fade, which is in the interface).
-            if (m_screenFlow.GetScreen() == GameScreen::MainMenu)
-            {
-                Renderer::GLDebugGroup group("Menu title");
-                m_renderStatistics.drawCallCount += m_menuTitleRenderer.Draw(
-                    viewportSize, m_screenFlow.GetTimeShown(), m_gameUI.GetMainMenuTitleOpacity(),
-                    m_renderAssets.textures.Get(m_menuTitle),
-                    m_renderAssets.textures.Get(m_menuTitleMasks),
-                    m_renderAssets.shaders.Get(m_systemShaders.menuTitle));
-            }
-
-            // The fog behind the items of the menu under the mouse, under their text (drawn after it).
+            // The title of the main menu and the fog behind its items under the mouse: under their text and under the
+            // fade, which are in the interface.
             if (m_screenFlow.GetScreen() == GameScreen::MainMenu)
             {
                 std::vector<Renderer::MenuFogPatch> patches;
                 for (const UI::MenuFog& fog : m_gameUI.GetMainMenuFogs())
                     patches.push_back({.rect = fog.rect, .strength = fog.strength, .seed = fog.seed});
-                Renderer::GLDebugGroup group("Menu fog");
-                m_renderStatistics.drawCallCount += m_menuFogRenderer.Draw(
-                    patches, viewportSize, m_screenFlow.GetTimeShown(), m_renderAssets.shaders.Get(m_systemShaders.menuFog));
+                m_renderStatistics.drawCallCount +=
+                    m_menuSceneRenderer.Draw(m_renderAssets, m_systemShaders, viewportSize, m_screenFlow.GetTimeShown(),
+                                             m_gameUI.GetMainMenuTitleOpacity(), patches);
             }
 
             // The ring of the weapon wheel, under the icons the HUD puts on it.

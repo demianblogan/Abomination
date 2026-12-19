@@ -21,7 +21,6 @@
 #include "Renderer/Camera/View.h"
 #include "Renderer/Bloom.h"
 #include "Renderer/MotionBlur.h"
-#include "Renderer/StillScene.h"
 #include "Renderer/SunShafts.h"
 #include "Renderer/Clouds.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
@@ -45,8 +44,7 @@
 #include "Renderer/Sprites/SpriteBatch.h"
 #include "Renderer/Sprites/SpriteRenderer.h"
 #include "Renderer/LoadingFillRenderer.h"
-#include "Renderer/MenuFogRenderer.h"
-#include "Renderer/MenuTitleRenderer.h"
+#include "Renderer/MenuSceneRenderer.h"
 #include "Renderer/WeaponWheelRenderer.h"
 #include "UI/DebugOverlay.h"
 #include "UI/GameOptions.h"
@@ -315,12 +313,9 @@ namespace Abomination
         Renderer::SpriteRenderer m_spriteRenderer;
         Renderer::WeaponWheelRenderer m_weaponWheelRenderer;
 
-        // The title of the main menu, its picture and the soft masks of its outline and glow, loaded for the whole game.
-        Renderer::MenuTitleRenderer m_menuTitleRenderer;
-        Renderer::MenuFogRenderer m_menuFogRenderer;
+        // The scene behind the main menu: its title, the fog behind its items, and what it keeps while it stands still.
+        Renderer::MenuSceneRenderer m_menuSceneRenderer;
         Renderer::LoadingFillRenderer m_loadingFillRenderer;
-        Renderer::TextureHandle m_menuTitle;
-        Renderer::TextureHandle m_menuTitleMasks;
 
         // The joint matrices of the skinned mesh being drawn (characters bent by their skeletons).
         Renderer::SkinningBuffer m_skinningBuffer;
@@ -395,9 +390,6 @@ namespace Abomination
         // could not be compiled.
         std::optional<Renderer::FogVolume> m_fogVolume;
         std::optional<Renderer::SunShafts> m_sunShafts;
-
-        // What the scene behind the main menu, which stands still, keeps from frame to frame (see Renderer::StillScene).
-        Renderer::StillScene m_stillScene;
 
         // The volumetric clouds of the sky, a part of their map computed every frame (see Renderer::Clouds); nothing if
         // their shader could not be compiled (a clear sky).

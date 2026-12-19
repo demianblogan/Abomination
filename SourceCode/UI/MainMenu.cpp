@@ -1,6 +1,7 @@
 #include "UI/MainMenu.h"
 
 #include "Core/Logging/Log.h"
+#include "Core/Version.h"
 #include "Platform/KeyLabels.h"
 #include "UI/StyleValues.h"
 
@@ -327,6 +328,12 @@ namespace Abomination::UI
                          document.GetElementById("controls-page"), document.GetElementById("gameplay-page"),
                          document.GetElementById("language-page")};
         menu->m_creditsLetter = document.GetElementById("credits-letter");
+        // The version without its patch number (the major and the minor are what a player tells apart): "v0.5".
+        if (Rml::Element* version = document.GetElementById("version"))
+        {
+            const Core::Version gameVersion = Core::GetGameVersion();
+            version->SetInnerRML(std::format("v{}.{}", gameVersion.major, gameVersion.minor));
+        }
         menu->m_optionsShade = document.GetElementById("options-shade");
         menu->m_warningShade = document.GetElementById("warning-shade");
         for (int tab = 0; tab < GraphicsTabCount; ++tab)

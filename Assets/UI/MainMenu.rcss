@@ -762,3 +762,16 @@ body
     font-effect: outline(2dp #000000c0);
     opacity: 0;
 }
+
+/* The version of the game in the bottom right corner: small, in the letters of the hints, half seen. */
+#version
+{
+    position: absolute;
+    right: 24dp;
+    bottom: 16dp;
+    font-family: Alegreya;
+    font-weight: normal;
+    font-size: 22dp;
+    color: #c8c2b480;
+    font-effect: outline(1dp #00000080);
+}

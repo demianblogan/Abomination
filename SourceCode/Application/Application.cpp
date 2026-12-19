@@ -117,6 +117,11 @@ namespace Abomination
         // The settings saved from the windows of the debug overlay, relative to the assets: the Graphics windows (see
         // Renderer::BindRenderSettings), the Player, Enemies and World windows (see Gameplay::BindPlayerSettings, ...).
         const std::string GraphicsSettingsPath = "Settings/Graphics.settings";
+
+        // The options of the player, in their own folder (see Platform::GetUserDataDirectory), with a line at the top.
+        constexpr std::string_view GameOptionsFileName = "Options.settings";
+        constexpr std::string_view GameOptionsComment =
+            "# The options of the game, as chosen in its menu; names left out keep the defaults.\r\n";
         const std::string PlayerSettingsPath = "Settings/Player.settings";
         const std::string EnemySettingsPath = "Settings/Enemies.settings";
         const std::string WorldSettingsPath = "Settings/World.settings";
@@ -599,6 +604,7 @@ namespace Abomination
         // The saved settings, now that the player and their weapon are there to take theirs.
         m_renderSettings.isIntegratedGPU = Renderer::IsIntegratedGPU(Renderer::GetGraphicsDeviceInfo());
         LoadSettings();
+        LoadGameOptions();
 
         // --flashlight: the light is on from the start (UpdateFlashlight places it at the eyes in the first frame).
         if (options.isFlashlightOn)
@@ -672,6 +678,7 @@ namespace Abomination
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
             m_frameDeltaTime = frameTimer.GetDeltaTime();
+            UpdateFPSCounter();
 
             // 2. Everything that happens once per frame.
             Update();
@@ -915,6 +922,10 @@ namespace Abomination
                 m_gameUI.MoveInMainMenu(-1);
             if (keyboard.WasKeyPressed(Input::Key::Down))
                 m_gameUI.MoveInMainMenu(1);
+            if (keyboard.WasKeyPressed(Input::Key::Left))
+                m_gameUI.ChangeInMainMenu(-1);
+            if (keyboard.WasKeyPressed(Input::Key::Right))
+                m_gameUI.ChangeInMainMenu(1);
             if (keyboard.WasKeyPressed(Input::Key::Enter) || keyboard.WasKeyPressed(Input::Key::KeypadEnter))
                 m_gameUI.PressInMainMenu();
             if (m_actionStates.WasActionStarted(Input::Action::Quit))
@@ -924,6 +935,7 @@ namespace Abomination
         // A choice of the main menu, unless the menu is already on its way out (a second click). The menu moves by the
         // real time of the frame: the game itself stands still behind it.
         m_gameUI.UpdateMainMenu(m_frameDeltaTime);
+        UpdateOptions();
         const UI::MainMenuChoice choice = m_gameUI.TakeMainMenuChoice();
         if (m_screenFlow.IsLeaving() || m_screenFlow.GetScreen() != GameScreen::MainMenu)
             return;
@@ -982,8 +994,15 @@ namespace Abomination
         // from it the shortcut goes to windowed.
         if (m_actionStates.WasActionStarted(Input::Action::ToggleScreenMode))
         {
+            // The options follow (and are saved): the next start opens the window as the player left it.
             const bool isWindowed = m_window.GetScreenMode() == Platform::ScreenMode::Windowed;
-            m_window.SetScreenMode(isWindowed ? Platform::ScreenMode::Borderless : Platform::ScreenMode::Windowed);
+            m_options.display.windowMode = isWindowed ? Platform::ScreenMode::Borderless : Platform::ScreenMode::Windowed;
+            m_options.display.resolution = UI::GetDefaultResolution(m_options.display.windowMode,
+                                                                    m_window.GetDisplayResolutions());
+            // Saved with whatever else the menu has changed, so the menu has nothing left to save.
+            ApplyGameOptions(m_options);
+            SaveGameOptions();
+            m_gameUI.SetMainMenuOptions(m_options);
         }
 
         if (m_actionStates.WasActionStarted(Input::Action::ToggleDebugOverlay))
@@ -1569,6 +1588,84 @@ namespace Abomination
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} loaded", m_levelPath);
     }
 
+    void Application::LoadGameOptions()
+    {
+        // A file of the player that is missing (the first start) or not read leaves the options of the code.
+        const std::filesystem::path path = Platform::GetUserDataDirectory() / GameOptionsFileName;
+        UI::GameOptions options;
+        if (std::filesystem::exists(path))
+        {
+            Core::SettingsFile file;
+            UI::BindGameOptions(file, options);
+            const std::expected<std::string, std::string> text = Core::ReadTextFile(path);
+            const std::expected<void, std::string> read =
+                text.has_value() ? file.Read(*text) : std::expected<void, std::string>(std::unexpected(text.error()));
+            if (!read.has_value())
+                Core::Log::Write(LogCategory::Core, LogLevel::Error, "Options not read ({}): {}", path.string(),
+                                 read.error());
+        }
+        ApplyGameOptions(options);
+        // The menu starts from them as saved.
+        m_gameUI.SetMainMenuOptions(m_options);
+    }
+
+    void Application::ApplyGameOptions(const UI::GameOptions& options)
+    {
+        const UI::DisplayOptions& display = options.display;
+        const UI::DisplayOptions old = m_options.display;
+        const bool isFirst = !m_areOptionsApplied;
+        m_areOptionsApplied = true;
+        m_options = options;
+
+        // The window only when its mode or size changed: changing it blinks the screen.
+        const Platform::DisplayResolutions resolutions = m_window.GetDisplayResolutions();
+        const Platform::WindowSize size = UI::GetResolutionInUse(display, resolutions);
+        if (isFirst || display.windowMode != old.windowMode || size != UI::GetResolutionInUse(old, resolutions))
+            m_window.SetScreenMode(display.windowMode, size);
+        if (isFirst || display.vSync != old.vSync)
+            m_window.SetVSyncMode(display.vSync);
+        m_frameLimiter.SetMaxFPS(UI::IsFPSLimitUsed(display) ? display.fpsLimit : 0);
+        m_renderSettings.brightnessStops = UI::GetBrightnessStops(display.brightness);
+        if (!display.isFPSShown)
+            m_gameUI.SetFPSCounter(std::nullopt);
+
+        // The menu offers the resolutions the monitor has.
+        m_gameUI.SetDisplayResolutions(resolutions);
+    }
+
+    void Application::SaveGameOptions() const
+    {
+        UI::GameOptions options = m_options;
+        Core::SettingsFile file;
+        UI::BindGameOptions(file, options);
+        const std::filesystem::path path = Platform::GetUserDataDirectory() / GameOptionsFileName;
+        if (const std::expected<void, std::string> written = Core::WriteTextFile(path, file.Write(GameOptionsComment));
+            !written.has_value())
+            Core::Log::Write(LogCategory::Core, LogLevel::Error, "Options not saved: {}", written.error());
+    }
+
+    void Application::UpdateOptions()
+    {
+        if (const std::optional<UI::GameOptions> changed = m_gameUI.TakeChangedOptions())
+            ApplyGameOptions(*changed);
+        if (m_gameUI.TakeOptionsToSave())
+            SaveGameOptions();
+    }
+
+    void Application::UpdateFPSCounter()
+    {
+        // Every whole second the frames counted in it are shown, so the number stays still enough to read.
+        if (!m_options.display.isFPSShown)
+            return;
+        ++m_countedFrames;
+        m_countedTime += m_frameDeltaTime;
+        if (m_countedTime < 1.0f)
+            return;
+        m_gameUI.SetFPSCounter(static_cast<int>(std::lround(static_cast<float>(m_countedFrames) / m_countedTime)));
+        m_countedFrames = 0;
+        m_countedTime = 0.0f;
+    }
+
     void Application::ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const
     {
         const std::filesystem::path fullPath = m_assetsDirectory / path;
@@ -2042,7 +2139,8 @@ namespace Abomination
             {
                 Renderer::GLDebugGroup group("Menu title");
                 m_renderStatistics.drawCallCount += m_menuTitleRenderer.Draw(
-                    viewportSize, m_screenFlow.GetTimeShown(), m_renderAssets.textures.Get(m_menuTitle),
+                    viewportSize, m_screenFlow.GetTimeShown(), m_gameUI.GetMainMenuTitleOpacity(),
+                    m_renderAssets.textures.Get(m_menuTitle),
                     m_renderAssets.textures.Get(m_menuTitleMasks),
                     m_renderAssets.shaders.Get(m_systemShaders.menuTitle));
             }
@@ -2498,7 +2596,8 @@ namespace Abomination
         const bool usesEyeAdaptation = m_eyeAdaptation.has_value() && m_renderSettings.eyeAdaptation.isEnabled;
         if (usesEyeAdaptation)
             m_eyeAdaptation->BindState();
-        const Renderer::ScreenExposure screenExposure{.multiplier = std::exp2(m_renderSettings.exposureStops),
+        const float exposureStops = m_renderSettings.exposureStops + m_renderSettings.brightnessStops;
+        const Renderer::ScreenExposure screenExposure{.multiplier = std::exp2(exposureStops),
                                                       .usesEyeAdaptation = usesEyeAdaptation};
         m_renderStatistics.drawCallCount +=
             m_spriteRenderer.Draw(m_sprites, view.viewMatrix, projection, m_renderAssets.textures,

@@ -13,6 +13,12 @@ namespace Abomination::UI
         Play,
         // The letter of the author, and BACK.
         Credits,
+        // DISPLAY, GRAPHICS, AUDIO, CONTROLS, GAMEPLAY, BACK.
+        Options,
+        // The rows of the display options, RESET TO DEFAULTS, BACK.
+        Display,
+        // Over the display options, when the player leaves them unsaved: SAVE THE CHANGES? YES, NO.
+        SaveWarning,
     };
 
     // The timing of the items of the main menu, apart from RmlUi (so it can be tested): when each item of the page has
@@ -40,6 +46,9 @@ namespace Abomination::UI
 
         // The page whose items are on the screen (the old one while it fades out).
         [[nodiscard]] MenuPage GetPage() const noexcept;
+
+        // The page coming next while this one fades out; empty otherwise.
+        [[nodiscard]] std::optional<MenuPage> GetNextPage() const noexcept;
 
         // How far an item of the page on the screen has appeared, 0..1 (and how little is left of it while the page fades
         // out).

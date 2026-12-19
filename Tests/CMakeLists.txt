@@ -113,7 +113,9 @@ set(TEST_SOURCES
 
     ThirdParty/EnTTTests.cpp
 
+    UI/DisplayOptionRowsTests.cpp
     UI/GameFontsTests.cpp
+    UI/GameOptionsTests.cpp
     UI/MenuMotionTests.cpp
     UI/StyleValuesTests.cpp
 

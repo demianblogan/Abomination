@@ -85,6 +85,19 @@ namespace Abomination::UI
         void MoveInMainMenu(int step);
         void PressInMainMenu();
         void GoBackInMainMenu();
+        void ChangeInMainMenu(int step);
+
+        // The options of the main menu (see MainMenu): the options now and the resolutions of the monitor; the options
+        // after each change, once; whether to save them, once; how much of the title of the menu is seen.
+        void SetMainMenuOptions(const GameOptions& options);
+        void SetDisplayResolutions(const Platform::DisplayResolutions& resolutions);
+        [[nodiscard]] std::optional<GameOptions> TakeChangedOptions();
+        [[nodiscard]] bool TakeOptionsToSave();
+        [[nodiscard]] float GetMainMenuTitleOpacity() const;
+
+        // The frames a second in the corner of the screen (Assets/UI/FPSCounter.rml); empty hides them.
+        void SetFPSCounter(std::optional<int> framesPerSecond);
+
         [[nodiscard]] MainMenuChoice TakeMainMenuChoice();
         [[nodiscard]] std::vector<MenuFog> GetMainMenuFogs();
 
@@ -139,5 +152,10 @@ namespace Abomination::UI
 
         // Owned by the context: the black of the fades (Assets/UI/Fade.rml).
         Rml::ElementDocument* m_fadeDocument = nullptr;
+
+        // Owned by the context: the frames a second, and the number it shows now (so it is set only when it changes).
+        Rml::ElementDocument* m_fpsDocument = nullptr;
+        Rml::Element* m_fpsText = nullptr;
+        std::optional<int> m_shownFPS;
     };
 }

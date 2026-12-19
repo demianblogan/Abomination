@@ -48,6 +48,7 @@
 #include "Renderer/MenuTitleRenderer.h"
 #include "Renderer/WeaponWheelRenderer.h"
 #include "UI/DebugOverlay.h"
+#include "UI/GameOptions.h"
 #include "UI/GameUI.h"
 #include "World/CollisionDebug.h"
 #include "World/Episode.h"
@@ -185,6 +186,18 @@ namespace Abomination
                                                                             const Renderer::SceneLighting& frameLighting,
                                                                             bool hasClouds, float interpolationFactor,
                                                                             int sceneWidth, int sceneHeight);
+
+        // The options of the player (see UI::GameOptions), in Options.settings in their own folder:
+        //   LoadGameOptions  - at the start: reads them and applies them;
+        //   ApplyGameOptions - puts them into the window, the frame limiter, the picture and the interface;
+        //   SaveGameOptions  - writes them (SAVE in the menu, Alt+Enter);
+        //   UpdateOptions    - once per frame in the menu: applies what the menu changed, saves when it asks;
+        //   UpdateFPSCounter - once per frame: counts the frames of the last second for SHOW FPS.
+        void LoadGameOptions();
+        void ApplyGameOptions(const UI::GameOptions& options);
+        void SaveGameOptions() const;
+        void UpdateOptions();
+        void UpdateFPSCounter();
 
         // The settings files (see Core::SettingsFile), relative paths in the assets folder:
         //   LoadSettings          - in the constructor, once the player is there: the graphics, the color grade of the
@@ -430,6 +443,14 @@ namespace Abomination
 
         // The real length of this frame (seconds), not slowed by GetGameTimeScale: for what counts real time in Update.
         float m_frameDeltaTime = 0.0f;
+
+        // The options of the player as they are applied now.
+        UI::GameOptions m_options;
+        bool m_areOptionsApplied = false;
+
+        // SHOW FPS: the frames counted since the last whole second, and how long that has been (seconds).
+        int m_countedFrames = 0;
+        float m_countedTime = 0.0f;
 
         // The screen of the game (the splash, the main menu, the loading or the level) and the fades between them. The
         // level runs only on its own screen; in the menu it stands still behind it.

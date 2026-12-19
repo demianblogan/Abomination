@@ -38,6 +38,7 @@ namespace Abomination::UI
         constexpr std::string_view MainMenuDocumentPath = "UI/MainMenu.rml";
         constexpr std::string_view FadeDocumentPath = "UI/Fade.rml";
         constexpr std::string_view LoadingScreenDocumentPath = "UI/LoadingScreen.rml";
+        constexpr std::string_view FPSCounterDocumentPath = "UI/FPSCounter.rml";
         constexpr std::string_view SplashDocumentPath = "UI/Splash.rml";
 
         // The window height the sizes in the documents are written for: 1 dp is 1 pixel in a window 1080 pixels high.
@@ -90,6 +91,11 @@ namespace Abomination::UI
         gameUI.m_fadeDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / FadeDocumentPath));
         if (gameUI.m_fadeDocument == nullptr)
             Core::Log::Write(LogCategory::UI, LogLevel::Warning, "Fade not loaded: {}", FadeDocumentPath);
+        gameUI.m_fpsDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / FPSCounterDocumentPath));
+        if (gameUI.m_fpsDocument == nullptr)
+            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "FPS counter not loaded: {}", FPSCounterDocumentPath);
+        else
+            gameUI.m_fpsText = gameUI.m_fpsDocument->GetElementById("fps");
         gameUI.m_platformBackend->SetContext(gameUI.m_context);
 
         Core::Log::Write(LogCategory::UI, LogLevel::Info, "Game interface started (RmlUi {})", Rml::GetVersion());
@@ -109,6 +115,9 @@ namespace Abomination::UI
         , m_mainMenu(std::move(other.m_mainMenu))
         , m_splashDocument(std::exchange(other.m_splashDocument, nullptr))
         , m_fadeDocument(std::exchange(other.m_fadeDocument, nullptr))
+        , m_fpsDocument(std::exchange(other.m_fpsDocument, nullptr))
+        , m_fpsText(std::exchange(other.m_fpsText, nullptr))
+        , m_shownFPS(std::exchange(other.m_shownFPS, std::nullopt))
     {}
 
     GameUI& GameUI::operator=(GameUI&& other) noexcept
@@ -126,6 +135,9 @@ namespace Abomination::UI
             m_mainMenu = std::move(other.m_mainMenu);
             m_splashDocument = std::exchange(other.m_splashDocument, nullptr);
             m_fadeDocument = std::exchange(other.m_fadeDocument, nullptr);
+            m_fpsDocument = std::exchange(other.m_fpsDocument, nullptr);
+            m_fpsText = std::exchange(other.m_fpsText, nullptr);
+            m_shownFPS = std::exchange(other.m_shownFPS, std::nullopt);
         }
 
         return *this;
@@ -152,6 +164,8 @@ namespace Abomination::UI
         m_mainMenu.reset();
         m_splashDocument = nullptr;
         m_fadeDocument = nullptr;
+        m_fpsDocument = nullptr;
+        m_fpsText = nullptr;
     }
 
     void GameUI::Update(glm::vec2 viewportSize, bool isInputEnabled)
@@ -209,6 +223,47 @@ namespace Abomination::UI
     {
         m_mainMenu->GoBack();
     }
+
+    void GameUI::ChangeInMainMenu(int step)
+    {
+        m_mainMenu->ChangeSelected(step);
+    }
+
+    void GameUI::SetMainMenuOptions(const GameOptions& options)
+    {
+        m_mainMenu->SetOptions(options);
+    }
+
+    void GameUI::SetDisplayResolutions(const Platform::DisplayResolutions& resolutions)
+    {
+        m_mainMenu->SetDisplayResolutions(resolutions);
+    }
+
+    std::optional<GameOptions> GameUI::TakeChangedOptions()
+    {
+        return m_mainMenu->TakeChangedOptions();
+    }
+
+    bool GameUI::TakeOptionsToSave()
+    {
+        return m_mainMenu->TakeOptionsToSave();
+    }
+
+    float GameUI::GetMainMenuTitleOpacity() const
+    {
+        return m_mainMenu->GetTitleOpacity();
+    }
+
+    void GameUI::SetFPSCounter(std::optional<int> framesPerSecond)
+    {
+        if (m_fpsDocument == nullptr || framesPerSecond == m_shownFPS)
+            return;
+        m_shownFPS = framesPerSecond;
+        UI::SetShown(*m_fpsDocument, framesPerSecond.has_value());
+        if (framesPerSecond.has_value() && m_fpsText != nullptr)
+            m_fpsText->SetInnerRML(std::format("{} FPS", *framesPerSecond));
+    }
+
 
     MainMenuChoice GameUI::TakeMainMenuChoice()
     {

@@ -86,7 +86,7 @@ namespace Abomination::Renderer
         // alone is light, as bright as in the game, so it is shown like the game.
         const bool isPropertyShown =
             settings.shadingView != ShadingView::Final && settings.shadingView != ShadingView::LightOnly;
-        const float exposure = isPropertyShown ? 1.0f : std::exp2(settings.exposureStops);
+        const float exposure = isPropertyShown ? 1.0f : std::exp2(settings.exposureStops + settings.brightnessStops);
         const ToneMapping toneMapping = isPropertyShown ? ToneMapping::None : settings.toneMapping;
         program.SetUniform(PresentExposureUniform, exposure);
         program.SetUniform(PresentToneMappingUniform, static_cast<int>(toneMapping));

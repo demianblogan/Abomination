@@ -40,6 +40,11 @@ namespace Abomination::UI
         }
     }
 
+    std::optional<MenuPage> MenuMotion::GetNextPage() const noexcept
+    {
+        return m_nextPage;
+    }
+
     MenuPage MenuMotion::GetPage() const noexcept
     {
         return m_page;

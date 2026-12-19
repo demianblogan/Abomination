@@ -24,8 +24,9 @@ namespace Abomination::Renderer
 
         // Draws the title onto the screen bound now, of screenSize pixels. time: seconds the menu has been seen (the
         // smoke drifts, the embers rise and the fire flickers by it). title: the picture of the title; masks: its outline
-        // and glow (Tools/Blender/MakeMainTitleGlow.py). Returns the number of draw calls (1).
-        int Draw(glm::vec2 screenSize, float time, const GLTexture& title, const GLTexture& masks,
+        // and glow (Tools/Blender/MakeMainTitleGlow.py). opacity: how much of it is seen, 0..1. Returns the number of draw
+        // calls (1; 0 when nothing of it is seen).
+        int Draw(glm::vec2 screenSize, float time, float opacity, const GLTexture& title, const GLTexture& masks,
                  const GLShaderProgram& program) const;
 
     private:

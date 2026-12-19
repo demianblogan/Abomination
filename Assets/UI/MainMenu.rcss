@@ -99,3 +99,299 @@ body
     top: 948dp;
     width: 100%;
 }
+
+/* The dark behind the pages of options: strongest on the left, where the rows are, thinning out to the right. */
+#options-shade
+{
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    opacity: 0;
+}
+
+/* Two gradients side by side (the interface draws gradients of two colors only): darkest to 60% of the width, then
+   thinning out. */
+#options-shade div
+{
+    position: absolute;
+    top: 0;
+    height: 100%;
+}
+
+#options-shade .near
+{
+    left: 0;
+    width: 60%;
+    decorator: horizontal-gradient(#0000008c #00000059);
+}
+
+#options-shade .far
+{
+    left: 60%;
+    width: 40%;
+    decorator: horizontal-gradient(#00000059 #00000026);
+}
+
+/* A page of options covers the screen: its parts are placed on it, not in the column of the other pages. */
+#display-page
+{
+    top: 0;
+    height: 100%;
+}
+
+/* The title of a page of options at the top, between two ornaments (Tools/Blender/MakeOptionsPictures.py) pointing at
+   it: the right one is the left one turned around. */
+.options-title
+{
+    position: absolute;
+    top: 70dp;
+    width: 100%;
+    text-align: center;
+    font-size: 60dp;
+    color: #d8d2c4;
+    font-effect: outline(2dp #000000c0);
+}
+
+.ornament
+{
+    width: 259dp;
+    height: 46dp;
+    margin: 0 26dp;
+    vertical-align: middle;
+    image-color: #b89a64;
+}
+
+.ornament.right
+{
+    transform: scaleX(-1);
+}
+
+/* The rows, one under another from 240 dp (UI::MainMenu places the hint by these numbers: FirstRowTop, RowSpacing). */
+.rows
+{
+    position: absolute;
+    top: 240dp;
+    left: 250dp;
+    text-align: left;
+}
+
+/* A row: its name, then its carousel. The menu grows the name of the selected one; the color is of the whole row. */
+.item.row
+{
+    display: flex;
+    align-items: center;
+    margin: 0;
+    width: 830dp;
+    height: 60dp;
+    font-size: 36dp;
+}
+
+.row .name
+{
+    width: 430dp;
+    transform-origin: left center;
+}
+
+.row .value
+{
+    display: flex;
+    align-items: center;
+    width: 400dp;
+    font-size: 32dp;
+}
+
+/* The arrows of a carousel: dim bronze, bright on the selected row, almost gone where the value can go no further. */
+.arrow
+{
+    width: 26dp;
+    height: 26dp;
+    image-color: #8c7a58;
+}
+
+.row.selected .arrow
+{
+    image-color: #d9b36a;
+}
+
+.arrow.off
+{
+    opacity: 0.25;
+}
+
+.arrow.decrease
+{
+    transform: rotate(180deg);
+}
+
+.row .text
+{
+    flex: 1;
+    text-align: center;
+}
+
+/* A bar of ten diamonds: empty ones dark with a bronze edge, filled ones the color of blood with a bright edge. */
+.row .bar
+{
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+}
+
+.step
+{
+    display: block;
+    width: 22dp;
+    height: 22dp;
+    margin: 0 2.5dp;
+    border: 2dp #6d5f48;
+    background-color: #00000088;
+    transform: rotate(45deg) scale(0.8);
+}
+
+.step.filled
+{
+    border-color: #d9b36a;
+    background-color: #b8443a;
+}
+
+/* The letter of the hint beside the selected row (the paper of the Credits, smaller), its words in dark ink. The menu
+   moves it to the row and fades it. */
+.hint
+{
+    position: absolute;
+    left: 1330dp;
+    width: 460dp;
+    height: 282dp;
+    padding: 52dp 54dp 0;
+    box-sizing: border-box;
+    decorator: image(Images/CreditsLetter.png);
+    font-family: Alegreya;
+    font-weight: normal;
+    font-size: 19dp;
+    line-height: 1.3;
+    color: #160c04;
+    text-align: left;
+    opacity: 0;
+}
+
+.hint-title
+{
+    display: block;
+    margin-bottom: 6dp;
+    font-family: Alegreya SC Lining;
+    font-weight: bold;
+    font-size: 21dp;
+}
+
+/* SAVE, RESET TO DEFAULTS and BACK, in the middle under the rows. */
+.options-buttons
+{
+    position: absolute;
+    top: 760dp;
+    width: 100%;
+}
+
+.options-buttons .item
+{
+    width: 560dp;
+}
+
+/* The warning over the display options: the whole screen, darker still under it, the frame in the middle. */
+#warning-page
+{
+    top: 0;
+    height: 100%;
+}
+
+#warning-shade
+{
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #0000008c;
+}
+
+/* The frame (Tools/Blender/MakeWarningFrame.py): its title, the question in the middle, YES and NO side by side at the
+   bottom. */
+.warning-frame
+{
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 720dp;
+    height: 384dp;
+    margin: -192dp 0 0 -360dp;
+    decorator: image(Images/WarningFrame.png);
+}
+
+.warning-title
+{
+    display: block;
+    margin-top: 48dp;
+    font-size: 52dp;
+    color: #c9a45e;
+    font-effect: outline(2dp #000000c0);
+}
+
+.warning-text
+{
+    display: block;
+    margin-top: 34dp;
+    font-size: 32dp;
+    color: #d8d2c4;
+    font-effect: outline(2dp #000000c0);
+}
+
+.warning-buttons
+{
+    position: absolute;
+    bottom: 42dp;
+    left: 0;
+    width: 100%;
+    text-align: center;
+}
+
+.warning-buttons .item
+{
+    display: inline-block;
+    width: 200dp;
+    margin: 0 20dp;
+}
+
+/* No fog behind the answers (the frame is behind them): the selected one stands between two small bronze diamonds. */
+.warning-buttons .item
+{
+    position: relative;
+}
+
+.warning-buttons .mark
+{
+    display: none;
+    position: absolute;
+    top: 50%;
+    width: 12dp;
+    height: 12dp;
+    margin-top: -6dp;
+    background-color: #c9a45e;
+    transform: rotate(45deg);
+}
+
+.warning-buttons .item.selected .mark
+{
+    display: block;
+}
+
+.warning-buttons .mark.left
+{
+    left: 26dp;
+}
+
+.warning-buttons .mark.right
+{
+    right: 26dp;
+}

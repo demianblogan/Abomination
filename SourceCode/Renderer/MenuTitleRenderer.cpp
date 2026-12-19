@@ -8,10 +8,12 @@
 
 namespace Abomination::Renderer
 {
-    int MenuTitleRenderer::Draw(glm::vec2 screenSize, float time, const GLTexture& title, const GLTexture& masks,
-                                const GLShaderProgram& program) const
+    int MenuTitleRenderer::Draw(glm::vec2 screenSize, float time, float opacity, const GLTexture& title,
+                                const GLTexture& masks, const GLShaderProgram& program) const
     {
         PROFILE_ZONE();
+        if (opacity <= 0.0f)
+            return 0;
 
         // The place of the picture in pixels (x, y of its top left corner, width, height), scaled from 1080p by the
         // height of the screen.
@@ -24,6 +26,7 @@ namespace Abomination::Renderer
         program.SetUniform(MenuTitleRectUniform, rect);
         program.SetUniform(MenuTitleTimeUniform, time);
         program.SetUniform(MenuTitleScaleUniform, scale);
+        program.SetUniform(MenuTitleOpacityUniform, opacity);
         title.Bind(MenuTitleTextureUnit);
         masks.Bind(MenuTitleMasksTextureUnit);
 

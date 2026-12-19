@@ -12,6 +12,8 @@ layout(location = 0) uniform vec2 uniScreenSize;
 layout(location = 1) uniform vec4 uniTitleRect;
 layout(location = 2) uniform float uniTime;
 layout(location = 3) uniform float uniScale;
+// How much of the title is seen: the pages of options fade it out (see UI::MainMenu::GetTitleOpacity).
+layout(location = 4) uniform float uniOpacity;
 layout(binding = 0) uniform sampler2D uniTitle;
 
 // The soft masks of the title (Tools/Blender/MakeMainTitleGlow.py): red the outline, green the glow of fire.
@@ -154,5 +156,6 @@ void main()
 
     // Premultiplied alpha (the renderer blends with ONE, ONE_MINUS_SRC_ALPHA): the smoke and the letters cover what lies
     // under them by alpha, and the light is added on top, also where nothing covers (the sky through thin smoke).
-    outColor = vec4(color * alpha + light, alpha);
+    // Fading premultiplied color is scaling all of it.
+    outColor = vec4(color * alpha + light, alpha) * uniOpacity;
 }

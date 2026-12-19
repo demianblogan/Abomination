@@ -315,6 +315,10 @@ namespace Abomination::Renderer
         // it, 0 leaves it as it is. A dark crypt will want more, a sunny street less.
         float exposureStops = 0.0f;
 
+        // The brightness the player chose in the options (see UI::GetBrightnessStops), added to exposureStops. Kept in the
+        // options of the player, not in the graphics settings of the game (Graphics.settings), so it has no name there.
+        float brightnessStops = 0.0f;
+
         EyeAdaptationSettings eyeAdaptation;
 
         ShadowSettings shadows;

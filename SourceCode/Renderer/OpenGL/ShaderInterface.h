@@ -645,11 +645,13 @@ namespace Abomination::Renderer
 
     // The size of the screen in pixels (vec2), the place of the picture of the title on it (vec4: x and y of its top left
     // corner, width, height, in pixels from the top left), the seconds the menu has been seen (float), the height of the
-    // screen / 1080 (float), and the texture units of the picture and of its soft masks.
+    // screen / 1080 (float), how much of the title is seen (float, 0..1), and the texture units of the picture and of its
+    // soft masks.
     inline constexpr std::uint32_t MenuTitleScreenSizeUniform = 0;
     inline constexpr std::uint32_t MenuTitleRectUniform = 1;
     inline constexpr std::uint32_t MenuTitleTimeUniform = 2;
     inline constexpr std::uint32_t MenuTitleScaleUniform = 3;
+    inline constexpr std::uint32_t MenuTitleOpacityUniform = 4;
     inline constexpr std::uint32_t MenuTitleTextureUnit = 0;
     inline constexpr std::uint32_t MenuTitleMasksTextureUnit = 1;
 

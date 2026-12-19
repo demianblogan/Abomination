@@ -48,6 +48,15 @@ namespace Abomination::UI
         file.Bind("graphics.chromatic_aberration", graphics.isChromaticAberrationEnabled);
         file.Bind("graphics.color_grading", graphics.isColorGradingEnabled);
         file.Bind("graphics.film_grain", graphics.isFilmGrainEnabled);
+
+        AudioOptions& audio = options.audio;
+        file.Bind("audio.master", audio.master);
+        file.Bind("audio.music", audio.music);
+        file.Bind("audio.effects", audio.effects);
+        file.Bind("audio.monsters", audio.monsters);
+        file.Bind("audio.voice", audio.voice);
+        file.Bind("audio.ambient", audio.ambient);
+        file.Bind("audio.interface", audio.interfaceSounds);
     }
 
     GraphicsOptions GetDefaultGraphicsOptions(bool isIntegratedGPU)
@@ -60,6 +69,14 @@ namespace Abomination::UI
             options.clouds = GraphicsQuality::Low;
         }
         return options;
+    }
+
+    float GetVolume(int steps)
+    {
+        // Example: 5 of 10 steps -> 0.5 squared = 0.25, a quarter of the loudness (12 dB quieter), which the ear hears as
+        // about half as loud.
+        const float share = static_cast<float>(std::clamp(steps, 0, OptionStepCount)) / static_cast<float>(OptionStepCount);
+        return share * share;
     }
 
     float CalculateVerticalFOV(int horizontalDegrees)

@@ -33,6 +33,21 @@ namespace Abomination::Audio
         constexpr double MuffledCutoff = 500.0;
         constexpr ma_uint32 MuffleFilterOrder = 2;
 
+        // Every group at its full volume, as the game starts.
+        constexpr std::array<float, SoundGroupCount> MakeFullVolumes()
+        {
+            std::array<float, SoundGroupCount> volumes{};
+            volumes.fill(1.0f);
+            return volumes;
+        }
+
+        // The groups of the sounds of the world: muffled by a blow and slowed down with the time (see SetMuffle and
+        // SetTimeScale). The voice of the player, the music's pitch and the interface stay as they are.
+        bool IsOfTheWorld(SoundGroup group)
+        {
+            return group == SoundGroup::Effects || group == SoundGroup::Monsters || group == SoundGroup::Ambient;
+        }
+
         // The cutoff for a muffle amount (0 to 1). The ear hears frequencies in proportions (an octave is twice the
         // frequency), so the cutoff moves evenly in proportions: at 0.5 it is the geometric middle, about 3200 Hz.
         double CalculateMuffleCutoff(float amount)
@@ -118,7 +133,7 @@ namespace Abomination::Audio
         // One miniaudio sound group per SoundGroup: every voice plays into the group of its event, and the volume of a
         // group applies to all of its voices at once.
         std::array<ma_sound_group, SoundGroupCount> groups{};
-        std::array<float, SoundGroupCount> groupVolumes{1.0f, 1.0f, 1.0f, 1.0f};
+        std::array<float, SoundGroupCount> groupVolumes = MakeFullVolumes();
 
         // The low-pass filter the effects and the music pass through on their way to the speakers (see SetMuffle): how
         // muffled it is now, and the two amounts asked for (of a blow, of the slow motion), the stronger of which it is.
@@ -158,15 +173,16 @@ namespace Abomination::Audio
         for (ma_sound_group& group : m_implementation->groups)
             ma_sound_group_init(&m_implementation->engine, 0, nullptr, &group);
 
-        // The effects and the music go through the muffle filter to the endpoint (the speakers); the voice goes straight
-        // there. A miniaudio engine is a graph of nodes: every node sends its output into the input of another one.
+        // The sounds of the world (the effects, the monsters, the place) and the music go through the muffle filter to the
+        // endpoint (the speakers); the voice and the interface go straight there. A miniaudio engine is a graph of nodes: every node sends its output into the input of another one.
         ma_engine* engine = &m_implementation->engine;
         const ma_lpf_node_config filterConfig = ma_lpf_node_config_init(ma_engine_get_channels(engine),
                                                                         ma_engine_get_sample_rate(engine), ClearCutoff,
                                                                         MuffleFilterOrder);
         ma_lpf_node_init(ma_engine_get_node_graph(engine), &filterConfig, nullptr, &m_implementation->muffleFilter);
         ma_node_attach_output_bus(&m_implementation->muffleFilter, 0, ma_engine_get_endpoint(engine), 0);
-        for (const SoundGroup group : {SoundGroup::Effects, SoundGroup::Music})
+        for (const SoundGroup group :
+             {SoundGroup::Effects, SoundGroup::Music, SoundGroup::Monsters, SoundGroup::Ambient})
         {
             ma_sound_group* soundGroup = &m_implementation->groups[static_cast<std::size_t>(group)];
             ma_node_attach_output_bus(soundGroup, 0, &m_implementation->muffleFilter, 0);
@@ -290,7 +306,7 @@ namespace Abomination::Audio
 
         ma_sound_set_volume(&voice.sound, event.volume * volumeScale);
         voice.basePitch = pitchScale * (1.0f + state.random.GetFloat(-event.pitchVariation, event.pitchVariation));
-        voice.isSlowed = event.group == SoundGroup::Effects;
+        voice.isSlowed = IsOfTheWorld(event.group);
         ma_sound_set_pitch(&voice.sound, voice.basePitch * (voice.isSlowed ? state.timeScale : 1.0f));
         ma_sound_set_looping(&voice.sound, isLooping ? MA_TRUE : MA_FALSE);
         if (position.has_value())

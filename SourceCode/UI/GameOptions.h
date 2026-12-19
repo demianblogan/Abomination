@@ -81,12 +81,29 @@ namespace Abomination::UI
         bool operator==(const GraphicsOptions&) const = default;
     };
 
+    // The options of the Audio page (see AudioOptionRows): the volume of everything, then of every group of sounds (see
+    // Audio::SoundGroup), each in steps of OptionStepCount, all full by default.
+    struct AudioOptions
+    {
+        int master = OptionStepCount;
+        int music = OptionStepCount;
+        int effects = OptionStepCount;
+        int monsters = OptionStepCount;
+        int voice = OptionStepCount;
+        int ambient = OptionStepCount;
+        // Not "interface": the headers of Windows make that word a keyword.
+        int interfaceSounds = OptionStepCount;
+
+        bool operator==(const AudioOptions&) const = default;
+    };
+
     // Everything the player sets in the options menu, kept in Options.settings in their own folder (see
     // Platform::GetUserDataDirectory). The pages of the other sections come in their own steps.
     struct GameOptions
     {
         DisplayOptions display;
         GraphicsOptions graphics;
+        AudioOptions audio;
     };
 
     // The graphics options a game starts with: on a video card built into the processor the world is drawn at 75% (and
@@ -99,6 +116,10 @@ namespace Abomination::UI
     // Brightness: how many stops the exposure moves, from -1 (step 0: half as bright) through 0 (the middle) to +1 (step
     // 10: twice as bright).
     [[nodiscard]] float GetBrightnessStops(int brightness);
+
+    // A volume of steps of OptionStepCount as the loudness of a sound (0..1): the square of the share of the steps, so
+    // every step sounds about as much quieter as the one before (the ear hears loudness on a logarithmic scale).
+    [[nodiscard]] float GetVolume(int steps);
 
     // The vertical field of view (radians, what the camera takes) of a field of view across a 16:9 screen (degrees).
     [[nodiscard]] float CalculateVerticalFOV(int horizontalDegrees);

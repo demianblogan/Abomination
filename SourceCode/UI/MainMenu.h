@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Platform/WindowSizing.h"
+#include "UI/AudioOptionRows.h"
 #include "UI/DisplayOptionRows.h"
 #include "UI/GameOptions.h"
 #include "UI/GraphicsOptionRows.h"
@@ -111,7 +112,10 @@ namespace Abomination::UI
 
     private:
         // The items of the document, in the order of MenuItems (see MainMenu.cpp).
-        static constexpr int ItemCount = 38;
+        static constexpr int ItemCount = 49;
+
+        // The most rows a page of options has (the Audio page).
+        static constexpr int MaxRowCount = 7;
 
         // The parts of a row of options the menu fills in.
         struct RowElements
@@ -133,7 +137,7 @@ namespace Abomination::UI
         // The parts of a page of options the menu fills in: its rows, the letter of the hint and its title.
         struct OptionsPageElements
         {
-            std::array<RowElements, MaxGraphicsRowCount> rows{};
+            std::array<RowElements, MaxRowCount> rows{};
             Rml::Element* hint = nullptr;
             Rml::Element* hintTitle = nullptr;
             Rml::Element* hintText = nullptr;
@@ -185,12 +189,12 @@ namespace Abomination::UI
 
         // The pages (see MenuPage), in the same place: the ones not shown are taken out of the layout (display: none), or
         // they would lie over the shown one and take its mouse. The letter of the Credits page.
-        std::array<Rml::Element*, 7> m_pages{};
+        std::array<Rml::Element*, 8> m_pages{};
         Rml::Element* m_creditsLetter = nullptr;
 
-        // The pages of options (Display, Graphics), the dark on the left of the screen and the darker one under the
+        // The pages of options (Display, Graphics, Audio), the dark on the left of the screen and the darker one under the
         // warning. The tabs of the Graphics page and the one chosen.
-        std::array<OptionsPageElements, 2> m_optionsPages{};
+        std::array<OptionsPageElements, 3> m_optionsPages{};
         Rml::Element* m_optionsShade = nullptr;
         Rml::Element* m_warningShade = nullptr;
         std::array<Rml::Element*, GraphicsTabCount> m_tabs{};

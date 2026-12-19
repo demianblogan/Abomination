@@ -363,6 +363,8 @@ set(LIBRARY_SOURCES
 
     UI/DeathScreen.h
     UI/DeathScreen.cpp
+    UI/AudioOptionRows.h
+    UI/AudioOptionRows.cpp
     UI/DisplayOptionRows.h
     UI/DisplayOptionRows.cpp
     UI/GameOptions.h

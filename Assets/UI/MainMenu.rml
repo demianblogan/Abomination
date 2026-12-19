@@ -56,6 +56,7 @@
         <div class="item" id="options-audio">AUDIO</div>
         <div class="item" id="options-controls">CONTROLS</div>
         <div class="item" id="options-gameplay">GAMEPLAY</div>
+        <div class="item" id="options-language">LANGUAGE</div>
         <div class="item" id="options-back">BACK</div>
     </div>
 
@@ -280,6 +281,159 @@
             <div class="item" id="graphics-save">SAVE</div>
             <div class="item" id="graphics-reset">RESET TO DEFAULTS</div>
             <div class="item" id="graphics-back">BACK</div>
+        </div>
+    </div>
+
+    <!-- The audio options: the title, a row for the volume of everything and one for every group of sounds (a bar of ten
+         diamonds each), the letter of the hint, SAVE, RESET TO DEFAULTS and BACK. -->
+    <div class="page" id="audio-page">
+        <div class="options-title" id="audio-title">
+            <img class="ornament" src="Images/OptionsOrnament.png"/><span>AUDIO</span><img class="ornament right"
+                src="Images/OptionsOrnament.png"/>
+        </div>
+        <div class="rows">
+            <div class="item row" id="audio-row-0">
+                <div class="name">MASTER VOLUME</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-1">
+                <div class="name">MUSIC</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-2">
+                <div class="name">EFFECTS</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-3">
+                <div class="name">MONSTERS</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-4">
+                <div class="name">VOICE</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-5">
+                <div class="name">AMBIENT</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="audio-row-6">
+                <div class="name">INTERFACE</div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="bar">
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                        <div class="step"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+        </div>
+        <div class="hint" id="audio-hint">
+            <div class="hint-title" id="audio-hint-title"></div>
+            <div id="audio-hint-text"></div>
+        </div>
+        <div class="options-buttons">
+            <div class="item" id="audio-save">SAVE</div>
+            <div class="item" id="audio-reset">RESET TO DEFAULTS</div>
+            <div class="item" id="audio-back">BACK</div>
         </div>
     </div>
 

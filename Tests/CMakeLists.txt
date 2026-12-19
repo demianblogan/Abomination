@@ -113,6 +113,7 @@ set(TEST_SOURCES
 
     ThirdParty/EnTTTests.cpp
 
+    UI/AudioOptionRowsTests.cpp
     UI/DisplayOptionRowsTests.cpp
     UI/GameFontsTests.cpp
     UI/GameOptionsTests.cpp

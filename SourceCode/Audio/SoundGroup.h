@@ -11,15 +11,17 @@ namespace Abomination::Audio
     enum class SoundGroup
     {
         Effects, // Shots, hits, steps, the world.
-        Voice,   // The voice of the player, later of the enemies.
+        Voice,   // The voice of the player.
         Music,
         Interface, // The weapon wheel, later the menus: heard as they are, never muffled or slowed down.
+        Monsters,  // The barks, bites and cries of the enemies.
+        Ambient,   // The sounds of the place: wind, rain, fire (none yet).
         Count,
     };
 
     inline constexpr std::size_t SoundGroupCount = static_cast<std::size_t>(SoundGroup::Count);
 
     // Names for the debug overlay, in the order of the enum values.
-    inline constexpr std::array<std::string_view, SoundGroupCount> SoundGroupNames = {"Effects", "Voice", "Music",
-                                                                                    "Interface"};
+    inline constexpr std::array<std::string_view, SoundGroupCount> SoundGroupNames = {
+        "Effects", "Voice", "Music", "Interface", "Monsters", "Ambient"};
 }

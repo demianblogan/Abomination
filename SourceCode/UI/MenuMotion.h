@@ -21,6 +21,8 @@ namespace Abomination::UI
         SaveWarning,
         // The strip of the tabs of the graphics options, the rows of the tab chosen, SAVE, RESET TO DEFAULTS, BACK.
         Graphics,
+        // The rows of the volumes, SAVE, RESET TO DEFAULTS, BACK.
+        Audio,
     };
 
     // The timing of the items of the main menu, apart from RmlUi (so it can be tested): when each item of the page has

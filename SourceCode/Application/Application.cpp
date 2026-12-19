@@ -51,6 +51,7 @@
 #include "Renderer/Sky.h"
 #include "Renderer/StainedGlass.h"
 #include "Renderer/SunShafts.h"
+#include "UI/AudioOptionRows.h"
 #include "UI/GraphicsOptionRows.h"
 #include "World/CollisionTrace.h"
 #include "World/Episode.h"
@@ -1633,6 +1634,7 @@ namespace Abomination
         m_frameLimiter.SetMaxFPS(UI::IsFPSLimitUsed(display) ? display.fpsLimit : 0);
         m_renderSettings.brightnessStops = UI::GetBrightnessStops(display.brightness);
         UI::ApplyGraphicsOptions(options.graphics, m_renderSettings);
+        UI::ApplyAudioOptions(options.audio, m_audio);
         ApplyFieldOfView();
         if (!display.isFPSShown)
             m_gameUI.SetFPSCounter(std::nullopt);

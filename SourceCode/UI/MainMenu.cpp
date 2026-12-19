@@ -26,6 +26,7 @@ namespace Abomination::UI
             OpenOptions,
             OpenDisplay,
             OpenGraphics,
+            OpenAudio,
             // To the page above (see MainMenu::GetParentPage).
             Back,
             NewGame,
@@ -69,9 +70,10 @@ namespace Abomination::UI
             // The sections of the options come one by one, in the next steps of the menu.
             {"options-display", MenuPage::Options, ItemAction::OpenDisplay},
             {"options-graphics", MenuPage::Options, ItemAction::OpenGraphics},
-            {"options-audio", MenuPage::Options, ItemAction::None},
+            {"options-audio", MenuPage::Options, ItemAction::OpenAudio},
             {"options-controls", MenuPage::Options, ItemAction::None},
             {"options-gameplay", MenuPage::Options, ItemAction::None},
+            {"options-language", MenuPage::Options, ItemAction::None},
             {"options-back", MenuPage::Options, ItemAction::Back},
             {"display-row-0", MenuPage::Display, ItemAction::Setting, 0},
             {"display-row-1", MenuPage::Display, ItemAction::Setting, 1},
@@ -94,10 +96,22 @@ namespace Abomination::UI
             {"graphics-save", MenuPage::Graphics, ItemAction::Save},
             {"graphics-reset", MenuPage::Graphics, ItemAction::Reset},
             {"graphics-back", MenuPage::Graphics, ItemAction::Back},
+            {"audio-row-0", MenuPage::Audio, ItemAction::Setting, 0},
+            {"audio-row-1", MenuPage::Audio, ItemAction::Setting, 1},
+            {"audio-row-2", MenuPage::Audio, ItemAction::Setting, 2},
+            {"audio-row-3", MenuPage::Audio, ItemAction::Setting, 3},
+            {"audio-row-4", MenuPage::Audio, ItemAction::Setting, 4},
+            {"audio-row-5", MenuPage::Audio, ItemAction::Setting, 5},
+            {"audio-row-6", MenuPage::Audio, ItemAction::Setting, 6},
+            {"audio-save", MenuPage::Audio, ItemAction::Save},
+            {"audio-reset", MenuPage::Audio, ItemAction::Reset},
+            {"audio-back", MenuPage::Audio, ItemAction::Back},
         };
-        static_assert(std::size(MenuItems) == 38);
-        // Both pages of options have as many rows in their documents.
-        static_assert(DisplayRowCount == MaxGraphicsRowCount);
+        static_assert(std::size(MenuItems) == 49);
+        static_assert(DisplayRowCount == 6 && MaxGraphicsRowCount == 6 && AudioRowCount == 7);
+
+        // The pages of options, each with a page of its own in the document.
+        constexpr MenuPage OptionsPages[] = {MenuPage::Display, MenuPage::Graphics, MenuPage::Audio};
 
         // The colors of an item: at rest, under the mouse, and grey (not available).
         constexpr glm::vec4 RestColor{0.784f, 0.761f, 0.706f, 1.0f};
@@ -146,7 +160,8 @@ namespace Abomination::UI
         // The pages of options, with a title of their own instead of the title of the menu.
         bool IsOptionsPage(MenuPage page)
         {
-            return page == MenuPage::Display || page == MenuPage::Graphics || page == MenuPage::SaveWarning;
+            return page == MenuPage::Display || page == MenuPage::Graphics || page == MenuPage::Audio ||
+                   page == MenuPage::SaveWarning;
         }
 
         // The place of the last item of a page (BACK on the pages of options).
@@ -206,7 +221,7 @@ namespace Abomination::UI
         menu->m_pages = {document.GetElementById("main-page"),    document.GetElementById("play-page"),
                          document.GetElementById("credits-page"), document.GetElementById("options-page"),
                          document.GetElementById("display-page"), document.GetElementById("warning-page"),
-                         document.GetElementById("graphics-page")};
+                         document.GetElementById("graphics-page"), document.GetElementById("audio-page")};
         menu->m_creditsLetter = document.GetElementById("credits-letter");
         menu->m_optionsShade = document.GetElementById("options-shade");
         menu->m_warningShade = document.GetElementById("warning-shade");
@@ -215,15 +230,17 @@ namespace Abomination::UI
 
         // The parts of both pages of options, by the ids that begin with the name of the page ("display-hint"); the parts
         // of every row found by their classes inside it (see MainMenu.rml).
-        for (const MenuPage page : {MenuPage::Display, MenuPage::Graphics})
+        for (const MenuPage page : OptionsPages)
         {
-            const std::string_view name = page == MenuPage::Display ? "display" : "graphics";
+            const std::string_view name = page == MenuPage::Display    ? "display"
+                                          : page == MenuPage::Graphics ? "graphics"
+                                                                       : "audio";
             OptionsPageElements& elements = *menu->FindOptionsPage(page);
             elements.hint = document.GetElementById(std::format("{}-hint", name));
             elements.hintTitle = document.GetElementById(std::format("{}-hint-title", name));
             elements.hintText = document.GetElementById(std::format("{}-hint-text", name));
             elements.title = document.GetElementById(std::format("{}-title", name));
-            for (int row = 0; row < MaxGraphicsRowCount; ++row)
+            for (int row = 0; row < MaxRowCount; ++row)
             {
                 Rml::Element* element = document.GetElementById(std::format("{}-row-{}", name, row));
                 if (element == nullptr)
@@ -404,7 +421,7 @@ namespace Abomination::UI
         else if (page != m_warnedPage || m_motion.GetReveal(FindLastPlace(page)) >= 1.0f)
             m_isPageKept = false;
         const bool isLeavingWarning = page == MenuPage::SaveWarning && m_motion.GetNextPage() == MenuPage::Options;
-        for (const MenuPage optionsPage : {MenuPage::Display, MenuPage::Graphics})
+        for (const MenuPage optionsPage : OptionsPages)
         {
             const bool isFading = isLeavingWarning && optionsPage == m_warnedPage;
             SetOpacity(m_pages[static_cast<std::size_t>(optionsPage)], isFading ? warningReveal : 1.0f);
@@ -412,7 +429,7 @@ namespace Abomination::UI
 
         // The hints of the pages not shown are away.
         OptionsPageElements* shown = FindOptionsPage(page);
-        for (const MenuPage optionsPage : {MenuPage::Display, MenuPage::Graphics})
+        for (const MenuPage optionsPage : OptionsPages)
             if (optionsPage != page)
                 SetOpacity(FindOptionsPage(optionsPage)->hint, 0.0f);
         if (shown == nullptr)
@@ -431,7 +448,7 @@ namespace Abomination::UI
         // Every row shows its value: a word, or the bar of diamonds; an arrow is dim where the value can go no further.
         // On the Graphics page every row has the name of its row of the tab chosen, and the rows the tab does not use
         // are taken away.
-        for (int row = 0; row < MaxGraphicsRowCount; ++row)
+        for (int row = 0; row < MaxRowCount; ++row)
         {
             RowElements& parts = shown->rows[static_cast<std::size_t>(row)];
             if (page == MenuPage::Graphics)
@@ -491,7 +508,9 @@ namespace Abomination::UI
                 m_hintTop = targetTop;
             else
                 m_hintTop += (targetTop - m_hintTop) * (1.0f - std::exp(-HintSlideSpeed * deltaTime));
-            const OptionHint hint = isGraphics ? GetGraphicsRowHint(m_tab, selectedRow) : GetDisplayRowHint(selectedRow);
+            const OptionHint hint = isGraphics                ? GetGraphicsRowHint(m_tab, selectedRow)
+                                    : page == MenuPage::Audio ? GetAudioRowHint(selectedRow)
+                                                              : GetDisplayRowHint(selectedRow);
             if (shown->hintTitle != nullptr && shown->hintText != nullptr &&
                 (shown->hintTitle->GetInnerRML() != hint.title || shown->hintText->GetInnerRML() != hint.text))
             {
@@ -629,7 +648,7 @@ namespace Abomination::UI
     bool MainMenu::HasUnsavedOptions() const
     {
         return !AreSameOnScreen(m_options.display, m_savedOptions.display, m_resolutions) ||
-               m_options.graphics != m_savedOptions.graphics;
+               m_options.graphics != m_savedOptions.graphics || m_options.audio != m_savedOptions.audio;
     }
 
     void MainMenu::LeavePage(MenuPage page)
@@ -638,6 +657,7 @@ namespace Abomination::UI
         {
             case MenuPage::Display:
             case MenuPage::Graphics:
+            case MenuPage::Audio:
                 if (HasUnsavedOptions())
                 {
                     m_warnedPage = page;
@@ -662,6 +682,8 @@ namespace Abomination::UI
             return &m_optionsPages[0];
         if (page == MenuPage::Graphics)
             return &m_optionsPages[1];
+        if (page == MenuPage::Audio)
+            return &m_optionsPages[2];
         return nullptr;
     }
 
@@ -671,6 +693,8 @@ namespace Abomination::UI
             return DescribeDisplayRow(row, m_options.display, m_resolutions);
         if (page == MenuPage::Graphics)
             return DescribeGraphicsRow(m_tab, row, m_options.graphics);
+        if (page == MenuPage::Audio)
+            return DescribeAudioRow(row, m_options.audio);
         return {};
     }
 
@@ -681,6 +705,8 @@ namespace Abomination::UI
             isChanged = ChangeDisplayRow(row, step, wraps, m_options.display, m_resolutions);
         else if (page == MenuPage::Graphics)
             isChanged = ChangeGraphicsRow(m_tab, row, step, wraps, m_options.graphics);
+        else if (page == MenuPage::Audio)
+            isChanged = ChangeAudioRow(row, step, m_options.audio);
         if (!isChanged)
             return;
         m_areOptionsChanged = true;
@@ -691,6 +717,8 @@ namespace Abomination::UI
     void MainMenu::SetRowSteps(MenuPage page, int row, int steps)
     {
         if (page == MenuPage::Display && SetDisplayRowSteps(row, steps, m_options.display))
+            m_areOptionsChanged = true;
+        else if (page == MenuPage::Audio && SetAudioRowSteps(row, steps, m_options.audio))
             m_areOptionsChanged = true;
     }
 
@@ -705,6 +733,8 @@ namespace Abomination::UI
                 m_areOptionsChanged = true;
         }
         else if (page == MenuPage::Graphics && std::exchange(m_options.graphics, m_defaultGraphics) != m_defaultGraphics)
+            m_areOptionsChanged = true;
+        else if (page == MenuPage::Audio && std::exchange(m_options.audio, AudioOptions{}) != AudioOptions{})
             m_areOptionsChanged = true;
     }
 
@@ -824,6 +854,9 @@ namespace Abomination::UI
             case ItemAction::OpenGraphics:
                 ChooseTab(0);
                 m_motion.GoTo(MenuPage::Graphics);
+                break;
+            case ItemAction::OpenAudio:
+                m_motion.GoTo(MenuPage::Audio);
                 break;
             case ItemAction::Back:
                 LeavePage(MenuItems[itemIndex].page);

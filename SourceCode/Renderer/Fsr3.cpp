@@ -216,6 +216,11 @@ namespace Abomination::Renderer
         return {CalculateHalton(index, 2) - 0.5f, CalculateHalton(index, 3) - 0.5f};
     }
 
+    float Fsr3::CalculateMipBias(int renderWidth, int displayWidth) noexcept
+    {
+        return std::log2(static_cast<float>(renderWidth) / static_cast<float>(displayWidth)) - 1.0f;
+    }
+
     glm::vec4 Fsr3::CalculateDeviceToViewDepth(float nearPlane, float farPlane, float verticalFOV, float aspectRatio) noexcept
     {
         // setupDeviceDepthToViewSpaceDepthParams, not reversed, not infinite. The depth of a point at the distance z is
@@ -255,12 +260,14 @@ namespace Abomination::Renderer
         std::optional<GLShaderProgram> accumulate = compile("Fsr3Accumulate.comp");
         std::optional<GLShaderProgram> accumulateSharpened = compile("Fsr3Accumulate.comp", sharpened);
         std::optional<GLShaderProgram> rcas = compile("Fsr3Rcas.comp");
+        std::optional<GLShaderProgram> generateReactive = compile("Fsr3GenerateReactive.comp");
         if (!errors.empty())
             return std::unexpected(errors);
 
         Programs programs{std::move(*prepareInputs), std::move(*lumaPyramid), std::move(*shadingChangePyramid),
                           std::move(*shadingChange), std::move(*prepareReactivity), std::move(*lumaInstability),
-                          std::move(*accumulate), std::move(*accumulateSharpened), std::move(*rcas)};
+                          std::move(*accumulate), std::move(*accumulateSharpened), std::move(*rcas),
+                          std::move(*generateReactive)};
 
         // The Lanczos weights over 0..2 in 128 steps, as 16-bit fractions of -1..1 (r16 snorm).
         std::array<std::int16_t, LanczosTableWidth> lanczosWeights{};
@@ -521,7 +528,7 @@ namespace Abomination::Renderer
         glBindSampler(0, 0);
         bindTexture(1, r.dilatedMotionVectors);
         bindTexture(2, r.dilatedDepth);
-        bindTexture(3, m_defaultReactivity);
+        bindTexture(3, m_hasReactiveMask ? *m_reactive : m_defaultReactivity);
         bindTexture(4, m_defaultReactivity);
         bindTexture(5, accumulationRead);
         bindTexture(6, r.shadingChange);
@@ -576,8 +583,43 @@ namespace Abomination::Renderer
             glBindSampler(unit, 0);
         glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT);
 
-        scene.SwapColorTexture(*m_resources->output);
+        scene.SwapUpscaledColor(*m_resources->output);
+        m_hasReactiveMask = false;
         m_resourceFrameIndex = (m_resourceFrameIndex + 1) % 16;
+    }
+
+    void Fsr3::CaptureOpaque(const SceneFramebuffer& scene)
+    {
+        PROFILE_ZONE();
+        PROFILE_GPU_ZONE("FSR 3 opaque scene");
+
+        const int width = scene.GetWidth();
+        const int height = scene.GetHeight();
+        if (!m_opaque.has_value() || m_opaqueWidth != width || m_opaqueHeight != height)
+        {
+            m_opaque = Texture(GL_RGBA16F, width, height);
+            m_reactive = Texture(GL_R8, width, height);
+            m_opaqueWidth = width;
+            m_opaqueHeight = height;
+        }
+        scene.CopyColorTo(m_opaque->GetID());
+    }
+
+    void Fsr3::GenerateReactiveMask(const SceneFramebuffer& scene)
+    {
+        PROFILE_ZONE();
+        PROFILE_GPU_ZONE("FSR 3 reactive mask");
+
+        if (!m_opaque.has_value() || scene.GetWidth() != m_opaqueWidth || scene.GetHeight() != m_opaqueHeight)
+            return;
+        m_programs.generateReactive.Use();
+        glBindTextureUnit(0, m_opaque->GetID());
+        scene.BindColorTexture(1);
+        glBindImageTexture(0, m_reactive->GetID(), 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_R8);
+        glDispatchCompute(static_cast<GLuint>(CountGroups(m_opaqueWidth, 8)),
+                          static_cast<GLuint>(CountGroups(m_opaqueHeight, 8)), 1);
+        glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT);
+        m_hasReactiveMask = true;
     }
 
     void Fsr3::Reset() noexcept

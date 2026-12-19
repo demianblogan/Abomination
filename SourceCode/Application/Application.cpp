@@ -1961,7 +1961,14 @@ namespace Abomination
             // given in sRGB, the way it was picked (see Renderer::SceneFramebuffer).
             // At the render scale (see Renderer::RenderSettings::renderScale): everything until Present is drawn at
             // sceneWidth x sceneHeight.
-            const float renderScale = std::clamp(Renderer::GetActiveRenderScale(m_renderSettings), 0.5f, 1.0f);
+            // FSR 3 takes the place of the resolve of TAA (its motion it takes from TAA) and stretches the scene over the
+            // screen itself, from as little as a third of its size (its ULTRA PERFORMANCE); the stretching of Present, from
+            // half.
+            const bool usesFsr3 =
+                m_fsr3.has_value() && m_temporalAntiAliasing.has_value() && m_renderSettings.isFsr3Enabled;
+            const float smallestRenderScale = usesFsr3 ? 1.0f / 3.0f : 0.5f;
+            const float renderScale =
+                std::clamp(Renderer::GetActiveRenderScale(m_renderSettings), smallestRenderScale, 1.0f);
             const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
             const int sceneHeight =
                 std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
@@ -1973,10 +1980,6 @@ namespace Abomination
             // Temporal anti-aliasing: the camera of this frame shifted by its jitter, for every pass that draws the
             // scene; the motion of the pixels is measured with the camera as it is (see TemporalAntiAliasing).
             const glm::mat4 unjitteredViewProjection = view.projectionMatrix * view.viewMatrix;
-            // FSR 3 takes the place of the resolve of TAA (its motion it takes from TAA), at the size of the screen only.
-            const bool usesFsr3 = m_fsr3.has_value() && m_temporalAntiAliasing.has_value() &&
-                                  m_renderSettings.isFsr3Enabled && sceneWidth == widthInPixels &&
-                                  sceneHeight == heightInPixels;
             const bool usesTemporalAntiAliasing = !usesFsr3 && m_temporalAntiAliasing.has_value() &&
                                                   m_renderSettings.antiAliasing == Renderer::AntiAliasing::TAA;
             m_screenShift = glm::vec2(0.0f);
@@ -2006,6 +2009,8 @@ namespace Abomination
             // jump once an hour, unnoticed.
             m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
             lighting.windTime = m_windTime;
+            if (usesFsr3)
+                lighting.mipBias = Renderer::Fsr3::CalculateMipBias(sceneWidth, widthInPixels);
 
             // The shadow map has its own framebuffer, so it is drawn before the scene's.
             const entt::entity shadowedLight = DrawShadowMap(view, interpolationFactor, lighting);
@@ -2193,6 +2198,9 @@ namespace Abomination
                     Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
                                       hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
             }
+            // FSR 3: the scene before its transparent things, for the reactive mask (see Renderer::Fsr3::CaptureOpaque).
+            if (usesFsr3)
+                m_fsr3->CaptureOpaque(m_sceneFramebuffer);
             {
                 Renderer::GLDebugGroup group("Water");
                 m_renderStatistics += m_waterRenderer.Draw(m_registry, view, m_renderAssets, m_systemShaders, lighting,
@@ -2202,6 +2210,10 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Effects");
                 DrawEffects(view, lighting);
             }
+            // Where the water and the effects changed the scene. Before the sun shafts, which brighten the fog everywhere,
+            // and before the weapon, whose pixels are opaque and have their motion.
+            if (usesFsr3)
+                m_fsr3->GenerateReactiveMask(m_sceneFramebuffer);
             if (drawsPixelShafts)
             {
                 Renderer::GLDebugGroup group("Sun shafts");

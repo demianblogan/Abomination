@@ -66,11 +66,12 @@ namespace Abomination::Renderer
         return GLFramebuffer(framebufferID, colorTextureID, depthTextureID, width, height);
     }
 
-    GLFramebuffer GLFramebuffer::CreateDisplay(int width, int height, std::string_view debugName)
+    GLFramebuffer GLFramebuffer::CreateDisplay(int width, int height, std::string_view debugName, bool isHighDynamicRange)
     {
         assert(width > 0 && height > 0);
 
-        const GLuint colorTextureID = CreateAttachmentTexture(GL_RGBA8, width, height, GL_LINEAR);
+        const GLuint colorTextureID =
+            CreateAttachmentTexture(isHighDynamicRange ? GL_RGBA16F : GL_RGBA8, width, height, GL_LINEAR);
         GLuint framebufferID = 0;
         glCreateFramebuffers(1, &framebufferID);
         glNamedFramebufferTexture(framebufferID, GL_COLOR_ATTACHMENT0, colorTextureID, 0);
@@ -174,6 +175,12 @@ namespace Abomination::Renderer
             glNamedFramebufferDrawBuffers(m_framebufferID, 2, secondOnly.data());
         else
             glNamedFramebufferDrawBuffers(m_framebufferID, 1, &firstOnly);
+    }
+
+    void GLFramebuffer::CopyColorTo(std::uint32_t colorTextureID) const
+    {
+        glCopyImageSubData(m_colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, m_width,
+                           m_height, 1);
     }
 
     void GLFramebuffer::CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const

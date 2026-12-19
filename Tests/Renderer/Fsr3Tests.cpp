@@ -4,6 +4,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 namespace Abomination::Renderer
 {
     // These helpers need no OpenGL context.
@@ -25,6 +27,13 @@ namespace Abomination::Renderer
             EXPECT_FLOAT_EQ(fsr.x, taa.x);
             EXPECT_FLOAT_EQ(fsr.y, taa.y);
         }
+    }
+
+    TEST(Fsr3, MipBiasIsOneLevelFinerThanTheRatio)
+    {
+        EXPECT_FLOAT_EQ(Fsr3::CalculateMipBias(1920, 1920), -1.0f);
+        EXPECT_FLOAT_EQ(Fsr3::CalculateMipBias(960, 1920), -2.0f);
+        EXPECT_FLOAT_EQ(Fsr3::CalculateMipBias(640, 1920), std::log2(1.0f / 3.0f) - 1.0f);
     }
 
     TEST(Fsr3, DeviceDepthTurnsBackIntoTheDistance)

@@ -106,6 +106,8 @@ layout(location = 74) uniform mat4 uniViewToLevelSun;
 // How much brighter the light of the probes is: 1 for the world, more for the weapon in the hands (see
 // Renderer::SceneLighting::ambientScale).
 layout(location = 75) uniform float uniAmbientScale;
+// How many mipmap levels finer the maps are read: 0, or below 0 with FSR 3 (see Renderer::SceneLighting::mipBias).
+layout(location = 79) uniform float uniMipBias;
 
 // The ambient occlusion of the frame (see Renderer::AmbientOcclusion): r how open the pixel is, g its depth in front of the
 // eyes (meters); whether there is one (not for the weapon in the hands, which is not in it) and how deep it darkens (the
@@ -294,9 +296,12 @@ const float SpecularAntiAliasingLimit = 0.18;
 vec2 TexCoordStepX;
 vec2 TexCoordStepY;
 
+// The mipmap level is the log2 of the texels a step covers: steps shorter by 2^bias read bias levels finer (textureGrad
+// takes no bias of its own). Only for reading the maps: the parallax fades by the steps as they are.
 vec4 Sample(sampler2D map, vec2 texCoord)
 {
-    return textureGrad(map, texCoord, TexCoordStepX, TexCoordStepY);
+    float scale = exp2(uniMipBias);
+    return textureGrad(map, texCoord, TexCoordStepX * scale, TexCoordStepY * scale);
 }
 
 // The axes of the texture on the surface at this pixel, in the coordinates of the camera: the columns are the tangent

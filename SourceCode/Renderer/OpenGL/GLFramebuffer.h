@@ -21,7 +21,10 @@ namespace Abomination::Renderer
 
         // A framebuffer of the picture as the screen shows it: one color texture of four 8-bit numbers 0..1 per pixel
         // (like the screen itself), read smoothly, and no depth. What Present writes for FXAA (see SceneFramebuffer).
-        [[nodiscard]] static GLFramebuffer CreateDisplay(int width, int height, std::string_view debugName);
+        // isHighDynamicRange: four half floats instead, linear values that may be brighter than 1 (the scene stretched over
+        // the screen by FSR 3, see SceneFramebuffer::SwapUpscaledColor).
+        [[nodiscard]] static GLFramebuffer CreateDisplay(int width, int height, std::string_view debugName,
+                                                         bool isHighDynamicRange = false);
 
         GLFramebuffer(const GLFramebuffer&) = delete;
         GLFramebuffer& operator=(const GLFramebuffer&) = delete;
@@ -58,6 +61,7 @@ namespace Abomination::Renderer
 
         // Copies the colors and the depths into two textures of the same size and formats (RGBA16F, DEPTH_COMPONENT32F).
         void CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const;
+        void CopyColorTo(std::uint32_t colorTextureID) const;
 
         // Writes the colors over the whole of target, stretched or shrunk to its size and blended smoothly (a blit).
         void BlitColorTo(const GLFramebuffer& target) const;

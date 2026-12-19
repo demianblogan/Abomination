@@ -195,6 +195,7 @@ namespace Abomination::Renderer
             program.SetUniform(HasLevelSunShadowUniform, pass.lighting.levelSunShadow != nullptr);
             program.SetUniform(ViewToLevelSunUniform, pass.lighting.viewToLevelSun);
             program.SetUniform(AmbientScaleUniform, pass.lighting.ambientScale);
+            program.SetUniform(MipBiasUniform, pass.lighting.mipBias);
 
             // The ambient occlusion, which darkens only the light from everywhere (the lightmap without the sun, the probes).
             const AmbientOcclusion* ambientOcclusion = pass.lighting.ambientOcclusion;

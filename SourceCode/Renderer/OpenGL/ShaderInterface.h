@@ -183,6 +183,9 @@ namespace Abomination::Renderer
 
     // Lit.frag: how much brighter the light of the probes is (see SceneLighting::ambientScale).
     inline constexpr std::uint32_t AmbientScaleUniform = 75;
+    // Lit.frag: how many mipmap levels finer its maps are read (float, see SceneLighting::mipBias). Above the uniforms of
+    // the previous frame of ShadowDepth.vert (76..78), which Lit has none of.
+    inline constexpr std::uint32_t MipBiasUniform = 79;
     inline constexpr std::uint32_t FireLightmapTextureUnit = 12;
 
     // The ambient occlusion of the frame (see Renderer::AmbientOcclusion): a texture over the scene, r how open every pixel

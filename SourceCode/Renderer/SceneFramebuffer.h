@@ -78,12 +78,19 @@ namespace Abomination::Renderer
         // first Begin).
         void SwapColorTexture(GLTexture& picture);
 
+        // The same with the picture the scene was stretched into by FSR 3 (of the size of the screen, four half floats):
+        // from now until the next Begin, the passes that read the picture of the scene (BindColorTexture, Present, the
+        // sizes) read that one, of its size; the depth stays that of the scene as it was drawn.
+        void SwapUpscaledColor(GLTexture& picture);
+
         // The picture of the scene for a compute shader that adds to it in place (see SunShafts). Only after Begin().
         void BindColorAsImage(std::uint32_t unit) const;
 
         // Copies the colors and the depths of the scene into two textures of its size, RGBA16F and DEPTH_COMPONENT32F (see
         // WaterRenderer).
         void CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const;
+        // The colors alone, into a texture of the size of the scene and the same format (see Fsr3::CaptureOpaque).
+        void CopyColorTo(std::uint32_t colorTextureID) const;
 
         // Writes the colors of the scene over the whole of target, shrunk to its size (see ScreenReflections).
         void BlitColorTo(const GLFramebuffer& target) const;
@@ -99,6 +106,11 @@ namespace Abomination::Renderer
 
     private:
         std::optional<GLFramebuffer> m_framebuffer;
+
+        // The picture stretched by FSR 3 (see SwapUpscaledColor), and whether it is the picture of this frame.
+        std::optional<GLFramebuffer> m_upscaled;
+        bool m_isUpscaled = false;
+        [[nodiscard]] const GLFramebuffer& GetPicture() const;
 
         std::optional<GLTexture> m_objectMotion;
         bool m_hasObjectMotion = false;

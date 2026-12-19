@@ -1,0 +1,38 @@
+#version 460 core
+
+// FSR 3: the reactive mask (see Renderer::Fsr3::GenerateReactiveMask), as AMD's FidelityFX SDK makes it from the scene
+// before and after its transparent things (ffxFsr3UpscalerContextGenerateReactiveMask): where the water, the sprites
+// and the particles changed the color, FSR leans on the frame of now more than on its history. Those things move without
+// a motion of their own in the motion vectors (the waves, the smoke), and their history would trail behind them.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+// The scene with only its opaque surfaces and the sky, and the scene with the transparent things over them.
+layout(binding = 0) uniform sampler2D uniOpaque;
+layout(binding = 1) uniform sampler2D uniScene;
+layout(binding = 0, r8) uniform writeonly image2D uniReactive;
+
+// AMD's numbers for its samples: below the threshold a change is none (the noise of the fog, a faint glow), above it the
+// pixel is reactive by the binary value (not 1: a little history is kept, so the edges stay smooth).
+const float Threshold = 0.2;
+const float BinaryValue = 0.9;
+
+// Pressed into 0..1 by the brightest channel (AMD's flag APPLY_TONEMAP): a change in a bright place weighs as in a dark one.
+vec3 Tonemap(vec3 color)
+{
+    return color / (1.0 + max(max(color.r, color.g), color.b));
+}
+
+void main()
+{
+    ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(texel, textureSize(uniScene, 0))))
+        return;
+
+    vec3 before = Tonemap(texelFetch(uniOpaque, texel, 0).rgb);
+    vec3 after = Tonemap(texelFetch(uniScene, texel, 0).rgb);
+    // The largest change of a channel (AMD's flag USE_COMPONENTS_MAX).
+    vec3 change = abs(after - before);
+    float reactivity = max(change.r, max(change.g, change.b));
+    imageStore(uniReactive, texel, vec4(reactivity < Threshold ? 0.0 : BinaryValue));
+}

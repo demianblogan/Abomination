@@ -136,6 +136,11 @@ namespace Abomination::Renderer
         // weapon in the hands, which otherwise was a dark blur under a grey sky, its barrel and its wood one color.
         float ambientScale = 1.0f;
 
+        // How many mipmap levels finer the maps of the materials are read (0, or below 0: finer). With FSR 3 the scene is
+        // drawn smaller than the screen it is stretched over: read at the level of the screen, as AMD advises (see
+        // Fsr3::CalculateMipBias), its textures stay as sharp as at the full size.
+        float mipBias = 0.0f;
+
         // The ambient occlusion of the frame (see AmbientOcclusion), nullptr without one (off, or for the weapon in the
         // hands, which is not in it), and how deep it darkens the light from everywhere (the power of the openness, see
         // AmbientOcclusionSettings::strength).

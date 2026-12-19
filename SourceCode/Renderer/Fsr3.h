@@ -61,6 +61,10 @@ namespace Abomination::Renderer
         // TemporalAntiAliasing::CalculateJitter) when there are 8. Needs no OpenGL, tested.
         [[nodiscard]] static glm::vec2 CalculateJitter(std::uint32_t frameIndex, int phaseCount) noexcept;
 
+        // How many mipmap levels finer the textures of a scene drawn at renderWidth for displayWidth are read (AMD: the
+        // log2 of their ratio, one more level finer): -1 at the full size, -2 at half. Needs no OpenGL, tested.
+        [[nodiscard]] static float CalculateMipBias(int renderWidth, int displayWidth) noexcept;
+
         // The four numbers the shaders turn a depth of the depth buffer into a position in view space with (x, y: the depth
         // as distance = y / (depth - x); z, w: from -1..1 of the screen to view space at the distance 1). The depth of
         // OpenGL (glm::perspective, then 0..1 of the depth range) is the same function of the distance as the depth of
@@ -73,9 +77,16 @@ namespace Abomination::Renderer
 
         // Upscales the scene (its colour and depth, at the render size) with motion (where every pixel was a frame ago
         // minus where it is, in 0..1 of the picture, without the jitter: rg16f at the render size) into a picture at the
-        // display size, and swaps that into the scene (SceneFramebuffer::SwapColorTexture): for now both sizes must be the
-        // same (FSR as anti-aliasing only, NATIVE AA). Forgets the frames before when a size changed or after Reset().
+        // display size, and swaps that into the scene (SceneFramebuffer::SwapUpscaledColor). With the reactive mask of
+        // this frame (GenerateReactiveMask), if there is one. Forgets the frames before when a size changed or after
+        // Reset().
         void Dispatch(SceneFramebuffer& scene, const GLTexture& motion, const Frame& frame);
+
+        // The reactive mask, as AMD makes it (see Fsr3GenerateReactive.comp): CaptureOpaque keeps a copy of the scene before
+        // its transparent things are drawn (after the opaque surfaces and the sky), GenerateReactiveMask, after them, marks
+        // where they changed its color. Both before Dispatch, in the same frame.
+        void CaptureOpaque(const SceneFramebuffer& scene);
+        void GenerateReactiveMask(const SceneFramebuffer& scene);
 
         // Forgets the frames before: the next Dispatch starts again from its own frame (a new level, the menu, a jump).
         void Reset() noexcept;
@@ -140,6 +151,7 @@ namespace Abomination::Renderer
             GLShaderProgram accumulate;
             GLShaderProgram accumulateSharpened;
             GLShaderProgram rcas;
+            GLShaderProgram generateReactive;
         };
 
         // Linear filtering between texels and levels, clamped at the edges: AMD's s_LinearClamp. Deleted with the object.
@@ -183,6 +195,14 @@ namespace Abomination::Renderer
         GLBuffer m_spdCounter;
 
         std::optional<Resources> m_resources;
+
+        // The copy of the opaque scene (rgba16f) and the reactive mask (r8), at the render size, and whether the mask was
+        // made in this frame (until Dispatch).
+        std::optional<Texture> m_opaque;
+        std::optional<Texture> m_reactive;
+        bool m_hasReactiveMask = false;
+        int m_opaqueWidth = 0;
+        int m_opaqueHeight = 0;
 
         // What the constants of the last frame were (the previous jitter, sizes) and how many frames were blended since
         // the history was forgotten.

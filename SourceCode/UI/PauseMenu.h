@@ -18,9 +18,9 @@ namespace Abomination::UI
         MainMenu,
     };
 
-    // The menu of the paused game (Assets/UI/PauseMenu.rml): PAUSED over its items, RESUME, RESTART LEVEL, SAVE and LOAD
-    // (grey until there are saved games), OPTIONS and MAIN MENU apart under them. RESTART LEVEL and MAIN MENU ask first
-    // (the progress in the level is lost), NO selected. The level stands still behind it, blurred
+    // The menu of the paused game (Assets/UI/PauseMenu.rml): PAUSED over its items, RESUME, RESTART, SAVE and LOAD (grey
+    // until there are saved games), OPTIONS and RETURN TO MAIN MENU apart under them. RESTART and RETURN TO MAIN MENU
+    // ask first (the progress in the level is lost), NO selected. The level stands still behind it, blurred
     // and dark (see Renderer::PauseBackdrop). A choice that leaves the menu is remembered until the application takes it
     // (TakeChoice), as in the main menu.
     class PauseMenu final : public MenuScreen

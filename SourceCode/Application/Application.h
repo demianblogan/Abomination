@@ -141,7 +141,7 @@ namespace Abomination
         // loading (see LoadLevelOnLoadingScreen).
         bool ReloadLevel(const std::function<void(float)>& reportProgress = nullptr);
 
-        // The level as it was at its start, without reading anything again (RESTART LEVEL, a restart after death): the
+        // The level as it was at its start, without reading anything again (RESTART, a restart after death): the
         // monsters made anew at their starts, the traces of the fight cleared (the marks on the walls, the particles, the
         // shells, the gibs), the sounds stopped, the player at the start with full health and the shells of the start. Only
         // what changes in play is reset: the level itself (its mesh, collision, navigation, lightmap) never changes. Anything
@@ -394,7 +394,7 @@ namespace Abomination
         std::string m_requestedLevelPath;
         bool m_isLevelRestartRequested = false;
 
-        // RESTART LEVEL or a restart after death: the level is reset when the screen is black (see RestartLevel).
+        // RESTART or a restart after death: the level is reset when the screen is black (see RestartLevel).
         bool m_isLevelResetPending = false;
 
         // Set by the Reload button of the Debug views window; the level is reloaded at the start of the next frame, not in the

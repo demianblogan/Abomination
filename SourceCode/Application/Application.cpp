@@ -977,8 +977,8 @@ namespace Abomination
         m_gameUI.UpdatePauseMenu(m_frameDeltaTime);
         UpdateOptions();
 
-        // A choice of the pause menu: RESUME (or Esc) goes on with the game; RESTART LEVEL starts the level again and MAIN
-        // MENU leaves it, both through the black (the pause ends as the screen begins).
+        // A choice of the pause menu: RESUME (or Esc) goes on with the game; RESTART starts the level again and RETURN TO
+        // MAIN MENU leaves it, both through the black (the pause ends as the screen begins).
         const UI::PauseMenuChoice pauseChoice = m_gameUI.TakePauseMenuChoice();
         if (m_isPaused && IsInLevel() && !m_screenFlow.IsLeaving())
         {

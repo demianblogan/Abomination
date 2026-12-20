@@ -129,7 +129,13 @@ namespace Abomination::UI
             const bool isRestart = id == "restart-level";
             m_askedChoice = isRestart ? PauseMenuChoice::RestartLevel : PauseMenuChoice::MainMenu;
             if (m_questionText != nullptr)
-                m_questionText->SetInnerRML(isRestart ? "RESTART THE LEVEL?" : "LEAVE FOR THE MAIN MENU?");
+            {
+                // The question on one line, the warning under it; as sentences, in the font of the hints.
+                m_questionText->SetInnerRML(isRestart ? "Are you sure you want to restart this level?<br/>"
+                                                        "All unsaved progress will be lost."
+                                                      : "Are you sure you want to return to the main menu?<br/>"
+                                                        "All unsaved progress will be lost.");
+            }
             AskQuestion(MenuPage::Pause);
         }
         // YES: the question stays as the screen goes black over it (fading out, it would show the items under it through

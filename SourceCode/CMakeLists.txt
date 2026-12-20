@@ -350,6 +350,8 @@ set(LIBRARY_SOURCES
     Renderer/OpenGL/DebugOutput.cpp
     Renderer/OpenGL/GLBuffer.h
     Renderer/OpenGL/GLBuffer.cpp
+    Renderer/OpenGL/GLCommandCounts.h
+    Renderer/OpenGL/GLCommandCounts.cpp
     Renderer/OpenGL/GLDebugGroup.h
     Renderer/OpenGL/GLDebugGroup.cpp
     Renderer/OpenGL/GLFramebuffer.h

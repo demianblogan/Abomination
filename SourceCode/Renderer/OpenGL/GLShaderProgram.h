@@ -5,6 +5,7 @@
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
+#include <bitset>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
@@ -57,7 +58,8 @@ namespace Abomination::Renderer
         void Use() const;
 
         // Sets a uniform of this program: a value that is the same for all vertices of a draw call (a mat4, a vec2, a
-        // float or a bool). location must match layout(location = N) of the uniform in the shader.
+        // float or a bool). location must match layout(location = N) of the uniform in the shader. A location the program does
+        // not have (the compiler left the uniform out of this variant) is skipped.
         void SetUniform(std::uint32_t location, const glm::mat4& value) const;
         void SetUniform(std::uint32_t location, const glm::vec2& value) const;
         void SetUniform(std::uint32_t location, const glm::vec3& value) const;
@@ -73,7 +75,14 @@ namespace Abomination::Renderer
     private:
         explicit GLShaderProgram(std::uint32_t programID) noexcept;
 
+        // Whether the program has a uniform at location (see m_activeUniforms).
+        [[nodiscard]] bool IsActive(std::uint32_t location) const noexcept;
+
         // The name OpenGL gave the program. 0 means "no program" (a moved-from object).
         std::uint32_t m_programID = 0;
+
+        // The locations of the uniforms the program has (the highest of ShaderInterface.h is below 128): SetUniform skips
+        // the others, which the compiler left out of this variant of the shader.
+        std::bitset<128> m_activeUniforms;
     };
 }

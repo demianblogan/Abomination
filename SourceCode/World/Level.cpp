@@ -237,6 +237,16 @@ namespace Abomination::World
         loadSteps.Finish("navmesh geometry");
         report(0.535f);
         const Renderer::ShaderHandle shaderProgram = assets.shaders.Load("Shaders/Lit");
+        // The squares of all the materials share one vertex buffer and one index buffer (see MeshStore::AddBatch), so the
+        // renderer draws all that are in view in one call where it needs no material (the depth, the shadows). Gathered
+        // first, added together after the loop.
+        struct LevelSquare
+        {
+            std::string name;
+            MeshSquare square;
+            Renderer::Material material;
+        };
+        std::vector<LevelSquare> levelSquares;
         for (const LevelMeshPart& part : levelMesh.parts)
         {
             // The faces of sky brushes are the sky: no material, drawn by Renderer::DrawSky with the clouds of the sky.
@@ -261,18 +271,31 @@ namespace Abomination::World
             // In squares (see SplitMeshIntoSquares), each drawn only when in view.
             std::vector<MeshSquare> squares = SplitMeshIntoSquares(part.data, LevelSquareSize);
             for (std::size_t index = 0; index < squares.size(); ++index)
+                levelSquares.push_back({.name = std::format("{}#{}", part.textureName, index),
+                                        .square = std::move(squares[index]),
+                                        .material = material});
+        }
+        {
+            std::vector<std::string> names;
+            std::vector<const Renderer::MeshData*> parts;
+            for (const LevelSquare& levelSquare : levelSquares)
             {
-                const MeshSquare& square = squares[index];
+                names.push_back(std::format("{}#{}", mapPath, levelSquare.name));
+                parts.push_back(&levelSquare.square.mesh);
+            }
+            const std::vector<Renderer::MeshHandle> meshes = assets.meshes.AddBatch(names, parts, Core::AssetLifetime::Level);
+            for (std::size_t index = 0; index < levelSquares.size(); ++index)
+            {
+                const LevelSquare& levelSquare = levelSquares[index];
                 const entt::entity entity = registry.create();
-                registry.emplace<Core::Name>(entity, std::format("World geometry: {} {}", part.textureName, index));
+                registry.emplace<Core::Name>(entity, std::format("World geometry: {}", levelSquare.name));
                 registry.emplace<Core::Transform>(entity);
                 registry.emplace<Renderer::MeshRenderer>(entity, Renderer::MeshRenderer{
-                    .mesh = assets.meshes.Add(std::format("{}#{}#{}", mapPath, part.textureName, index), square.mesh,
-                                              Core::AssetLifetime::Level),
-                    .material = material,
+                    .mesh = meshes[index],
+                    .material = levelSquare.material,
                     .shaderProgram = shaderProgram,
-                    .boundsCenter = square.center,
-                    .boundsRadius = square.radius,
+                    .boundsCenter = levelSquare.square.center,
+                    .boundsRadius = levelSquare.square.radius,
                 });
                 level.m_entities.push_back(entity);
             }

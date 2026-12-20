@@ -7,7 +7,9 @@
 #include "Renderer/Assets/MeshData.h"
 
 #include <cstddef>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace Abomination::Renderer
 {
@@ -30,6 +32,12 @@ namespace Abomination::Renderer
         // mesh and keeps the handle. Empty data (no triangles) cannot be drawn: the fallback cube is stored instead, with
         // a warning.
         MeshHandle Add(const std::string& name, const MeshData& data, Core::AssetLifetime lifetime);
+
+        // Stores the parts as meshes that share one vertex buffer and one index buffer (see Mesh::CreateBatch), under
+        // their names (as many as parts), and returns their handles in the same order. The parts that have no triangles are
+        // stored as the fallback cube, each with a buffer of its own.
+        std::vector<MeshHandle> AddBatch(std::span<const std::string> names, std::span<const MeshData* const> parts,
+                                         Core::AssetLifetime lifetime);
 
         // Moves the mesh to the longer of its lifetime and the given one (see AssetCache::ExtendLifetime).
         void ExtendLifetime(MeshHandle handle, Core::AssetLifetime lifetime);

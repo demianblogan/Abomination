@@ -3,6 +3,8 @@
 #include "Core/Logging/Log.h"
 #include "Renderer/Assets/MeshPrimitives.h"
 
+#include <cassert>
+
 namespace Abomination::Renderer
 {
     using Core::LogCategory;
@@ -28,6 +30,34 @@ namespace Abomination::Renderer
                          data.vertices.size(), data.indices.size());
 
         return m_cache.Add(name, Mesh::Create(data), lifetime);
+    }
+
+    std::vector<MeshHandle> MeshStore::AddBatch(std::span<const std::string> names, std::span<const MeshData* const> parts,
+                                                Core::AssetLifetime lifetime)
+    {
+        assert(names.size() == parts.size());
+
+        // The parts that can be drawn go into the batch; the others become the fallback cube through Add.
+        std::vector<const MeshData*> drawable;
+        for (const MeshData* part : parts)
+            if (!part->vertices.empty() && part->indices.size() >= 3)
+                drawable.push_back(part);
+        std::vector<Mesh> meshes = drawable.empty() ? std::vector<Mesh>() : Mesh::CreateBatch(drawable);
+        Core::Log::Write(LogCategory::Renderer, LogLevel::Debug, "Meshes added in one batch: {} of {}", meshes.size(),
+                         parts.size());
+
+        std::vector<MeshHandle> handles;
+        handles.reserve(parts.size());
+        std::size_t next = 0;
+        for (std::size_t index = 0; index < parts.size(); ++index)
+        {
+            const MeshData& part = *parts[index];
+            if (part.vertices.empty() || part.indices.size() < 3)
+                handles.push_back(Add(names[index], part, lifetime));
+            else
+                handles.push_back(m_cache.Add(names[index], std::move(meshes[next++]), lifetime));
+        }
+        return handles;
     }
 
     void MeshStore::ExtendLifetime(MeshHandle handle, Core::AssetLifetime lifetime)

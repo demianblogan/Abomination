@@ -515,7 +515,9 @@ Inside the renderer:
     labeled for RenderDoc;
   - `GLDebugGroup` — a scope guard that names the OpenGL commands inside it
     (`glPushDebugGroup` / `glPopDebugGroup`), so a frame in RenderDoc reads
-    as its passes.
+    as its passes. While Tracy runs it also plots how many draws, changes of
+    the program and changes of the material its pass sent
+    (`GLCommandCounts`, see section 17).
 - `Mesh` — geometry in video memory (vertex buffer, index buffer, vertex
   array) that draws itself; `MeshData` is the same geometry in ordinary memory
   (`MeshPrimitives` builds a cube, `World` builds the level). Vertex layout:
@@ -530,7 +532,23 @@ Inside the renderer:
   `glDrawRangeElements`, which tells the driver that every index is below
   the vertex count (checked by an assertion when the mesh is created): with
   plain `glDrawElements` the Intel driver read the whole index buffer on the
-  CPU at every draw, 0.3 ms for a dog (section 17).
+  CPU at every draw, 0.3 ms for a dog (section 17). Meshes can share their
+  buffers (`Mesh::CreateBatch`, `MeshStore::AddBatch`): the squares of the
+  level all live in one vertex buffer and one index buffer, each still drawn
+  by itself (`glDrawRangeElementsBaseVertex`), or all that are in view at
+  once.
+- **What a pass sets once** (`PassState` in `RenderSystem.cpp`): the camera,
+  the light, the fog and the shadows are set once a program, the textures of
+  the scene once, a material only when it changes, the depth test only when
+  it changes; every mesh sets only what is its own (its placement, skin,
+  sway, lightmap and lamps). Every mesh used to set all of it again (some 60
+  uniforms and 14 textures, about 1200 meshes a frame): half of the work of
+  the processor on a frame. In the passes of depth (the prepass, the shadows)
+  the opaque squares of the level are gathered and drawn in one
+  `glMultiDrawElementsBaseVertex`. The lit pass draws them one by one: there
+  one such call per material (about 60) cost the Intel driver 0.2 ms each,
+  as if it read the whole index buffer of the level every time (it has no
+  range to trust), 15.7 ms instead of 2.8.
 - Shaders (`Assets/Shaders/`): `Lit` (the level and models with their
   materials, see *Materials* below; alpha-tested), `Wireframe` (one line color), `DebugLines` and `Sprite` (particles, marks,
   the muzzle flash), `Sky` (sky brushes, see *Sky and fog* below), `Present` (the scene onto the screen, see below). Colors
@@ -541,8 +559,12 @@ Inside the renderer:
   every texture, shader program, mesh and model once and hand out handles (see
   section 9).
 - Explicit `layout(location)` / `layout(binding)` everywhere: C++ constants
-  and shaders agree on the numbers in advance, nothing is queried at run time.
-  All the C++ side of them is in `Renderer/OpenGL/ShaderInterface.h`.
+  and shaders agree on the numbers in advance. All the C++ side of them is in
+  `Renderer/OpenGL/ShaderInterface.h`. Only which uniforms a program really
+  has is asked once, when it is linked: the compiler leaves out what a
+  variant never reads (`Lit#OPAQUE#LIGHTMAPPED` reads no light of the sun),
+  setting such a location is an OpenGL error, and `SetUniform` skips it (it
+  was 830 thousand errors of the driver in a fight in Debug).
 - `View` — what the renderer knows about the camera of a frame: the view and
   projection matrices and the position, calculated by `CalculateView` from the
   camera entity's `Core::Transform` and `CameraLens` (see section 8).
@@ -2144,7 +2166,10 @@ Abomination.exe ──zones──► socket 127.0.0.1:8086 ──► tracy-profi
   under `tracy-capture`, exports the zones with `tracy-csvexport` and prints
   the cost of every CPU zone (with and without the zones inside it) and every
   GPU zone per frame; the frame time is measured between the starts of
-  `Render`. The files go to `Build/Profiles/`.
+  `Render`. It also gives the work of the processor on a frame (`Render`
+  without the wait for the video card at the swap of the buffers) and what
+  every pass sent: draws, changes of the program and of the material (the
+  plots of `GLDebugGroup`). The files go to `Build/Profiles/`.
 
 **What the first measurements taught** (branch `perf/monster-cost`, Intel UHD
 Graphics, Release unless said otherwise):
@@ -2155,6 +2180,8 @@ Graphics, Release unless said otherwise):
 | Drawing 8 dogs cost 2.4 ms of CPU and 0.13 ms of GPU | `glDrawElements` made the driver read every index on the CPU to find their range | `glDrawRangeElements` gives the range | `DrawMeshes` 2.8 → 0.5 ms |
 | The HUD cost 1.3 ms | RmlUi rebuilt the geometry of every element the HUD set a property of, every frame, even to the same value | `UI::SetProperty` sets only changed values | `GameUI::Render` 1.3 → 0.7 ms |
 | Characters gathered their boxes with ~300 allocations per tick | A new vector of boxes and of planes every tick | Memory reused (`GameplayState::characterBoxMemory`) | No allocations after the first ticks |
+| The processor spent 20 ms on a frame of the route (`perf/cpu-rendering`) | Every mesh set the program, 14 textures and some 60 uniforms again, 1200 meshes a frame | `PassState`: what a pass shares set once | 20.1 → 10.3 ms, 31.5 → 40.3 FPS on the route |
+| The level was 400 draws in every pass of depth | One draw per square and material | The squares in one buffer, one `glMultiDrawElementsBaseVertex` a pass of depth | About 2.6 ms less of the processor; the same for the lit pass made it 5 times slower on Intel, so it was dropped |
 
 Together: 190 → about 410 FPS in the benchmark. The method that found the
 two big ones: a guess is tested by a cheap experiment (switch one thing off,

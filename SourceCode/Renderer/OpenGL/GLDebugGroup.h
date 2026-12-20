@@ -1,6 +1,6 @@
 #pragma once
 
-#include <string_view>
+#include "Renderer/OpenGL/GLCommandCounts.h"
 
 namespace Abomination::Renderer
 {
@@ -10,10 +10,14 @@ namespace Abomination::Renderer
     //
     // A scope guard, used as a local variable: { GLDebugGroup group("World"); ... }. Not copyable and not movable, because
     // a group must close exactly once, in the scope it was opened in. Requires a current OpenGL context.
+    //
+    // While the Tracy profiler runs, a group also plots how many draws, program changes and material changes it sent
+    // (see GLCommandCounts.h): "Draws: World" and so on, the inner groups counted in the outer ones too. The name is
+    // kept, so it must live as long as the game: a string literal.
     class GLDebugGroup
     {
     public:
-        explicit GLDebugGroup(std::string_view name);
+        explicit GLDebugGroup(const char* name);
 
         GLDebugGroup(const GLDebugGroup&) = delete;
         GLDebugGroup& operator=(const GLDebugGroup&) = delete;
@@ -22,5 +26,9 @@ namespace Abomination::Renderer
         GLDebugGroup& operator=(GLDebugGroup&&) = delete;
 
         ~GLDebugGroup();
+
+    private:
+        const char* m_name;
+        GLCommandCounts m_countsAtStart;
     };
 }

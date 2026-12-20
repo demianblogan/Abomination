@@ -124,10 +124,13 @@ $zonesPath = Join-Path $profilesDirectory "$baseName-zones.csv"
 $selfPath = Join-Path $profilesDirectory "$baseName-self.csv"
 $GPUPath = Join-Path $profilesDirectory "$baseName-gpu.csv"
 $framesPath = Join-Path $profilesDirectory "$baseName-frames.csv"
+$plotsPath = Join-Path $profilesDirectory "$baseName-plots.csv"
 & $exportTool $tracePath | Out-File -Encoding utf8 $zonesPath           # every zone: calls, total and mean times
 & $exportTool -e $tracePath | Out-File -Encoding utf8 $selfPath         # the same without the time of the zones inside
 & $exportTool -g $tracePath | Out-File -Encoding utf8 $GPUPath          # every GPU zone of every frame
 & $exportTool -u -f "Application::Render" $tracePath | Out-File -Encoding utf8 $framesPath  # when every frame was drawn
+# The values of the plots (-p works only with -u, which also lists the zones the filter lets through: none here).
+& $exportTool -u -p -f "No zone has this name" $tracePath | Out-File -Encoding utf8 $plotsPath
 
 # Zone names without the namespaces everyone has: "Gameplay::MoveDog", not
 # "Abomination::Gameplay::`anonymous-namespace'::MoveDog".
@@ -159,6 +162,42 @@ if ($Route)
     Get-Content $routeReport | ForEach-Object { $lines.Add($_) }
     $lines.Add("")
 }
+# The work of the processor on a frame: the drawing without the wait for the video card at the swap of the buffers.
+$renderTotal = 0.0
+$swapTotal = 0.0
+foreach ($row in Import-Csv $zonesPath)
+{
+    if ($row.name -like "*Application::Render") { $renderTotal = [double]$row.total_ns }
+    if ($row.name -eq "Swap buffers") { $swapTotal = [double]$row.total_ns }
+}
+$lines.Add(("Drawing on the processor: {0:N2} ms per frame (Application::Render without the {1:N2} ms of Swap buffers)" -f `
+            (($renderTotal - $swapTotal) / $frameCount / 1e6), ($swapTotal / $frameCount / 1e6)))
+$lines.Add("")
+
+# What every pass sent (the plots of GLDebugGroup): draws, changes of the program and of the material, per frame.
+$plots = @{}
+foreach ($row in Import-Csv $plotsPath)
+{
+    if ($row.name -match "^(Draws|Programs|Materials): (.+)$")
+    {
+        $pass = $Matches[2]
+        if (-not $plots.ContainsKey($pass)) { $plots[$pass] = @{ Draws = 0.0; Programs = 0.0; Materials = 0.0 } }
+        $plots[$pass][$Matches[1]] += [double]$row.value
+    }
+}
+if ($plots.Count -gt 0)
+{
+    $lines.Add("Commands of every pass, per frame (the inner passes counted in the outer ones too)")
+    $lines.Add(("{0,-52} {1,8} {2,10} {3,10}" -f "Pass", "Draws", "Programs", "Materials"))
+    $plots.GetEnumerator() |
+        Sort-Object { $_.Value.Draws } -Descending |
+        ForEach-Object {
+            $lines.Add(("{0,-52} {1,8:N0} {2,10:N0} {3,10:N0}" -f $_.Key, ($_.Value.Draws / $frameCount),
+                        ($_.Value.Programs / $frameCount), ($_.Value.Materials / $frameCount)))
+        }
+    $lines.Add("")
+}
+
 $lines.Add("CPU zones, per frame: total = with the zones inside, self = without them")
 $lines.Add(("{0,-52} {1,8} {2,10} {3,10}" -f "Zone", "Calls", "Total ms", "Self ms"))
 Import-Csv $zonesPath |

@@ -24,6 +24,8 @@ layout(binding = 4) uniform sampler2D uniObjectMotion;
 // The blended picture (step 1) and the motion (step 0).
 layout(binding = 0, rgba16f) uniform writeonly image2D uniTarget;
 layout(binding = 1, rg16f) uniform writeonly image2D uniMotionTarget;
+// The depth of the world for FSR 3, which reads depths to see what came into view (step 0), the weapon in it (step 2).
+layout(binding = 2, r32f) uniform writeonly image2D uniDepthTarget;
 
 layout(location = 0) uniform int uniStage;
 // From a point of this frame (x and y of the screen and its depth, -1..1 each) to the screen of the last frame.
@@ -33,6 +35,9 @@ layout(location = 1) uniform mat4 uniCurrentToPrevious;
 layout(location = 2) uniform bool uniHasHistory;
 layout(location = 3) uniform bool uniHasWeaponLayer;
 layout(location = 4) uniform bool uniHasObjectMotion;
+// [2][2] and [3][2] of the projections of the weapon and of the world (see WeaponDepthToWorld).
+layout(location = 5) uniform vec2 uniWeaponDepthFactors;
+layout(location = 6) uniform vec2 uniWorldDepthFactors;
 
 const int MotionStage = 0;
 const int WeaponMotionStage = 2;
@@ -44,6 +49,17 @@ const float NewFrameWeight = 0.1;
 // How wide the box of the colors around the pixel is, in their standard deviations: the history is clipped to it. Wider
 // keeps more of the smoothing and lets more of a ghost through.
 const float BoxWidth = 1.25;
+
+// A depth of the weapon (0..1, by its own projection: other near and far planes) as the projection of the world would
+// have written it at the same distance. A perspective matrix makes z of -1..1 out of the distance d in front of the eyes:
+// z = (P[2][2] * -d + P[3][2]) / d, so d = P[3][2] / (z + P[2][2]); that distance goes back through the other matrix.
+float WeaponDepthToWorld(float depth)
+{
+    float z = depth * 2.0 - 1.0;
+    float distance = uniWeaponDepthFactors.y / (z + uniWeaponDepthFactors.x);
+    float worldZ = (uniWorldDepthFactors.y - uniWorldDepthFactors.x * distance) / distance;
+    return clamp(worldZ * 0.5 + 0.5, 0.0, 1.0);
+}
 
 // A bright color pressed into 0..1 by its brightest channel, and back (Brian Karis, "High quality temporal
 // supersampling", 2014). A single bright pixel (a spark, a highlight) would rule the blend in HDR and flicker; pressed,
@@ -119,14 +135,19 @@ void main()
         if (uniHasObjectMotion)
             motion += texelFetch(uniObjectMotion, texel, 0).rg;
         imageStore(uniMotionTarget, texel, vec4(motion, 0.0, 0.0));
+        imageStore(uniDepthTarget, texel, vec4(depth));
         return;
     }
 
     if (uniStage == WeaponMotionStage)
     {
         // The depth of the world was cleared under the weapon: what has a depth now is the weapon (or the hands).
-        if (texelFetch(uniDepth, texel, 0).r < 1.0)
+        float weaponDepth = texelFetch(uniDepth, texel, 0).r;
+        if (weaponDepth < 1.0)
+        {
             imageStore(uniMotionTarget, texel, vec4(texelFetch(uniObjectMotion, texel, 0).rg, 0.0, 0.0));
+            imageStore(uniDepthTarget, texel, vec4(WeaponDepthToWorld(weaponDepth)));
+        }
         return;
     }
 

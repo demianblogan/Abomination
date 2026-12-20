@@ -114,6 +114,7 @@ namespace Abomination::Renderer
         if (!m_motion.has_value() || m_motion->GetWidth() != width || m_motion->GetHeight() != height)
         {
             m_motion = GLTexture::CreateMotionImage(width, height);
+            m_depth = GLTexture::CreateDepthImage(width, height);
             m_result = GLTexture::CreateColorImage(width, height);
             m_history = GLTexture::CreateColorImage(width, height);
             m_hasHistory = false;
@@ -127,6 +128,7 @@ namespace Abomination::Renderer
         m_program.Use();
         scene.BindDepthTexture(TemporalAntiAliasingDepthTextureUnit);
         m_motion->BindAsMotionImage(TemporalAntiAliasingMotionImageUnit);
+        m_depth->BindAsDepthImage(TemporalAntiAliasingDepthImageUnit);
         const GLTexture* objectMotion = scene.GetObjectMotion();
         if (objectMotion != nullptr)
             objectMotion->Bind(TemporalAntiAliasingObjectMotionTextureUnit);
@@ -136,7 +138,8 @@ namespace Abomination::Renderer
         Dispatch(m_program, MotionStage, width, height);
     }
 
-    void TemporalAntiAliasing::CaptureWeaponMotion(const SceneFramebuffer& scene)
+    void TemporalAntiAliasing::CaptureWeaponMotion(const SceneFramebuffer& scene, const glm::mat4& weaponProjection,
+                                                   const glm::mat4& worldProjection)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("TAA weapon motion");
@@ -152,6 +155,12 @@ namespace Abomination::Renderer
         scene.BindDepthTexture(TemporalAntiAliasingDepthTextureUnit);
         objectMotion->Bind(TemporalAntiAliasingObjectMotionTextureUnit);
         m_motion->BindAsMotionImage(TemporalAntiAliasingMotionImageUnit);
+        m_depth->BindAsDepthImage(TemporalAntiAliasingDepthImageUnit);
+        // The jitter of a projection is in [2][0] and [2][1]: these two stay.
+        m_program.SetUniform(TemporalAntiAliasingWeaponDepthFactorsUniform,
+                             glm::vec2(weaponProjection[2][2], weaponProjection[3][2]));
+        m_program.SetUniform(TemporalAntiAliasingWorldDepthFactorsUniform,
+                             glm::vec2(worldProjection[2][2], worldProjection[3][2]));
         Dispatch(m_program, WeaponMotionStage, width, height);
     }
 

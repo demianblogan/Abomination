@@ -12,8 +12,9 @@ namespace Abomination::UI
     {
         // The rows by their place on their tab.
         constexpr int FieldOfViewRow = 0;
-        constexpr int RenderScaleRow = 1;
-        constexpr int UpscalingRow = 2;
+        constexpr int UpscalingRow = 1;
+        constexpr int RenderScaleRow = 2;
+        constexpr int AntiAliasingRow = 3;
         constexpr int ShadowsRow = 0;
         constexpr int AmbientOcclusionRow = 3;
         constexpr int ScreenReflectionsRow = 5;
@@ -46,18 +47,50 @@ namespace Abomination::UI
         EXPECT_EQ(options.fieldOfView, 80);
     }
 
-    TEST(GraphicsOptionRows, UpscalingIsGreyAtTheFullScale)
+    TEST(GraphicsOptionRows, UpscalingComesBeforeTheRenderScale)
     {
+        EXPECT_EQ(GetGraphicsRowName(GraphicsTab::View, UpscalingRow), "UPSCALING");
+        EXPECT_EQ(GetGraphicsRowName(GraphicsTab::View, RenderScaleRow), "RENDER SCALE");
+
         GraphicsOptions options;
         options.renderScale = 100;
-        EXPECT_TRUE(DescribeGraphicsRow(GraphicsTab::View, UpscalingRow, options).isDisabled);
-        EXPECT_FALSE(ChangeGraphicsRow(GraphicsTab::View, UpscalingRow, -1, false, options));
-
-        EXPECT_TRUE(ChangeGraphicsRow(GraphicsTab::View, RenderScaleRow, -1, false, options));
-        EXPECT_EQ(options.renderScale, 85);
         EXPECT_FALSE(DescribeGraphicsRow(GraphicsTab::View, UpscalingRow, options).isDisabled);
         EXPECT_TRUE(ChangeGraphicsRow(GraphicsTab::View, UpscalingRow, -1, false, options));
         EXPECT_EQ(DescribeGraphicsRow(GraphicsTab::View, UpscalingRow, options).text, "BILINEAR");
+        EXPECT_TRUE(ChangeGraphicsRow(GraphicsTab::View, RenderScaleRow, -1, false, options));
+        EXPECT_EQ(options.renderScale, 85);
+    }
+
+    TEST(GraphicsOptionRows, Fsr3OffersItsPresetsAndSmoothsTheEdges)
+    {
+        GraphicsOptions options;
+        options.upscaling = GraphicsUpscaling::FSR;
+        options.renderScale = 75;
+        EXPECT_TRUE(ChangeGraphicsRow(GraphicsTab::View, UpscalingRow, 1, false, options));
+        EXPECT_EQ(options.upscaling, GraphicsUpscaling::FSR3);
+        // 75% is not a preset: the closest one, QUALITY.
+        EXPECT_EQ(options.renderScale, 67);
+        EXPECT_EQ(DescribeGraphicsRow(GraphicsTab::View, RenderScaleRow, options).text, "QUALITY 67%");
+
+        EXPECT_TRUE(ChangeGraphicsRow(GraphicsTab::View, RenderScaleRow, -1, false, options));
+        EXPECT_EQ(DescribeGraphicsRow(GraphicsTab::View, RenderScaleRow, options).text, "BALANCED 59%");
+        options.renderScale = 33;
+        const OptionRowView fastest = DescribeGraphicsRow(GraphicsTab::View, RenderScaleRow, options);
+        EXPECT_EQ(fastest.text, "ULTRA PERF. 33%");
+        EXPECT_FALSE(fastest.canDecrease);
+        options.renderScale = 100;
+        EXPECT_EQ(DescribeGraphicsRow(GraphicsTab::View, RenderScaleRow, options).text, "NATIVE AA 100%");
+
+        const OptionRowView antiAliasing = DescribeGraphicsRow(GraphicsTab::View, AntiAliasingRow, options);
+        EXPECT_TRUE(antiAliasing.isDisabled);
+        EXPECT_EQ(antiAliasing.text, "FSR 3.1");
+        EXPECT_FALSE(ChangeGraphicsRow(GraphicsTab::View, AntiAliasingRow, 1, false, options));
+
+        // Back to FSR 1.0 the scale moves among the plain ones: 33% is below them all.
+        options.renderScale = 33;
+        EXPECT_TRUE(ChangeGraphicsRow(GraphicsTab::View, UpscalingRow, -1, false, options));
+        EXPECT_EQ(options.renderScale, 50);
+        EXPECT_FALSE(DescribeGraphicsRow(GraphicsTab::View, AntiAliasingRow, options).isDisabled);
     }
 
     TEST(GraphicsOptionRows, ScreenReflectionsNeedAmbientOcclusion)
@@ -97,8 +130,15 @@ namespace Abomination::UI
         EXPECT_FLOAT_EQ(Renderer::GetActiveRenderScale(settings), 0.75f);
         EXPECT_EQ(Renderer::GetActiveUpscaling(settings), Renderer::Upscaling::FSR);
         EXPECT_EQ(settings.antiAliasing, Renderer::AntiAliasing::TAA);
+        EXPECT_FALSE(settings.isFsr3Enabled);
         EXPECT_TRUE(settings.motionBlur.isEnabled);
         EXPECT_FALSE(settings.reflections.isPlanarEnabled);
+
+        options.upscaling = GraphicsUpscaling::FSR3;
+        options.renderScale = 33;
+        ApplyGraphicsOptions(options, settings);
+        EXPECT_TRUE(settings.isFsr3Enabled);
+        EXPECT_FLOAT_EQ(Renderer::GetActiveRenderScale(settings), 0.33f);
     }
 
     TEST(GraphicsOptions, StartLowerOnAnIntegratedVideoCard)
@@ -125,7 +165,7 @@ namespace Abomination::UI
         GameOptions written;
         written.graphics.fieldOfView = 105;
         written.graphics.shadows = GraphicsQuality::Low;
-        written.graphics.upscaling = GraphicsUpscaling::Bilinear;
+        written.graphics.upscaling = GraphicsUpscaling::FSR3;
         written.graphics.isFilmGrainEnabled = false;
         Core::SettingsFile writer;
         BindGameOptions(writer, written);

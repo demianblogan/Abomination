@@ -1999,6 +1999,10 @@ namespace Abomination
                                                                              sceneWidth, sceneHeight);
                 view.projectionMatrix = Renderer::TemporalAntiAliasing::JitterProjection(view.projectionMatrix, m_screenShift);
             }
+            // With FSR 3 TAA only measures the motion: it keeps the camera of the last frame (or FSR would see every pixel
+            // stand still while the camera turns, and lay the frames before over this one).
+            else if (m_temporalAntiAliasing.has_value() && usesFsr3)
+                m_temporalAntiAliasing->ForgetHistory();
             else if (m_temporalAntiAliasing.has_value())
                 m_temporalAntiAliasing->Reset();
             // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
@@ -2286,7 +2290,8 @@ namespace Abomination
                     DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting, false, nullptr,
                                         &m_weaponMotion);
                     m_sceneFramebuffer.EndObjectMotion();
-                    m_temporalAntiAliasing->CaptureWeaponMotion(m_sceneFramebuffer);
+                    m_temporalAntiAliasing->CaptureWeaponMotion(m_sceneFramebuffer, *FindWeaponProjection(aspectRatio),
+                                                                view.projectionMatrix);
                 }
             }
             // The frame blended into the frames before, the weapon with it (the edges of everything drawn so far).
@@ -2298,7 +2303,7 @@ namespace Abomination
             else if (usesFsr3 && m_temporalAntiAliasing->GetMotion() != nullptr)
             {
                 Renderer::GLDebugGroup group("FSR 3");
-                m_fsr3->Dispatch(m_sceneFramebuffer, *m_temporalAntiAliasing->GetMotion(),
+                m_fsr3->Dispatch(m_sceneFramebuffer, *m_temporalAntiAliasing->GetDepth(), *m_temporalAntiAliasing->GetMotion(),
                                  {.renderWidth = sceneWidth,
                                   .renderHeight = sceneHeight,
                                   .displayWidth = widthInPixels,

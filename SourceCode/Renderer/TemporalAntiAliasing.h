@@ -70,7 +70,10 @@ namespace Abomination::Renderer
 
         // On the pixels of the weapon in the hands, drawn after CaptureMotion, how far they moved with it: from the motion
         // DrawWeaponViewModel drew into SceneFramebuffer::GetObjectMotion. After the weapon, before Resolve.
-        void CaptureWeaponMotion(const SceneFramebuffer& scene);
+        // Also puts the weapon into the depth of the world kept for FSR 3 (see GetDepth), at the depths the projection of
+        // the world (worldProjection) gives its distances, which the projection of the weapon (weaponProjection) wrote.
+        void CaptureWeaponMotion(const SceneFramebuffer& scene, const glm::mat4& weaponProjection,
+                                 const glm::mat4& worldProjection);
 
         // The camera of the last frame without its jitter: the one the depth prepass sees the places of the frame before by
         // (see MeshSelection::previousViewProjection). This frame's before the first.
@@ -87,9 +90,18 @@ namespace Abomination::Renderer
         // Where every pixel was a frame ago, as CaptureMotion measured it (FSR 3 works from it too); none before the first.
         [[nodiscard]] const GLTexture* GetMotion() const noexcept { return m_motion.has_value() ? &*m_motion : nullptr; }
 
+        // The depth of the world as CaptureMotion found it, before the weapon cleared it, with the weapon put back by
+        // CaptureWeaponMotion: FSR 3 sees by it what came into view (the depth of the scene at its time is the weapon's
+        // alone). None before the first.
+        [[nodiscard]] const GLTexture* GetDepth() const noexcept { return m_depth.has_value() ? &*m_depth : nullptr; }
+
         // Forgets the frames before: the next Resolve starts again from its own frame (the view jumped: a new level, the
         // menu, a frame without it).
         void Reset() noexcept;
+
+        // Forgets only its own frames before, not the camera of the last frame: FSR 3 blends the frames in its place, and
+        // still needs the motion of every pixel (CaptureMotion), the camera moving included.
+        void ForgetHistory() noexcept { m_hasHistory = false; }
 
     private:
         explicit TemporalAntiAliasing(GLShaderProgram program) noexcept;
@@ -101,6 +113,7 @@ namespace Abomination::Renderer
         // passes after (Resolve), and at the next frame the scene is swapped with the history (BeginFrame): three pictures
         // go round, the one drawn into, the history and the one written into.
         std::optional<GLTexture> m_motion;
+        std::optional<GLTexture> m_depth;
         std::optional<GLTexture> m_result;
         std::optional<GLTexture> m_history;
         bool m_hasHistory = false;

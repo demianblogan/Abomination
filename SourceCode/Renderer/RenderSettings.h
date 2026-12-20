@@ -421,8 +421,8 @@ namespace Abomination::Renderer
         // faces hidden behind others are never lit. Off in wireframe (its edges are not where the faces are).
         bool isDepthPrepassEnabled = true;
 
-        // FSR 3 in place of the resolve of temporal anti-aliasing (see Renderer::Fsr3), at a render scale of 100% only for
-        // now. A switch of the debug window while it is being carried over; not saved.
+        // FSR 3 in place of the resolve of temporal anti-aliasing and of the stretching of Present (see Renderer::Fsr3), from
+        // as little as a third of the screen. Set by the option UPSCALING (see UI::ApplyGraphicsOptions); not saved here.
         bool isFsr3Enabled = false;
 
         bool operator==(const RenderSettings&) const = default;

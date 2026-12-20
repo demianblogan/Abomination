@@ -21,7 +21,7 @@ namespace Abomination::UI
         constexpr std::array<std::string_view, 3> ScreenModeNames = {"windowed", "borderless", "fullscreen"};
         constexpr std::array<std::string_view, 3> VSyncModeNames = {"off", "on", "adaptive"};
         constexpr std::array<std::string_view, 3> QualityNames = {"low", "medium", "high"};
-        constexpr std::array<std::string_view, 2> UpscalingNames = {"bilinear", "fsr"};
+        constexpr std::array<std::string_view, 3> UpscalingNames = {"bilinear", "fsr", "fsr3"};
         constexpr std::array<std::string_view, 3> AntiAliasingNames = {"off", "fxaa", "taa"};
         constexpr std::array<std::string_view, 3> WheelModeNames = {"off", "next_previous", "previous_next"};
         constexpr std::array<std::string_view, 4> CrosshairColorNames = {"white", "yellow", "green", "cyan"};

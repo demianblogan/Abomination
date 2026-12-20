@@ -307,7 +307,7 @@ namespace Abomination::Renderer
         Upload(m_frameInfo, ResetFrameInfo);
     }
 
-    void Fsr3::Dispatch(SceneFramebuffer& scene, const GLTexture& motion, const Frame& frame)
+    void Fsr3::Dispatch(SceneFramebuffer& scene, const GLTexture& depth, const GLTexture& motion, const Frame& frame)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("FSR 3");
@@ -489,7 +489,7 @@ namespace Abomination::Renderer
 
         // 1. Prepare inputs: the depth and motion grown over edges, the depth of the last frame rebuilt, the luma.
         motion.Bind(0);
-        scene.BindDepthTexture(1);
+        depth.Bind(1);
         scene.BindColorTexture(2);
         bindImage(0, r.dilatedMotionVectors);
         bindImage(1, r.dilatedDepth);

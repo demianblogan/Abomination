@@ -272,6 +272,22 @@ namespace Abomination::Renderer
         return GLTexture(textureID, width, height);
     }
 
+    GLTexture GLTexture::CreateDepthImage(int width, int height)
+    {
+        assert(width > 0 && height > 0);
+
+        // Read texel by texel (texelFetch), never between them: a depth blended between two surfaces is on neither.
+        GLuint textureID = 0;
+        glCreateTextures(GL_TEXTURE_2D, 1, &textureID);
+        glTextureStorage2D(textureID, 1, GL_R32F, width, height);
+        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTextureParameteri(textureID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        return GLTexture(textureID, width, height);
+    }
+
     GLTexture::GLTexture(std::uint32_t textureID, int width, int height) noexcept
         : m_textureID(textureID)
         , m_width(width)
@@ -327,6 +343,11 @@ namespace Abomination::Renderer
     {
         // Level 0, not layered, write only, as two half floats.
         glBindImageTexture(unit, m_textureID, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RG16F);
+    }
+
+    void GLTexture::BindAsDepthImage(std::uint32_t unit) const
+    {
+        glBindImageTexture(unit, m_textureID, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_R32F);
     }
 
     void GLTexture::BindLevelAsImage(std::uint32_t unit, int level) const

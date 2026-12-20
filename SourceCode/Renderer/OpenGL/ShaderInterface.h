@@ -480,6 +480,11 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t TemporalAntiAliasingObjectMotionTextureUnit = 4;
     inline constexpr std::uint32_t TemporalAntiAliasingTargetImageUnit = 0;
     inline constexpr std::uint32_t TemporalAntiAliasingMotionImageUnit = 1;
+    // The depth of the world kept for FSR 3 (r32f), and the two numbers of the projections of the weapon and of the world
+    // (vec2 each: [2][2] and [3][2] of the matrix) that move a depth of the weapon into the depths of the world.
+    inline constexpr std::uint32_t TemporalAntiAliasingDepthImageUnit = 2;
+    inline constexpr std::uint32_t TemporalAntiAliasingWeaponDepthFactorsUniform = 5;
+    inline constexpr std::uint32_t TemporalAntiAliasingWorldDepthFactorsUniform = 6;
     inline constexpr std::uint32_t TemporalAntiAliasingStageUniform = 0;
     inline constexpr std::uint32_t TemporalAntiAliasingCurrentToPreviousUniform = 1;
     inline constexpr std::uint32_t TemporalAntiAliasingHasHistoryUniform = 2;

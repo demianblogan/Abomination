@@ -104,6 +104,10 @@ namespace Abomination::Renderer
         // to fill (see BindAsMotionImage): half the memory of CreateColorImage (see Renderer::TemporalAntiAliasing).
         [[nodiscard]] static GLTexture CreateMotionImage(int width, int height);
 
+        // A picture of width x height texels of one float, a depth per texel (0..1 of the depth buffer), for a compute shader
+        // to fill (see BindAsDepthImage): the depth of the world kept for FSR 3 (see Renderer::TemporalAntiAliasing).
+        [[nodiscard]] static GLTexture CreateDepthImage(int width, int height);
+
         GLTexture(const GLTexture&) = delete;
         GLTexture& operator=(const GLTexture&) = delete;
 
@@ -126,6 +130,9 @@ namespace Abomination::Renderer
 
         // Binds a picture of CreateMotionImage to an image unit for a compute shader to write (rg16f).
         void BindAsMotionImage(std::uint32_t unit) const;
+
+        // Binds a picture of CreateDepthImage to an image unit for a compute shader to write (r32f).
+        void BindAsDepthImage(std::uint32_t unit) const;
 
         // Connects one level of a chain (see CreateColorChain) to an image unit for a compute shader to read and write:
         // unit must match layout(binding = N, r11f_g11f_b10f) of the image2D in the shader.

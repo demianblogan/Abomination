@@ -15,7 +15,7 @@ namespace Abomination::UI
     // The tabs of the Graphics page, in the strip under its title from the left.
     enum class GraphicsTab
     {
-        // FIELD OF VIEW, RENDER SCALE, UPSCALING, ANTI-ALIASING.
+        // FIELD OF VIEW, UPSCALING, RENDER SCALE, ANTI-ALIASING.
         View,
         // DYNAMIC SHADOWS, CLOUDS, LIGHT SHAFTS, AMBIENT OCCLUSION, WATER REFLECTIONS, SCREEN REFLECTIONS.
         Lighting,
@@ -32,8 +32,9 @@ namespace Abomination::UI
     // they can be tested. Rows are counted from 0 at the top of their tab.
     [[nodiscard]] int GetGraphicsRowCount(GraphicsTab tab);
 
-    // The name of a row (upper case, as the menu shows it), and the row as it shows the options. UPSCALING is grey at 100%
-    // render scale (nothing is stretched), SCREEN REFLECTIONS with ambient occlusion off.
+    // The name of a row (upper case, as the menu shows it), and the row as it shows the options. With FSR 3 RENDER SCALE
+    // offers its presets (NATIVE AA 100% to ULTRA PERF. 33%) and ANTI-ALIASING is grey, saying FSR 3; SCREEN REFLECTIONS
+    // is grey with ambient occlusion off.
     [[nodiscard]] std::string_view GetGraphicsRowName(GraphicsTab tab, int row);
     [[nodiscard]] OptionRowView DescribeGraphicsRow(GraphicsTab tab, int row, const GraphicsOptions& options);
 

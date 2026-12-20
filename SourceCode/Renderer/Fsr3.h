@@ -75,12 +75,13 @@ namespace Abomination::Renderer
         // Compiles the passes from the folder of shaders (Assets/Shaders). On failure the compiler log.
         [[nodiscard]] static std::expected<Fsr3, std::string> Create(const std::filesystem::path& shadersDirectory);
 
-        // Upscales the scene (its colour and depth, at the render size) with motion (where every pixel was a frame ago
-        // minus where it is, in 0..1 of the picture, without the jitter: rg16f at the render size) into a picture at the
+        // Upscales the scene (its colour at the render size) with its depth (r32f, of the world with the weapon in it, see
+        // TemporalAntiAliasing::GetDepth) and motion (where every pixel was a frame ago minus where it is, in 0..1 of the
+        // picture, without the jitter: rg16f at the render size) into a picture at the
         // display size, and swaps that into the scene (SceneFramebuffer::SwapUpscaledColor). With the reactive mask of
         // this frame (GenerateReactiveMask), if there is one. Forgets the frames before when a size changed or after
         // Reset().
-        void Dispatch(SceneFramebuffer& scene, const GLTexture& motion, const Frame& frame);
+        void Dispatch(SceneFramebuffer& scene, const GLTexture& depth, const GLTexture& motion, const Frame& frame);
 
         // The reactive mask, as AMD makes it (see Fsr3GenerateReactive.comp): CaptureOpaque keeps a copy of the scene before
         // its transparent things are drawn (after the opaque surfaces and the sky), GenerateReactiveMask, after them, marks

@@ -22,6 +22,7 @@
 #include "Renderer/Bloom.h"
 #include "Renderer/MotionBlur.h"
 #include "Renderer/SunShafts.h"
+#include "Renderer/Fsr3.h"
 #include "Renderer/TemporalAntiAliasing.h"
 #include "Renderer/Clouds.h"
 #include "Renderer/Debug/DebugLineRenderer.h"
@@ -251,7 +252,7 @@ namespace Abomination
         void AddDebugLines(float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
                                  const Renderer::SceneLighting& lighting, bool drawsDepthOnly = false,
-                                 const Renderer::View* depthView = nullptr);
+                                 const Renderer::View* depthView = nullptr, Renderer::ObjectMotion* objectMotion = nullptr);
         [[nodiscard]] std::optional<glm::mat4> FindWeaponProjection(float aspectRatio) const;
 
         // The only frame drawn while the lightmap bakes: a dark screen with the progress of the bake (see Run).
@@ -422,6 +423,14 @@ namespace Abomination
         // Temporal anti-aliasing, and the shift of the screen of this frame (its jitter; none without it), which the
         // weapon in the hands takes too (see DrawWeaponViewModel).
         std::optional<Renderer::TemporalAntiAliasing> m_temporalAntiAliasing;
+        // FSR 3, in place of the TAA resolve while it is carried over (see RenderSettings::isFsr3Enabled), and the frames it
+        // has jittered since it was switched on.
+        std::optional<Renderer::Fsr3> m_fsr3;
+        // Where the moving objects were drawn the frame before, for the motion the depth prepass writes.
+        Renderer::ObjectMotion m_objectMotion;
+        // The same for the weapon in the hands and the hands, relative to the eyes (see Renderer::DrawWeaponViewModel).
+        Renderer::ObjectMotion m_weaponMotion;
+        std::uint32_t m_fsr3FrameIndex = 0;
         glm::vec2 m_screenShift{0.0f};
 
         // The last frame's picture for the reflections in puddles (see Renderer::ScreenReflections).

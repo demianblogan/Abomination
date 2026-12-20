@@ -49,11 +49,13 @@ namespace Abomination::UI
     };
 
     // How a picture drawn smaller than the screen is stretched over it: smoothly and then sharpened (the renderer's
-    // Upscaling::Sharpened), or by FSR 1.0 (Upscaling::FSR). Plain bilinear is left to the console.
+    // Upscaling::Sharpened), by FSR 1.0 (Upscaling::FSR), or by FSR 3 over several frames (RenderSettings::isFsr3Enabled),
+    // which smooths the edges too, in place of the anti-aliasing. Plain bilinear is left to the console.
     enum class GraphicsUpscaling
     {
         Bilinear,
         FSR,
+        FSR3,
     };
 
     // How the stairs of the edges are smoothed: not at all, by FXAA or by TAA (the renderer's AntiAliasing).

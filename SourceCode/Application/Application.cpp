@@ -141,6 +141,10 @@ namespace Abomination
         // under a grey sky its side away from the sun was a dark blur, the grey barrel and the brown wood one color.
         constexpr float WeaponAmbientScale = 1.6f;
 
+        // Under what the weapon and the hands are tracked in Application::m_weaponMotion (any two different keys).
+        constexpr entt::entity WeaponMotionKey{0};
+        constexpr entt::entity HandsMotionKey{1};
+
         // How often a Debug build looks for changed shader files (seconds); a saved shader is used 0.5-1 s later.
         constexpr float ShaderCheckInterval = 0.5f;
 
@@ -561,6 +565,12 @@ namespace Abomination
         else
             Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "Temporal anti-aliasing not created: {}",
                              temporalAntiAliasing.error());
+
+        if (std::expected<Renderer::Fsr3, std::string> fsr3 = Renderer::Fsr3::Create(m_assetsDirectory / "Shaders");
+            fsr3.has_value())
+            m_fsr3 = std::move(*fsr3);
+        else
+            Core::Log::Write(LogCategory::Renderer, LogLevel::Error, "FSR 3 not created: {}", fsr3.error());
 
         // The window passes its keyboard and mouse events to the game interface (after ImGui).
         m_window.SetRmlUiBackend(m_gameUI.GetPlatformBackend());
@@ -1941,8 +1951,8 @@ namespace Abomination
             // The camera is drawn from where it is between the last two ticks, like every other interpolated entity.
             const Core::Transform cameraTransform =
                 Gameplay::CalculateViewTransform(m_gameplay, m_registry, interpolationFactor);
-            Renderer::View view =
-                Renderer::CalculateView(cameraTransform, Gameplay::GetViewLens(m_gameplay, m_registry), aspectRatio);
+            const Renderer::CameraLens viewLens = Gameplay::GetViewLens(m_gameplay, m_registry);
+            Renderer::View view = Renderer::CalculateView(cameraTransform, viewLens, aspectRatio);
 
             // The ears are where the eyes are: 3D sounds are heard from the place the scene is seen from.
             m_audio.SetListener(cameraTransform.position, cameraTransform.rotation * Core::LocalForward);
@@ -1951,7 +1961,14 @@ namespace Abomination
             // given in sRGB, the way it was picked (see Renderer::SceneFramebuffer).
             // At the render scale (see Renderer::RenderSettings::renderScale): everything until Present is drawn at
             // sceneWidth x sceneHeight.
-            const float renderScale = std::clamp(Renderer::GetActiveRenderScale(m_renderSettings), 0.5f, 1.0f);
+            // FSR 3 takes the place of the resolve of TAA (its motion it takes from TAA) and stretches the scene over the
+            // screen itself, from as little as a third of its size (its ULTRA PERFORMANCE); the stretching of Present, from
+            // half.
+            const bool usesFsr3 =
+                m_fsr3.has_value() && m_temporalAntiAliasing.has_value() && m_renderSettings.isFsr3Enabled;
+            const float smallestRenderScale = usesFsr3 ? 1.0f / 3.0f : 0.5f;
+            const float renderScale =
+                std::clamp(Renderer::GetActiveRenderScale(m_renderSettings), smallestRenderScale, 1.0f);
             const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
             const int sceneHeight =
                 std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
@@ -1963,15 +1980,29 @@ namespace Abomination
             // Temporal anti-aliasing: the camera of this frame shifted by its jitter, for every pass that draws the
             // scene; the motion of the pixels is measured with the camera as it is (see TemporalAntiAliasing).
             const glm::mat4 unjitteredViewProjection = view.projectionMatrix * view.viewMatrix;
-            const bool usesTemporalAntiAliasing = m_temporalAntiAliasing.has_value() &&
+            const bool usesTemporalAntiAliasing = !usesFsr3 && m_temporalAntiAliasing.has_value() &&
                                                   m_renderSettings.antiAliasing == Renderer::AntiAliasing::TAA;
             m_screenShift = glm::vec2(0.0f);
+            glm::vec2 fsr3Jitter(0.0f);
+            if (usesFsr3)
+            {
+                fsr3Jitter = Renderer::Fsr3::CalculateJitter(
+                    m_fsr3FrameIndex++, Renderer::Fsr3::CalculateJitterPhaseCount(sceneWidth, widthInPixels));
+                m_screenShift = Renderer::TemporalAntiAliasing::ToScreenShift(fsr3Jitter, sceneWidth, sceneHeight);
+                view.projectionMatrix = Renderer::TemporalAntiAliasing::JitterProjection(view.projectionMatrix, m_screenShift);
+            }
+            else if (m_fsr3.has_value())
+                m_fsr3->Reset();
             if (usesTemporalAntiAliasing)
             {
                 m_screenShift = Renderer::TemporalAntiAliasing::ToScreenShift(m_temporalAntiAliasing->GetJitter(),
                                                                              sceneWidth, sceneHeight);
                 view.projectionMatrix = Renderer::TemporalAntiAliasing::JitterProjection(view.projectionMatrix, m_screenShift);
             }
+            // With FSR 3 TAA only measures the motion: it keeps the camera of the last frame (or FSR would see every pixel
+            // stand still while the camera turns, and lay the frames before over this one).
+            else if (m_temporalAntiAliasing.has_value() && usesFsr3)
+                m_temporalAntiAliasing->ForgetHistory();
             else if (m_temporalAntiAliasing.has_value())
                 m_temporalAntiAliasing->Reset();
             // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
@@ -1982,6 +2013,8 @@ namespace Abomination
             // jump once an hour, unnoticed.
             m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
             lighting.windTime = m_windTime;
+            if (usesFsr3)
+                lighting.mipBias = Renderer::Fsr3::CalculateMipBias(sceneWidth, widthInPixels);
 
             // The shadow map has its own framebuffer, so it is drawn before the scene's.
             const entt::entity shadowedLight = DrawShadowMap(view, interpolationFactor, lighting);
@@ -2005,9 +2038,20 @@ namespace Abomination
             if (usesDepthPrepass)
             {
                 Renderer::GLDebugGroup group("Depth prepass");
-                m_renderStatistics += Renderer::DrawDepthPrepass(m_registry, view, interpolationFactor, m_renderAssets,
-                                                                m_systemShaders, m_renderSettings, lighting,
-                                                                m_skinningBuffer);
+                // With temporal anti-aliasing (TAA or FSR 3) it also writes how far every pixel moved with its object.
+                const bool writesObjectMotion = usesTemporalAntiAliasing || usesFsr3;
+                if (writesObjectMotion)
+                {
+                    m_objectMotion.BeginFrame(lighting.windTime);
+                    m_sceneFramebuffer.BeginObjectMotion();
+                }
+                m_renderStatistics += Renderer::DrawDepthPrepass(
+                    m_registry, view, interpolationFactor, m_renderAssets, m_systemShaders, m_renderSettings, lighting,
+                    m_skinningBuffer, writesObjectMotion ? &m_objectMotion : nullptr,
+                    writesObjectMotion ? m_temporalAntiAliasing->GetPreviousViewProjection(unjitteredViewProjection)
+                                       : unjitteredViewProjection);
+                if (writesObjectMotion)
+                    m_sceneFramebuffer.EndObjectMotion();
             }
 
             // The ambient occlusion needs the depth of the scene before the scene is drawn: from the depth prepass, or
@@ -2158,6 +2202,9 @@ namespace Abomination
                     Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
                                       hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
             }
+            // FSR 3: the scene before its transparent things, for the reactive mask (see Renderer::Fsr3::CaptureOpaque).
+            if (usesFsr3)
+                m_fsr3->CaptureOpaque(m_sceneFramebuffer);
             {
                 Renderer::GLDebugGroup group("Water");
                 m_renderStatistics += m_waterRenderer.Draw(m_registry, view, m_renderAssets, m_systemShaders, lighting,
@@ -2167,6 +2214,10 @@ namespace Abomination
                 Renderer::GLDebugGroup group("Effects");
                 DrawEffects(view, lighting);
             }
+            // Where the water and the effects changed the scene. Before the sun shafts, which brighten the fog everywhere,
+            // and before the weapon, whose pixels are opaque and have their motion.
+            if (usesFsr3)
+                m_fsr3->GenerateReactiveMask(m_sceneFramebuffer);
             if (drawsPixelShafts)
             {
                 Renderer::GLDebugGroup group("Sun shafts");
@@ -2201,7 +2252,7 @@ namespace Abomination
             }
 
             // Where the pixels of the world were a frame ago, before the weapon clears the depth of the world.
-            if (usesTemporalAntiAliasing)
+            if (usesTemporalAntiAliasing || usesFsr3)
             {
                 Renderer::GLDebugGroup group("TAA motion");
                 m_temporalAntiAliasing->CaptureMotion(m_sceneFramebuffer, unjitteredViewProjection);
@@ -2229,12 +2280,39 @@ namespace Abomination
                 weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
                 weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;
                 DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting);
+
+                // With temporal anti-aliasing, how far the pixels of the weapon moved with it, in place of the motion of the
+                // world behind them (the motion of the world was captured above).
+                if ((usesTemporalAntiAliasing || usesFsr3) && FindWeaponProjection(aspectRatio).has_value())
+                {
+                    m_weaponMotion.BeginFrame(0.0f);
+                    m_sceneFramebuffer.BeginObjectMotion();
+                    DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting, false, nullptr,
+                                        &m_weaponMotion);
+                    m_sceneFramebuffer.EndObjectMotion();
+                    m_temporalAntiAliasing->CaptureWeaponMotion(m_sceneFramebuffer, *FindWeaponProjection(aspectRatio),
+                                                                view.projectionMatrix);
+                }
             }
             // The frame blended into the frames before, the weapon with it (the edges of everything drawn so far).
             if (usesTemporalAntiAliasing)
             {
                 Renderer::GLDebugGroup group("TAA resolve");
                 m_temporalAntiAliasing->Resolve(m_sceneFramebuffer, FindWeaponProjection(aspectRatio).has_value());
+            }
+            else if (usesFsr3 && m_temporalAntiAliasing->GetMotion() != nullptr)
+            {
+                Renderer::GLDebugGroup group("FSR 3");
+                m_fsr3->Dispatch(m_sceneFramebuffer, *m_temporalAntiAliasing->GetDepth(), *m_temporalAntiAliasing->GetMotion(),
+                                 {.renderWidth = sceneWidth,
+                                  .renderHeight = sceneHeight,
+                                  .displayWidth = widthInPixels,
+                                  .displayHeight = heightInPixels,
+                                  .jitter = fsr3Jitter,
+                                  .nearPlane = viewLens.nearPlane,
+                                  .farPlane = viewLens.farPlane,
+                                  .verticalFOV = viewLens.verticalFOV,
+                                  .deltaTime = deltaTime});
             }
             // How bright the finished scene is, before it goes onto the screen. In a still scene it settles and stays.
             if (m_eyeAdaptation.has_value() && stillScene.NeedsPass(Renderer::StillPass::EyeAdaptation))
@@ -2642,7 +2720,7 @@ namespace Abomination
 
     void Application::DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
                                           const Renderer::SceneLighting& lighting, bool drawsDepthOnly,
-                                          const Renderer::View* depthView)
+                                          const Renderer::View* depthView, Renderer::ObjectMotion* objectMotion)
     {
         PROFILE_ZONE();
 
@@ -2666,7 +2744,7 @@ namespace Abomination
                 Gameplay::CalculatePlayerEyeTransform(body, m_registry.get<Gameplay::LookAngles>(m_gameplay.player)));
         }
         const Renderer::View* worldView = isSeenByPlayer ? nullptr : &view;
-        if (drawsDepthOnly && !isSeenByPlayer)
+        if ((drawsDepthOnly || objectMotion != nullptr) && !isSeenByPlayer)
             return;
         // Seen through depthView (the shadow map of the weapon), the weapon stays where it is relative to the eyes.
         if (depthView != nullptr)
@@ -2681,7 +2759,7 @@ namespace Abomination
             weaponViewModel->model, eyesInWorld * Gameplay::CalculateWeaponViewModelMatrix(*weaponViewModel),
             weaponViewModel->verticalFOV, aspectRatio, m_renderAssets, weaponViewModel->shaderProgram, m_systemShaders,
             m_renderSettings, lighting, m_skinningBuffer, partOffsets, nullptr, isSeenByPlayer, worldView,
-            drawsDepthOnly, drawsDepthOnly ? glm::vec2(0.0f) : m_screenShift);
+            drawsDepthOnly, drawsDepthOnly ? glm::vec2(0.0f) : m_screenShift, objectMotion, WeaponMotionKey);
 
         // The hands, posed for the weapon as it is now and drawn with it (its depth kept, so they hold it, not cover it).
         if (weaponViewModel->hands.isVisible && weaponViewModel->hasHands)
@@ -2693,10 +2771,10 @@ namespace Abomination
                 eyesInWorld * Gameplay::CalculateWeaponHandsMatrix(*weaponViewModel, handsModel),
                 weaponViewModel->verticalFOV, aspectRatio, m_renderAssets, weaponViewModel->shaderProgram, m_systemShaders,
                 m_renderSettings, lighting, m_skinningBuffer, {}, &weaponViewModel->hands.pose, false, worldView,
-                drawsDepthOnly, drawsDepthOnly ? glm::vec2(0.0f) : m_screenShift);
+                drawsDepthOnly, drawsDepthOnly ? glm::vec2(0.0f) : m_screenShift, objectMotion, HandsMotionKey);
         }
 
-        if (drawsDepthOnly || !isSeenByPlayer)
+        if (drawsDepthOnly || objectMotion != nullptr || !isSeenByPlayer)
             return;
 
         // The muzzle flash and the trail of the axe, drawn with the weapon: with the projection of the weapon, so they sit

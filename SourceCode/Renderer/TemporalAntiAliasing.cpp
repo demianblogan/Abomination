@@ -20,6 +20,7 @@ namespace Abomination::Renderer
         // The steps of the shader (TemporalAntiAliasingStageUniform).
         constexpr int MotionStage = 0;
         constexpr int ResolveStage = 1;
+        constexpr int WeaponMotionStage = 2;
 
         // The number at an index of the Halton sequence of a base, 0..1: the digits of the index in that base read
         // backwards after the point (index 1 in base 2 is 1 -> 0.1 = 0.5, 2 is 10 -> 0.01 = 0.25, 3 is 11 -> 0.11 = 0.75).
@@ -113,6 +114,7 @@ namespace Abomination::Renderer
         if (!m_motion.has_value() || m_motion->GetWidth() != width || m_motion->GetHeight() != height)
         {
             m_motion = GLTexture::CreateMotionImage(width, height);
+            m_depth = GLTexture::CreateDepthImage(width, height);
             m_result = GLTexture::CreateColorImage(width, height);
             m_history = GLTexture::CreateColorImage(width, height);
             m_hasHistory = false;
@@ -126,9 +128,40 @@ namespace Abomination::Renderer
         m_program.Use();
         scene.BindDepthTexture(TemporalAntiAliasingDepthTextureUnit);
         m_motion->BindAsMotionImage(TemporalAntiAliasingMotionImageUnit);
+        m_depth->BindAsDepthImage(TemporalAntiAliasingDepthImageUnit);
+        const GLTexture* objectMotion = scene.GetObjectMotion();
+        if (objectMotion != nullptr)
+            objectMotion->Bind(TemporalAntiAliasingObjectMotionTextureUnit);
+        m_program.SetUniform(TemporalAntiAliasingHasObjectMotionUniform, objectMotion != nullptr);
         m_program.SetUniform(TemporalAntiAliasingCurrentToPreviousUniform, 
                              CalculateCurrentToPrevious(previous, viewProjection));
         Dispatch(m_program, MotionStage, width, height);
+    }
+
+    void TemporalAntiAliasing::CaptureWeaponMotion(const SceneFramebuffer& scene, const glm::mat4& weaponProjection,
+                                                   const glm::mat4& worldProjection)
+    {
+        PROFILE_ZONE();
+        PROFILE_GPU_ZONE("TAA weapon motion");
+
+        const GLTexture* objectMotion = scene.GetObjectMotion();
+        const int width = scene.GetWidth();
+        const int height = scene.GetHeight();
+        if (objectMotion == nullptr || !m_motion.has_value() || m_motion->GetWidth() != width ||
+            m_motion->GetHeight() != height)
+            return;
+
+        m_program.Use();
+        scene.BindDepthTexture(TemporalAntiAliasingDepthTextureUnit);
+        objectMotion->Bind(TemporalAntiAliasingObjectMotionTextureUnit);
+        m_motion->BindAsMotionImage(TemporalAntiAliasingMotionImageUnit);
+        m_depth->BindAsDepthImage(TemporalAntiAliasingDepthImageUnit);
+        // The jitter of a projection is in [2][0] and [2][1]: these two stay.
+        m_program.SetUniform(TemporalAntiAliasingWeaponDepthFactorsUniform,
+                             glm::vec2(weaponProjection[2][2], weaponProjection[3][2]));
+        m_program.SetUniform(TemporalAntiAliasingWorldDepthFactorsUniform,
+                             glm::vec2(worldProjection[2][2], worldProjection[3][2]));
+        Dispatch(m_program, WeaponMotionStage, width, height);
     }
 
     void TemporalAntiAliasing::Resolve(SceneFramebuffer& scene, bool hasWeaponLayer)

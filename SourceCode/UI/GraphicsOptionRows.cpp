@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <span>
 #include <string>
 
 namespace Abomination::UI
@@ -15,8 +16,8 @@ namespace Abomination::UI
         enum Row
         {
             FieldOfViewRow,
-            RenderScaleRow,
             UpscalingRow,
+            RenderScaleRow,
             AntiAliasingRow,
             ShadowsRow,
             CloudsRow,
@@ -46,8 +47,14 @@ namespace Abomination::UI
         // The render scales offered (percent of the screen). 67 is two thirds: a 1080 screen drawn at 720.
         constexpr std::array<int, 5> RenderScales = {50, 67, 75, 85, 100};
 
+        // With FSR 3 its presets instead (AMD's ratios: 1.5, 1.7, 2 and 3 times smaller across), from the fastest.
+        constexpr std::array<int, 5> Fsr3RenderScales = {33, 50, 59, 67, 100};
+        // AMD's names. ULTRA PERFORMANCE in full does not fit the value of a row.
+        constexpr std::array<std::string_view, 5> Fsr3PresetTexts = {
+            "ULTRA PERF. 33%", "PERFORMANCE 50%", "BALANCED 59%", "QUALITY 67%", "NATIVE AA 100%"};
+
         constexpr std::array<std::string_view, 3> QualityTexts = {"LOW", "MEDIUM", "HIGH"};
-        constexpr std::array<std::string_view, 2> UpscalingTexts = {"BILINEAR", "FSR 1.0"};
+        constexpr std::array<std::string_view, 3> UpscalingTexts = {"BILINEAR", "FSR 1.0", "FSR 3.1"};
         constexpr std::array<std::string_view, 3> AntiAliasingTexts = {"OFF", "FXAA", "TAA"};
 
         struct RowText
@@ -60,12 +67,13 @@ namespace Abomination::UI
         constexpr std::array<RowText, RowCount> Texts = {{
             {"FIELD OF VIEW", "How wide the eyes see, in degrees across the screen. Wider shows more around, narrower "
                               "brings things closer."},
-            {"RENDER SCALE", "How large the picture of the world is drawn before it is stretched over the screen. Less "
-                             "is faster and softer; the menus and the HUD stay sharp."},
             {"UPSCALING", "How a smaller picture is stretched over the screen. Bilinear: smoothly, then sharpened, cheap. "
-                          "FSR 1.0: along the edges, sharper. Only below 100% render scale."},
+                          "FSR 1.0: along the edges, sharper. FSR 3.1: over several frames, smoothing the edges too; "
+                          "almost as sharp as the full size."},
+            {"RENDER SCALE", "How large the picture of the world is drawn before it is stretched over the screen. Less "
+                             "is faster and softer; the menus and the HUD stay sharp. With FSR 3.1, its presets."},
             {"ANTI-ALIASING", "Smooths the stairs of the edges. FXAA: cheap, in one picture. TAA: over several frames, "
-                              "smoother, also the thinnest edges."},
+                              "smoother, also the thinnest edges. With FSR 3.1, FSR 3.1 smooths them."},
             {"DYNAMIC SHADOWS", "How sharp the shadows of the flashlight, of the weapon and of what moves in the sun are. "
                                 "The shadows of the walls are always there."},
             {"CLOUDS", "How finely the clouds are drawn. Lower is faster; the sky stays the same."},
@@ -136,8 +144,8 @@ namespace Abomination::UI
         // Whether a row is grey now: what it changes does not count with the other options as they are.
         bool IsDisabled(Row row, const GraphicsOptions& options)
         {
-            if (row == UpscalingRow)
-                return options.renderScale >= 100;
+            if (row == AntiAliasingRow)
+                return options.upscaling == GraphicsUpscaling::FSR3;
             if (row == ScreenReflectionsRow)
                 return !options.isAmbientOcclusionEnabled;
             return false;
@@ -151,15 +159,31 @@ namespace Abomination::UI
             return std::clamp(value + step, 0, count - 1);
         }
 
-        // The place of a render scale among those offered, or of the closest one (a scale written into the file by hand).
-        int FindRenderScale(int scale)
+        // The render scales the upscaling offers: its presets for FSR 3, the plain ones for the others.
+        std::span<const int> GetRenderScales(GraphicsUpscaling upscaling)
+        {
+            if (upscaling == GraphicsUpscaling::FSR3)
+                return Fsr3RenderScales;
+            return RenderScales;
+        }
+
+        // The place of a render scale among those offered, or of the closest one (a scale written into the file by hand,
+        // or one of the other upscaling).
+        int FindRenderScale(std::span<const int> scales, int scale)
         {
             int best = 0;
-            for (int index = 1; index < static_cast<int>(RenderScales.size()); ++index)
-                if (std::abs(RenderScales[static_cast<std::size_t>(index)] - scale) <
-                    std::abs(RenderScales[static_cast<std::size_t>(best)] - scale))
+            for (int index = 1; index < static_cast<int>(scales.size()); ++index)
+                if (std::abs(scales[static_cast<std::size_t>(index)] - scale) <
+                    std::abs(scales[static_cast<std::size_t>(best)] - scale))
                     best = index;
             return best;
+        }
+
+        // The render scale offered closest to that of the options.
+        int GetOfferedRenderScale(const GraphicsOptions& options)
+        {
+            const std::span<const int> scales = GetRenderScales(options.upscaling);
+            return scales[static_cast<std::size_t>(FindRenderScale(scales, options.renderScale))];
         }
 
         int FindFieldOfView(int degrees)
@@ -209,17 +233,23 @@ namespace Abomination::UI
             }
             case RenderScaleRow:
             {
-                const int index = FindRenderScale(options.renderScale);
-                const int scale = RenderScales[static_cast<std::size_t>(index)];
-                return Carousel(std::to_string(scale) + "%", index, static_cast<int>(RenderScales.size()), false);
+                const std::span<const int> scales = GetRenderScales(options.upscaling);
+                const int index = FindRenderScale(scales, options.renderScale);
+                const auto count = static_cast<int>(scales.size());
+                if (options.upscaling == GraphicsUpscaling::FSR3)
+                    return Carousel(Fsr3PresetTexts[static_cast<std::size_t>(index)], index, count, false);
+                return Carousel(std::to_string(scales[static_cast<std::size_t>(index)]) + "%", index, count, false);
             }
             case UpscalingRow:
             {
                 const auto index = static_cast<int>(options.upscaling);
-                return Carousel(UpscalingTexts[static_cast<std::size_t>(index)], index, 2, isDisabled);
+                return Carousel(UpscalingTexts[static_cast<std::size_t>(index)], index, 3, false);
             }
             case AntiAliasingRow:
             {
+                // FSR 3 smooths the edges itself: the row says so, grey.
+                if (isDisabled)
+                    return Carousel("FSR 3.1", 0, 1, true);
                 const auto index = static_cast<int>(options.antiAliasing);
                 return Carousel(AntiAliasingTexts[static_cast<std::size_t>(index)], index, 3, false);
             }
@@ -243,10 +273,17 @@ namespace Abomination::UI
             options.fieldOfView =
                 MinFieldOfView + Step(FindFieldOfView(options.fieldOfView), step, FieldOfViewCount, wraps) * FieldOfViewStep;
         else if (found == RenderScaleRow)
-            options.renderScale = RenderScales[static_cast<std::size_t>(
-                Step(FindRenderScale(options.renderScale), step, static_cast<int>(RenderScales.size()), wraps))];
+        {
+            const std::span<const int> scales = GetRenderScales(options.upscaling);
+            options.renderScale = scales[static_cast<std::size_t>(
+                Step(FindRenderScale(scales, options.renderScale), step, static_cast<int>(scales.size()), wraps))];
+        }
         else if (found == UpscalingRow)
-            options.upscaling = static_cast<GraphicsUpscaling>(Step(static_cast<int>(options.upscaling), step, 2, wraps));
+        {
+            // The render scale moves to the closest one the new upscaling offers (67% stays QUALITY, 75% becomes it).
+            options.upscaling = static_cast<GraphicsUpscaling>(Step(static_cast<int>(options.upscaling), step, 3, wraps));
+            options.renderScale = GetOfferedRenderScale(options);
+        }
         else if (found == AntiAliasingRow)
             options.antiAliasing =
                 static_cast<GraphicsAntiAliasing>(Step(static_cast<int>(options.antiAliasing), step, 3, wraps));
@@ -265,9 +302,12 @@ namespace Abomination::UI
     void ApplyGraphicsOptions(const GraphicsOptions& options, Renderer::RenderSettings& settings)
     {
         // VIEW. The field of view is the camera's (see CalculateVerticalFOV): the application sets it on the player.
-        Renderer::GetActiveRenderScale(settings) = static_cast<float>(options.renderScale) / 100.0f;
+        // The render scale as the row shows it (one written into the file by hand moves to the closest offered).
+        Renderer::GetActiveRenderScale(settings) = static_cast<float>(GetOfferedRenderScale(options)) / 100.0f;
         const bool isFSR = options.upscaling == GraphicsUpscaling::FSR;
         Renderer::GetActiveUpscaling(settings) = isFSR ? Renderer::Upscaling::FSR : Renderer::Upscaling::Sharpened;
+        // FSR 3 takes the place of the anti-aliasing and of the stretching of Present (see Renderer::Fsr3).
+        settings.isFsr3Enabled = options.upscaling == GraphicsUpscaling::FSR3;
         static_assert(static_cast<int>(GraphicsAntiAliasing::TAA) == static_cast<int>(Renderer::AntiAliasing::TAA));
         // In the same order: Off is None.
         settings.antiAliasing = static_cast<Renderer::AntiAliasing>(options.antiAliasing);

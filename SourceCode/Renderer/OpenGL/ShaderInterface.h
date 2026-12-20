@@ -36,6 +36,8 @@ namespace Abomination::Renderer
     // shader storage buffer: layout(std430, binding = 0) readonly buffer. Unlike a uniform array, it has no small size
     // limit, and the whole array is uploaded with one call.
     inline constexpr std::uint32_t JointMatricesStorageBinding = 0;
+    // The same for the pose of the frame before, read by the variant MOTION of ShadowDepth.vert (see ObjectMotion).
+    inline constexpr std::uint32_t PreviousJointMatricesStorageBinding = 6;
 
     // The texture unit of uniAlbedoTexture: layout(binding = 0) uniform sampler2D. Also the color of a Lit material.
     inline constexpr std::uint32_t AlbedoTextureUnit = 0;
@@ -143,6 +145,11 @@ namespace Abomination::Renderer
     // (vec2, meters). Its top sways most, its foot not at all. A height of 0: the mesh is grass, its tips at the top of
     // its texture (v = 1).
     inline constexpr std::uint32_t WindHeightsUniform = 70;
+    // The variant MOTION of ShadowDepth.vert (the depth prepass, see ObjectMotion): the frame before's placement of the
+    // mesh (mat4), camera without its jitter (mat4) and time of the wind (float).
+    inline constexpr std::uint32_t PreviousModelUniform = 76;
+    inline constexpr std::uint32_t PreviousViewProjectionUniform = 77;
+    inline constexpr std::uint32_t PreviousWindTimeUniform = 78;
     inline constexpr std::uint32_t NormalScaleUniform = 71;
     inline constexpr std::uint32_t SpecularFactorUniform = 72;
 
@@ -176,6 +183,9 @@ namespace Abomination::Renderer
 
     // Lit.frag: how much brighter the light of the probes is (see SceneLighting::ambientScale).
     inline constexpr std::uint32_t AmbientScaleUniform = 75;
+    // Lit.frag: how many mipmap levels finer its maps are read (float, see SceneLighting::mipBias). Above the uniforms of
+    // the previous frame of ShadowDepth.vert (76..78), which Lit has none of.
+    inline constexpr std::uint32_t MipBiasUniform = 79;
     inline constexpr std::uint32_t FireLightmapTextureUnit = 12;
 
     // The ambient occlusion of the frame (see Renderer::AmbientOcclusion): a texture over the scene, r how open every pixel
@@ -467,12 +477,19 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t TemporalAntiAliasingDepthTextureUnit = 1;
     inline constexpr std::uint32_t TemporalAntiAliasingHistoryTextureUnit = 2;
     inline constexpr std::uint32_t TemporalAntiAliasingMotionTextureUnit = 3;
+    inline constexpr std::uint32_t TemporalAntiAliasingObjectMotionTextureUnit = 4;
     inline constexpr std::uint32_t TemporalAntiAliasingTargetImageUnit = 0;
     inline constexpr std::uint32_t TemporalAntiAliasingMotionImageUnit = 1;
+    // The depth of the world kept for FSR 3 (r32f), and the two numbers of the projections of the weapon and of the world
+    // (vec2 each: [2][2] and [3][2] of the matrix) that move a depth of the weapon into the depths of the world.
+    inline constexpr std::uint32_t TemporalAntiAliasingDepthImageUnit = 2;
+    inline constexpr std::uint32_t TemporalAntiAliasingWeaponDepthFactorsUniform = 5;
+    inline constexpr std::uint32_t TemporalAntiAliasingWorldDepthFactorsUniform = 6;
     inline constexpr std::uint32_t TemporalAntiAliasingStageUniform = 0;
     inline constexpr std::uint32_t TemporalAntiAliasingCurrentToPreviousUniform = 1;
     inline constexpr std::uint32_t TemporalAntiAliasingHasHistoryUniform = 2;
     inline constexpr std::uint32_t TemporalAntiAliasingHasWeaponLayerUniform = 3;
+    inline constexpr std::uint32_t TemporalAntiAliasingHasObjectMotionUniform = 4;
 
     // --- FogVolume.comp (see Renderer::FogVolume) ---
 

@@ -18,6 +18,14 @@ namespace Abomination
 
         // Lambdas without captures turn into plain function pointers, so the table is built at compile time.
         using Settings = Renderer::RenderSettings;
+
+        // FSR 3 on, at a render scale (on a video card built into the processor its own, see GetActiveRenderScale).
+        void SetFsr3(Renderer::RenderSettings& settings, float renderScale)
+        {
+            settings.isFsr3Enabled = true;
+            Renderer::GetActiveRenderScale(settings) = renderScale;
+        }
+
         using Part = Renderer::LitShaderPart;
         constexpr std::array Steps{
             RenderSweepStep{"parallax", "Parallax off", [](Settings& s) { s.isParallaxEnabled = false; }},
@@ -74,6 +82,12 @@ namespace Abomination
                                 Renderer::GetActiveRenderScale(s) = 0.75f;
                                 Renderer::GetActiveUpscaling(s) = Renderer::Upscaling::Bilinear;
                             }},
+            // FSR 3 at each of its presets: what it costs and what drawing fewer pixels saves (see Renderer::Fsr3).
+            RenderSweepStep{"fsr3-native", "FSR 3 NATIVE AA (100%)", [](Settings& s) { SetFsr3(s, 1.0f); }},
+            RenderSweepStep{"fsr3-quality", "FSR 3 QUALITY (67%)", [](Settings& s) { SetFsr3(s, 0.67f); }},
+            RenderSweepStep{"fsr3-balanced", "FSR 3 BALANCED (59%)", [](Settings& s) { SetFsr3(s, 0.59f); }},
+            RenderSweepStep{"fsr3-performance", "FSR 3 PERFORMANCE (50%)", [](Settings& s) { SetFsr3(s, 0.5f); }},
+            RenderSweepStep{"fsr3-ultra", "FSR 3 ULTRA PERFORMANCE (33%)", [](Settings& s) { SetFsr3(s, 0.33f); }},
             // The parts of the Lit shader, each skipped alone (the picture is wrong meanwhile).
             RenderSweepStep{"lamps", "Shader: no lamps", SkipLitPart<Part::Lamps>},
             RenderSweepStep{"fires", "Shader: no fire flicker", SkipLitPart<Part::FireFlicker>},

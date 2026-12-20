@@ -1,0 +1,34 @@
+#version 460 core
+
+// FSR 3, pass PrepareReactivity (prepare_reactivity in AMD's FidelityFX SDK, see Renderer::Fsr3): where the history
+// must count less (reactive places, disocclusion: what was hidden in the previous frame), and the new
+// locks: thin bright details the history must keep.
+
+#include "Fsr3Common.glsl"
+
+// Bindings: SRV is a texture unit (read), UAV an image unit (written), CB a uniform buffer; the frame info and the SPD
+// counter are storage buffers (see ffx_fsr3upscaler_callbacks_gl.h).
+#define FSR3UPSCALER_BIND_SRV_RECONSTRUCTED_PREV_NEAREST_DEPTH     0
+#define FSR3UPSCALER_BIND_SRV_DILATED_MOTION_VECTORS               1
+#define FSR3UPSCALER_BIND_SRV_DILATED_DEPTH                        2
+#define FSR3UPSCALER_BIND_SRV_REACTIVE_MASK                        3
+#define FSR3UPSCALER_BIND_SRV_TRANSPARENCY_AND_COMPOSITION_MASK    4
+#define FSR3UPSCALER_BIND_SRV_ACCUMULATION                         5
+#define FSR3UPSCALER_BIND_SRV_SHADING_CHANGE                       6
+#define FSR3UPSCALER_BIND_SRV_CURRENT_LUMA                         7
+#define FSR3UPSCALER_BIND_SRV_INPUT_EXPOSURE                       8
+#define FSR3UPSCALER_BIND_UAV_DILATED_REACTIVE_MASKS               0
+#define FSR3UPSCALER_BIND_UAV_NEW_LOCKS                            1
+#define FSR3UPSCALER_BIND_UAV_ACCUMULATION                         2
+#define FSR3UPSCALER_BIND_CB_FSR3UPSCALER                          0
+
+#include "fsr3upscaler/ffx_fsr3upscaler_callbacks_gl.h"
+#include "fsr3upscaler/ffx_fsr3upscaler_common.h"
+#include "fsr3upscaler/ffx_fsr3upscaler_prepare_reactivity.h"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+void main()
+{
+    PrepareReactivity(FfxInt32x2(gl_GlobalInvocationID.xy));
+}

@@ -103,6 +103,8 @@ set(TEST_SOURCES
     Renderer/LightBufferTests.cpp
     Renderer/ShadowMapTests.cpp
     Renderer/StillSceneTests.cpp
+    Renderer/Fsr3Tests.cpp
+    Renderer/ObjectMotionTests.cpp
     Renderer/TemporalAntiAliasingTests.cpp
     Renderer/WeaponShadowTests.cpp
     Renderer/AmbientOcclusionTests.cpp
@@ -110,6 +112,7 @@ set(TEST_SOURCES
     Renderer/Debug/LightDebugLinesTests.cpp
     Renderer/OpenGL/CutOutMipmapsTests.cpp
     Renderer/OpenGL/GLShaderProgramTests.cpp
+    Renderer/OpenGL/ShaderIncludesTests.cpp
     Renderer/OpenGL/GLTextureTests.cpp
     Renderer/OpenGL/OpenGLLoaderTests.cpp
 

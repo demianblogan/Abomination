@@ -28,8 +28,12 @@ namespace Abomination::Renderer
         // skinned model every frame allocates nothing.
         void UploadPose(const SkeletonData& skeleton, std::span<const glm::mat4> jointMatrices);
 
+        // The same for the pose of the frame before, into a buffer of its own (see PreviousJointMatricesStorageBinding).
+        void UploadPreviousPose(const SkeletonData& skeleton, std::span<const glm::mat4> jointMatrices);
+
     private:
         GLBuffer m_buffer;
+        GLBuffer m_previousBuffer;
         std::vector<glm::mat4> m_skinningMatrices;
     };
 }

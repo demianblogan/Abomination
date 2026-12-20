@@ -39,8 +39,11 @@ namespace Abomination::Renderer
 
         // A compute program: one compute shader, which the GPU runs not for vertices or pixels but for a grid of work it is
         // given (glDispatchCompute), writing its results into images. Read from a file; the debug name is its file name.
+        // Its #include lines are filled in (see ExpandShaderIncludes), looked for beside it and in includeDirectories;
+        // defines as in CreateFromFiles.
         [[nodiscard]] static std::expected<GLShaderProgram, std::string> CreateComputeFromFile(
-            const std::filesystem::path& computeShaderPath);
+            const std::filesystem::path& computeShaderPath, std::span<const std::filesystem::path> includeDirectories = {},
+            std::span<const std::string> defines = {});
 
         GLShaderProgram(const GLShaderProgram&) = delete;
         GLShaderProgram& operator=(const GLShaderProgram&) = delete;

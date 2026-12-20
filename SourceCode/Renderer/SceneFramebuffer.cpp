@@ -13,6 +13,7 @@
 #include <glm/vec2.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 
@@ -30,6 +31,54 @@ namespace Abomination::Renderer
 
         m_framebuffer->Bind();
         ClearFrame(clearColor);
+        m_hasObjectMotion = false;
+        m_isUpscaled = false;
+    }
+
+    const GLFramebuffer& SceneFramebuffer::GetPicture() const
+    {
+        assert(m_framebuffer.has_value());
+        return m_isUpscaled ? *m_upscaled : *m_framebuffer;
+    }
+
+    void SceneFramebuffer::SwapUpscaledColor(GLTexture& picture)
+    {
+        assert(m_framebuffer.has_value());
+        if (!m_upscaled.has_value() || m_upscaled->GetWidth() != picture.GetWidth() ||
+            m_upscaled->GetHeight() != picture.GetHeight())
+            m_upscaled = GLFramebuffer::CreateDisplay(picture.GetWidth(), picture.GetHeight(), "Upscaled scene", true);
+        std::uint32_t textureID = 0;
+        picture.SwapID(textureID);
+        m_upscaled->SwapColorTexture(textureID);
+        picture.SwapID(textureID);
+        m_isUpscaled = true;
+    }
+
+    void SceneFramebuffer::BeginObjectMotion()
+    {
+        assert(m_framebuffer.has_value());
+        const int width = m_framebuffer->GetWidth();
+        const int height = m_framebuffer->GetHeight();
+        if (!m_objectMotion.has_value() || m_objectMotion->GetWidth() != width || m_objectMotion->GetHeight() != height)
+        {
+            m_objectMotion = GLTexture::CreateMotionImage(width, height);
+            m_framebuffer->AttachSecondColorTexture(m_objectMotion->GetID());
+        }
+        const std::array<float, 2> noMotion{0.0f, 0.0f};
+        glClearTexImage(m_objectMotion->GetID(), 0, GL_RG, GL_FLOAT, noMotion.data());
+        m_framebuffer->DrawIntoSecondColorOnly(true);
+        m_hasObjectMotion = true;
+    }
+
+    void SceneFramebuffer::EndObjectMotion()
+    {
+        assert(m_framebuffer.has_value());
+        m_framebuffer->DrawIntoSecondColorOnly(false);
+    }
+
+    const GLTexture* SceneFramebuffer::GetObjectMotion() const noexcept
+    {
+        return m_hasObjectMotion && m_objectMotion.has_value() ? &*m_objectMotion : nullptr;
     }
 
     void SceneFramebuffer::Resume() const
@@ -70,8 +119,8 @@ namespace Abomination::Renderer
         // RenderSettings::upscaling), else at the size of the screen (the shader stretches the scene smoothly then).
         // Straight onto the screen when nothing follows: framebuffer 0, the back buffer of the window, every pixel of it
         // written, so not cleared. Else into a framebuffer of its own, for FXAA and FSR to read.
-        const int sceneWidth = m_framebuffer->GetWidth();
-        const int sceneHeight = m_framebuffer->GetHeight();
+        const int sceneWidth = GetPicture().GetWidth();
+        const int sceneHeight = GetPicture().GetHeight();
         const bool isSmaller = sceneWidth < screenWidthInPixels || sceneHeight < screenHeightInPixels;
         const Upscaling upscaling = GetActiveUpscaling(settings);
         const bool usesFsr = upscaling == Upscaling::FSR && isSmaller;
@@ -148,13 +197,15 @@ namespace Abomination::Renderer
         const glm::vec2 pictureSize(static_cast<float>(pictureWidth), static_cast<float>(pictureHeight));
         const glm::vec2 screenSize(static_cast<float>(screenWidthInPixels), static_cast<float>(screenHeightInPixels));
         program.SetUniform(PresentInverseScreenSizeUniform, 1.0f / pictureSize);
-        // Temporal anti-aliasing softens the picture a little: at the size of the screen Present sharpens it as it reads
-        // it (smaller, the sharpening of the stretching does).
-        const bool sharpensHere = settings.antiAliasing == AntiAliasing::TAA && !usesSharpen && !isSmaller;
+        // Temporal anti-aliasing (TAA, or FSR 3 with its RCAS left out: this is the same sharpening) softens the picture a
+        // little: at the size of the screen Present sharpens it as it reads it (smaller, the sharpening of the stretching
+        // does).
+        const bool sharpensHere =
+            (settings.antiAliasing == AntiAliasing::TAA || settings.isFsr3Enabled) && !usesSharpen && !isSmaller;
         // A stop softer than after FSR: the edges are smooth already, and more would light a rim along them.
         program.SetUniform(PresentSharpnessUniform, sharpensHere ? std::exp2(-settings.fsrSharpnessStops - 1.0f) : 0.0f);
 
-        m_framebuffer->BindColorTexture(SceneColorTextureUnit);
+        GetPicture().BindColorTexture(SceneColorTextureUnit);
         m_emptyVertexArray.Bind();
         glDrawArrays(GL_TRIANGLES, 0, 3);
 
@@ -218,8 +269,7 @@ namespace Abomination::Renderer
 
     void SceneFramebuffer::BindColorTexture(std::uint32_t unit) const
     {
-        assert(m_framebuffer.has_value());
-        m_framebuffer->BindColorTexture(unit);
+        GetPicture().BindColorTexture(unit);
     }
 
     void SceneFramebuffer::BindDepthTexture(std::uint32_t unit) const
@@ -230,8 +280,7 @@ namespace Abomination::Renderer
 
     void SceneFramebuffer::BindColorAsImage(std::uint32_t unit) const
     {
-        assert(m_framebuffer.has_value());
-        m_framebuffer->BindColorAsImage(unit);
+        GetPicture().BindColorAsImage(unit);
     }
 
     void SceneFramebuffer::CopyColorFrom(const GLTexture& picture)
@@ -251,6 +300,12 @@ namespace Abomination::Renderer
         picture.SwapID(textureID);
     }
 
+    void SceneFramebuffer::CopyColorTo(std::uint32_t colorTextureID) const
+    {
+        assert(m_framebuffer.has_value());
+        m_framebuffer->CopyColorTo(colorTextureID);
+    }
+
     void SceneFramebuffer::CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const
     {
         assert(m_framebuffer.has_value());
@@ -259,17 +314,16 @@ namespace Abomination::Renderer
 
     void SceneFramebuffer::BlitColorTo(const GLFramebuffer& target) const
     {
-        assert(m_framebuffer.has_value());
-        m_framebuffer->BlitColorTo(target);
+        GetPicture().BlitColorTo(target);
     }
 
     int SceneFramebuffer::GetWidth() const noexcept
     {
-        return m_framebuffer.has_value() ? m_framebuffer->GetWidth() : 0;
+        return m_framebuffer.has_value() ? GetPicture().GetWidth() : 0;
     }
 
     int SceneFramebuffer::GetHeight() const noexcept
     {
-        return m_framebuffer.has_value() ? m_framebuffer->GetHeight() : 0;
+        return m_framebuffer.has_value() ? GetPicture().GetHeight() : 0;
     }
 }

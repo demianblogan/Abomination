@@ -4,6 +4,7 @@
 
 #include <glad/gl.h>
 
+#include <array>
 #include <cassert>
 #include <string>
 #include <utility>
@@ -65,11 +66,12 @@ namespace Abomination::Renderer
         return GLFramebuffer(framebufferID, colorTextureID, depthTextureID, width, height);
     }
 
-    GLFramebuffer GLFramebuffer::CreateDisplay(int width, int height, std::string_view debugName)
+    GLFramebuffer GLFramebuffer::CreateDisplay(int width, int height, std::string_view debugName, bool isHighDynamicRange)
     {
         assert(width > 0 && height > 0);
 
-        const GLuint colorTextureID = CreateAttachmentTexture(GL_RGBA8, width, height, GL_LINEAR);
+        const GLuint colorTextureID =
+            CreateAttachmentTexture(isHighDynamicRange ? GL_RGBA16F : GL_RGBA8, width, height, GL_LINEAR);
         GLuint framebufferID = 0;
         glCreateFramebuffers(1, &framebufferID);
         glNamedFramebufferTexture(framebufferID, GL_COLOR_ATTACHMENT0, colorTextureID, 0);
@@ -156,6 +158,29 @@ namespace Abomination::Renderer
     {
         std::swap(m_colorTextureID, textureID);
         glNamedFramebufferTexture(m_framebufferID, GL_COLOR_ATTACHMENT0, m_colorTextureID, 0);
+    }
+
+    void GLFramebuffer::AttachSecondColorTexture(std::uint32_t textureID)
+    {
+        glNamedFramebufferTexture(m_framebufferID, GL_COLOR_ATTACHMENT1, textureID, 0);
+    }
+
+    void GLFramebuffer::DrawIntoSecondColorOnly(bool isSecondOnly)
+    {
+        // The outputs of a fragment shader (layout(location = N) out) go to the attachments listed here, the Nth to the
+        // Nth: GL_NONE drops what a shader writes to location 0.
+        const std::array<GLenum, 2> secondOnly{GL_NONE, GL_COLOR_ATTACHMENT1};
+        const GLenum firstOnly = GL_COLOR_ATTACHMENT0;
+        if (isSecondOnly)
+            glNamedFramebufferDrawBuffers(m_framebufferID, 2, secondOnly.data());
+        else
+            glNamedFramebufferDrawBuffers(m_framebufferID, 1, &firstOnly);
+    }
+
+    void GLFramebuffer::CopyColorTo(std::uint32_t colorTextureID) const
+    {
+        glCopyImageSubData(m_colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, m_width,
+                           m_height, 1);
     }
 
     void GLFramebuffer::CopyTo(std::uint32_t colorTextureID, std::uint32_t depthTextureID) const

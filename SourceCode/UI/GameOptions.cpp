@@ -21,7 +21,7 @@ namespace Abomination::UI
         constexpr std::array<std::string_view, 3> ScreenModeNames = {"windowed", "borderless", "fullscreen"};
         constexpr std::array<std::string_view, 3> VSyncModeNames = {"off", "on", "adaptive"};
         constexpr std::array<std::string_view, 3> QualityNames = {"low", "medium", "high"};
-        constexpr std::array<std::string_view, 2> UpscalingNames = {"bilinear", "fsr"};
+        constexpr std::array<std::string_view, 3> UpscalingNames = {"bilinear", "fsr", "fsr3"};
         constexpr std::array<std::string_view, 3> AntiAliasingNames = {"off", "fxaa", "taa"};
         constexpr std::array<std::string_view, 3> WheelModeNames = {"off", "next_previous", "previous_next"};
         constexpr std::array<std::string_view, 4> CrosshairColorNames = {"white", "yellow", "green", "cyan"};
@@ -153,10 +153,12 @@ namespace Abomination::UI
     GraphicsOptions GetDefaultGraphicsOptions(bool isIntegratedGPU)
     {
         GraphicsOptions options;
+        // On the Intel UHD of the laptop the passes of FSR 3.1 took 8.4 ms of a frame, more than a smaller scene saved: the
+        // full size, smoothed by TAA, and the clouds lower.
         if (isIntegratedGPU)
         {
-            options.renderScale = 75;
             options.upscaling = GraphicsUpscaling::Bilinear;
+            options.antiAliasing = GraphicsAntiAliasing::TAA;
             options.clouds = GraphicsQuality::Low;
         }
         return options;

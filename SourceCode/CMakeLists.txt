@@ -279,6 +279,10 @@ set(LIBRARY_SOURCES
     Renderer/StillScene.cpp
     Renderer/SunShafts.h
     Renderer/SunShafts.cpp
+    Renderer/ObjectMotion.h
+    Renderer/ObjectMotion.cpp
+    Renderer/Fsr3.h
+    Renderer/Fsr3.cpp
     Renderer/TemporalAntiAliasing.h
     Renderer/TemporalAntiAliasing.cpp
     Renderer/ShadowMap.h
@@ -352,6 +356,8 @@ set(LIBRARY_SOURCES
     Renderer/OpenGL/GLFramebuffer.cpp
     Renderer/OpenGL/GLShaderProgram.h
     Renderer/OpenGL/GLShaderProgram.cpp
+    Renderer/OpenGL/ShaderIncludes.h
+    Renderer/OpenGL/ShaderIncludes.cpp
     Renderer/OpenGL/GLTexture.h
     Renderer/OpenGL/GLTexture.cpp
     Renderer/OpenGL/CutOutMipmaps.h

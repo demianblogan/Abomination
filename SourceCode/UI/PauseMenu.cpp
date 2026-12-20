@@ -12,7 +12,8 @@ namespace Abomination::UI
 {
     namespace
     {
-        // The items of the document (see MenuScreen), all on one page; SAVE and LOAD are grey until there are saved games.
+        // The items of the document (see MenuScreen); SAVE and LOAD are grey until there are saved games. YES and NO of the
+        // question.
         constexpr MenuItemInfo MenuItems[] = {
             {"resume", MenuPage::Pause},
             {"restart-level", MenuPage::Pause},
@@ -20,12 +21,15 @@ namespace Abomination::UI
             {"load", MenuPage::Pause, false},
             {"pause-options", MenuPage::Pause},
             {"main-menu", MenuPage::Pause},
+            {"warning-yes", MenuPage::Question},
+            {"warning-no", MenuPage::Question},
         };
 
-        // The page and the id of its element in the document. While the options are open the menu is on a page with no
+        // The pages and the ids of their elements in the document. While the options are open the menu is on a page with no
         // items (MenuPage::None).
         constexpr std::pair<MenuPage, std::string_view> Pages[] = {
             {MenuPage::Pause, "pause-page"},
+            {MenuPage::Question, "warning-page"},
         };
 
         // The dark comes in over this time after the game is paused, PAUSED with it; the items begin to appear a little
@@ -45,7 +49,10 @@ namespace Abomination::UI
         // The constructor is private, so not std::make_unique.
         std::unique_ptr<PauseMenu> menu(new PauseMenu(options));
         if (menu->LoadDocument(context, documentPath, MenuItems, Pages))
+        {
             menu->m_title = menu->m_document->GetElementById("pause-title");
+            menu->m_questionText = menu->m_document->GetElementById("warning-text");
+        }
         return menu;
     }
 
@@ -56,6 +63,7 @@ namespace Abomination::UI
             Show(MenuPage::Pause, FirstDelay);
             m_timeShown = 0.0f;
             m_choice = PauseMenuChoice::None;
+            m_isAnswered = false;
             Update(0.0f);
         }
         else if (!isShown)
@@ -82,8 +90,12 @@ namespace Abomination::UI
 
     void PauseMenu::GoBack()
     {
-        if (IsShown() && m_motion.GetPage() == MenuPage::Pause && m_motion.CanPress())
+        if (!IsShown() || !m_motion.CanPress() || m_isAnswered)
+            return;
+        if (m_motion.GetPage() == MenuPage::Pause)
             m_choice = PauseMenuChoice::Resume;
+        else if (m_motion.GetPage() == MenuPage::Question)
+            m_motion.GoTo(MenuPage::Pause);
     }
 
     float PauseMenu::GetDarkening() const noexcept
@@ -106,13 +118,29 @@ namespace Abomination::UI
 
     void PauseMenu::Act(int itemIndex)
     {
+        // YES given: the screen goes black over the question, nothing more is pressed.
+        if (m_isAnswered)
+            return;
         const std::string_view id = GetItem(itemIndex).id;
         if (id == "resume")
             m_choice = PauseMenuChoice::Resume;
-        else if (id == "restart-level")
-            m_choice = PauseMenuChoice::RestartLevel;
-        else if (id == "main-menu")
-            m_choice = PauseMenuChoice::MainMenu;
+        else if (id == "restart-level" || id == "main-menu")
+        {
+            const bool isRestart = id == "restart-level";
+            m_askedChoice = isRestart ? PauseMenuChoice::RestartLevel : PauseMenuChoice::MainMenu;
+            if (m_questionText != nullptr)
+                m_questionText->SetInnerRML(isRestart ? "RESTART THE LEVEL?" : "LEAVE FOR THE MAIN MENU?");
+            AskQuestion(MenuPage::Pause);
+        }
+        // YES: the question stays as the screen goes black over it (fading out, it would show the items under it through
+        // its frame); NO: back to the items.
+        else if (id == "warning-yes")
+        {
+            m_choice = m_askedChoice;
+            m_isAnswered = true;
+        }
+        else if (id == "warning-no")
+            m_motion.GoTo(MenuPage::Pause);
         else if (id == "pause-options")
         {
             // The items of the menu fade out, and the options appear as soon as they have.

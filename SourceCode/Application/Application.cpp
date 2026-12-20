@@ -883,6 +883,9 @@ namespace Abomination
         // loading itself waits until the screen is seen, below).
         if (const std::optional<GameScreen> begunScreen = m_screenFlow.TakeBegunScreen())
         {
+            // The level restarted: reset at full black, before its sounds would go on with the pause ending.
+            if (*begunScreen == GameScreen::Level && std::exchange(m_isLevelResetPending, false))
+                ResetLevel();
             // Every screen begins with the game going on (the level from the pause menu to the main menu).
             SetPaused(false);
             m_gameUI.ShowSplash(*begunScreen == GameScreen::Splash);
@@ -974,18 +977,15 @@ namespace Abomination
         m_gameUI.UpdatePauseMenu(m_frameDeltaTime);
         UpdateOptions();
 
-        // A choice of the pause menu: RESUME (or Esc) goes on with the game; RESTART LEVEL starts the level again, the
-        // game going on in it; MAIN MENU leaves the level through the black (the pause ends as the menu begins).
+        // A choice of the pause menu: RESUME (or Esc) goes on with the game; RESTART LEVEL starts the level again and MAIN
+        // MENU leaves it, both through the black (the pause ends as the screen begins).
         const UI::PauseMenuChoice pauseChoice = m_gameUI.TakePauseMenuChoice();
         if (m_isPaused && IsInLevel() && !m_screenFlow.IsLeaving())
         {
             if (pauseChoice == UI::PauseMenuChoice::Resume)
                 SetPaused(false);
             else if (pauseChoice == UI::PauseMenuChoice::RestartLevel)
-            {
-                m_isLevelRestartRequested = true;
-                SetPaused(false);
-            }
+                RestartLevel();
             else if (pauseChoice == UI::PauseMenuChoice::MainMenu)
                 m_screenFlow.GoTo(GameScreen::MainMenu);
         }
@@ -1044,13 +1044,10 @@ namespace Abomination
         // through the debug overlay or the console, which take the keys for themselves.
         const bool isAnyInputPressed =
             m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
-        if (IsInLevel() && !m_isPaused && Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && isAnyInputPressed &&
-            !m_debugOverlay.IsVisible() &&
+        if (IsInLevel() && !m_isPaused && !m_screenFlow.IsLeaving() &&
+            Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && isAnyInputPressed && !m_debugOverlay.IsVisible() &&
             !m_debugOverlay.IsConsoleOpen())
-        {
-            ReloadLevel();
-            Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
-        }
+            RestartLevel();
 
         // Actions of the application itself (not of the game), so they are handled here.
         // Esc in the level pauses the game (the pause menu goes on with it, see UpdateScreens); the window losing the focus
@@ -1304,6 +1301,27 @@ namespace Abomination
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
         report(1.0f);
         return true;
+    }
+
+    void Application::ResetLevel()
+    {
+        // The monsters first: their corpses and what they hold go with them.
+        Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
+        Gameplay::ClearEffects(m_gameplay.effects);
+        Gameplay::ClearShells(m_gameplay.shells, m_registry);
+        Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
+        // Every sound, so nothing of the fight before is heard over the start (the screen is black: no sound of the
+        // interface is cut off either).
+        m_audio.StopAll();
+        m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
+        Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
+        Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} reset", m_levelPath);
+    }
+
+    void Application::RestartLevel()
+    {
+        if (m_screenFlow.GoTo(GameScreen::Level))
+            m_isLevelResetPending = true;
     }
 
     bool Application::IsLightBlocked(const glm::vec3& from, const glm::vec3& to)

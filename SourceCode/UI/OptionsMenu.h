@@ -156,9 +156,7 @@ namespace Abomination::UI
         [[nodiscard]] bool IsItemDimmed(int itemIndex) const override;
         [[nodiscard]] Rml::Element* FindGrowingPart(int itemIndex, float hover, float reveal, float deltaTime) override;
         [[nodiscard]] bool CanMouseSelect() const override;
-        [[nodiscard]] std::optional<int> FindFirstSelected(MenuPage page) const override;
         [[nodiscard]] bool HasFog(int itemIndex) const override;
-        [[nodiscard]] std::optional<MenuPage> GetKeptPage() const override;
         void ProcessItemEvent(int itemIndex, Rml::Event& event) override;
         // Shows the rows of options, the letter of the selected one, the title of the page and the dark behind it.
         void UpdatePage(float deltaTime) override;
@@ -202,11 +200,10 @@ namespace Abomination::UI
         void SaveOptions();
         void DiscardOptions();
 
-        // The pages of options (Display, Graphics, Audio, Controls, Gameplay, Language), the dark on the left of the
-        // screen and the darker one under the question.
+        // The pages of options (Display, Graphics, Audio, Controls, Gameplay, Language) and the dark on the left of the
+        // screen.
         std::array<OptionsPageElements, 6> m_optionsPages{};
         Rml::Element* m_optionsShade = nullptr;
-        Rml::Element* m_warningShade = nullptr;
         // The tabs of the Graphics, Controls and Gameplay pages and the ones chosen.
         std::array<Rml::Element*, GraphicsTabCount> m_tabs{};
         GraphicsTab m_tab = GraphicsTab::View;
@@ -257,11 +254,6 @@ namespace Abomination::UI
         GraphicsOptions m_defaultGraphics;
         bool m_areOptionsChanged = false;
         bool m_areOptionsToSave = false;
-
-        // The page of options the question was asked over. It stays seen under the question, and when the question goes
-        // back to it, until it has appeared again (the page would fade out and in otherwise).
-        MenuPage m_warnedPage = MenuPage::Display;
-        bool m_isPageKept = false;
 
         // How far each tab has gone (0..1) into being under the mouse and into being chosen; its line under the name and
         // the diamonds at the ends of it, found once.

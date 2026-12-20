@@ -143,14 +143,22 @@ namespace Abomination::UI
         [[nodiscard]] virtual std::optional<int> FindFirstSelected(MenuPage page) const;
         // Whether an item has a fog behind it when it is lit.
         [[nodiscard]] virtual bool HasFog(int itemIndex) const;
-        // A page kept seen, still, while another one is over it (a page of options under the question whether to save
-        // them).
+        // A page kept seen, still, while another one is over it (by default the page under a question, see AskQuestion).
         [[nodiscard]] virtual std::optional<MenuPage> GetKeptPage() const;
         // A click on an item (or a press of the button on it: event says which) that has appeared, when nothing else is
         // happening. By default a click selects the item and presses it.
         virtual void ProcessItemEvent(int itemIndex, Rml::Event& event);
         // The rest of the page, after the items, every frame (by default nothing).
         virtual void UpdatePage(float deltaTime);
+
+        // A question over a page (MenuPage::Question, the page "warning-page" of the document with its YES and NO,
+        // "warning-yes" and "warning-no", and the dark under it, "warning-shade", see Menu.rcss): it comes in over
+        // pageUnder, which stays seen, still, under it, and when the question goes back to it, until it has appeared
+        // again (it would fade out and in otherwise); going anywhere else, it fades out with the question. NO is selected
+        // first, so a quick Enter loses nothing; the arrows left and right go between YES and NO; it has no fog (its frame
+        // is behind its answers). The page it was asked over.
+        void AskQuestion(MenuPage pageUnder);
+        [[nodiscard]] MenuPage GetQuestionedPage() const noexcept;
 
         // Owned by the context.
         Rml::ElementDocument* m_document = nullptr;
@@ -173,6 +181,10 @@ namespace Abomination::UI
         std::vector<bool> m_wereHovered;
         // The page the selection belongs to: on a new page it starts over.
         MenuPage m_selectionPage = MenuPage::None;
+        // The question (see AskQuestion): the dark under it, the page it was asked over and whether that page is kept.
+        Rml::Element* m_questionShade = nullptr;
+        MenuPage m_questionedPage = MenuPage::None;
+        bool m_isQuestionedPageKept = false;
         bool m_isShown = false;
     };
 }

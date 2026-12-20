@@ -19,7 +19,8 @@ namespace Abomination::UI
     };
 
     // The menu of the paused game (Assets/UI/PauseMenu.rml): PAUSED over its items, RESUME, RESTART LEVEL, SAVE and LOAD
-    // (grey until there are saved games), OPTIONS and MAIN MENU apart under them. The level stands still behind it, blurred
+    // (grey until there are saved games), OPTIONS and MAIN MENU apart under them. RESTART LEVEL and MAIN MENU ask first
+    // (the progress in the level is lost), NO selected. The level stands still behind it, blurred
     // and dark (see Renderer::PauseBackdrop). A choice that leaves the menu is remembered until the application takes it
     // (TakeChoice), as in the main menu.
     class PauseMenu final : public MenuScreen
@@ -39,7 +40,7 @@ namespace Abomination::UI
         // options too while they are open.
         void Update(float deltaTime);
 
-        // Esc: on its own page RESUME (a second Esc goes on with the game, as the first one paused it).
+        // Esc: on its own page RESUME (a second Esc goes on with the game, as the first one paused it); on the question NO.
         void GoBack() override;
 
         // How far the dark behind the menu has come, 0..1: it comes in over DarkeningDuration after the menu is shown.
@@ -58,6 +59,10 @@ namespace Abomination::UI
 
         OptionsMenu& m_options;
         Rml::Element* m_title = nullptr;
+        Rml::Element* m_questionText = nullptr;
+        // What YES of the question chooses, and whether it has been given (the menu takes no more presses then).
+        PauseMenuChoice m_askedChoice = PauseMenuChoice::None;
+        bool m_isAnswered = false;
         // Seconds since the menu was shown (only up to the end of the darkening).
         float m_timeShown = 0.0f;
         PauseMenuChoice m_choice = PauseMenuChoice::None;

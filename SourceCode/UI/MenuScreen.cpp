@@ -47,6 +47,7 @@ namespace Abomination::UI
 
         for (const auto& [page, id] : pages)
             m_pages.emplace_back(page, m_document->GetElementById(Rml::String(id)));
+        m_questionShade = m_document->GetElementById("warning-shade");
 
         // Every available item reports its clicks to the menu. A click is the press and the release of the button over
         // the same element, as in any interface; a press is reported too (a slider of the options is held by it). The
@@ -85,6 +86,7 @@ namespace Abomination::UI
         std::ranges::fill(m_wereHovered, false);
         m_selected.reset();
         m_selectionPage = firstPage;
+        m_isQuestionedPageKept = false;
         m_isShown = true;
         if (m_document != nullptr)
             UI::SetShown(*m_document, true);
@@ -173,12 +175,29 @@ namespace Abomination::UI
             element->SetClass("selected", m_selected == index);
         }
 
+        // The question comes in with its first item (YES), darkening everything under it, and goes out with it. The page
+        // under it is kept from when it gives way to the question until it has fully appeared again after it, or another
+        // page comes; leaving for another page, it fades out with the question.
+        const std::optional<MenuPage> nextPage = m_motion.GetNextPage();
+        const float questionReveal = page == MenuPage::Question ? m_motion.GetReveal(0) : 0.0f;
+        SetOpacity(m_questionShade, questionReveal);
+        SetOpacity(GetPageElement(MenuPage::Question), questionReveal);
+        if (page == MenuPage::Question || nextPage == MenuPage::Question)
+            m_isQuestionedPageKept = true;
+        else if (page != m_questionedPage || m_motion.GetReveal(FindLastPlace(page)) >= 1.0f)
+            m_isQuestionedPageKept = false;
+        const bool isLeavingQuestion =
+            page == MenuPage::Question && nextPage.has_value() && *nextPage != m_questionedPage;
+        SetOpacity(GetPageElement(m_questionedPage), isLeavingQuestion ? questionReveal : 1.0f);
+
         UpdatePage(deltaTime);
     }
 
     void MenuScreen::MoveSelection(int step)
     {
-        MoveAmongItems(step);
+        // YES and NO of a question stand side by side: only left and right go between them (see ChangeSelected).
+        if (m_motion.GetPage() != MenuPage::Question)
+            MoveAmongItems(step);
     }
 
     void MenuScreen::MoveAmongItems(int step)
@@ -218,8 +237,23 @@ namespace Abomination::UI
             m_motion.Press(place);
     }
 
-    void MenuScreen::ChangeSelected(int /*step*/)
+    void MenuScreen::ChangeSelected(int step)
     {
+        // YES and NO of a question stand side by side: the arrows left and right go between them, also from nothing
+        // selected.
+        if (m_motion.GetPage() == MenuPage::Question)
+            MoveAmongItems(step);
+    }
+
+    void MenuScreen::AskQuestion(MenuPage pageUnder)
+    {
+        m_questionedPage = pageUnder;
+        m_motion.GoTo(MenuPage::Question);
+    }
+
+    MenuPage MenuScreen::GetQuestionedPage() const noexcept
+    {
+        return m_questionedPage;
     }
 
     void MenuScreen::Select(std::optional<int> itemIndex, bool isByMouse)
@@ -302,19 +336,23 @@ namespace Abomination::UI
         return true;
     }
 
-    std::optional<int> MenuScreen::FindFirstSelected(MenuPage /*page*/) const
+    std::optional<int> MenuScreen::FindFirstSelected(MenuPage page) const
     {
+        // NO on a question, so a quick Enter loses nothing.
+        if (page == MenuPage::Question)
+            return FindItem("warning-no");
         return std::nullopt;
     }
 
-    bool MenuScreen::HasFog(int /*itemIndex*/) const
+    bool MenuScreen::HasFog(int itemIndex) const
     {
-        return true;
+        // No fog on a question: its frame is behind its answers (they are marked instead, see Menu.rcss).
+        return m_items[static_cast<std::size_t>(itemIndex)].page != MenuPage::Question;
     }
 
     std::optional<MenuPage> MenuScreen::GetKeptPage() const
     {
-        return std::nullopt;
+        return m_isQuestionedPageKept ? std::optional(m_questionedPage) : std::nullopt;
     }
 
     void MenuScreen::UpdatePage(float /*deltaTime*/)

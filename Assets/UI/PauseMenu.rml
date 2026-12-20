@@ -5,9 +5,9 @@
     <link type="text/rcss" href="Menu.rcss"/>
     <link type="text/rcss" href="PauseMenu.rcss"/>
 </head>
-<!-- The pause menu (see UI::PauseMenu): PAUSED between two ornaments, its items under it. The level stands still behind
-     it, blurred and dark (drawn by Renderer::PauseBackdrop); the fog behind the selected item is drawn by the renderer
-     (Renderer::MenuFogRenderer), as in the main menu. -->
+<!-- The pause menu (see UI::PauseMenu): PAUSED between two ornaments, its items under it, the question over them.
+     The level stands still behind it, blurred and dark (drawn by Renderer::PauseBackdrop); the fog behind the selected
+     item is drawn by the renderer (Renderer::MenuFogRenderer), as in the main menu. -->
 <body>
     <!-- PAUSED: its opacity set by the menu, it comes in with the dark. -->
     <div id="pause-title">
@@ -24,6 +24,20 @@
         <div class="item" id="pause-options">OPTIONS</div>
         <div class="item apart" id="main-menu">
             <div class="separator"><div class="half"></div><div class="half right"></div><div class="gem"></div></div>MAIN MENU
+        </div>
+    </div>
+
+    <!-- The question before RESTART LEVEL and MAIN MENU (the progress in the level is lost), over the items: its text set
+         by the menu. -->
+    <div class="page" id="warning-page">
+        <div id="warning-shade"></div>
+        <div class="warning-frame">
+            <div class="warning-title">WARNING!</div>
+            <div class="warning-text" id="warning-text"></div>
+            <div class="warning-buttons">
+                <div class="item" id="warning-yes"><div class="mark left"></div>YES<div class="mark right"></div></div>
+                <div class="item" id="warning-no"><div class="mark left"></div>NO<div class="mark right"></div></div>
+            </div>
         </div>
     </div>
 </body>

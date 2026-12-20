@@ -141,6 +141,15 @@ namespace Abomination
         // loading (see LoadLevelOnLoadingScreen).
         bool ReloadLevel(const std::function<void(float)>& reportProgress = nullptr);
 
+        // The level as it was at its start, without reading anything again (RESTART LEVEL, a restart after death): the
+        // monsters made anew at their starts, the traces of the fight cleared (the marks on the walls, the particles, the
+        // shells, the gibs), the sounds stopped, the player at the start with full health and the shells of the start. Only
+        // what changes in play is reset: the level itself (its mesh, collision, navigation, lightmap) never changes. Anything
+        // new that changes in play (pickups, doors) must be reset here too. Done at full black (see m_isLevelResetPending).
+        void ResetLevel();
+        // Starts the way to the level from the start: the screen goes black, the level is reset, the screen comes back.
+        void RestartLevel();
+
         // The levels of the episodes (see World::Episode):
         //   ChangeLevel    - loads another map, puts the player at its start and takes the grade of its episode;
         //   FindEpisode    - the episode a level belongs to; nullptr for a map of no episode;
@@ -384,6 +393,9 @@ namespace Abomination
         // Set by the Levels menu: the map to load, empty for none, and a restart of this level.
         std::string m_requestedLevelPath;
         bool m_isLevelRestartRequested = false;
+
+        // RESTART LEVEL or a restart after death: the level is reset when the screen is black (see RestartLevel).
+        bool m_isLevelResetPending = false;
 
         // Set by the Reload button of the Debug views window; the level is reloaded at the start of the next frame, not in the
         // middle of drawing the overlay.

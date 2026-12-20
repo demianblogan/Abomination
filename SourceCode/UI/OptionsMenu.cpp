@@ -83,8 +83,8 @@ namespace Abomination::UI
             {"display-save", MenuPage::Display, ItemAction::Save},
             {"display-reset", MenuPage::Display, ItemAction::Reset},
             {"display-back", MenuPage::Display, ItemAction::Back},
-            {"warning-yes", MenuPage::SaveWarning, ItemAction::SaveAndLeave},
-            {"warning-no", MenuPage::SaveWarning, ItemAction::DiscardAndLeave},
+            {"warning-yes", MenuPage::Question, ItemAction::SaveAndLeave},
+            {"warning-no", MenuPage::Question, ItemAction::DiscardAndLeave},
             {"graphics-tabs", MenuPage::Graphics, ItemAction::Tabs},
             {"graphics-row-0", MenuPage::Graphics, ItemAction::Setting, 0},
             {"graphics-row-1", MenuPage::Graphics, ItemAction::Setting, 1},
@@ -146,7 +146,7 @@ namespace Abomination::UI
         // The pages and the ids of their elements in the document.
         constexpr std::pair<MenuPage, std::string_view> Pages[] = {
             {MenuPage::Options, "options-page"},   {MenuPage::Display, "display-page"},
-            {MenuPage::SaveWarning, "warning-page"}, {MenuPage::Graphics, "graphics-page"},
+            {MenuPage::Question, "warning-page"}, {MenuPage::Graphics, "graphics-page"},
             {MenuPage::Audio, "audio-page"},         {MenuPage::Controls, "controls-page"},
             {MenuPage::Gameplay, "gameplay-page"},   {MenuPage::Language, "language-page"},
         };
@@ -276,7 +276,7 @@ namespace Abomination::UI
         {
             return page == MenuPage::Display || page == MenuPage::Graphics || page == MenuPage::Audio ||
                    page == MenuPage::Controls || page == MenuPage::Gameplay || page == MenuPage::Language ||
-                   page == MenuPage::SaveWarning;
+                   page == MenuPage::Question;
         }
 
     }
@@ -290,7 +290,6 @@ namespace Abomination::UI
 
         Rml::ElementDocument& document = *menu->m_document;
         menu->m_optionsShade = document.GetElementById("options-shade");
-        menu->m_warningShade = document.GetElementById("warning-shade");
         for (int tab = 0; tab < GraphicsTabCount; ++tab)
             menu->m_tabs[static_cast<std::size_t>(tab)] = document.GetElementById(std::format("graphics-tab-{}", tab));
         for (std::size_t tab = 0; tab < menu->m_controlsTabs.size(); ++tab)
@@ -369,7 +368,6 @@ namespace Abomination::UI
         Show(MenuPage::Options, firstDelay);
         m_titleOpacity = 1.0f;
         m_hintOpacity = 0.0f;
-        m_isPageKept = false;
         m_isClosing = false;
         m_waitingLine.reset();
         m_draggedSlider.reset();
@@ -395,19 +393,6 @@ namespace Abomination::UI
         // BACK on the list of the sections: the options have faded out.
         if (IsShown() && m_motion.GetPage() == MenuPage::None)
             Close();
-    }
-
-    std::optional<int> OptionsMenu::FindFirstSelected(MenuPage page) const
-    {
-        // NO on the question, so a quick Enter loses nothing.
-        if (page == MenuPage::SaveWarning)
-            return FindItem("warning-no");
-        return std::nullopt;
-    }
-
-    std::optional<MenuPage> OptionsMenu::GetKeptPage() const
-    {
-        return m_isPageKept ? std::optional(m_warnedPage) : std::nullopt;
     }
 
     bool OptionsMenu::IsItemDimmed(int itemIndex) const
@@ -445,9 +430,8 @@ namespace Abomination::UI
 
     bool OptionsMenu::HasFog(int itemIndex) const
     {
-        // No fog on the question: its frame is behind its answers (they are outlined instead, see Menu.rcss). None behind
-        // the strip of the tabs either: the tab chosen is marked on its rail.
-        return MenuItems[itemIndex].page != MenuPage::SaveWarning && MenuItems[itemIndex].action != ItemAction::Tabs;
+        // None behind the strip of the tabs (the tab chosen is marked on its rail), as none on the question.
+        return MenuScreen::HasFog(itemIndex) && MenuItems[itemIndex].action != ItemAction::Tabs;
     }
 
     void OptionsMenu::UpdatePage(float deltaTime)
@@ -460,25 +444,6 @@ namespace Abomination::UI
         m_titleOpacity = MoveTowards(m_titleOpacity, isOptionsPageNext ? 0.0f : 1.0f, deltaTime / TitleFadeDuration);
         SetOpacity(m_optionsShade, 1.0f - m_titleOpacity);
 
-        // The warning comes in with its first item (YES), darkening everything under it, and goes out with it.
-        const float warningReveal = page == MenuPage::SaveWarning ? m_motion.GetReveal(0) : 0.0f;
-        SetOpacity(m_warningShade, warningReveal);
-        SetOpacity(GetPageElement(MenuPage::SaveWarning), warningReveal);
-
-        // The page of options is kept from when it gives way to the warning (it does not fade out under it) until it has
-        // fully appeared again after it, or another page comes. Leaving for the sections of the options, it fades out
-        // with the warning.
-        if (page == MenuPage::SaveWarning || m_motion.GetNextPage() == MenuPage::SaveWarning)
-            m_isPageKept = true;
-        else if (page != m_warnedPage || m_motion.GetReveal(FindLastPlace(page)) >= 1.0f)
-            m_isPageKept = false;
-        const bool isLeavingWarning = page == MenuPage::SaveWarning && m_motion.GetNextPage() == MenuPage::Options;
-        for (const MenuPage optionsPage : OptionsPages)
-        {
-            const bool isFading = isLeavingWarning && optionsPage == m_warnedPage;
-            SetOpacity(GetPageElement(optionsPage), isFading ? warningReveal : 1.0f);
-        }
-
         // The hints of the pages not shown are away.
         OptionsPageElements* shown = FindOptionsPage(page);
         for (const MenuPage optionsPage : OptionsPages)
@@ -489,7 +454,7 @@ namespace Abomination::UI
             m_hintOpacity = 0.0f;
             return;
         }
-        SetOpacity(shown->title, m_isPageKept ? 1.0f : m_motion.GetReveal(0));
+        SetOpacity(shown->title, GetKeptPage().has_value() ? 1.0f : m_motion.GetReveal(0));
 
         // The tab chosen is lit, the others dim (see Options.rcss).
         const std::span<Rml::Element* const> tabs = GetTabElements(page);
@@ -617,8 +582,8 @@ namespace Abomination::UI
 
     void OptionsMenu::MoveSelection(int step)
     {
-        // YES and NO of the warning stand side by side: only left and right go between them (see ChangeSelected).
-        if (m_motion.GetPage() == MenuPage::SaveWarning)
+        // YES and NO of the question: left and right (see MenuScreen::MoveSelection).
+        if (m_motion.GetPage() == MenuPage::Question)
             return;
 
         // KEY BINDINGS: up and down go through the whole list, scrolling it, before they leave it; coming into it from
@@ -667,11 +632,10 @@ namespace Abomination::UI
 
     void OptionsMenu::ChangeSelected(int step)
     {
-        // YES and NO of the warning stand side by side: the arrows left and right go between them, also from nothing
-        // selected.
-        if (m_motion.GetPage() == MenuPage::SaveWarning)
+        // YES and NO of the question (see MenuScreen::ChangeSelected).
+        if (m_motion.GetPage() == MenuPage::Question)
         {
-            MoveAmongItems(step);
+            MenuScreen::ChangeSelected(step);
             return;
         }
         if (!IsShown() || !IsSelectedOnPage() || !m_motion.CanPress())
@@ -751,15 +715,14 @@ namespace Abomination::UI
             case MenuPage::Language:
                 if (HasUnsavedOptions())
                 {
-                    m_warnedPage = page;
-                    m_motion.GoTo(MenuPage::SaveWarning);
+                    AskQuestion(page);
                 }
                 else
                     m_motion.GoTo(MenuPage::Options);
                 break;
             // Esc on the question: back to the options, nothing decided.
-            case MenuPage::SaveWarning:
-                m_motion.GoTo(m_warnedPage);
+            case MenuPage::Question:
+                m_motion.GoTo(GetQuestionedPage());
                 break;
             // BACK on the list of the sections: the options close, the menu under them comes back meanwhile.
             default:

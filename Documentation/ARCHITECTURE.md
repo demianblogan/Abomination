@@ -140,7 +140,7 @@ A module may depend only on modules **below** it in this diagram.
 | `Navigation`  | The navigation mesh of a level (Recast) and the paths on it (Detour); see section 13. The behaviour of the enemies is in `Gameplay/Enemies` | 0.4 |
 | `Audio`       | Sounds (miniaudio): sound store, voices, 2D and 3D sound; music later | 0.3 |
 | `Gameplay`    | Game rules: the player (entity, controller, view), free-fly camera, mouse look, spin (0.1–0.2); the shotgun in the hands, shooting, damage, recoil, effects, crosshair, target dummies (0.3); skeletal animation, the dog, bodies and gibs, the death of the player (0.4); the axe, switching weapons, the weapon wheel (0.6) | 0.1 |
-| `UI`          | Dear ImGui debug overlay: the menu bar with the Display, Levels and Graphics menus, the Player, Enemies, World and Audio windows and the Tools (console, animation, controls); the FPS counter and the performance panel over the game (0.1–0.5); the game interface on RmlUi (`GameUI`, 0.4): the HUD with the crosshair (`HUD`), the death screen, the main menu with its pages of options (`MainMenu`; the rows of each page in `*OptionRows`, kept apart from RmlUi so they are tested; the options themselves in `GameOptions`), the loading screen (0.6) | 0.1 |
+| `UI`          | Dear ImGui debug overlay: the menu bar with the Display, Levels and Graphics menus, the Player, Enemies, World and Audio windows and the Tools (console, animation, controls); the FPS counter and the performance panel over the game (0.1–0.5); the game interface on RmlUi (`GameUI`, 0.4): the HUD with the crosshair (`HUD`), the death screen, the menus (0.6): what every menu does with its items in `MenuScreen`, the main menu (`MainMenu`), the options (`OptionsMenu`, shown over the main menu and over the pause; the rows of each page in `*OptionRows`, kept apart from RmlUi so they are tested; the options themselves in `GameOptions`), the pause menu (`PauseMenu`); the loading screen (0.6) | 0.1 |
 | `Save`        | Serialization of the game state                                 | Planned |
 | `Application` | Startup, shutdown, main loop, the screens of the game and the fades between them (`ScreenFlow`, 0.6), the command line (`LaunchOptions`) | 0.1     |
 
@@ -450,9 +450,63 @@ smoke and the fog still move. In the menu on the Intel laptop this took the
 frame from 26 to 33 FPS; the rest is the lighting of the walls.
 
 The items of a page are found by the ids of the document; `MenuMotion` moves
-between the pages (PLAY, OPTIONS and its pages, CREDITS, the warning about
-unsaved options). Every page works from the mouse and from the keyboard (the
-arrows, Enter, Esc back a page); a grey item cannot be chosen.
+between the pages (PLAY, OPTIONS and its pages, CREDITS, PAUSED, the question).
+Every page works from the mouse and from the keyboard (the arrows, Enter, Esc
+back a page); a grey item cannot be chosen.
+
+**The menus** share one base, `UI/MenuScreen`: it loads a document, makes the
+items appear one after another, selects them by the mouse and the arrows, lights
+and pulses the selected one, puts the fog behind it and moves between the pages.
+A menu tells it only its pages, its items and what a chosen item does.
+
+- `MainMenu`: PLAY and its page, OPTIONS, ACHIEVEMENTS, CREDITS, QUIT GAME.
+- `OptionsMenu` (`Assets/UI/Options.rml`): the list of the pages and the pages
+  of the options, one document. The main menu and the pause menu each open
+  the same `OptionsMenu` over themselves and get it back when it is closed, so
+  the options are written once.
+- `PauseMenu` (`Assets/UI/PauseMenu.rml`): RESUME, RESTART LEVEL, SAVE and LOAD
+  (grey until there are saves), OPTIONS and MAIN MENU.
+- **The question** (`MenuScreen::AskQuestion`): a frame with WARNING!, a line of
+  text and YES and NO, NO selected and <kbd>Esc</kbd> for NO, over the page
+  that asked; the page under it stays seen. The options ask it before unsaved
+  changes are lost, the pause menu before restarting and leaving.
+
+`GameUI` sends the keys to the menu in front (`GetFrontMenu`: the options if
+shown, then the pause menu, then the main menu), so <kbd>Esc</kbd> goes back
+one page in whatever is open.
+
+**The pause** (0.6). <kbd>Esc</kbd> in the level, or the window losing the
+focus, calls `Application::SetPaused`; not while the player is dead, with the
+console open or while the screen changes. Paused:
+
+- the game time is 0, so no tick runs, and the player is not controlled; the
+  mouse is let go;
+- every sound of the game stands where it was: `AudioEngine::SetGamePaused`
+  stops the miniaudio groups (all but Interface) and starts them again on the
+  way back, so the sounds go on from the same sample;
+- the scene is not drawn. `Renderer::PauseBackdrop` copies the finished frame
+  from the screen once, on the first paused frame (before the interface is drawn
+  over it), and blurs a quarter of its size twice in both directions
+  (`PauseBackdrop.frag`, mode 0). Then every frame it draws only that frame:
+  mixed from sharp to blurred, darker, paler and with a vignette over the first
+  0.2 s of the pause (mode 1). The pause costs the GPU almost nothing (550–750
+  FPS on the Intel laptop instead of 33). A changed option forgets the kept
+  frame (`Forget`), so the level is drawn once more with the new option and
+  kept again. The HUD and the weapon wheel are hidden;
+- the drawing of the level is one function, `Application::DrawScene`, called
+  every frame in the level and only once in the pause.
+
+A second <kbd>Esc</kbd> or RESUME goes on. MAIN MENU leaves through the black.
+
+**The reset of the level** (`Application::ResetLevel`, 0.6): RESTART LEVEL and
+the restart after death do not load the level again. The screen goes to black
+(`ScreenFlow::GoTo(Level)` while on `Level`), and at full black the monsters are
+destroyed and made anew at their starts, the effects, shells and gibs are
+cleared, every sound is stopped and the player is put at the start with full
+health and the shells of the start. It takes milliseconds instead of about 2 s of a still picture. **The
+rule:** anything that changes while the level is played (later the pickups, the
+doors, the triggers) must be put back in `ResetLevel`. A full load
+(`ReloadLevel`) is left to the developer's restart in the debug menu.
 
 **The options** (`UI/GameOptions.h`) are what the player sets in the menu:
 display, graphics, audio, controls (the mouse and the keys), gameplay and the
@@ -646,6 +700,7 @@ Present                   one triangle: bloom, exposure, tone mapping, grade, vi
   FXAA                    the edges smoothed in the finished picture (with TAA: none, Present sharpens)
   FSR                     FSR 1.0 below a render scale of 1: stretched over the screen and sharpened
                           the film grain last, at the size of the screen, then sRGB
+Pause backdrop            in the pause instead of everything above: the kept frame, blurred and darkened
 Game interface            RmlUi, on the screen, in sRGB
 Debug overlay             ImGui, on the screen
 ```
@@ -1260,13 +1315,14 @@ OS → [Platform] SDL events
   gamepad support possible without changing gameplay code.
 - Mouse movement is not an action: it is an amount per frame, read directly
   (it will become an analog "look" input together with the gamepad sticks).
-- **Application actions** (overlay, console, quitting, screen mode, free-fly
-  camera; later pause and
-  screenshots) are handled by `Application`; quitting asks the window to close
-  (`Window::RequestClose`, the same path as its close button), so the frame
-  ends normally and everything shuts down in order. Escape quits until the
-  pause menu (0.6) takes it over; **gameplay actions** (movement, later firing) by gameplay
-  controllers and systems.
+- **Application actions** (overlay, console, pause, screen mode, free-fly
+  camera; later screenshots) are handled by `Application`. Quitting (QUIT GAME
+  in the main menu) asks the window to close (`Window::RequestClose`, the same
+  path as its close button), so the frame ends normally and everything shuts
+  down in order. <kbd>Esc</kbd> is the pause in the level (0.6) and the way back
+  a page in the menus; the window losing the focus pauses the game too
+  (`InputDevices::hasLostFocus`). **Gameplay actions** (movement, firing) are
+  handled by gameplay controllers and systems.
 
 **Ownership:** `Application` owns `Input::InputDevices`, `Input::InputBindings`
 (the defaults for now) and `Input::ActionStates`;
@@ -1279,8 +1335,8 @@ operation, so `Application` switches it when `LookAroundMode` starts/stops.
 | Layer                                         | When         |
 |-----------------------------------------------|--------------|
 | Keyboard and mouse state, actions and bindings| 0.1 — done   |
-| Input contexts (menu / game)                  | 0.6          |
-| Rebinding the keys in the options             | 0.6          |
+| Input contexts (menu / game)                  | 0.6 — done   |
+| Rebinding the keys in the options             | 0.6 — done   |
 | Gamepad                                       | later        |
 
 ## 8. Camera and player
@@ -1617,7 +1673,8 @@ Renderer::RenderAssets                     all graphics stores, owned by Applica
   the music go through one low-pass filter, muffled by the stronger of a blow
   (`SetMuffle`) and the slow motion of the weapon wheel (`SetSlowMotion`, which
   also plays every effect at the speed of the game, lower and slower); the
-  voice and the interface stay clear. A play may also change the pitch on
+  voice and the interface stay clear. The pause stops every group but the
+  interface (`SetGamePaused`), so the sounds go on from where they were. A play may also change the pitch on
   purpose (`pitchScale`: the notes of the weapon wheel). A sound plays in 2D, "in the head" (the player's own body), or
   in 3D at a position; the listener is put at the eyes of the camera every
   frame. Without a sound card the game runs silently. A missing sound file

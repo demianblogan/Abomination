@@ -59,5 +59,7 @@ namespace Abomination::Renderer
         // front, in the color of its texture made as bright as this part (GlassGlowClarity), so the glass glows with the
         // sunlight outside. 0 for everything opaque.
         float transmission = 0.0f;
+
+        bool operator==(const Material&) const = default;
     };
 }

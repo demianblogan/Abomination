@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -67,6 +68,44 @@ namespace Abomination::Renderer
             glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         }
 
+        // What a pass has already set, so every mesh sets only what is its own (see DrawMesh). The uniforms of the scene
+        // (the camera, the light, the fog) stay in a program until they are set again, the textures of the scene in their
+        // units, a material in the program and the units of the material. On the Intel laptop every mesh setting all of it
+        // again (some 60 uniforms and 14 textures, about 1200 meshes a frame) cost most of the 20 ms the processor spent on
+        // a frame. One per pass, shared by the copies of the pass a model makes for its parts (see DrawModel).
+        struct PassState
+        {
+            // The programs given the uniforms of the scene in this pass: a handful, so a list is enough.
+            std::vector<const GLShaderProgram*> preparedPrograms;
+            bool areSceneTexturesBound = false;
+
+            // The program in use, and the material set last and in which program (none yet).
+            const GLShaderProgram* program = nullptr;
+            const GLShaderProgram* materialProgram = nullptr;
+            std::optional<Material> material;
+
+            // The depth test after the depth prepass (see DrawMesh): none set yet, or whether it is the opaque one.
+            std::optional<bool> isOpaqueDepthTest;
+        };
+
+        // Makes program the one in use, unless it is already.
+        void UseProgram(PassState& state, const GLShaderProgram& program)
+        {
+            if (state.program == &program)
+                return;
+            program.Use();
+            state.program = &program;
+        }
+
+        // Whether program is used for the first time in this pass: then the uniforms of the scene are to be set in it.
+        bool PrepareProgram(PassState& state, const GLShaderProgram& program)
+        {
+            if (std::ranges::find(state.preparedPrograms, &program) != state.preparedPrograms.end())
+                return false;
+            state.preparedPrograms.push_back(&program);
+            return true;
+        }
+
         // What every mesh of one drawing pass shares: where the assets are, how to draw, where the scene is seen from, its
         // light, where the work is counted and where skinned meshes put their joints. Passed to DrawMesh as one value
         // instead of eight parameters repeated for every mesh.
@@ -80,6 +119,7 @@ namespace Abomination::Renderer
             const SceneLighting& lighting;
             RenderStatistics& statistics;
             SkinningBuffer& skinning;
+            PassState& state;
 
             // Drawing a shadow map (see DrawShadowCasters): every mesh with the shadow depth shader, only its depth; with
             // the color the stained glass lets through (its GlassClarity) when that is drawn too, 0 otherwise.
@@ -134,26 +174,37 @@ namespace Abomination::Renderer
                                         : isOpaque   ? pass.systemShaders.shadowDepthOpaque
                                                      : pass.systemShaders.shadowDepth;
             const GLShaderProgram& program = pass.assets.shaders.Get(shader);
-            program.Use();
-            if (writesMotion)
+            UseProgram(pass.state, program);
+            // What the whole pass shares, once a program (the shader of the motion writes motion for every mesh, and only
+            // the shader of cut-outs has the uniforms of the glass: setting one a program does not have is an OpenGL
+            // error).
+            if (PrepareProgram(pass.state, program))
             {
-                program.SetUniform(PreviousModelUniform, previousModelMatrix != nullptr ? *previousModelMatrix : modelMatrix);
-                program.SetUniform(PreviousViewProjectionUniform, pass.previousViewProjection);
-                program.SetUniform(PreviousWindTimeUniform, pass.objectMotion->GetPreviousWindTime());
+                if (writesMotion)
+                {
+                    program.SetUniform(PreviousViewProjectionUniform, pass.previousViewProjection);
+                    program.SetUniform(PreviousWindTimeUniform, pass.objectMotion->GetPreviousWindTime());
+                }
+                program.SetUniform(ViewUniform, pass.viewMatrix);
+                program.SetUniform(ProjectionUniform, pass.projectionMatrix);
+                program.SetUniform(WindTimeUniform, pass.lighting.windTime);
+                if (!isOpaque)
+                    program.SetUniform(TransmissionUniform, pass.glassClarity);
             }
+            if (writesMotion)
+                program.SetUniform(PreviousModelUniform, previousModelMatrix != nullptr ? *previousModelMatrix : modelMatrix);
             program.SetUniform(ModelUniform, modelMatrix);
-            program.SetUniform(ViewUniform, pass.viewMatrix);
-            program.SetUniform(ProjectionUniform, pass.projectionMatrix);
             program.SetUniform(IsSkinnedUniform, isSkinned && mesh.IsSkinned());
             program.SetUniform(WindSwayUniform, windSway);
-            program.SetUniform(WindTimeUniform, pass.lighting.windTime);
             program.SetUniform(WindHeightsUniform, windHeights);
-            // The opaque shader has no such uniforms: setting one a program does not have is an OpenGL error.
-            if (!isOpaque)
+            // The texture of the shapes cut out, when the material changes.
+            if (!isOpaque && (pass.state.materialProgram != &program || pass.state.material != material))
             {
+                CountMaterialChange();
                 program.SetUniform(BaseColorFactorUniform, material.baseColorFactor);
-                program.SetUniform(TransmissionUniform, pass.glassClarity);
                 baseColor.Bind(AlbedoTextureUnit);
+                pass.state.materialProgram = &program;
+                pass.state.material = material;
             }
             mesh.Draw();
 
@@ -161,9 +212,9 @@ namespace Abomination::Renderer
             pass.statistics.triangleCount += static_cast<int>(mesh.GetIndexCount() / 3);
         }
 
-        // Gives the program the maps and numbers of the material and the light of the scene (see Lit.frag). A map the
-        // material does not have is read as a built-in texture of one texel: flat, white (the factor alone) or black.
-        void SetMaterial(const MeshPass& pass, const GLShaderProgram& program, const Material& material, bool usesLightmap)
+        // Gives the program the maps and numbers of the material (see Lit.frag). A map the material does not have is read
+        // as a built-in texture of one texel: flat, white (the factor alone) or black.
+        void SetMaterial(const MeshPass& pass, const GLShaderProgram& program, const Material& material)
         {
             CountMaterialChange();
             const TextureStore& textures = pass.assets.textures;
@@ -181,39 +232,81 @@ namespace Abomination::Renderer
             program.SetUniform(EmissiveFactorUniform, material.emissiveFactor);
             program.SetUniform(TransmissionUniform, material.transmission);
 
+            // Without a height map the depth is 0, and the shader skips parallax.
+            const float parallaxScale = pass.settings.isParallaxEnabled ? pass.settings.parallaxDepthScale : 0.0f;
+            program.SetUniform(ParallaxDepthUniform, material.parallaxDepth * parallaxScale);
+        }
+
+        // Binds the textures of the scene the Lit shader reads (the shadows, the occlusion, the lightmaps, the probes, the
+        // reflections, the fog): once a pass, as they are the same for every program.
+        void BindSceneTextures(const MeshPass& pass)
+        {
             // The shadow map of the light marked in the light buffer, if there is one this frame: the shader reads it only
             // for that light.
             if (pass.lighting.shadowMap != nullptr)
                 pass.lighting.shadowMap->BindTexture(ShadowMapTextureUnit);
-            program.SetUniform(ViewToShadowUniform, pass.lighting.viewToShadow);
-            program.SetUniform(ShadowSoftnessUniform, pass.lighting.shadowSoftness);
             if (pass.lighting.sunShadowMap != nullptr)
                 pass.lighting.sunShadowMap->BindTexture(SunShadowMapTextureUnit);
-            program.SetUniform(HasSunShadowUniform, pass.lighting.sunShadowMap != nullptr);
-            program.SetUniform(ViewToSunShadowUniform, pass.lighting.viewToSunShadow);
             if (pass.lighting.levelSunShadow != nullptr)
                 pass.lighting.levelSunShadow->Bind(LevelSunDepthTextureUnit, LevelGlassColorTextureUnit,
                                                    LevelGlassDepthTextureUnit);
+            // The ambient occlusion, which darkens only the light from everywhere (the lightmap without the sun, the probes).
+            if (pass.lighting.ambientOcclusion != nullptr)
+                pass.lighting.ambientOcclusion->BindTexture(AmbientOcclusionTextureUnit);
+            if (pass.lighting.weaponShadowMap != nullptr)
+                pass.lighting.weaponShadowMap->BindTexture(WeaponShadowMapTextureUnit);
+
+            // Only the faces of the level read the lightmaps (see UsesLightmapUniform); bound for all, read by those.
+            if (pass.lighting.lightmap != nullptr)
+                pass.lighting.lightmap->Bind(LightmapTextureUnit);
+            if (pass.lighting.fireLightmap != nullptr)
+                pass.lighting.fireLightmap->Bind(FireLightmapTextureUnit);
+
+            // The reflection probes, once they are captured: what shiny surfaces reflect.
+            const ReflectionProbes* reflections = pass.lighting.reflections;
+            if (reflections != nullptr && reflections->IsCaptured())
+                reflections->Bind(ReflectionProbesTextureUnit, ReflectionProbesStorageBinding);
+
+            // The screen-space reflections: the depth of the frame they walk over and the last frame's picture.
+            if (pass.lighting.screenReflections != nullptr && pass.lighting.ambientOcclusion != nullptr)
+            {
+                pass.lighting.ambientOcclusion->BindDepthTexture(ScreenReflectionDepthTextureUnit);
+                pass.lighting.screenReflections->BindHistory(ScreenReflectionHistoryTextureUnit);
+            }
+
+            // The probes, once the level has them: they light everything without a lightmap (models, the weapon).
+            if (const LightProbeVolume* probes = pass.lighting.probes; probes != nullptr)
+            {
+                probes->red.Bind(ProbeRedTextureUnit);
+                probes->green.Bind(ProbeGreenTextureUnit);
+                probes->blue.Bind(ProbeBlueTextureUnit);
+                probes->sun.Bind(ProbeSunTextureUnit);
+            }
+
+            // The light of the fog in front of the pixel, from the fog volume of the frame.
+            if (pass.lighting.fogVolume != nullptr)
+                pass.lighting.fogVolume->Bind(FogVolumeTextureUnit);
+        }
+
+        // Gives the program the camera and the light of the scene (see Lit.frag): once a pass for every program, as they
+        // stay in it while the pass draws.
+        void SetSceneUniforms(const MeshPass& pass, const GLShaderProgram& program)
+        {
+            program.SetUniform(ViewToShadowUniform, pass.lighting.viewToShadow);
+            program.SetUniform(ShadowSoftnessUniform, pass.lighting.shadowSoftness);
+            program.SetUniform(HasSunShadowUniform, pass.lighting.sunShadowMap != nullptr);
+            program.SetUniform(ViewToSunShadowUniform, pass.lighting.viewToSunShadow);
             program.SetUniform(HasLevelSunShadowUniform, pass.lighting.levelSunShadow != nullptr);
             program.SetUniform(ViewToLevelSunUniform, pass.lighting.viewToLevelSun);
             program.SetUniform(AmbientScaleUniform, pass.lighting.ambientScale);
             program.SetUniform(MipBiasUniform, pass.lighting.mipBias);
 
-            // The ambient occlusion, which darkens only the light from everywhere (the lightmap without the sun, the probes).
-            const AmbientOcclusion* ambientOcclusion = pass.lighting.ambientOcclusion;
-            if (ambientOcclusion != nullptr)
-                ambientOcclusion->BindTexture(AmbientOcclusionTextureUnit);
-            program.SetUniform(HasAmbientOcclusionUniform, ambientOcclusion != nullptr);
+            program.SetUniform(HasAmbientOcclusionUniform, pass.lighting.ambientOcclusion != nullptr);
             program.SetUniform(AmbientOcclusionStrengthUniform, pass.lighting.ambientOcclusionStrength);
             program.SetUniform(SkippedPartsUniform, pass.settings.skippedLitParts);
-            if (pass.lighting.weaponShadowMap != nullptr)
-                pass.lighting.weaponShadowMap->BindTexture(WeaponShadowMapTextureUnit);
             program.SetUniform(WeaponShadowLightUniform,
                                pass.lighting.weaponShadowMap != nullptr ? pass.lighting.weaponShadowLight : NoWeaponShadow);
             program.SetUniform(ViewToWeaponShadowUniform, pass.lighting.viewToWeaponShadow);
-            program.SetUniform(LampListCountUniform, pass.hasLampList ? static_cast<int>(pass.lamps.size()) : -1);
-            if (!pass.lamps.empty())
-                program.SetUniform(LampListUniform, pass.lamps);
 
             program.SetUniform(SunDirectionUniform, pass.lighting.sunDirection);
             program.SetUniform(SunColorUniform, pass.lighting.sunColor);
@@ -227,68 +320,37 @@ namespace Abomination::Renderer
             program.SetUniform(CameraHeightUniform, pass.lighting.cameraHeight);
             program.SetUniform(LightmapSizeUniform, glm::vec2(static_cast<float>(LightmapAtlasSize)));
 
-            // Only the faces of the level are lit by the lightmap (see UsesLightmapUniform); the others never read it.
-            program.SetUniform(UsesLightmapUniform, usesLightmap);
-            if (usesLightmap)
-                pass.lighting.lightmap->Bind(LightmapTextureUnit);
-
-            // The flicker of the fires on the faces with a lightmap; without the light of the fires, no fires to add.
-            const bool hasFireLightmap = usesLightmap && pass.lighting.fireLightmap != nullptr;
-            program.SetUniform(FireCountUniform, hasFireLightmap ? pass.lighting.fireCount : 0);
-            if (hasFireLightmap)
-                pass.lighting.fireLightmap->Bind(FireLightmapTextureUnit);
-
-            // The reflection probes, once they are captured: what shiny surfaces reflect.
             const ReflectionProbes* reflections = pass.lighting.reflections;
             const bool hasReflections = reflections != nullptr && reflections->IsCaptured();
             program.SetUniform(ReflectionProbeCountUniform, hasReflections ? reflections->GetCount() : 0);
             program.SetUniform(ClipPlaneUniform, pass.lighting.clipPlane);
-            if (hasReflections)
-                reflections->Bind(ReflectionProbesTextureUnit, ReflectionProbesStorageBinding);
 
-            // The screen-space reflections: the depth of the frame they walk over, the last frame's picture and the
-            // matrix from the coordinates of the camera onto it (into the world, then as the last frame saw it).
+            // The matrix from the coordinates of the camera onto the last frame's picture (into the world, then as the
+            // last frame saw it).
             const ScreenReflections* screenReflections = pass.lighting.screenReflections;
             const bool hasScreenReflections = screenReflections != nullptr && pass.lighting.ambientOcclusion != nullptr;
             program.SetUniform(HasScreenReflectionsUniform, hasScreenReflections);
             if (hasScreenReflections)
-            {
-                pass.lighting.ambientOcclusion->BindDepthTexture(ScreenReflectionDepthTextureUnit);
-                screenReflections->BindHistory(ScreenReflectionHistoryTextureUnit);
                 program.SetUniform(ViewToHistoryUniform,
                                    screenReflections->GetHistoryWorldToClip() * pass.lighting.viewToWorld);
-            }
 
-            // The probes, once the level has them: they light everything without a lightmap (models, the weapon).
             const LightProbeVolume* probes = pass.lighting.probes;
             program.SetUniform(HasProbesUniform, probes != nullptr);
             program.SetUniform(ViewToWorldUniform, pass.lighting.viewToWorld);
             program.SetUniform(ProbeSunColorUniform, pass.lighting.probeSunColor);
             if (probes != nullptr)
-            {
-                probes->red.Bind(ProbeRedTextureUnit);
-                probes->green.Bind(ProbeGreenTextureUnit);
-                probes->blue.Bind(ProbeBlueTextureUnit);
-                probes->sun.Bind(ProbeSunTextureUnit);
                 SetProbeGridUniforms(program, *probes,
                                      {.corner = ProbeCornerUniform, .scale = ProbeScaleUniform,
                                       .coarseCorner = ProbeCoarseCornerUniform, .coarseScale = ProbeCoarseScaleUniform,
                                       .fineSize = ProbeFineSizeUniform, .coarseSize = ProbeCoarseSizeUniform});
-            }
 
-            // The light of the fog in front of the pixel, from the fog volume of the frame.
-            if (pass.lighting.fogVolume != nullptr)
-                pass.lighting.fogVolume->Bind(FogVolumeTextureUnit);
             program.SetUniform(FogVolumeDepthsUniform, glm::vec2(FogVolume::NearDepth, FogVolume::FarDepth));
             program.SetUniform(InverseScreenSizeUniform, pass.lighting.inverseScreenSize);
             program.SetUniform(HasFogVolumeUniform, pass.lighting.fogVolume != nullptr);
             program.SetUniform(ShadingViewUniform, static_cast<int>(pass.settings.shadingView));
-
-            // Without a height map the depth is 0, and the shader skips parallax.
-            const float parallaxScale = pass.settings.isParallaxEnabled ? pass.settings.parallaxDepthScale : 0.0f;
-            program.SetUniform(ParallaxDepthUniform, material.parallaxDepth * parallaxScale);
             program.SetUniform(ParallaxStepCountUniform, pass.settings.parallaxStepCount);
             program.SetUniform(SpecularAntiAliasingUniform, pass.settings.isSpecularAntiAliasingEnabled);
+            program.SetUniform(WindTimeUniform, pass.lighting.windTime);
         }
 
         // Draws one mesh of its material, placed by modelMatrix and seen through the matrices of the pass. A skinned mesh
@@ -310,10 +372,11 @@ namespace Abomination::Renderer
             // test as there, IsOpaque), without writing it: the faces behind it fail the test before they are lit. One
             // that cuts out shapes writes its depth, as without the prepass.
             const bool isOpaque = IsOpaque(pass.assets.textures, material);
-            if (pass.followsDepthPrepass)
+            if (pass.followsDepthPrepass && pass.state.isOpaqueDepthTest != isOpaque)
             {
                 glDepthFunc(isOpaque ? GL_EQUAL : GL_LESS);
                 glDepthMask(isOpaque ? GL_FALSE : GL_TRUE);
+                pass.state.isOpaqueDepthTest = isOpaque;
             }
 
             // The Lit shader of a surface that cuts nothing out of itself is its variant that tests the depth first (see
@@ -330,24 +393,47 @@ namespace Abomination::Renderer
             const GLShaderProgram& shaderProgram = pass.assets.shaders.Get(isWireframe ? pass.systemShaders.wireframe : shader);
             const Mesh& mesh = pass.assets.meshes.Get(meshHandle);
 
-            // Every mesh binds its program and textures again, even if the previous one used the same. That is fine for a
-            // few dozen objects; sorting draws by program and texture (batching) comes when there are hundreds.
-            shaderProgram.Use();
+            // What the pass shares is set once (see PassState): the scene once a program, the textures of the scene once,
+            // the material when it changes. The wireframe program has no uniforms of the light or of a material: setting
+            // one it does not have is an OpenGL error.
+            UseProgram(pass.state, shaderProgram);
+            if (PrepareProgram(pass.state, shaderProgram))
+            {
+                shaderProgram.SetUniform(ViewUniform, pass.viewMatrix);
+                shaderProgram.SetUniform(ProjectionUniform, pass.projectionMatrix);
+                if (!isWireframe)
+                    SetSceneUniforms(pass, shaderProgram);
+            }
+            if (!isWireframe && !pass.state.areSceneTexturesBound)
+            {
+                BindSceneTextures(pass);
+                pass.state.areSceneTexturesBound = true;
+            }
+
+            // What is the mesh's own, for every mesh: a uniform stays set in the program until it is set again.
             shaderProgram.SetUniform(ModelUniform, modelMatrix);
-            shaderProgram.SetUniform(ViewUniform, pass.viewMatrix);
-            shaderProgram.SetUniform(ProjectionUniform, pass.projectionMatrix);
-
-            // The uniform stays set in the program until it is set again, so it is set for every mesh, skinned or not.
             shaderProgram.SetUniform(IsSkinnedUniform, isSkinned && mesh.IsSkinned());
-
-            // The wireframe program has no uniforms of a material: setting one it does not have is an OpenGL error.
             if (!isWireframe)
             {
-                SetMaterial(pass, shaderProgram, material, usesLightmap);
-                // Set for every mesh like IsSkinned: only the grass sways, the rest must not keep its sway.
+                if (pass.state.materialProgram != &shaderProgram || pass.state.material != material)
+                {
+                    SetMaterial(pass, shaderProgram, material);
+                    pass.state.materialProgram = &shaderProgram;
+                    pass.state.material = material;
+                }
+                // Only the grass sways, the rest must not keep its sway.
                 shaderProgram.SetUniform(WindSwayUniform, windSway);
-                shaderProgram.SetUniform(WindTimeUniform, pass.lighting.windTime);
                 shaderProgram.SetUniform(WindHeightsUniform, windHeights);
+
+                // Only the faces of the level are lit by the lightmap; the flicker of the fires on them, if there are fires.
+                shaderProgram.SetUniform(UsesLightmapUniform, usesLightmap);
+                const bool hasFireLightmap = usesLightmap && pass.lighting.fireLightmap != nullptr;
+                shaderProgram.SetUniform(FireCountUniform, hasFireLightmap ? pass.lighting.fireCount : 0);
+
+                // The lights that reach a model (see DrawModel), or all of them.
+                shaderProgram.SetUniform(LampListCountUniform, pass.hasLampList ? static_cast<int>(pass.lamps.size()) : -1);
+                if (!pass.lamps.empty())
+                    shaderProgram.SetUniform(LampListUniform, pass.lamps);
             }
 
             mesh.Draw();
@@ -553,6 +639,7 @@ namespace Abomination::Renderer
             return CalculateEntityDrawnTransform(registry, entity, interpolationFactor);
         };
 
+        PassState state;
         const MeshPass pass{
             .assets = assets,
             .systemShaders = systemShaders,
@@ -562,6 +649,7 @@ namespace Abomination::Renderer
             .lighting = lighting,
             .statistics = statistics,
             .skinning = skinning,
+            .state = state,
             .isShadowPass = selection.isDepthPrepass,
             .isDepthPrepass = selection.isDepthPrepass,
             .followsDepthPrepass = selection.followsDepthPrepass,
@@ -716,6 +804,7 @@ namespace Abomination::Renderer
                 glPolygonOffset(1.5f, 2.0f);
             }
 
+            PassState state;
             const MeshPass pass{
                 .assets = assets,
                 .systemShaders = systemShaders,
@@ -725,6 +814,7 @@ namespace Abomination::Renderer
                 .lighting = lighting,
                 .statistics = statistics,
                 .skinning = skinning,
+                .state = state,
                 .isShadowPass = true,
                 .glassClarity = casters == ShadowCasters::StainedGlass ? GlassClarity : 0.0f,
                 .isCutOutsOnly = casters == ShadowCasters::SceneCutOuts,
@@ -855,6 +945,7 @@ namespace Abomination::Renderer
                                            pose != nullptr ? std::span<const glm::mat4>(pose->jointMatrices)
                                                            : std::span<const glm::mat4>());
 
+        PassState state;
         const MeshPass pass{
             .assets = assets,
             .systemShaders = systemShaders,
@@ -869,6 +960,7 @@ namespace Abomination::Renderer
             .lighting = lighting,
             .statistics = statistics,
             .skinning = skinning,
+            .state = state,
             .isShadowPass = drawsDepthOnly || objectMotion != nullptr,
             .objectMotion = objectMotion,
             .previousViewProjection = unjitteredProjection,

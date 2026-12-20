@@ -39,8 +39,8 @@ namespace Abomination::Input
         OpenWeaponWheel,
 
         // Application
-        // Closes the game. Escape for now; from 0.8 Escape opens the pause menu, and quitting moves to a button there.
-        Quit,
+        // Escape: in the level pauses the game (and goes on with it), in a menu goes back a page.
+        Pause,
 
         // Switches between windowed and borderless (from exclusive fullscreen: to windowed).
         ToggleScreenMode,

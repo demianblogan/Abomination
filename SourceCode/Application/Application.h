@@ -122,6 +122,10 @@ namespace Abomination
         void UpdateScreens();
         [[nodiscard]] bool IsInLevel() const noexcept;
 
+        // Pauses the game in the level (Esc, the window losing the focus) or goes on with it: no ticks, the sounds of the
+        // game stand still, the mouse is free.
+        void SetPaused(bool isPaused);
+
         // Once per frame after the ticks: what only moves the picture (the view, the weapon in the hands, the animated
         // models, the shells and gibs), so it is as smooth as the view. deltaTime: the length of the frame (seconds).
         void UpdateVisuals(float deltaTime);
@@ -484,6 +488,9 @@ namespace Abomination
         Core::TimePoint m_loadingScreenStart{};
         float m_loadingProgress = 0.0f;
         bool m_isLevelLoaded = false;
+
+        // The game in the level is paused (see SetPaused).
+        bool m_isPaused = false;
 
         // QUIT was chosen in the menu: the seconds the screen has been going black since (see QuitFadeDuration).
         std::optional<float> m_quitTime;

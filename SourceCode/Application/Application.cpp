@@ -729,8 +729,9 @@ namespace Abomination
             //    would be lost, so presses that matter (jumping) are collected every frame in Update() (see
             //    Gameplay::PlayerController::CollectFrameInput).
             //    With the weapon wheel open the game runs slower: its time goes by more slowly than the real one.
-            //    Outside the level (the menu) the game does not run at all.
-            const float gameDeltaTime = IsInLevel() ? frameTimer.GetDeltaTime() * GetGameTimeScale() : 0.0f;
+            //    Outside the level (the menu) and while it is paused the game does not run at all.
+            const float gameDeltaTime =
+                IsInLevel() && !m_isPaused ? frameTimer.GetDeltaTime() * GetGameTimeScale() : 0.0f;
             const int tickCount = m_fixedTimestep.Advance(gameDeltaTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(m_fixedTimestep.GetTickDuration());
@@ -882,6 +883,8 @@ namespace Abomination
         // loading itself waits until the screen is seen, below).
         if (const std::optional<GameScreen> begunScreen = m_screenFlow.TakeBegunScreen())
         {
+            // Every screen begins with the game going on (the level from the pause menu to the main menu).
+            SetPaused(false);
             m_gameUI.ShowSplash(*begunScreen == GameScreen::Splash);
             m_gameUI.ShowMainMenu(*begunScreen == GameScreen::MainMenu);
             m_gameUI.ShowLoadingScreen(*begunScreen == GameScreen::Loading);
@@ -955,7 +958,7 @@ namespace Abomination
                 m_gameUI.ChangeInMainMenu(1);
             if (keyboard.WasKeyPressed(Input::Key::Enter) || keyboard.WasKeyPressed(Input::Key::KeypadEnter))
                 m_gameUI.PressInMainMenu();
-            if (m_actionStates.WasActionStarted(Input::Action::Quit))
+            if (m_actionStates.WasActionStarted(Input::Action::Pause))
                 m_gameUI.GoBackInMainMenu();
         }
         bool isMouseButtonHeld = false;
@@ -979,6 +982,15 @@ namespace Abomination
     bool Application::IsInLevel() const noexcept
     {
         return m_screenFlow.GetScreen() == GameScreen::Level;
+    }
+
+    void Application::SetPaused(bool isPaused)
+    {
+        if (isPaused == m_isPaused)
+            return;
+        m_isPaused = isPaused;
+        m_audio.SetGamePaused(isPaused);
+        Core::Log::Write(LogCategory::Core, LogLevel::Info, "{}", isPaused ? "Game paused" : "Game goes on");
     }
 
     void Application::Update()
@@ -1007,7 +1019,7 @@ namespace Abomination
         // through the debug overlay or the console, which take the keys for themselves.
         const bool isAnyInputPressed =
             m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
-        if (IsInLevel() && Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && isAnyInputPressed &&
+        if (IsInLevel() && !m_isPaused && Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && isAnyInputPressed &&
             !m_debugOverlay.IsVisible() &&
             !m_debugOverlay.IsConsoleOpen())
         {
@@ -1015,11 +1027,19 @@ namespace Abomination
             Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
         }
 
-        // Actions of the application itself (not of the game), so they are handled here. Quitting only asks the window to
-        // close: the frame is finished as usual and the main loop ends before the next one.
-        // Only in the level: on the splash Esc skips it, like any key; in the menu it goes back a page (QUIT closes the game).
-        if (m_actionStates.WasActionStarted(Input::Action::Quit) && m_screenFlow.GetScreen() == GameScreen::Level)
-            m_window.RequestClose();
+        // Actions of the application itself (not of the game), so they are handled here.
+        // Esc in the level pauses the game and goes on with it; the window losing the focus (Alt+Tab) pauses it too, so
+        // nothing happens to the player meanwhile. Not while dead (GAME OVER waits for any key), nor while the console
+        // takes the keys, nor while the screen leaves the level. On the splash Esc skips it, like any key; in the menu it
+        // goes back a page.
+        if (IsInLevel() && !m_screenFlow.IsLeaving())
+        {
+            const bool canPause = !Gameplay::IsPlayerDead(m_gameplay) && !m_debugOverlay.IsConsoleOpen();
+            if (m_actionStates.WasActionStarted(Input::Action::Pause) && (m_isPaused || canPause))
+                SetPaused(!m_isPaused);
+            else if (m_inputDevices.hasLostFocus && canPause)
+                SetPaused(true);
+        }
 
         // Alt+Enter, like in most Windows games: windowed <-> borderless. Exclusive fullscreen is chosen only in the menu, so
         // from it the shortcut goes to windowed.
@@ -1042,8 +1062,8 @@ namespace Abomination
         if (m_actionStates.WasActionStarted(Input::Action::ToggleConsole))
             m_debugOverlay.ToggleConsole();
 
-        // The keys of the player and of the free-fly camera work only in the level.
-        const bool isInLevel = IsInLevel();
+        // The keys of the player and of the free-fly camera work only in the level, and not while it is paused.
+        const bool isInLevel = IsInLevel() && !m_isPaused;
         if (isInLevel && m_actionStates.WasActionStarted(Input::Action::ToggleFreeFlyCamera))
             Gameplay::ToggleFreeFlyCamera(m_gameplay, m_registry);
 
@@ -1080,7 +1100,7 @@ namespace Abomination
         const glm::vec2 mouseMovement = doesMouseTurnPlayer ? ShapeMouseMovement(m_inputDevices.mouse.GetMovement())
                                                             : glm::vec2(0.0f);
 
-        // Nothing of the game is controlled from the menu.
+        // Nothing of the game is controlled from the menu, nor while it is paused.
         if (!isInLevel)
         {
             m_canPlayerShoot = false;

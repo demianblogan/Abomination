@@ -8,7 +8,7 @@
 #
 # Run from the repository root:
 #   blender -b --python Tools/Blender/MakeWarningFrame.py -- <look> [<output.png>]
-# Writes Assets/UI/Images/WarningFrame.png (900 x 480, shown at 720 x 384 dp, see MainMenu.rcss) by default.
+# Writes Assets/UI/Images/WarningFrame.png (900 x 480, shown at 720 x 384 dp, see Menu.rcss) by default.
 
 import os
 import sys

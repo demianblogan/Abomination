@@ -304,6 +304,8 @@ set(LIBRARY_SOURCES
     Renderer/MenuSceneRenderer.cpp
     Renderer/MenuFogRenderer.h
     Renderer/MenuFogRenderer.cpp
+    Renderer/PauseBackdrop.h
+    Renderer/PauseBackdrop.cpp
     Renderer/MenuTitleRenderer.h
     Renderer/MenuTitleRenderer.cpp
     Renderer/WeaponWheelRenderer.h
@@ -399,6 +401,12 @@ set(LIBRARY_SOURCES
     UI/MainMenu.cpp
     UI/MenuMotion.h
     UI/MenuMotion.cpp
+    UI/MenuScreen.h
+    UI/MenuScreen.cpp
+    UI/OptionsMenu.h
+    UI/OptionsMenu.cpp
+    UI/PauseMenu.h
+    UI/PauseMenu.cpp
     UI/DebugOverlay.h
     UI/DebugOverlay.cpp
     UI/GameUI.h

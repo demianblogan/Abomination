@@ -1,0 +1,188 @@
+/* What every menu has (see UI::MenuScreen): its items, the line above the last one, the question over a page. Sizes are
+   in dp, like the HUD: 1 dp is 1 pixel in a window 1080 pixels high. */
+
+body
+{
+    width: 100%;
+    height: 100%;
+    font-family: Alegreya SC Lining;
+    font-weight: bold;
+}
+
+/* The items of each page in a column in the middle of the screen, both pages in the same place (the page not shown is
+   taken out of the layout, see UI::MenuScreen). Their opacity, size and color are set by
+   UI::MenuScreen. */
+.page
+{
+    position: absolute;
+    top: 45%;
+    width: 100%;
+    text-align: center;
+}
+
+.item
+{
+    display: block;
+    margin: 12dp auto;
+    width: 400dp;
+    font-size: 44dp;
+    color: #c8c2b4;
+    font-effect: outline(2dp #000000c0);
+    transform-origin: center;
+}
+
+/* The pages with few items (the main page, the sections of the options, the pause menu): their items further apart, so
+   each reads on its own; the last one (QUIT, BACK) further still, apart, under a short bronze line with a diamond in its
+   middle (in the item, so it appears and fades with it). */
+.page.spaced .item
+{
+    margin: 20dp auto;
+}
+
+.page.spaced .item.apart
+{
+    position: relative;
+    margin-top: 70dp;
+}
+
+.item.apart .separator
+{
+    position: absolute;
+    left: 50%;
+    top: -38dp;
+    width: 300dp;
+    height: 2dp;
+    margin-left: -150dp;
+}
+
+/* Two gradients from the middle outwards (the interface draws gradients of two colors only): the line fades at its ends. */
+.item.apart .half
+{
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 150dp;
+    height: 2dp;
+    decorator: horizontal-gradient(#8c7a5800 #8c7a58);
+}
+
+.item.apart .half.right
+{
+    left: 150dp;
+    decorator: horizontal-gradient(#8c7a58 #8c7a5800);
+}
+
+.item.apart .gem
+{
+    position: absolute;
+    left: 145dp;
+    top: -4dp;
+    width: 10dp;
+    height: 10dp;
+    background-color: #b89a64;
+    transform: rotate(45deg);
+}
+
+/* Not available yet: ignores the mouse. */
+.item.grey
+{
+    pointer-events: none;
+}
+
+/* A question over a page (whether to save the options, whether to leave the level): the whole screen, darker still under
+   it, the frame in the middle. */
+#warning-page
+{
+    top: 0;
+    height: 100%;
+}
+
+#warning-shade
+{
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #0000008c;
+}
+
+/* The frame (Tools/Blender/MakeWarningFrame.py): its title, the question in the middle, YES and NO side by side at the
+   bottom. */
+.warning-frame
+{
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 720dp;
+    height: 384dp;
+    margin: -192dp 0 0 -360dp;
+    decorator: image(Images/WarningFrame.png);
+}
+
+.warning-title
+{
+    display: block;
+    margin-top: 48dp;
+    font-size: 52dp;
+    color: #c9a45e;
+    font-effect: outline(2dp #000000c0);
+}
+
+.warning-text
+{
+    display: block;
+    margin-top: 34dp;
+    font-size: 32dp;
+    color: #d8d2c4;
+    font-effect: outline(2dp #000000c0);
+}
+
+.warning-buttons
+{
+    position: absolute;
+    bottom: 42dp;
+    left: 0;
+    width: 100%;
+    text-align: center;
+}
+
+.warning-buttons .item
+{
+    display: inline-block;
+    width: 200dp;
+    margin: 0 20dp;
+}
+
+/* No fog behind the answers (the frame is behind them): the selected one stands between two small bronze diamonds. */
+.warning-buttons .item
+{
+    position: relative;
+}
+
+.warning-buttons .mark
+{
+    display: none;
+    position: absolute;
+    top: 50%;
+    width: 12dp;
+    height: 12dp;
+    margin-top: -6dp;
+    background-color: #c9a45e;
+    transform: rotate(45deg);
+}
+
+.warning-buttons .item.selected .mark
+{
+    display: block;
+}
+
+.warning-buttons .mark.left
+{
+    left: 26dp;
+}
+
+.warning-buttons .mark.right
+{
+    right: 26dp;
+}

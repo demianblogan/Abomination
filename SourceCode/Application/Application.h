@@ -47,6 +47,7 @@
 #include "Renderer/Sprites/SpriteRenderer.h"
 #include "Renderer/LoadingFillRenderer.h"
 #include "Renderer/MenuSceneRenderer.h"
+#include "Renderer/PauseBackdrop.h"
 #include "Renderer/WeaponWheelRenderer.h"
 #include "UI/DebugOverlay.h"
 #include "UI/GameOptions.h"
@@ -122,6 +123,10 @@ namespace Abomination
         void UpdateScreens();
         [[nodiscard]] bool IsInLevel() const noexcept;
 
+        // Pauses the game in the level (Esc, the window losing the focus) or goes on with it: no ticks, the sounds of the
+        // game stand still, the mouse is free, the pause menu over the level standing still (see Renderer::PauseBackdrop).
+        void SetPaused(bool isPaused);
+
         // Once per frame after the ticks: what only moves the picture (the view, the weapon in the hands, the animated
         // models, the shells and gibs), so it is as smooth as the view. deltaTime: the length of the frame (seconds).
         void UpdateVisuals(float deltaTime);
@@ -135,6 +140,15 @@ namespace Abomination
         // stays and the result is false. reportProgress, if given, hears how much is done (0..1) after every step of the
         // loading (see LoadLevelOnLoadingScreen).
         bool ReloadLevel(const std::function<void(float)>& reportProgress = nullptr);
+
+        // The level as it was at its start, without reading anything again (RESTART LEVEL, a restart after death): the
+        // monsters made anew at their starts, the traces of the fight cleared (the marks on the walls, the particles, the
+        // shells, the gibs), the sounds stopped, the player at the start with full health and the shells of the start. Only
+        // what changes in play is reset: the level itself (its mesh, collision, navigation, lightmap) never changes. Anything
+        // new that changes in play (pickups, doors) must be reset here too. Done at full black (see m_isLevelResetPending).
+        void ResetLevel();
+        // Starts the way to the level from the start: the screen goes black, the level is reset, the screen comes back.
+        void RestartLevel();
 
         // The levels of the episodes (see World::Episode):
         //   ChangeLevel    - loads another map, puts the player at its start and takes the grade of its episode;
@@ -231,6 +245,8 @@ namespace Abomination
         void Render(const Core::FrameStatistics& frameStatistics, float deltaTime);
 
         // The steps of Render():
+        //   DrawScene     - the scene of the level or of the main menu, drawn and put onto the screen (Present), at the
+        //                   render scale; Render then draws the interface over it;
         //   DrawShadowMap - the shadow map of the light that throws shadows (the flashlight), if one shines: returns that
         //                   light (entt::null for none) and puts its map into lighting;
         //   DrawSunShadowMap - the shadow map of the sun of what moves (the dogs, the bodies) in front of the eyes, into
@@ -245,6 +261,7 @@ namespace Abomination
         //                         shadow map);
         //   FindWeaponProjection - the projection the weapon is drawn with in front of the eyes this frame; none when the
         //                          weapon is not drawn there (lowered out of sight, the free-fly camera).
+        void DrawScene(int widthInPixels, int heightInPixels, float deltaTime);
         entt::entity DrawShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         void DrawSunShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         [[nodiscard]] const Renderer::LevelSunShadow* UpdateLevelSunShadow();
@@ -319,6 +336,9 @@ namespace Abomination
         Renderer::MenuSceneRenderer m_menuSceneRenderer;
         Renderer::LoadingFillRenderer m_loadingFillRenderer;
 
+        // The level behind the pause menu, kept from the moment the game was paused.
+        Renderer::PauseBackdrop m_pauseBackdrop;
+
         // The joint matrices of the skinned mesh being drawn (characters bent by their skeletons).
         Renderer::SkinningBuffer m_skinningBuffer;
 
@@ -373,6 +393,9 @@ namespace Abomination
         // Set by the Levels menu: the map to load, empty for none, and a restart of this level.
         std::string m_requestedLevelPath;
         bool m_isLevelRestartRequested = false;
+
+        // RESTART LEVEL or a restart after death: the level is reset when the screen is black (see RestartLevel).
+        bool m_isLevelResetPending = false;
 
         // Set by the Reload button of the Debug views window; the level is reloaded at the start of the next frame, not in the
         // middle of drawing the overlay.
@@ -484,6 +507,9 @@ namespace Abomination
         Core::TimePoint m_loadingScreenStart{};
         float m_loadingProgress = 0.0f;
         bool m_isLevelLoaded = false;
+
+        // The game in the level is paused (see SetPaused).
+        bool m_isPaused = false;
 
         // QUIT was chosen in the menu: the seconds the screen has been going black since (see QuitFadeDuration).
         std::optional<float> m_quitTime;

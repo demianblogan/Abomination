@@ -4,9 +4,12 @@
 
 namespace Abomination::UI
 {
-    // A page of the main menu: its own list of items.
+    // A page of a menu (the main menu, the options, the pause menu): its own list of items.
     enum class MenuPage
     {
+        // No items: a menu that has given the screen to another one over it (the main menu while the options are open),
+        // or one that has closed (the options, after their BACK).
+        None,
         // PLAY, OPTIONS, ACHIEVEMENTS, CREDITS, QUIT.
         Main,
         // NEW GAME, CONTINUE, LOAD GAME, SELECT LEVEL, BACK.
@@ -17,8 +20,9 @@ namespace Abomination::UI
         Options,
         // The rows of the display options, SAVE, RESET TO DEFAULTS, BACK.
         Display,
-        // Over a page of options, when the player leaves it unsaved: SAVE THE CHANGES? YES, NO.
-        SaveWarning,
+        // A question over a page, YES and NO (see MenuScreen::AskQuestion): whether to save the options left unsaved,
+        // whether to restart the level, whether to leave it for the main menu.
+        Question,
         // The strip of the tabs of the graphics options, the rows of the tab chosen, SAVE, RESET TO DEFAULTS, BACK.
         Graphics,
         // The rows of the volumes, SAVE, RESET TO DEFAULTS, BACK.
@@ -29,6 +33,8 @@ namespace Abomination::UI
         Gameplay,
         // The language, SAVE, RESET TO DEFAULTS, BACK.
         Language,
+        // The pause menu: RESUME, RESTART LEVEL, SAVE, LOAD, OPTIONS, MAIN MENU.
+        Pause,
     };
 
     // The timing of the items of the main menu, apart from RmlUi (so it can be tested): when each item of the page has
@@ -48,8 +54,9 @@ namespace Abomination::UI
         // The pulse of an item pressed; the press counts when it is over.
         static constexpr float PressDuration = 0.2f;
 
-        // From the beginning: the first page, nothing shown yet, waiting FirstDelay.
-        void Start();
+        // From the beginning: the first page, nothing shown yet, waiting firstDelay (the main menu) or less (the options,
+        // which appear as soon as the page under them has faded out).
+        void Start(MenuPage firstPage = MenuPage::Main, float firstDelay = FirstDelay);
 
         // Moves the time on by deltaTime seconds.
         void Update(float deltaTime);

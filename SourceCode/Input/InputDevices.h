@@ -11,5 +11,7 @@ namespace Abomination::Input
     {
         Keyboard keyboard;
         Mouse mouse;
+        // The window stopped receiving input during this frame (Alt+Tab, a click on another window): the game pauses.
+        bool hasLostFocus = false;
     };
 }

@@ -196,6 +196,7 @@ namespace Abomination::Platform
         // What was pressed, released or moved during the previous frame is forgotten; this frame's events fill it again.
         input.keyboard.StartFrame();
         input.mouse.StartFrame();
+        input.hasLostFocus = false;
 
         SDL_Event event;
         while (SDL_PollEvent(&event))
@@ -285,6 +286,7 @@ namespace Abomination::Platform
                 case SDL_EVENT_WINDOW_FOCUS_LOST:
                     input.keyboard.ReleaseAllKeys();
                     input.mouse.ReleaseAllButtons();
+                    input.hasLostFocus = true;
                     break;
             }
         }

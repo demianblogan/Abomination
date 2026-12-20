@@ -405,6 +405,18 @@ namespace Abomination::Audio
         m_implementation->ApplyMuffle();
     }
 
+    void AudioEngine::SetGamePaused(bool isPaused)
+    {
+        if (!m_implementation->hasDevice)
+            return;
+        // A group is a node of the graph of miniaudio (see the constructor). A stopped node gives silence and does not read
+        // its inputs at all: the voices playing into it are not read either, so each stays where it was, as a paused
+        // record. Started again, they play on from there.
+        for (std::size_t index = 0; index < SoundGroupCount; ++index)
+            if (static_cast<SoundGroup>(index) != SoundGroup::Interface)
+                ma_node_set_state(&m_implementation->groups[index], isPaused ? ma_node_state_stopped : ma_node_state_started);
+    }
+
     void AudioEngine::SetSlowMotion(float timeScale, float muffle)
     {
         Implementation& state = *m_implementation;

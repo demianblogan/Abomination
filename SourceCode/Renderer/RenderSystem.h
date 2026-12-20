@@ -188,6 +188,9 @@ namespace Abomination::Renderer
         // Draws the fill of the groove on the loading screen (see LoadingFillRenderer).
         ShaderHandle loadingFill;
 
+        // Blurs and draws the level behind the pause menu (see PauseBackdrop).
+        ShaderHandle pauseBackdrop;
+
         // Writes the HDR scene onto the screen (see SceneFramebuffer).
         ShaderHandle present;
         ShaderHandle fxaa;

@@ -12,8 +12,10 @@
 
 #include <RmlUi/Core.h>
 
+#include <algorithm>
 #include <array>
 #include <format>
+#include <iterator>
 #include <string_view>
 #include <utility>
 
@@ -36,6 +38,8 @@ namespace Abomination::UI
         constexpr std::string_view HUDDocumentPath = "UI/HUD.rml";
         constexpr std::string_view DeathScreenDocumentPath = "UI/DeathScreen.rml";
         constexpr std::string_view MainMenuDocumentPath = "UI/MainMenu.rml";
+        constexpr std::string_view OptionsDocumentPath = "UI/Options.rml";
+        constexpr std::string_view PauseMenuDocumentPath = "UI/PauseMenu.rml";
         constexpr std::string_view FadeDocumentPath = "UI/Fade.rml";
         constexpr std::string_view LoadingScreenDocumentPath = "UI/LoadingScreen.rml";
         constexpr std::string_view FPSCounterDocumentPath = "UI/FPSCounter.rml";
@@ -82,7 +86,14 @@ namespace Abomination::UI
         gameUI.m_hud = HUD::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / HUDDocumentPath));
         gameUI.m_deathScreen =
             DeathScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / DeathScreenDocumentPath));
-        gameUI.m_mainMenu = MainMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / MainMenuDocumentPath));
+        // The options are opened by the main menu and the pause menu, over them: loaded first, then put over them.
+        gameUI.m_optionsMenu =
+            OptionsMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / OptionsDocumentPath));
+        gameUI.m_mainMenu = MainMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / MainMenuDocumentPath),
+                                           *gameUI.m_optionsMenu);
+        gameUI.m_pauseMenu = PauseMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / PauseMenuDocumentPath),
+                                             *gameUI.m_optionsMenu);
+        gameUI.m_optionsMenu->PullToFront();
         gameUI.m_loadingScreen =
             LoadingScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / LoadingScreenDocumentPath));
         gameUI.m_splashDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / SplashDocumentPath));
@@ -112,7 +123,9 @@ namespace Abomination::UI
         , m_hud(std::move(other.m_hud))
         , m_deathScreen(std::exchange(other.m_deathScreen, DeathScreen{}))
         , m_loadingScreen(std::exchange(other.m_loadingScreen, LoadingScreen{}))
+        , m_optionsMenu(std::move(other.m_optionsMenu))
         , m_mainMenu(std::move(other.m_mainMenu))
+        , m_pauseMenu(std::move(other.m_pauseMenu))
         , m_splashDocument(std::exchange(other.m_splashDocument, nullptr))
         , m_fadeDocument(std::exchange(other.m_fadeDocument, nullptr))
         , m_fpsDocument(std::exchange(other.m_fpsDocument, nullptr))
@@ -132,7 +145,9 @@ namespace Abomination::UI
             m_hud = std::move(other.m_hud);
             m_deathScreen = std::exchange(other.m_deathScreen, DeathScreen{});
             m_loadingScreen = std::exchange(other.m_loadingScreen, LoadingScreen{});
+            m_pauseMenu = std::move(other.m_pauseMenu);
             m_mainMenu = std::move(other.m_mainMenu);
+            m_optionsMenu = std::move(other.m_optionsMenu);
             m_splashDocument = std::exchange(other.m_splashDocument, nullptr);
             m_fadeDocument = std::exchange(other.m_fadeDocument, nullptr);
             m_fpsDocument = std::exchange(other.m_fpsDocument, nullptr);
@@ -161,7 +176,9 @@ namespace Abomination::UI
         m_hud.reset();
         m_deathScreen = DeathScreen{};
         m_loadingScreen = LoadingScreen{};
+        m_pauseMenu.reset();
         m_mainMenu.reset();
+        m_optionsMenu.reset();
         m_splashDocument = nullptr;
         m_fadeDocument = nullptr;
         m_fpsDocument = nullptr;
@@ -199,6 +216,15 @@ namespace Abomination::UI
         m_deathScreen.Update(gameplay);
     }
 
+    MenuScreen& GameUI::GetFrontMenu()
+    {
+        if (m_optionsMenu->IsShown())
+            return *m_optionsMenu;
+        if (m_pauseMenu->IsShown())
+            return *m_pauseMenu;
+        return *m_mainMenu;
+    }
+
     void GameUI::ShowMainMenu(bool isShown)
     {
         m_mainMenu->SetShown(isShown);
@@ -209,54 +235,74 @@ namespace Abomination::UI
         m_mainMenu->Update(deltaTime);
     }
 
-    void GameUI::MoveInMainMenu(int step)
+    void GameUI::ShowPauseMenu(bool isShown)
     {
-        m_mainMenu->MoveSelection(step);
+        m_pauseMenu->SetShown(isShown);
     }
 
-    void GameUI::PressInMainMenu()
+    void GameUI::UpdatePauseMenu(float deltaTime)
     {
-        m_mainMenu->PressSelected();
+        m_pauseMenu->Update(deltaTime);
     }
 
-    void GameUI::GoBackInMainMenu()
+    float GameUI::GetPauseDarkening() const
     {
-        m_mainMenu->GoBack();
+        return m_pauseMenu->GetDarkening();
     }
 
-    void GameUI::ChangeInMainMenu(int step)
+    PauseMenuChoice GameUI::TakePauseMenuChoice()
     {
-        m_mainMenu->ChangeSelected(step);
+        return m_pauseMenu->TakeChoice();
     }
 
-    bool GameUI::IsMainMenuWaitingForInput() const
+    void GameUI::MoveInMenu(int step)
     {
-        return m_mainMenu->IsWaitingForInput();
+        GetFrontMenu().MoveSelection(step);
     }
 
-    void GameUI::BindInMainMenu(const BoundInput& input)
+    void GameUI::PressInMenu()
     {
-        m_mainMenu->BindInput(input);
+        GetFrontMenu().PressSelected();
     }
 
-    void GameUI::CancelBindingInMainMenu()
+    void GameUI::GoBackInMenu()
     {
-        m_mainMenu->CancelBinding();
+        GetFrontMenu().GoBack();
     }
 
-    void GameUI::ClearBindingInMainMenu()
+    void GameUI::ChangeInMenu(int step)
     {
-        m_mainMenu->ClearSelectedBinding();
+        GetFrontMenu().ChangeSelected(step);
     }
 
-    void GameUI::ScrollMainMenu(float notches)
+    bool GameUI::IsMenuWaitingForInput() const
     {
-        m_mainMenu->Scroll(notches);
+        return m_optionsMenu->IsWaitingForInput();
     }
 
-    void GameUI::SetMainMenuMouseHeld(bool isHeld)
+    void GameUI::BindInMenu(const BoundInput& input)
     {
-        m_mainMenu->SetMouseHeld(isHeld);
+        m_optionsMenu->BindInput(input);
+    }
+
+    void GameUI::CancelBindingInMenu()
+    {
+        m_optionsMenu->CancelBinding();
+    }
+
+    void GameUI::ClearBindingInMenu()
+    {
+        m_optionsMenu->ClearSelectedBinding();
+    }
+
+    void GameUI::ScrollMenu(float notches)
+    {
+        m_optionsMenu->Scroll(notches);
+    }
+
+    void GameUI::SetMenuMouseHeld(bool isHeld)
+    {
+        m_optionsMenu->SetMouseHeld(isHeld);
     }
 
     void GameUI::SetGameplayOptions(const GameplayOptions& options)
@@ -265,29 +311,29 @@ namespace Abomination::UI
             m_hud->SetGameplayOptions(options);
     }
 
-    void GameUI::SetMainMenuOptions(const GameOptions& options)
+    void GameUI::SetMenuOptions(const GameOptions& options)
     {
-        m_mainMenu->SetOptions(options);
+        m_optionsMenu->SetOptions(options);
     }
 
-    void GameUI::SetMainMenuDefaultGraphics(const GraphicsOptions& options)
+    void GameUI::SetMenuDefaultGraphics(const GraphicsOptions& options)
     {
-        m_mainMenu->SetDefaultGraphicsOptions(options);
+        m_optionsMenu->SetDefaultGraphicsOptions(options);
     }
 
     void GameUI::SetDisplayResolutions(const Platform::DisplayResolutions& resolutions)
     {
-        m_mainMenu->SetDisplayResolutions(resolutions);
+        m_optionsMenu->SetDisplayResolutions(resolutions);
     }
 
     std::optional<GameOptions> GameUI::TakeChangedOptions()
     {
-        return m_mainMenu->TakeChangedOptions();
+        return m_optionsMenu->TakeChangedOptions();
     }
 
     bool GameUI::TakeOptionsToSave()
     {
-        return m_mainMenu->TakeOptionsToSave();
+        return m_optionsMenu->TakeOptionsToSave();
     }
 
     float GameUI::GetMainMenuTitleOpacity() const
@@ -311,9 +357,12 @@ namespace Abomination::UI
         return m_mainMenu->TakeChoice();
     }
 
-    std::vector<MenuFog> GameUI::GetMainMenuFogs()
+    std::vector<MenuFog> GameUI::GetMenuFogs()
     {
-        return m_mainMenu->GetFogs();
+        std::vector<MenuFog> fogs = m_mainMenu->GetFogs();
+        std::ranges::copy(m_pauseMenu->GetFogs(), std::back_inserter(fogs));
+        std::ranges::copy(m_optionsMenu->GetFogs(), std::back_inserter(fogs));
+        return fogs;
     }
 
     void GameUI::ShowLoadingScreen(bool isShown)

@@ -26,7 +26,7 @@ namespace Abomination::Input
             {"Axe", "Weapons"},
             {"Shotgun", "Weapons"},
             {"Weapon wheel (hold)", "Weapons"},
-            {"Quit the game", "Game"},
+            {"Pause, back in a menu", "Game"},
             {"Windowed / borderless", "Game"},
             {"Debug overlay", "Developer tools"},
             {"Console", "Developer tools"},

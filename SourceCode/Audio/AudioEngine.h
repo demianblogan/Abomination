@@ -125,6 +125,10 @@ namespace Abomination::Audio
         // see SetMuffle). The voice, the music and the interface keep their pitch.
         void SetSlowMotion(float timeScale, float muffle);
 
+        // The game paused: every sound but the interface stands still where it is, and goes on from there when the game
+        // does (the groups stop taking the sound of their voices, so the voices do not move on either).
+        void SetGamePaused(bool isPaused);
+
         // How many voices play a sound right now (for the Audio window).
         [[nodiscard]] std::size_t GetPlayingVoiceCount() const;
 

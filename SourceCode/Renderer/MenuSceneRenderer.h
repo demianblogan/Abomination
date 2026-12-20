@@ -28,7 +28,7 @@ namespace Abomination::Renderer
 
         // Draws the title, then the patches of fog over it, onto the screen bound now, of screenSize pixels. timeShown:
         // seconds the menu has been seen (the smoke of the title and the fog move by it); titleOpacity: 0..1 (the title
-        // fades on the pages under the main one, see UI::MainMenu). Returns the number of draw calls.
+        // fades on the pages of the options, see UI::OptionsMenu). Returns the number of draw calls.
         int Draw(const RenderAssets& assets, const SystemShaders& shaders, glm::vec2 screenSize, float timeShown,
                  float titleOpacity, std::span<const MenuFogPatch> fogs) const;
 

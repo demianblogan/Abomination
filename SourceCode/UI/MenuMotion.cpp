@@ -7,9 +7,11 @@
 
 namespace Abomination::UI
 {
-    void MenuMotion::Start()
+    void MenuMotion::Start(MenuPage firstPage, float firstDelay)
     {
         *this = MenuMotion();
+        m_page = firstPage;
+        m_pageDelay = firstDelay;
     }
 
     void MenuMotion::Update(float deltaTime)

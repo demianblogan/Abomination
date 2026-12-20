@@ -7,6 +7,7 @@
 #include <glad/gl.h>
 #include <glm/gtc/type_ptr.hpp>
 
+#include <array>
 #include <format>
 #include <utility>
 
@@ -204,10 +205,31 @@ namespace Abomination::Renderer
 
     GLShaderProgram::GLShaderProgram(std::uint32_t programID) noexcept
         : m_programID(programID)
-    {}
+    {
+        // The uniforms the program really has. The compiler leaves out a uniform the variant of a shader never reads
+        // (Lit#OPAQUE#LIGHTMAPPED reads no light of the sun or the lamps), and setting one by its location then is an
+        // OpenGL error: the Intel driver reported it some 40 times a frame for every face of the level, and went through
+        // its path of errors every time. glGetProgramResourceiv gives the location and the number of elements of every
+        // active uniform (an array of N takes N locations from its own); a uniform of a block has no location (-1).
+        GLint uniformCount = 0;
+        glGetProgramInterfaceiv(programID, GL_UNIFORM, GL_ACTIVE_RESOURCES, &uniformCount);
+        for (GLint uniform = 0; uniform < uniformCount; ++uniform)
+        {
+            constexpr std::array<GLenum, 2> Properties = {GL_LOCATION, GL_ARRAY_SIZE};
+            std::array<GLint, 2> values{};
+            glGetProgramResourceiv(programID, GL_UNIFORM, static_cast<GLuint>(uniform),
+                                   static_cast<GLsizei>(Properties.size()), Properties.data(),
+                                   static_cast<GLsizei>(values.size()), nullptr, values.data());
+            const GLint location = values[0];
+            for (GLint element = 0; location >= 0 && element < values[1]; ++element)
+                if (static_cast<std::size_t>(location + element) < m_activeUniforms.size())
+                    m_activeUniforms.set(static_cast<std::size_t>(location + element));
+        }
+    }
 
     GLShaderProgram::GLShaderProgram(GLShaderProgram&& other) noexcept
         : m_programID(std::exchange(other.m_programID, 0))
+        , m_activeUniforms(other.m_activeUniforms)
     {}
 
     GLShaderProgram& GLShaderProgram::operator=(GLShaderProgram&& other) noexcept
@@ -217,6 +239,7 @@ namespace Abomination::Renderer
             // glDelete* functions ignore the ID 0, so a moved-from object needs no special check.
             glDeleteProgram(m_programID);
             m_programID = std::exchange(other.m_programID, 0);
+            m_activeUniforms = other.m_activeUniforms;
         }
 
         return *this;
@@ -227,6 +250,11 @@ namespace Abomination::Renderer
         glDeleteProgram(m_programID);
     }
 
+    bool GLShaderProgram::IsActive(std::uint32_t location) const noexcept
+    {
+        return location < m_activeUniforms.size() && m_activeUniforms.test(location);
+    }
+
     void GLShaderProgram::Use() const
     {
         CountProgramChange();
@@ -235,6 +263,8 @@ namespace Abomination::Renderer
 
     void GLShaderProgram::SetUniform(std::uint32_t location, const glm::mat4& value) const
     {
+        if (!IsActive(location))
+            return;
         // Direct State Access: sets the uniform of this program by its ID, the program does not have to be in use.
         // (The old way: glUseProgram(id) first, then glUniformMatrix4fv.)
         // 1 - one matrix; GL_FALSE - do not transpose: glm already stores matrices column by column, as OpenGL expects;
@@ -244,42 +274,58 @@ namespace Abomination::Renderer
 
     void GLShaderProgram::SetUniform(std::uint32_t location, const glm::vec2& value) const
     {
+        if (!IsActive(location))
+            return;
         glProgramUniform2f(m_programID, static_cast<GLint>(location), value.x, value.y);
     }
 
     void GLShaderProgram::SetUniform(std::uint32_t location, const glm::vec3& value) const
     {
+        if (!IsActive(location))
+            return;
         glProgramUniform3f(m_programID, static_cast<GLint>(location), value.x, value.y, value.z);
     }
 
     void GLShaderProgram::SetUniform(std::uint32_t location, const glm::vec4& value) const
     {
+        if (!IsActive(location))
+            return;
         glProgramUniform4f(m_programID, static_cast<GLint>(location), value.x, value.y, value.z, value.w);
     }
 
     void GLShaderProgram::SetUniform(std::uint32_t location, float value) const
     {
+        if (!IsActive(location))
+            return;
         glProgramUniform1f(m_programID, static_cast<GLint>(location), value);
     }
 
     void GLShaderProgram::SetUniform(std::uint32_t location, bool value) const
     {
+        if (!IsActive(location))
+            return;
         // GLSL has no function for bools: a bool uniform is set as an integer, 0 or 1.
         glProgramUniform1i(m_programID, static_cast<GLint>(location), value ? 1 : 0);
     }
 
     void GLShaderProgram::SetUniform(std::uint32_t location, int value) const
     {
+        if (!IsActive(location))
+            return;
         glProgramUniform1i(m_programID, static_cast<GLint>(location), value);
     }
 
     void GLShaderProgram::SetUniform(std::uint32_t location, std::span<const int> values) const
     {
+        if (!IsActive(location))
+            return;
         glProgramUniform1iv(m_programID, static_cast<GLint>(location), static_cast<GLsizei>(values.size()), values.data());
     }
 
     void GLShaderProgram::SetUniform(std::uint32_t location, std::span<const glm::vec4> values) const
     {
+        if (!IsActive(location))
+            return;
         glProgramUniform4fv(m_programID, static_cast<GLint>(location), static_cast<GLsizei>(values.size()),
                             glm::value_ptr(values.front()));
     }

@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <optional>
 #include <span>
 #include <vector>
@@ -86,7 +87,50 @@ namespace Abomination::Renderer
 
             // The depth test after the depth prepass (see DrawMesh): none set yet, or whether it is the opaque one.
             std::optional<bool> isOpaqueDepthTest;
+
+            // Meshes waiting to be drawn together into a depth (see DrawShadowMesh): from one geometry, with one program,
+            // where they are (the identity: the level). The arguments of glMultiDrawElementsBaseVertex, one of each per
+            // mesh. Drawn by FlushBatch, before the pass ends.
+            const Mesh::Geometry* batchGeometry = nullptr;
+            const GLShaderProgram* batchProgram = nullptr;
+            bool batchWritesMotion = false;
+            std::vector<GLsizei> batchIndexCounts;
+            std::vector<const void*> batchIndexOffsets;
+            std::vector<GLint> batchBaseVertices;
+
+            PassState() = default;
+            PassState(const PassState&) = delete;
+            PassState& operator=(const PassState&) = delete;
+            // Every pass draws what it gathered (FlushBatch) before it ends.
+            ~PassState() { assert(batchIndexCounts.empty()); }
         };
+
+        void UseProgram(PassState& state, const GLShaderProgram& program);
+
+        // Draws the meshes gathered for one call (see PassState::batchGeometry): all their triangles at once, each range
+        // of indices with its own base vertex, as glDrawElementsBaseVertex would draw them one by one. Every mesh of the
+        // batch is in place (the identity), not skinned and not swaying.
+        void FlushBatch(PassState& state)
+        {
+            if (state.batchIndexCounts.empty())
+                return;
+            const GLShaderProgram& program = *state.batchProgram;
+            UseProgram(state, program);
+            if (state.batchWritesMotion)
+                program.SetUniform(PreviousModelUniform, glm::mat4(1.0f));
+            program.SetUniform(ModelUniform, glm::mat4(1.0f));
+            program.SetUniform(IsSkinnedUniform, false);
+            program.SetUniform(WindSwayUniform, 0.0f);
+            program.SetUniform(WindHeightsUniform, glm::vec2(0.0f));
+            state.batchGeometry->vertexArray.Bind();
+            CountDraw();
+            glMultiDrawElementsBaseVertex(GL_TRIANGLES, state.batchIndexCounts.data(), GL_UNSIGNED_INT,
+                                          state.batchIndexOffsets.data(), static_cast<GLsizei>(state.batchIndexCounts.size()),
+                                          state.batchBaseVertices.data());
+            state.batchIndexCounts.clear();
+            state.batchIndexOffsets.clear();
+            state.batchBaseVertices.clear();
+        }
 
         // Makes program the one in use, unless it is already.
         void UseProgram(PassState& state, const GLShaderProgram& program)
@@ -191,6 +235,32 @@ namespace Abomination::Renderer
                 if (!isOpaque)
                     program.SetUniform(TransmissionUniform, pass.glassClarity);
             }
+            // An opaque mesh of the level (in place, still, not swaying) is gathered and drawn with the others of its
+            // geometry in one call (see FlushBatch): their depth is the same in any order. On the Intel laptop one draw
+            // costs the processor a few microseconds, and the level is some 400 of them in every pass of depth.
+            const glm::mat4 identity(1.0f);
+            const bool isBatched = isOpaque && !isSkinned && windSway == 0.0f && modelMatrix == identity &&
+                                   (previousModelMatrix == nullptr || *previousModelMatrix == identity);
+            if (isBatched)
+            {
+                PassState& state = pass.state;
+                if (state.batchGeometry != &mesh.GetGeometry() || state.batchProgram != &program)
+                {
+                    FlushBatch(state);
+                    state.batchGeometry = &mesh.GetGeometry();
+                    state.batchProgram = &program;
+                    state.batchWritesMotion = writesMotion;
+                }
+                const Mesh::DrawRange range = mesh.GetDrawRange();
+                state.batchIndexCounts.push_back(static_cast<GLsizei>(range.indexCount));
+                state.batchIndexOffsets.push_back(
+                    reinterpret_cast<const void*>(std::uintptr_t{range.firstIndex} * sizeof(std::uint32_t)));
+                state.batchBaseVertices.push_back(range.baseVertex);
+                ++pass.statistics.drawCallCount;
+                pass.statistics.triangleCount += static_cast<int>(mesh.GetIndexCount() / 3);
+                return;
+            }
+
             if (writesMotion)
                 program.SetUniform(PreviousModelUniform, previousModelMatrix != nullptr ? *previousModelMatrix : modelMatrix);
             program.SetUniform(ModelUniform, modelMatrix);
@@ -732,6 +802,7 @@ namespace Abomination::Renderer
             });
         }
 
+        FlushBatch(state);
         EndMeshPass();
         // What is drawn next tests and writes its depth as usual.
         if (selection.followsDepthPrepass)
@@ -863,6 +934,7 @@ namespace Abomination::Renderer
                           registry.try_get<ModelPose>(entity), {}, modelRenderer.windSway);
             });
 
+            FlushBatch(state);
             glDisable(GL_POLYGON_OFFSET_FILL);
             glEnable(GL_CULL_FACE);
 
@@ -970,6 +1042,7 @@ namespace Abomination::Renderer
         DrawModel(pass, assets.models.Get(model), shader, eyeSpaceMatrix, pose, partOffsets, 0.0f,
                   objectMotion != nullptr ? &previous : nullptr);
 
+        FlushBatch(state);
         if (objectMotion != nullptr)
         {
             glDepthFunc(GL_LESS);

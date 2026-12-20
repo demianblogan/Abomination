@@ -718,4 +718,16 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t LoadingFillTimeUniform = 2;
     inline constexpr std::uint32_t LoadingFillProgressUniform = 3;
     inline constexpr std::uint32_t LoadingFillOpacityUniform = 4;
+
+    // --- PauseBackdrop (see PauseBackdrop) ---
+
+    // What the shader does (int: 0 blurs a picture one way, 1 draws the kept frame onto the screen), 1 / the size in
+    // pixels of what it draws into (vec2), the way of the blur (vec2: (1, 0) across, (0, 1) down), and how far the dark of
+    // the pause menu has come (float, 0..1). The frame as it was and its blur on two texture units.
+    inline constexpr std::uint32_t PauseBackdropModeUniform = 0;
+    inline constexpr std::uint32_t PauseBackdropInverseSizeUniform = 1;
+    inline constexpr std::uint32_t PauseBackdropDirectionUniform = 2;
+    inline constexpr std::uint32_t PauseBackdropDarkeningUniform = 3;
+    inline constexpr std::uint32_t PauseBackdropFrameTextureUnit = 0;
+    inline constexpr std::uint32_t PauseBackdropBlurredTextureUnit = 1;
 }

@@ -935,10 +935,12 @@ namespace Abomination
             return;
         }
 
-        // A key of KEY BINDINGS waiting: the first key or button of the mouse pressed is its new one; Esc leaves it.
+        // A key of KEY BINDINGS waiting: the first key or button of the mouse pressed is its new one; Esc leaves it. The
+        // menu is the main menu on its screen, or the pause menu over the paused level (with the options over either).
         const Input::Mouse& mouse = m_inputDevices.mouse;
-        const bool isMenuShown = m_screenFlow.GetScreen() == GameScreen::MainMenu && !m_screenFlow.IsLeaving();
-        if (isMenuShown && m_gameUI.IsMainMenuWaitingForInput())
+        const bool isMenuShown = (m_screenFlow.GetScreen() == GameScreen::MainMenu || (IsInLevel() && m_isPaused)) &&
+                                 !m_screenFlow.IsLeaving();
+        if (isMenuShown && m_gameUI.IsMenuWaitingForInput())
             TakeBindingInput();
         // The keys of the menu: the arrows move its selection, Enter presses it, Esc goes back a page, Delete empties a
         // key of KEY BINDINGS; the wheel scrolls its list.
@@ -946,30 +948,48 @@ namespace Abomination
         {
             const Input::Keyboard& keyboard = m_inputDevices.keyboard;
             if (keyboard.WasKeyPressed(Input::Key::Delete))
-                m_gameUI.ClearBindingInMainMenu();
-            m_gameUI.ScrollMainMenu(mouse.GetWheelMovement());
+                m_gameUI.ClearBindingInMenu();
+            m_gameUI.ScrollMenu(mouse.GetWheelMovement());
             if (keyboard.WasKeyPressed(Input::Key::Up))
-                m_gameUI.MoveInMainMenu(-1);
+                m_gameUI.MoveInMenu(-1);
             if (keyboard.WasKeyPressed(Input::Key::Down))
-                m_gameUI.MoveInMainMenu(1);
+                m_gameUI.MoveInMenu(1);
             if (keyboard.WasKeyPressed(Input::Key::Left))
-                m_gameUI.ChangeInMainMenu(-1);
+                m_gameUI.ChangeInMenu(-1);
             if (keyboard.WasKeyPressed(Input::Key::Right))
-                m_gameUI.ChangeInMainMenu(1);
+                m_gameUI.ChangeInMenu(1);
             if (keyboard.WasKeyPressed(Input::Key::Enter) || keyboard.WasKeyPressed(Input::Key::KeypadEnter))
-                m_gameUI.PressInMainMenu();
+                m_gameUI.PressInMenu();
             if (m_actionStates.WasActionStarted(Input::Action::Pause))
-                m_gameUI.GoBackInMainMenu();
+                m_gameUI.GoBackInMenu();
         }
         bool isMouseButtonHeld = false;
         for (int button = 1; button <= 5; ++button)
             isMouseButtonHeld = isMouseButtonHeld || mouse.IsButtonHeld(static_cast<Input::MouseButton>(button));
-        m_gameUI.SetMainMenuMouseHeld(isMouseButtonHeld);
+        m_gameUI.SetMenuMouseHeld(isMouseButtonHeld);
 
         // A choice of the main menu, unless the menu is already on its way out (a second click). The menu moves by the
         // real time of the frame: the game itself stands still behind it.
         m_gameUI.UpdateMainMenu(m_frameDeltaTime);
+        m_gameUI.UpdatePauseMenu(m_frameDeltaTime);
         UpdateOptions();
+
+        // A choice of the pause menu: RESUME (or Esc) goes on with the game; RESTART LEVEL starts the level again, the
+        // game going on in it; MAIN MENU leaves the level through the black (the pause ends as the menu begins).
+        const UI::PauseMenuChoice pauseChoice = m_gameUI.TakePauseMenuChoice();
+        if (m_isPaused && IsInLevel() && !m_screenFlow.IsLeaving())
+        {
+            if (pauseChoice == UI::PauseMenuChoice::Resume)
+                SetPaused(false);
+            else if (pauseChoice == UI::PauseMenuChoice::RestartLevel)
+            {
+                m_isLevelRestartRequested = true;
+                SetPaused(false);
+            }
+            else if (pauseChoice == UI::PauseMenuChoice::MainMenu)
+                m_screenFlow.GoTo(GameScreen::MainMenu);
+        }
+
         const UI::MainMenuChoice choice = m_gameUI.TakeMainMenuChoice();
         if (m_screenFlow.IsLeaving() || m_screenFlow.GetScreen() != GameScreen::MainMenu)
             return;
@@ -990,6 +1010,9 @@ namespace Abomination
             return;
         m_isPaused = isPaused;
         m_audio.SetGamePaused(isPaused);
+        m_gameUI.ShowPauseMenu(isPaused);
+        // Every pause keeps the frame of its own moment.
+        m_pauseBackdrop.Forget();
         Core::Log::Write(LogCategory::Core, LogLevel::Info, "{}", isPaused ? "Game paused" : "Game goes on");
     }
 
@@ -997,6 +1020,8 @@ namespace Abomination
     {
         PROFILE_ZONE();
 
+        // Paused before this frame: Esc then goes to the pause menu (back a page, or on with the game), not to pause again.
+        const bool wasPaused = m_isPaused;
         UpdateScreens();
 
         if (m_isLevelReloadRequested)
@@ -1028,18 +1053,14 @@ namespace Abomination
         }
 
         // Actions of the application itself (not of the game), so they are handled here.
-        // Esc in the level pauses the game and goes on with it; the window losing the focus (Alt+Tab) pauses it too, so
-        // nothing happens to the player meanwhile. Not while dead (GAME OVER waits for any key), nor while the console
-        // takes the keys, nor while the screen leaves the level. On the splash Esc skips it, like any key; in the menu it
-        // goes back a page.
-        if (IsInLevel() && !m_screenFlow.IsLeaving())
-        {
-            const bool canPause = !Gameplay::IsPlayerDead(m_gameplay) && !m_debugOverlay.IsConsoleOpen();
-            if (m_actionStates.WasActionStarted(Input::Action::Pause) && (m_isPaused || canPause))
-                SetPaused(!m_isPaused);
-            else if (m_inputDevices.hasLostFocus && canPause)
-                SetPaused(true);
-        }
+        // Esc in the level pauses the game (the pause menu goes on with it, see UpdateScreens); the window losing the focus
+        // (Alt+Tab) pauses it too, so nothing happens to the player meanwhile. Not while dead (GAME OVER waits for any
+        // key), nor while the console takes the keys, nor while the screen leaves the level. On the splash Esc skips it,
+        // like any key; in the menus it goes back a page.
+        const bool canPause = IsInLevel() && !wasPaused && !m_screenFlow.IsLeaving() &&
+                              !Gameplay::IsPlayerDead(m_gameplay) && !m_debugOverlay.IsConsoleOpen();
+        if (canPause && (m_actionStates.WasActionStarted(Input::Action::Pause) || m_inputDevices.hasLostFocus))
+            SetPaused(true);
 
         // Alt+Enter, like in most Windows games: windowed <-> borderless. Exclusive fullscreen is chosen only in the menu, so
         // from it the shortcut goes to windowed.
@@ -1053,7 +1074,7 @@ namespace Abomination
             // Saved with whatever else the menu has changed, so the menu has nothing left to save.
             ApplyGameOptions(m_options);
             SaveGameOptions();
-            m_gameUI.SetMainMenuOptions(m_options);
+            m_gameUI.SetMenuOptions(m_options);
         }
 
         if (m_actionStates.WasActionStarted(Input::Action::ToggleDebugOverlay))
@@ -1647,7 +1668,7 @@ namespace Abomination
         // The graphics start as the video card can bear (see GetDefaultGraphicsOptions).
         const std::filesystem::path path = Platform::GetUserDataDirectory() / GameOptionsFileName;
         const UI::GraphicsOptions defaultGraphics = UI::GetDefaultGraphicsOptions(m_renderSettings.isIntegratedGPU);
-        m_gameUI.SetMainMenuDefaultGraphics(defaultGraphics);
+        m_gameUI.SetMenuDefaultGraphics(defaultGraphics);
         UI::GameOptions options;
         options.graphics = defaultGraphics;
         if (std::filesystem::exists(path))
@@ -1663,7 +1684,7 @@ namespace Abomination
         }
         ApplyGameOptions(options);
         // The menu starts from them as saved.
-        m_gameUI.SetMainMenuOptions(m_options);
+        m_gameUI.SetMenuOptions(m_options);
     }
 
     void Application::ApplyGameOptions(const UI::GameOptions& options)
@@ -1710,20 +1731,20 @@ namespace Abomination
         const Input::Keyboard& keyboard = m_inputDevices.keyboard;
         if (keyboard.WasKeyPressed(Input::Key::Escape))
         {
-            m_gameUI.CancelBindingInMainMenu();
+            m_gameUI.CancelBindingInMenu();
             return;
         }
         // The buttons of the mouse, then the keys (by their places, see Input::Key), the first pressed this frame.
         for (int button = 1; button <= 5; ++button)
             if (m_inputDevices.mouse.WasButtonPressed(static_cast<Input::MouseButton>(button)))
             {
-                m_gameUI.BindInMainMenu(static_cast<Input::MouseButton>(button));
+                m_gameUI.BindInMenu(static_cast<Input::MouseButton>(button));
                 return;
             }
         for (std::size_t key = 1; key < Input::KeyCount; ++key)
             if (keyboard.WasKeyPressed(static_cast<Input::Key>(key)))
             {
-                m_gameUI.BindInMainMenu(static_cast<Input::Key>(key));
+                m_gameUI.BindInMenu(static_cast<Input::Key>(key));
                 return;
             }
     }
@@ -1760,8 +1781,12 @@ namespace Abomination
 
     void Application::UpdateOptions()
     {
+        // Changed from the pause menu, the level behind it is drawn again, with the new options, and kept anew.
         if (const std::optional<UI::GameOptions> changed = m_gameUI.TakeChangedOptions())
+        {
             ApplyGameOptions(*changed);
+            m_pauseBackdrop.Forget();
+        }
         if (m_gameUI.TakeOptionsToSave())
             SaveGameOptions();
     }
@@ -1948,6 +1973,427 @@ namespace Abomination
         return scene;
     }
 
+    void Application::DrawScene(int widthInPixels, int heightInPixels, float deltaTime)
+    {
+        PROFILE_ZONE();
+
+        const float interpolationFactor = m_fixedTimestep.GetInterpolationFactor();
+        const float aspectRatio = static_cast<float>(widthInPixels) / static_cast<float>(heightInPixels);
+
+        // The camera is drawn from where it is between the last two ticks, like every other interpolated entity.
+        const Core::Transform cameraTransform =
+            Gameplay::CalculateViewTransform(m_gameplay, m_registry, interpolationFactor);
+        const Renderer::CameraLens viewLens = Gameplay::GetViewLens(m_gameplay, m_registry);
+        Renderer::View view = Renderer::CalculateView(cameraTransform, viewLens, aspectRatio);
+
+        // The ears are where the eyes are: 3D sounds are heard from the place the scene is seen from.
+        m_audio.SetListener(cameraTransform.position, cameraTransform.rotation * Core::LocalForward);
+
+        // The scene is drawn into the HDR framebuffer in linear values, and the background with it: the color above is
+        // given in sRGB, the way it was picked (see Renderer::SceneFramebuffer).
+        // At the render scale (see Renderer::RenderSettings::renderScale): everything until Present is drawn at
+        // sceneWidth x sceneHeight.
+        // FSR 3 takes the place of the resolve of TAA (its motion it takes from TAA) and stretches the scene over the
+        // screen itself, from as little as a third of its size (its ULTRA PERFORMANCE); the stretching of Present, from
+        // half.
+        const bool usesFsr3 =
+            m_fsr3.has_value() && m_temporalAntiAliasing.has_value() && m_renderSettings.isFsr3Enabled;
+        const float smallestRenderScale = usesFsr3 ? 1.0f / 3.0f : 0.5f;
+        const float renderScale =
+            std::clamp(Renderer::GetActiveRenderScale(m_renderSettings), smallestRenderScale, 1.0f);
+        const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
+        const int sceneHeight =
+            std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
+        // The scene of the main menu stands still: several passes below make their result once and keep it.
+        Renderer::StillScene& stillScene = m_menuSceneRenderer.GetStillScene();
+        stillScene.BeginFrame(m_screenFlow.GetScreen() == GameScreen::MainMenu, m_renderSettings, sceneWidth,
+                              sceneHeight, view.viewMatrix);
+
+        // Temporal anti-aliasing: the camera of this frame shifted by its jitter, for every pass that draws the
+        // scene; the motion of the pixels is measured with the camera as it is (see TemporalAntiAliasing).
+        const glm::mat4 unjitteredViewProjection = view.projectionMatrix * view.viewMatrix;
+        const bool usesTemporalAntiAliasing = !usesFsr3 && m_temporalAntiAliasing.has_value() &&
+                                              m_renderSettings.antiAliasing == Renderer::AntiAliasing::TAA;
+        m_screenShift = glm::vec2(0.0f);
+        glm::vec2 fsr3Jitter(0.0f);
+        if (usesFsr3)
+        {
+            fsr3Jitter = Renderer::Fsr3::CalculateJitter(
+                m_fsr3FrameIndex++, Renderer::Fsr3::CalculateJitterPhaseCount(sceneWidth, widthInPixels));
+            m_screenShift = Renderer::TemporalAntiAliasing::ToScreenShift(fsr3Jitter, sceneWidth, sceneHeight);
+            view.projectionMatrix = Renderer::TemporalAntiAliasing::JitterProjection(view.projectionMatrix, m_screenShift);
+        }
+        else if (m_fsr3.has_value())
+            m_fsr3->Reset();
+        if (usesTemporalAntiAliasing)
+        {
+            m_screenShift = Renderer::TemporalAntiAliasing::ToScreenShift(m_temporalAntiAliasing->GetJitter(),
+                                                                         sceneWidth, sceneHeight);
+            view.projectionMatrix = Renderer::TemporalAntiAliasing::JitterProjection(view.projectionMatrix, m_screenShift);
+        }
+        // With FSR 3 TAA only measures the motion: it keeps the camera of the last frame (or FSR would see every pixel
+        // stand still while the camera turns, and lay the frames before over this one).
+        else if (m_temporalAntiAliasing.has_value() && usesFsr3)
+            m_temporalAntiAliasing->ForgetHistory();
+        else if (m_temporalAntiAliasing.has_value())
+            m_temporalAntiAliasing->Reset();
+        // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
+        // whatever space the weapon is drawn in. The wind first: the grass sways in the shadow map too.
+        Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
+                                                                            m_level.GetFog());
+        // Wrapped every hour: a float keeps its fractions of a second only while it is small, and the waves of the wind
+        // jump once an hour, unnoticed.
+        m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
+        lighting.windTime = m_windTime;
+        if (usesFsr3)
+            lighting.mipBias = Renderer::Fsr3::CalculateMipBias(sceneWidth, widthInPixels);
+
+        // The shadow map has its own framebuffer, so it is drawn before the scene's.
+        const entt::entity shadowedLight = DrawShadowMap(view, interpolationFactor, lighting);
+        DrawSunShadowMap(view, interpolationFactor, lighting);
+        const Renderer::LevelSunShadow* levelSunShadow = UpdateLevelSunShadow();
+        if (levelSunShadow != nullptr && levelSunShadow->IsDrawn())
+        {
+            lighting.levelSunShadow = levelSunShadow;
+            lighting.viewToLevelSun = levelSunShadow->GetWorldToTexture() * glm::inverse(view.viewMatrix);
+        }
+
+        // The scene begins here, before the passes below: its depth prepass is the depth the ambient occlusion works
+        // from. The frame of temporal anti-aliasing begins before it (the last result kept as the history, not cleared).
+        if (usesTemporalAntiAliasing)
+            m_temporalAntiAliasing->BeginFrame(m_sceneFramebuffer, sceneWidth, sceneHeight);
+        m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
+
+        // The depth of the opaque world first, so the world lights every pixel only once (not in wireframe: its
+        // edges are not where the faces are).
+        const bool usesDepthPrepass = m_renderSettings.isDepthPrepassEnabled && !m_renderSettings.isWireframeEnabled;
+        if (usesDepthPrepass)
+        {
+            Renderer::GLDebugGroup group("Depth prepass");
+            // With temporal anti-aliasing (TAA or FSR 3) it also writes how far every pixel moved with its object.
+            const bool writesObjectMotion = usesTemporalAntiAliasing || usesFsr3;
+            if (writesObjectMotion)
+            {
+                m_objectMotion.BeginFrame(lighting.windTime);
+                m_sceneFramebuffer.BeginObjectMotion();
+            }
+            m_renderStatistics += Renderer::DrawDepthPrepass(
+                m_registry, view, interpolationFactor, m_renderAssets, m_systemShaders, m_renderSettings, lighting,
+                m_skinningBuffer, writesObjectMotion ? &m_objectMotion : nullptr,
+                writesObjectMotion ? m_temporalAntiAliasing->GetPreviousViewProjection(unjitteredViewProjection)
+                                   : unjitteredViewProjection);
+            if (writesObjectMotion)
+                m_sceneFramebuffer.EndObjectMotion();
+        }
+
+        // The ambient occlusion needs the depth of the scene before the scene is drawn: from the depth prepass, or
+        // drawn into its own framebuffer without it. A still scene keeps the occlusion it made (it was made with these
+        // same settings, so it is on).
+        if (m_ambientOcclusion.has_value())
+        {
+            Renderer::GLDebugGroup group("Ambient occlusion");
+            const bool isKept = !stillScene.NeedsPass(Renderer::StillPass::AmbientOcclusion);
+            if (isKept || m_ambientOcclusion->Update(m_registry, view, interpolationFactor, m_renderAssets,
+                                                     m_systemShaders, m_renderSettings, lighting, m_skinningBuffer,
+                                                     sceneWidth, sceneHeight, m_renderStatistics,
+                                                     usesDepthPrepass ? &m_sceneFramebuffer : nullptr))
+            {
+                stillScene.CountPass(Renderer::StillPass::AmbientOcclusion);
+                lighting.ambientOcclusion = &*m_ambientOcclusion;
+                lighting.ambientOcclusionStrength =
+                    std::clamp(m_renderSettings.ambientOcclusion.strength, 0.0f, 4.0f);
+            }
+        }
+
+        // The weapon in the hands has an occlusion of its own: it is not in the depth of the scene (it is drawn over
+        // the scene, with its own projection), and without it the stock lay on the hand without a shadow, a light gap
+        // between them. From the depth of the weapon and the hands alone, at the same time as the scene's, before the
+        // scene is drawn (the weapon is drawn last, into the scene's framebuffer).
+        bool isWeaponOccluded = false;
+        if (const std::optional<glm::mat4> weaponProjection = FindWeaponProjection(aspectRatio);
+            weaponProjection.has_value() && m_weaponAmbientOcclusion.has_value() &&
+            m_renderSettings.ambientOcclusion.isWeaponEnabled)
+        {
+            Renderer::GLDebugGroup group("Weapon ambient occlusion");
+            const auto drawWeaponDepth = [&] {
+                DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting, true);
+            };
+            isWeaponOccluded = m_weaponAmbientOcclusion->Update(drawWeaponDepth, *weaponProjection,
+                                                                m_renderSettings.ambientOcclusion.weaponRadius,
+                                                                m_renderSettings, sceneWidth, sceneHeight);
+        }
+
+        // In the order things cover each other: the solid world, the see-through effects in it, the debug lines, the
+        // weapon in the hands; then the scene goes onto the screen, and the game interface is drawn over everything.
+        // Every pass is a named group of OpenGL commands, so a frame captured by RenderDoc reads as these passes.
+        const Renderer::LightCounts lightCounts =
+            m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor, shadowedLight);
+        lighting.lightCount = lightCounts.all;
+        lighting.lights = m_lightBuffer.GetLights();
+        // The lights and the middles of the models are in the coordinates of the camera; the walls in the world.
+        const glm::mat4 cameraToWorld = glm::inverse(view.viewMatrix);
+        lighting.isLightBlocked = [this, cameraToWorld](const glm::vec3& from, const glm::vec3& to)
+        {
+            return IsLightBlocked(glm::vec3(cameraToWorld * glm::vec4(from, 1.0f)),
+                                  glm::vec3(cameraToWorld * glm::vec4(to, 1.0f)));
+        };
+        lighting.dynamicLightCount = lightCounts.dynamic;
+        lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
+        lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
+        lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
+        lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
+
+        // The beams of the sun for every pixel (see Renderer::SunShafts), where the shadow of the level is drawn.
+        const bool drawsPixelShafts = m_sunShafts.has_value() && m_fogVolume.has_value() && lighting.probes != nullptr &&
+                                      levelSunShadow != nullptr && levelSunShadow->IsDrawn();
+        if (m_fogVolume.has_value() && lighting.probes != nullptr)
+        {
+            m_fogVolume->Update(view, *lighting.probes, lighting.fog, m_level.GetSun().towardsSun, levelSunShadow,
+                                m_renderSettings.shadows.forwardScattering,
+                                m_renderSettings.shadows.lightShaftStrength, drawsPixelShafts);
+            lighting.fogVolume = &m_fogVolume->GetTexture();
+        }
+
+        // This frame's part of the map of the clouds, before the scene: the sky reads it.
+        // In a still scene they stop once made (counted only when the map is there: its noise is made on a thread).
+        const bool hasClouds = m_clouds.has_value() && m_renderSettings.clouds.isEnabled;
+        if (hasClouds && stillScene.NeedsPass(Renderer::StillPass::Clouds))
+        {
+            m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
+                             Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB),
+                             m_renderSettings.clouds.updateParts);
+            if (m_clouds->IsReady())
+                stillScene.CountPass(Renderer::StillPass::Clouds);
+        }
+
+        // What shiny surfaces reflect: seen from the probes once, after the clouds (they are in the sky it reflects).
+        lighting.reflections = UpdateReflectionProbes(lighting, hasClouds, interpolationFactor);
+
+        // The shadow the weapon in the hands and the hands throw on each other (see Renderer/WeaponShadow.h), from the
+        // light that lights them most: the sun, where the way to it from the eyes is open, or a lamp. Its map holds
+        // the sphere around the weapon, seen along that light; drawn before the scene, which has its own framebuffer.
+        Renderer::SceneLighting weaponShadowing;
+        if (const std::optional<glm::mat4> weaponProjection = FindWeaponProjection(aspectRatio);
+            weaponProjection.has_value() && m_renderSettings.shadows.isWeaponEnabled)
+        {
+            const auto& weaponViewModel = m_registry.get<Gameplay::WeaponViewModel>(m_gameplay.player);
+            const glm::mat4 weaponMatrix = Gameplay::CalculateWeaponViewModelMatrix(weaponViewModel);
+            const glm::vec3 weaponCenter = glm::vec3(weaponMatrix[3]);
+            const float weaponRadius = glm::length(m_renderAssets.models.Get(weaponViewModel.model).size) * 0.5f *
+                                       glm::length(glm::vec3(weaponMatrix[0])) * Renderer::WeaponShadowMargin;
+
+            // A ray from the eyes to the sun: open if it reaches the sky (or nothing) before 500 m. Light goes through
+            // clip, like shots.
+            const glm::dvec3 eyes(view.position);
+            const World::TraceResult towardsSun = World::TraceBox(
+                m_level.GetShotBrushes(), eyes, eyes + glm::dvec3(m_level.GetSun().towardsSun) * 500.0,
+                glm::dvec3(0.0));
+            const bool seesSun = towardsSun.fraction >= 1.0 || towardsSun.hasHitSky;
+
+            const std::optional<Renderer::WeaponShadowLight> shadowLight = Renderer::ChooseWeaponShadowLight(
+                lighting.lights, lighting.dynamicLightCount, weaponCenter,
+                seesSun ? lighting.probeSunColor : glm::vec3(0.0f), lighting.sunDirection, m_weaponShadowLight);
+            m_weaponShadowLight.reset();
+            if (shadowLight.has_value())
+            {
+                Renderer::GLDebugGroup group("Weapon shadow map");
+                m_weaponShadowLight = shadowLight->lightIndex;
+                const glm::mat4 shadowMatrix =
+                    Renderer::CalculateWeaponShadowMatrix(weaponCenter, weaponRadius, shadowLight->towardsLight);
+                m_weaponShadowMap.Begin(Renderer::WeaponShadowMapSize);
+                const Renderer::View shadowView{.projectionMatrix = shadowMatrix};
+                DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting, true, &shadowView);
+                weaponShadowing.weaponShadowMap = &m_weaponShadowMap;
+                weaponShadowing.weaponShadowLight = shadowLight->lightIndex;
+                weaponShadowing.viewToWeaponShadow = shadowMatrix;
+            }
+        }
+
+        const Renderer::PlanarReflection* waterReflection =
+            DrawWaterReflection(view, lighting, hasClouds, interpolationFactor, sceneWidth, sceneHeight);
+        // Back to the scene, begun above, after the passes that drew into framebuffers of their own.
+        m_sceneFramebuffer.Resume();
+        lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
+
+        // The reflections found on the screen: over the depth of the ambient occlusion, in the last frame's picture.
+        const bool usesScreenReflections = m_renderSettings.reflections.isEnabled &&
+                                           m_renderSettings.reflections.isScreenSpaceEnabled &&
+                                           lighting.ambientOcclusion != nullptr;
+        lighting.screenReflections = usesScreenReflections && m_screenReflections.HasHistory(sceneWidth, sceneHeight)
+                                         ? &m_screenReflections
+                                         : nullptr;
+        {
+            Renderer::GLDebugGroup group("World");
+            m_renderStatistics += Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
+                                                      m_systemShaders, m_renderSettings, lighting, m_skinningBuffer,
+                                                      {.followsDepthPrepass = usesDepthPrepass});
+        }
+        {
+            Renderer::GLDebugGroup group("Sky");
+            m_renderStatistics +=
+                Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
+                                  hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
+        }
+        // FSR 3: the scene before its transparent things, for the reactive mask (see Renderer::Fsr3::CaptureOpaque).
+        if (usesFsr3)
+            m_fsr3->CaptureOpaque(m_sceneFramebuffer);
+        {
+            Renderer::GLDebugGroup group("Water");
+            m_renderStatistics += m_waterRenderer.Draw(m_registry, view, m_renderAssets, m_systemShaders, lighting,
+                                                       m_sceneFramebuffer, m_windTime, waterReflection, levelSunShadow);
+        }
+        {
+            Renderer::GLDebugGroup group("Effects");
+            DrawEffects(view, lighting);
+        }
+        // Where the water and the effects changed the scene. Before the sun shafts, which brighten the fog everywhere,
+        // and before the weapon, whose pixels are opaque and have their motion.
+        if (usesFsr3)
+            m_fsr3->GenerateReactiveMask(m_sceneFramebuffer);
+        if (drawsPixelShafts)
+        {
+            Renderer::GLDebugGroup group("Sun shafts");
+            m_sunShafts->Apply(m_sceneFramebuffer, view, lighting.fog, *levelSunShadow, m_level.GetSun().towardsSun,
+                               lighting.probes->fogSunLight, m_renderSettings.shadows.forwardScattering,
+                               m_renderSettings.shadows.lightShaftStrength, m_renderSettings.isIntegratedGPU ? 4 : 2,
+                               !stillScene.NeedsPass(Renderer::StillPass::SunShafts));
+            stillScene.CountPass(Renderer::StillPass::SunShafts);
+        }
+
+        // The picture so far is what the next frame's puddles reflect: before the motion blur smears it and before
+        // the weapon, which the depth of the scene does not hold.
+        // A still scene keeps the first picture it took.
+        if (usesScreenReflections)
+        {
+            if (stillScene.NeedsPass(Renderer::StillPass::ScreenReflections))
+            {
+                Renderer::GLDebugGroup group("Screen reflections history");
+                m_screenReflections.Capture(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix);
+                stillScene.CountPass(Renderer::StillPass::ScreenReflections);
+            }
+        }
+        else
+            m_screenReflections.Reset();
+
+        // The world smeared along the motion of the camera, before what moves with the eyes: the weapon in the hands.
+        // Nothing to smear in a still scene.
+        if (m_motionBlur.has_value() && !stillScene.IsStill())
+        {
+            Renderer::GLDebugGroup group("Motion blur");
+            m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix, m_renderSettings.motionBlur);
+        }
+
+        // Where the pixels of the world were a frame ago, before the weapon clears the depth of the world.
+        if (usesTemporalAntiAliasing || usesFsr3)
+        {
+            Renderer::GLDebugGroup group("TAA motion");
+            m_temporalAntiAliasing->CaptureMotion(m_sceneFramebuffer, unjitteredViewProjection);
+        }
+
+        AddDebugLines(interpolationFactor);
+        const glm::vec2 viewportSize(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
+        const glm::vec2 sceneSize(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
+
+        {
+            Renderer::GLDebugGroup group("Debug lines");
+
+            // The line width is given at 100% display scale, like the debug overlay: on a 4K monitor at 200% it doubles.
+            m_debugLineRenderer.Draw(m_debugLines, view, m_renderAssets.shaders.Get(m_systemShaders.debugLines),
+                                     sceneSize, DebugLineWidth * m_window.GetDisplayScale() * renderScale);
+        }
+        {
+            Renderer::GLDebugGroup group("Weapon");
+            // The weapon reads its own occlusion (see above); the scene's is that of the wall behind it.
+            Renderer::SceneLighting weaponLighting = lighting;
+            weaponLighting.ambientOcclusion = isWeaponOccluded ? &*m_weaponAmbientOcclusion : nullptr;
+            weaponLighting.screenReflections = nullptr;
+            weaponLighting.ambientScale = WeaponAmbientScale;
+            weaponLighting.weaponShadowMap = weaponShadowing.weaponShadowMap;
+            weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
+            weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;
+            DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting);
+
+            // With temporal anti-aliasing, how far the pixels of the weapon moved with it, in place of the motion of the
+            // world behind them (the motion of the world was captured above).
+            if ((usesTemporalAntiAliasing || usesFsr3) && FindWeaponProjection(aspectRatio).has_value())
+            {
+                m_weaponMotion.BeginFrame(0.0f);
+                m_sceneFramebuffer.BeginObjectMotion();
+                DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting, false, nullptr,
+                                    &m_weaponMotion);
+                m_sceneFramebuffer.EndObjectMotion();
+                m_temporalAntiAliasing->CaptureWeaponMotion(m_sceneFramebuffer, *FindWeaponProjection(aspectRatio),
+                                                            view.projectionMatrix);
+            }
+        }
+        // The frame blended into the frames before, the weapon with it (the edges of everything drawn so far).
+        if (usesTemporalAntiAliasing)
+        {
+            Renderer::GLDebugGroup group("TAA resolve");
+            m_temporalAntiAliasing->Resolve(m_sceneFramebuffer, FindWeaponProjection(aspectRatio).has_value());
+        }
+        else if (usesFsr3 && m_temporalAntiAliasing->GetMotion() != nullptr)
+        {
+            Renderer::GLDebugGroup group("FSR 3");
+            m_fsr3->Dispatch(m_sceneFramebuffer, *m_temporalAntiAliasing->GetDepth(), *m_temporalAntiAliasing->GetMotion(),
+                             {.renderWidth = sceneWidth,
+                              .renderHeight = sceneHeight,
+                              .displayWidth = widthInPixels,
+                              .displayHeight = heightInPixels,
+                              .jitter = fsr3Jitter,
+                              .nearPlane = viewLens.nearPlane,
+                              .farPlane = viewLens.farPlane,
+                              .verticalFOV = viewLens.verticalFOV,
+                              .deltaTime = deltaTime});
+        }
+        // How bright the finished scene is, before it goes onto the screen. In a still scene it settles and stays.
+        if (m_eyeAdaptation.has_value() && stillScene.NeedsPass(Renderer::StillPass::EyeAdaptation))
+        {
+            Renderer::GLDebugGroup group("Eye adaptation");
+            m_eyeAdaptation->Update(m_sceneFramebuffer, m_renderSettings.eyeAdaptation, deltaTime);
+            stillScene.CountPass(Renderer::StillPass::EyeAdaptation);
+        }
+        // The screen blurred behind the weapon wheel, as it opens (made from the chain of bloom, see Present).
+        float screenBlur = 0.0f;
+        if (const auto* weaponWheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player))
+            screenBlur = Gameplay::CalculateWeaponWheelBlur(*weaponWheel);
+        // The glow around bright light, from the finished scene.
+        if (m_bloom.has_value())
+        {
+            Renderer::GLDebugGroup group("Bloom");
+            m_bloom->Update(m_sceneFramebuffer, m_renderSettings.bloom, screenBlur > 0.0f);
+        }
+        // The color table of the grade, made again only when the grade has changed (the Post effects window): 32 thousand
+        // colors graded on the CPU, a fraction of a millisecond.
+        if (!m_colorGradeTable.has_value() || m_colorGradeOfTable != m_renderSettings.colorGrade.grade)
+        {
+            PROFILE_ZONE_NAMED("Build color grade table");
+            m_colorGradeOfTable = m_renderSettings.colorGrade.grade;
+            m_colorGradeTable = Renderer::GLTexture::CreateVolume(
+                Renderer::BuildColorGradeTable(m_colorGradeOfTable), Renderer::ColorGradeTableSize,
+                Renderer::ColorGradeTableSize, Renderer::ColorGradeTableSize, 4);
+        }
+        // How strongly the last blow to the player still splits the colors (see Gameplay::DamageReaction).
+        float blowAberration = 0.0f;
+        if (m_registry.valid(m_gameplay.player))
+            if (const auto* reaction = m_registry.try_get<Gameplay::DamageReaction>(m_gameplay.player))
+                blowAberration = m_options.gameplay.arePainEffectsEnabled ? reaction->aberration : 0.0f;
+        {
+            Renderer::GLDebugGroup group("Present");
+            const Renderer::SceneFramebuffer::PresentShaders presentShaders{
+                .present = m_renderAssets.shaders.Get(m_systemShaders.present),
+                .fxaa = m_renderAssets.shaders.Get(m_systemShaders.fxaa),
+                .fsrUpscale = m_renderAssets.shaders.Get(m_systemShaders.fsrUpscale),
+                .fsrSharpen = m_renderAssets.shaders.Get(m_systemShaders.fsrSharpen),
+            };
+            m_sceneFramebuffer.Present(presentShaders, m_renderSettings,
+                                       m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr,
+                                       m_bloom.has_value() ? &*m_bloom : nullptr,
+                                       m_renderSettings.colorGrade.isEnabled ? &*m_colorGradeTable : nullptr,
+                                       blowAberration, widthInPixels, heightInPixels, screenBlur);
+        }
+    }
+
     void Application::Render(const Core::FrameStatistics& frameStatistics, float deltaTime)
     {
         PROFILE_ZONE();
@@ -1965,446 +2411,48 @@ namespace Abomination
         // A minimized window has a height of 0: there is nothing to draw, and the aspect ratio would divide by zero.
         if (widthInPixels > 0 && heightInPixels > 0)
         {
-            const float interpolationFactor = m_fixedTimestep.GetInterpolationFactor();
-            const float aspectRatio = static_cast<float>(widthInPixels) / static_cast<float>(heightInPixels);
-
-            // The camera is drawn from where it is between the last two ticks, like every other interpolated entity.
-            const Core::Transform cameraTransform =
-                Gameplay::CalculateViewTransform(m_gameplay, m_registry, interpolationFactor);
-            const Renderer::CameraLens viewLens = Gameplay::GetViewLens(m_gameplay, m_registry);
-            Renderer::View view = Renderer::CalculateView(cameraTransform, viewLens, aspectRatio);
-
-            // The ears are where the eyes are: 3D sounds are heard from the place the scene is seen from.
-            m_audio.SetListener(cameraTransform.position, cameraTransform.rotation * Core::LocalForward);
-
-            // The scene is drawn into the HDR framebuffer in linear values, and the background with it: the color above is
-            // given in sRGB, the way it was picked (see Renderer::SceneFramebuffer).
-            // At the render scale (see Renderer::RenderSettings::renderScale): everything until Present is drawn at
-            // sceneWidth x sceneHeight.
-            // FSR 3 takes the place of the resolve of TAA (its motion it takes from TAA) and stretches the scene over the
-            // screen itself, from as little as a third of its size (its ULTRA PERFORMANCE); the stretching of Present, from
-            // half.
-            const bool usesFsr3 =
-                m_fsr3.has_value() && m_temporalAntiAliasing.has_value() && m_renderSettings.isFsr3Enabled;
-            const float smallestRenderScale = usesFsr3 ? 1.0f / 3.0f : 0.5f;
-            const float renderScale =
-                std::clamp(Renderer::GetActiveRenderScale(m_renderSettings), smallestRenderScale, 1.0f);
-            const int sceneWidth = std::max(1, static_cast<int>(std::lround(static_cast<float>(widthInPixels) * renderScale)));
-            const int sceneHeight =
-                std::max(1, static_cast<int>(std::lround(static_cast<float>(heightInPixels) * renderScale)));
-            // The scene of the main menu stands still: several passes below make their result once and keep it.
-            Renderer::StillScene& stillScene = m_menuSceneRenderer.GetStillScene();
-            stillScene.BeginFrame(m_screenFlow.GetScreen() == GameScreen::MainMenu, m_renderSettings, sceneWidth,
-                                  sceneHeight, view.viewMatrix);
-
-            // Temporal anti-aliasing: the camera of this frame shifted by its jitter, for every pass that draws the
-            // scene; the motion of the pixels is measured with the camera as it is (see TemporalAntiAliasing).
-            const glm::mat4 unjitteredViewProjection = view.projectionMatrix * view.viewMatrix;
-            const bool usesTemporalAntiAliasing = !usesFsr3 && m_temporalAntiAliasing.has_value() &&
-                                                  m_renderSettings.antiAliasing == Renderer::AntiAliasing::TAA;
-            m_screenShift = glm::vec2(0.0f);
-            glm::vec2 fsr3Jitter(0.0f);
-            if (usesFsr3)
+            // Paused: the level stands still behind the pause menu, as it was when the game was paused, blurred and dark
+            // (see Renderer::PauseBackdrop), and is not drawn again; else the scene, drawn and put onto the screen.
+            const Renderer::GLShaderProgram& backdropProgram = m_renderAssets.shaders.Get(m_systemShaders.pauseBackdrop);
+            if (!m_isPaused || !m_pauseBackdrop.IsCaptured(widthInPixels, heightInPixels))
             {
-                fsr3Jitter = Renderer::Fsr3::CalculateJitter(
-                    m_fsr3FrameIndex++, Renderer::Fsr3::CalculateJitterPhaseCount(sceneWidth, widthInPixels));
-                m_screenShift = Renderer::TemporalAntiAliasing::ToScreenShift(fsr3Jitter, sceneWidth, sceneHeight);
-                view.projectionMatrix = Renderer::TemporalAntiAliasing::JitterProjection(view.projectionMatrix, m_screenShift);
+                DrawScene(widthInPixels, heightInPixels, deltaTime);
+                // The first frame of the pause: the scene just drawn is kept.
+                if (m_isPaused)
+                    m_pauseBackdrop.Capture(widthInPixels, heightInPixels, backdropProgram);
             }
-            else if (m_fsr3.has_value())
-                m_fsr3->Reset();
-            if (usesTemporalAntiAliasing)
+            if (m_isPaused)
             {
-                m_screenShift = Renderer::TemporalAntiAliasing::ToScreenShift(m_temporalAntiAliasing->GetJitter(),
-                                                                             sceneWidth, sceneHeight);
-                view.projectionMatrix = Renderer::TemporalAntiAliasing::JitterProjection(view.projectionMatrix, m_screenShift);
+                Renderer::GLDebugGroup group("Pause backdrop");
+                m_renderStatistics.drawCallCount += m_pauseBackdrop.Draw(m_gameUI.GetPauseDarkening(), backdropProgram);
             }
-            // With FSR 3 TAA only measures the motion: it keeps the camera of the last frame (or FSR would see every pixel
-            // stand still while the camera turns, and lay the frames before over this one).
-            else if (m_temporalAntiAliasing.has_value() && usesFsr3)
-                m_temporalAntiAliasing->ForgetHistory();
-            else if (m_temporalAntiAliasing.has_value())
-                m_temporalAntiAliasing->Reset();
-            // The light of the frame, in the coordinates of the camera: the world and the weapon in the hands share it,
-            // whatever space the weapon is drawn in. The wind first: the grass sways in the shadow map too.
-            Renderer::SceneLighting lighting = Renderer::CalculateSceneLighting(view, m_renderSettings, m_level.GetSun(),
-                                                                                m_level.GetFog());
-            // Wrapped every hour: a float keeps its fractions of a second only while it is small, and the waves of the wind
-            // jump once an hour, unnoticed.
-            m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
-            lighting.windTime = m_windTime;
-            if (usesFsr3)
-                lighting.mipBias = Renderer::Fsr3::CalculateMipBias(sceneWidth, widthInPixels);
-
-            // The shadow map has its own framebuffer, so it is drawn before the scene's.
-            const entt::entity shadowedLight = DrawShadowMap(view, interpolationFactor, lighting);
-            DrawSunShadowMap(view, interpolationFactor, lighting);
-            const Renderer::LevelSunShadow* levelSunShadow = UpdateLevelSunShadow();
-            if (levelSunShadow != nullptr && levelSunShadow->IsDrawn())
-            {
-                lighting.levelSunShadow = levelSunShadow;
-                lighting.viewToLevelSun = levelSunShadow->GetWorldToTexture() * glm::inverse(view.viewMatrix);
-            }
-
-            // The scene begins here, before the passes below: its depth prepass is the depth the ambient occlusion works
-            // from. The frame of temporal anti-aliasing begins before it (the last result kept as the history, not cleared).
-            if (usesTemporalAntiAliasing)
-                m_temporalAntiAliasing->BeginFrame(m_sceneFramebuffer, sceneWidth, sceneHeight);
-            m_sceneFramebuffer.Begin(sceneWidth, sceneHeight, Renderer::ConvertSRGBToLinear(BackgroundColor));
-
-            // The depth of the opaque world first, so the world lights every pixel only once (not in wireframe: its
-            // edges are not where the faces are).
-            const bool usesDepthPrepass = m_renderSettings.isDepthPrepassEnabled && !m_renderSettings.isWireframeEnabled;
-            if (usesDepthPrepass)
-            {
-                Renderer::GLDebugGroup group("Depth prepass");
-                // With temporal anti-aliasing (TAA or FSR 3) it also writes how far every pixel moved with its object.
-                const bool writesObjectMotion = usesTemporalAntiAliasing || usesFsr3;
-                if (writesObjectMotion)
-                {
-                    m_objectMotion.BeginFrame(lighting.windTime);
-                    m_sceneFramebuffer.BeginObjectMotion();
-                }
-                m_renderStatistics += Renderer::DrawDepthPrepass(
-                    m_registry, view, interpolationFactor, m_renderAssets, m_systemShaders, m_renderSettings, lighting,
-                    m_skinningBuffer, writesObjectMotion ? &m_objectMotion : nullptr,
-                    writesObjectMotion ? m_temporalAntiAliasing->GetPreviousViewProjection(unjitteredViewProjection)
-                                       : unjitteredViewProjection);
-                if (writesObjectMotion)
-                    m_sceneFramebuffer.EndObjectMotion();
-            }
-
-            // The ambient occlusion needs the depth of the scene before the scene is drawn: from the depth prepass, or
-            // drawn into its own framebuffer without it. A still scene keeps the occlusion it made (it was made with these
-            // same settings, so it is on).
-            if (m_ambientOcclusion.has_value())
-            {
-                Renderer::GLDebugGroup group("Ambient occlusion");
-                const bool isKept = !stillScene.NeedsPass(Renderer::StillPass::AmbientOcclusion);
-                if (isKept || m_ambientOcclusion->Update(m_registry, view, interpolationFactor, m_renderAssets,
-                                                         m_systemShaders, m_renderSettings, lighting, m_skinningBuffer,
-                                                         sceneWidth, sceneHeight, m_renderStatistics,
-                                                         usesDepthPrepass ? &m_sceneFramebuffer : nullptr))
-                {
-                    stillScene.CountPass(Renderer::StillPass::AmbientOcclusion);
-                    lighting.ambientOcclusion = &*m_ambientOcclusion;
-                    lighting.ambientOcclusionStrength =
-                        std::clamp(m_renderSettings.ambientOcclusion.strength, 0.0f, 4.0f);
-                }
-            }
-
-            // The weapon in the hands has an occlusion of its own: it is not in the depth of the scene (it is drawn over
-            // the scene, with its own projection), and without it the stock lay on the hand without a shadow, a light gap
-            // between them. From the depth of the weapon and the hands alone, at the same time as the scene's, before the
-            // scene is drawn (the weapon is drawn last, into the scene's framebuffer).
-            bool isWeaponOccluded = false;
-            if (const std::optional<glm::mat4> weaponProjection = FindWeaponProjection(aspectRatio);
-                weaponProjection.has_value() && m_weaponAmbientOcclusion.has_value() &&
-                m_renderSettings.ambientOcclusion.isWeaponEnabled)
-            {
-                Renderer::GLDebugGroup group("Weapon ambient occlusion");
-                const auto drawWeaponDepth = [&] {
-                    DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting, true);
-                };
-                isWeaponOccluded = m_weaponAmbientOcclusion->Update(drawWeaponDepth, *weaponProjection,
-                                                                    m_renderSettings.ambientOcclusion.weaponRadius,
-                                                                    m_renderSettings, sceneWidth, sceneHeight);
-            }
-
-            // In the order things cover each other: the solid world, the see-through effects in it, the debug lines, the
-            // weapon in the hands; then the scene goes onto the screen, and the game interface is drawn over everything.
-            // Every pass is a named group of OpenGL commands, so a frame captured by RenderDoc reads as these passes.
-            const Renderer::LightCounts lightCounts =
-                m_lightBuffer.Upload(m_registry, view.viewMatrix, interpolationFactor, shadowedLight);
-            lighting.lightCount = lightCounts.all;
-            lighting.lights = m_lightBuffer.GetLights();
-            // The lights and the middles of the models are in the coordinates of the camera; the walls in the world.
-            const glm::mat4 cameraToWorld = glm::inverse(view.viewMatrix);
-            lighting.isLightBlocked = [this, cameraToWorld](const glm::vec3& from, const glm::vec3& to)
-            {
-                return IsLightBlocked(glm::vec3(cameraToWorld * glm::vec4(from, 1.0f)),
-                                      glm::vec3(cameraToWorld * glm::vec4(to, 1.0f)));
-            };
-            lighting.dynamicLightCount = lightCounts.dynamic;
-            lighting.lightmap = m_lightmapTexture.has_value() ? &*m_lightmapTexture : nullptr;
-            lighting.fireLightmap = m_fireLightmapTexture.has_value() ? &*m_fireLightmapTexture : nullptr;
-            lighting.fireCount = m_fireBuffer.Upload(m_registry, m_level.GetFireLights());
-            lighting.probes = m_lightProbes.has_value() ? &*m_lightProbes : nullptr;
-
-            // The beams of the sun for every pixel (see Renderer::SunShafts), where the shadow of the level is drawn.
-            const bool drawsPixelShafts = m_sunShafts.has_value() && m_fogVolume.has_value() && lighting.probes != nullptr &&
-                                          levelSunShadow != nullptr && levelSunShadow->IsDrawn();
-            if (m_fogVolume.has_value() && lighting.probes != nullptr)
-            {
-                m_fogVolume->Update(view, *lighting.probes, lighting.fog, m_level.GetSun().towardsSun, levelSunShadow,
-                                    m_renderSettings.shadows.forwardScattering,
-                                    m_renderSettings.shadows.lightShaftStrength, drawsPixelShafts);
-                lighting.fogVolume = &m_fogVolume->GetTexture();
-            }
-
-            // This frame's part of the map of the clouds, before the scene: the sky reads it.
-            // In a still scene they stop once made (counted only when the map is there: its noise is made on a thread).
-            const bool hasClouds = m_clouds.has_value() && m_renderSettings.clouds.isEnabled;
-            if (hasClouds && stillScene.NeedsPass(Renderer::StillPass::Clouds))
-            {
-                m_clouds->Update(m_gameplay.effects.time, m_renderSettings.clouds, m_level.GetSun(), lighting.fog.color,
-                                 Renderer::ConvertSRGBToLinear(Renderer::SkyTopColorSRGB),
-                                 m_renderSettings.clouds.updateParts);
-                if (m_clouds->IsReady())
-                    stillScene.CountPass(Renderer::StillPass::Clouds);
-            }
-
-            // What shiny surfaces reflect: seen from the probes once, after the clouds (they are in the sky it reflects).
-            lighting.reflections = UpdateReflectionProbes(lighting, hasClouds, interpolationFactor);
-
-            // The shadow the weapon in the hands and the hands throw on each other (see Renderer/WeaponShadow.h), from the
-            // light that lights them most: the sun, where the way to it from the eyes is open, or a lamp. Its map holds
-            // the sphere around the weapon, seen along that light; drawn before the scene, which has its own framebuffer.
-            Renderer::SceneLighting weaponShadowing;
-            if (const std::optional<glm::mat4> weaponProjection = FindWeaponProjection(aspectRatio);
-                weaponProjection.has_value() && m_renderSettings.shadows.isWeaponEnabled)
-            {
-                const auto& weaponViewModel = m_registry.get<Gameplay::WeaponViewModel>(m_gameplay.player);
-                const glm::mat4 weaponMatrix = Gameplay::CalculateWeaponViewModelMatrix(weaponViewModel);
-                const glm::vec3 weaponCenter = glm::vec3(weaponMatrix[3]);
-                const float weaponRadius = glm::length(m_renderAssets.models.Get(weaponViewModel.model).size) * 0.5f *
-                                           glm::length(glm::vec3(weaponMatrix[0])) * Renderer::WeaponShadowMargin;
-
-                // A ray from the eyes to the sun: open if it reaches the sky (or nothing) before 500 m. Light goes through
-                // clip, like shots.
-                const glm::dvec3 eyes(view.position);
-                const World::TraceResult towardsSun = World::TraceBox(
-                    m_level.GetShotBrushes(), eyes, eyes + glm::dvec3(m_level.GetSun().towardsSun) * 500.0,
-                    glm::dvec3(0.0));
-                const bool seesSun = towardsSun.fraction >= 1.0 || towardsSun.hasHitSky;
-
-                const std::optional<Renderer::WeaponShadowLight> shadowLight = Renderer::ChooseWeaponShadowLight(
-                    lighting.lights, lighting.dynamicLightCount, weaponCenter,
-                    seesSun ? lighting.probeSunColor : glm::vec3(0.0f), lighting.sunDirection, m_weaponShadowLight);
-                m_weaponShadowLight.reset();
-                if (shadowLight.has_value())
-                {
-                    Renderer::GLDebugGroup group("Weapon shadow map");
-                    m_weaponShadowLight = shadowLight->lightIndex;
-                    const glm::mat4 shadowMatrix =
-                        Renderer::CalculateWeaponShadowMatrix(weaponCenter, weaponRadius, shadowLight->towardsLight);
-                    m_weaponShadowMap.Begin(Renderer::WeaponShadowMapSize);
-                    const Renderer::View shadowView{.projectionMatrix = shadowMatrix};
-                    DrawWeaponViewModel(aspectRatio, view, interpolationFactor, lighting, true, &shadowView);
-                    weaponShadowing.weaponShadowMap = &m_weaponShadowMap;
-                    weaponShadowing.weaponShadowLight = shadowLight->lightIndex;
-                    weaponShadowing.viewToWeaponShadow = shadowMatrix;
-                }
-            }
-
-            const Renderer::PlanarReflection* waterReflection =
-                DrawWaterReflection(view, lighting, hasClouds, interpolationFactor, sceneWidth, sceneHeight);
-            // Back to the scene, begun above, after the passes that drew into framebuffers of their own.
-            m_sceneFramebuffer.Resume();
-            lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
-
-            // The reflections found on the screen: over the depth of the ambient occlusion, in the last frame's picture.
-            const bool usesScreenReflections = m_renderSettings.reflections.isEnabled &&
-                                               m_renderSettings.reflections.isScreenSpaceEnabled &&
-                                               lighting.ambientOcclusion != nullptr;
-            lighting.screenReflections = usesScreenReflections && m_screenReflections.HasHistory(sceneWidth, sceneHeight)
-                                             ? &m_screenReflections
-                                             : nullptr;
-            {
-                Renderer::GLDebugGroup group("World");
-                m_renderStatistics += Renderer::DrawMeshes(m_registry, view, interpolationFactor, m_renderAssets,
-                                                          m_systemShaders, m_renderSettings, lighting, m_skinningBuffer,
-                                                          {.followsDepthPrepass = usesDepthPrepass});
-            }
-            {
-                Renderer::GLDebugGroup group("Sky");
-                m_renderStatistics +=
-                    Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
-                                      hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
-            }
-            // FSR 3: the scene before its transparent things, for the reactive mask (see Renderer::Fsr3::CaptureOpaque).
-            if (usesFsr3)
-                m_fsr3->CaptureOpaque(m_sceneFramebuffer);
-            {
-                Renderer::GLDebugGroup group("Water");
-                m_renderStatistics += m_waterRenderer.Draw(m_registry, view, m_renderAssets, m_systemShaders, lighting,
-                                                           m_sceneFramebuffer, m_windTime, waterReflection, levelSunShadow);
-            }
-            {
-                Renderer::GLDebugGroup group("Effects");
-                DrawEffects(view, lighting);
-            }
-            // Where the water and the effects changed the scene. Before the sun shafts, which brighten the fog everywhere,
-            // and before the weapon, whose pixels are opaque and have their motion.
-            if (usesFsr3)
-                m_fsr3->GenerateReactiveMask(m_sceneFramebuffer);
-            if (drawsPixelShafts)
-            {
-                Renderer::GLDebugGroup group("Sun shafts");
-                m_sunShafts->Apply(m_sceneFramebuffer, view, lighting.fog, *levelSunShadow, m_level.GetSun().towardsSun,
-                                   lighting.probes->fogSunLight, m_renderSettings.shadows.forwardScattering,
-                                   m_renderSettings.shadows.lightShaftStrength, m_renderSettings.isIntegratedGPU ? 4 : 2,
-                                   !stillScene.NeedsPass(Renderer::StillPass::SunShafts));
-                stillScene.CountPass(Renderer::StillPass::SunShafts);
-            }
-
-            // The picture so far is what the next frame's puddles reflect: before the motion blur smears it and before
-            // the weapon, which the depth of the scene does not hold.
-            // A still scene keeps the first picture it took.
-            if (usesScreenReflections)
-            {
-                if (stillScene.NeedsPass(Renderer::StillPass::ScreenReflections))
-                {
-                    Renderer::GLDebugGroup group("Screen reflections history");
-                    m_screenReflections.Capture(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix);
-                    stillScene.CountPass(Renderer::StillPass::ScreenReflections);
-                }
-            }
-            else
-                m_screenReflections.Reset();
-
-            // The world smeared along the motion of the camera, before what moves with the eyes: the weapon in the hands.
-            // Nothing to smear in a still scene.
-            if (m_motionBlur.has_value() && !stillScene.IsStill())
-            {
-                Renderer::GLDebugGroup group("Motion blur");
-                m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix, m_renderSettings.motionBlur);
-            }
-
-            // Where the pixels of the world were a frame ago, before the weapon clears the depth of the world.
-            if (usesTemporalAntiAliasing || usesFsr3)
-            {
-                Renderer::GLDebugGroup group("TAA motion");
-                m_temporalAntiAliasing->CaptureMotion(m_sceneFramebuffer, unjitteredViewProjection);
-            }
-
-            AddDebugLines(interpolationFactor);
             const glm::vec2 viewportSize(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
-            const glm::vec2 sceneSize(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
-
-            {
-                Renderer::GLDebugGroup group("Debug lines");
-
-                // The line width is given at 100% display scale, like the debug overlay: on a 4K monitor at 200% it doubles.
-                m_debugLineRenderer.Draw(m_debugLines, view, m_renderAssets.shaders.Get(m_systemShaders.debugLines),
-                                         sceneSize, DebugLineWidth * m_window.GetDisplayScale() * renderScale);
-            }
-            {
-                Renderer::GLDebugGroup group("Weapon");
-                // The weapon reads its own occlusion (see above); the scene's is that of the wall behind it.
-                Renderer::SceneLighting weaponLighting = lighting;
-                weaponLighting.ambientOcclusion = isWeaponOccluded ? &*m_weaponAmbientOcclusion : nullptr;
-                weaponLighting.screenReflections = nullptr;
-                weaponLighting.ambientScale = WeaponAmbientScale;
-                weaponLighting.weaponShadowMap = weaponShadowing.weaponShadowMap;
-                weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
-                weaponLighting.viewToWeaponShadow = weaponShadowing.viewToWeaponShadow;
-                DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting);
-
-                // With temporal anti-aliasing, how far the pixels of the weapon moved with it, in place of the motion of the
-                // world behind them (the motion of the world was captured above).
-                if ((usesTemporalAntiAliasing || usesFsr3) && FindWeaponProjection(aspectRatio).has_value())
-                {
-                    m_weaponMotion.BeginFrame(0.0f);
-                    m_sceneFramebuffer.BeginObjectMotion();
-                    DrawWeaponViewModel(aspectRatio, view, interpolationFactor, weaponLighting, false, nullptr,
-                                        &m_weaponMotion);
-                    m_sceneFramebuffer.EndObjectMotion();
-                    m_temporalAntiAliasing->CaptureWeaponMotion(m_sceneFramebuffer, *FindWeaponProjection(aspectRatio),
-                                                                view.projectionMatrix);
-                }
-            }
-            // The frame blended into the frames before, the weapon with it (the edges of everything drawn so far).
-            if (usesTemporalAntiAliasing)
-            {
-                Renderer::GLDebugGroup group("TAA resolve");
-                m_temporalAntiAliasing->Resolve(m_sceneFramebuffer, FindWeaponProjection(aspectRatio).has_value());
-            }
-            else if (usesFsr3 && m_temporalAntiAliasing->GetMotion() != nullptr)
-            {
-                Renderer::GLDebugGroup group("FSR 3");
-                m_fsr3->Dispatch(m_sceneFramebuffer, *m_temporalAntiAliasing->GetDepth(), *m_temporalAntiAliasing->GetMotion(),
-                                 {.renderWidth = sceneWidth,
-                                  .renderHeight = sceneHeight,
-                                  .displayWidth = widthInPixels,
-                                  .displayHeight = heightInPixels,
-                                  .jitter = fsr3Jitter,
-                                  .nearPlane = viewLens.nearPlane,
-                                  .farPlane = viewLens.farPlane,
-                                  .verticalFOV = viewLens.verticalFOV,
-                                  .deltaTime = deltaTime});
-            }
-            // How bright the finished scene is, before it goes onto the screen. In a still scene it settles and stays.
-            if (m_eyeAdaptation.has_value() && stillScene.NeedsPass(Renderer::StillPass::EyeAdaptation))
-            {
-                Renderer::GLDebugGroup group("Eye adaptation");
-                m_eyeAdaptation->Update(m_sceneFramebuffer, m_renderSettings.eyeAdaptation, deltaTime);
-                stillScene.CountPass(Renderer::StillPass::EyeAdaptation);
-            }
-            // The screen blurred behind the weapon wheel, as it opens (made from the chain of bloom, see Present).
-            float screenBlur = 0.0f;
-            if (const auto* weaponWheel = m_registry.try_get<Gameplay::WeaponWheel>(m_gameplay.player))
-                screenBlur = Gameplay::CalculateWeaponWheelBlur(*weaponWheel);
-            // The glow around bright light, from the finished scene.
-            if (m_bloom.has_value())
-            {
-                Renderer::GLDebugGroup group("Bloom");
-                m_bloom->Update(m_sceneFramebuffer, m_renderSettings.bloom, screenBlur > 0.0f);
-            }
-            // The color table of the grade, made again only when the grade has changed (the Post effects window): 32 thousand
-            // colors graded on the CPU, a fraction of a millisecond.
-            if (!m_colorGradeTable.has_value() || m_colorGradeOfTable != m_renderSettings.colorGrade.grade)
-            {
-                PROFILE_ZONE_NAMED("Build color grade table");
-                m_colorGradeOfTable = m_renderSettings.colorGrade.grade;
-                m_colorGradeTable = Renderer::GLTexture::CreateVolume(
-                    Renderer::BuildColorGradeTable(m_colorGradeOfTable), Renderer::ColorGradeTableSize,
-                    Renderer::ColorGradeTableSize, Renderer::ColorGradeTableSize, 4);
-            }
-            // How strongly the last blow to the player still splits the colors (see Gameplay::DamageReaction).
-            float blowAberration = 0.0f;
-            if (m_registry.valid(m_gameplay.player))
-                if (const auto* reaction = m_registry.try_get<Gameplay::DamageReaction>(m_gameplay.player))
-                    blowAberration = m_options.gameplay.arePainEffectsEnabled ? reaction->aberration : 0.0f;
-            {
-                Renderer::GLDebugGroup group("Present");
-                const Renderer::SceneFramebuffer::PresentShaders presentShaders{
-                    .present = m_renderAssets.shaders.Get(m_systemShaders.present),
-                    .fxaa = m_renderAssets.shaders.Get(m_systemShaders.fxaa),
-                    .fsrUpscale = m_renderAssets.shaders.Get(m_systemShaders.fsrUpscale),
-                    .fsrSharpen = m_renderAssets.shaders.Get(m_systemShaders.fsrSharpen),
-                };
-                m_sceneFramebuffer.Present(presentShaders, m_renderSettings,
-                                           m_eyeAdaptation.has_value() ? &*m_eyeAdaptation : nullptr,
-                                           m_bloom.has_value() ? &*m_bloom : nullptr,
-                                           m_renderSettings.colorGrade.isEnabled ? &*m_colorGradeTable : nullptr,
-                                           blowAberration, widthInPixels, heightInPixels, screenBlur);
-            }
 
             // --screenshot: the scene alone, before the interface is drawn over it.
             if (m_isScreenshotRun && m_screenFlow.GetScreen() == GameScreen::MainMenu &&
                 m_screenFlow.GetTimeShown() >= ScreenshotDelay)
                 SaveMenuSceneScreenshot();
 
-            // The title of the main menu and the fog behind its items under the mouse: under their text and under the
-            // fade, which are in the interface.
-            if (m_screenFlow.GetScreen() == GameScreen::MainMenu)
+            // The title of the main menu and the fog behind the items of the menus under the mouse: under their text and
+            // under the fade, which are in the interface. The pause menu has PAUSED in the interface, no title here.
+            const bool isMainMenu = m_screenFlow.GetScreen() == GameScreen::MainMenu;
+            if (isMainMenu || m_isPaused)
             {
                 std::vector<Renderer::MenuFogPatch> patches;
-                for (const UI::MenuFog& fog : m_gameUI.GetMainMenuFogs())
+                for (const UI::MenuFog& fog : m_gameUI.GetMenuFogs())
                     patches.push_back({.rect = fog.rect, .strength = fog.strength, .seed = fog.seed});
                 m_renderStatistics.drawCallCount +=
                     m_menuSceneRenderer.Draw(m_renderAssets, m_systemShaders, viewportSize, m_screenFlow.GetTimeShown(),
-                                             m_gameUI.GetMainMenuTitleOpacity(), patches);
+                                             isMainMenu ? m_gameUI.GetMainMenuTitleOpacity() : 0.0f, patches);
             }
 
-            // The ring of the weapon wheel, under the icons the HUD puts on it.
-            if (IsInLevel())
+            // The ring of the weapon wheel, under the icons the HUD puts on it; with the HUD, not over the pause menu.
+            if (IsInLevel() && !m_isPaused)
                 DrawWeaponWheel(viewportSize);
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay
             // is open).
-            m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, deltaTime, IsInLevel());
+            m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, deltaTime, IsInLevel() && !m_isPaused);
             // The black between screens, or of quitting (smoothstep over QuitFadeDuration, like the fades of ScreenFlow).
             float darkness = m_screenFlow.GetDarkness();
             if (m_quitTime.has_value())

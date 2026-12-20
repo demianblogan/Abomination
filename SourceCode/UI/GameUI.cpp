@@ -39,6 +39,7 @@ namespace Abomination::UI
         constexpr std::string_view DeathScreenDocumentPath = "UI/DeathScreen.rml";
         constexpr std::string_view MainMenuDocumentPath = "UI/MainMenu.rml";
         constexpr std::string_view OptionsDocumentPath = "UI/Options.rml";
+        constexpr std::string_view PauseMenuDocumentPath = "UI/PauseMenu.rml";
         constexpr std::string_view FadeDocumentPath = "UI/Fade.rml";
         constexpr std::string_view LoadingScreenDocumentPath = "UI/LoadingScreen.rml";
         constexpr std::string_view FPSCounterDocumentPath = "UI/FPSCounter.rml";
@@ -85,11 +86,13 @@ namespace Abomination::UI
         gameUI.m_hud = HUD::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / HUDDocumentPath));
         gameUI.m_deathScreen =
             DeathScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / DeathScreenDocumentPath));
-        // The options are opened by the main menu, over it: loaded first, then put over it.
+        // The options are opened by the main menu and the pause menu, over them: loaded first, then put over them.
         gameUI.m_optionsMenu =
             OptionsMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / OptionsDocumentPath));
         gameUI.m_mainMenu = MainMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / MainMenuDocumentPath),
                                            *gameUI.m_optionsMenu);
+        gameUI.m_pauseMenu = PauseMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / PauseMenuDocumentPath),
+                                             *gameUI.m_optionsMenu);
         gameUI.m_optionsMenu->PullToFront();
         gameUI.m_loadingScreen =
             LoadingScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / LoadingScreenDocumentPath));
@@ -122,6 +125,7 @@ namespace Abomination::UI
         , m_loadingScreen(std::exchange(other.m_loadingScreen, LoadingScreen{}))
         , m_optionsMenu(std::move(other.m_optionsMenu))
         , m_mainMenu(std::move(other.m_mainMenu))
+        , m_pauseMenu(std::move(other.m_pauseMenu))
         , m_splashDocument(std::exchange(other.m_splashDocument, nullptr))
         , m_fadeDocument(std::exchange(other.m_fadeDocument, nullptr))
         , m_fpsDocument(std::exchange(other.m_fpsDocument, nullptr))
@@ -141,6 +145,7 @@ namespace Abomination::UI
             m_hud = std::move(other.m_hud);
             m_deathScreen = std::exchange(other.m_deathScreen, DeathScreen{});
             m_loadingScreen = std::exchange(other.m_loadingScreen, LoadingScreen{});
+            m_pauseMenu = std::move(other.m_pauseMenu);
             m_mainMenu = std::move(other.m_mainMenu);
             m_optionsMenu = std::move(other.m_optionsMenu);
             m_splashDocument = std::exchange(other.m_splashDocument, nullptr);
@@ -171,6 +176,7 @@ namespace Abomination::UI
         m_hud.reset();
         m_deathScreen = DeathScreen{};
         m_loadingScreen = LoadingScreen{};
+        m_pauseMenu.reset();
         m_mainMenu.reset();
         m_optionsMenu.reset();
         m_splashDocument = nullptr;
@@ -214,6 +220,8 @@ namespace Abomination::UI
     {
         if (m_optionsMenu->IsShown())
             return *m_optionsMenu;
+        if (m_pauseMenu->IsShown())
+            return *m_pauseMenu;
         return *m_mainMenu;
     }
 
@@ -227,52 +235,72 @@ namespace Abomination::UI
         m_mainMenu->Update(deltaTime);
     }
 
-    void GameUI::MoveInMainMenu(int step)
+    void GameUI::ShowPauseMenu(bool isShown)
+    {
+        m_pauseMenu->SetShown(isShown);
+    }
+
+    void GameUI::UpdatePauseMenu(float deltaTime)
+    {
+        m_pauseMenu->Update(deltaTime);
+    }
+
+    float GameUI::GetPauseDarkening() const
+    {
+        return m_pauseMenu->GetDarkening();
+    }
+
+    PauseMenuChoice GameUI::TakePauseMenuChoice()
+    {
+        return m_pauseMenu->TakeChoice();
+    }
+
+    void GameUI::MoveInMenu(int step)
     {
         GetFrontMenu().MoveSelection(step);
     }
 
-    void GameUI::PressInMainMenu()
+    void GameUI::PressInMenu()
     {
         GetFrontMenu().PressSelected();
     }
 
-    void GameUI::GoBackInMainMenu()
+    void GameUI::GoBackInMenu()
     {
         GetFrontMenu().GoBack();
     }
 
-    void GameUI::ChangeInMainMenu(int step)
+    void GameUI::ChangeInMenu(int step)
     {
         GetFrontMenu().ChangeSelected(step);
     }
 
-    bool GameUI::IsMainMenuWaitingForInput() const
+    bool GameUI::IsMenuWaitingForInput() const
     {
         return m_optionsMenu->IsWaitingForInput();
     }
 
-    void GameUI::BindInMainMenu(const BoundInput& input)
+    void GameUI::BindInMenu(const BoundInput& input)
     {
         m_optionsMenu->BindInput(input);
     }
 
-    void GameUI::CancelBindingInMainMenu()
+    void GameUI::CancelBindingInMenu()
     {
         m_optionsMenu->CancelBinding();
     }
 
-    void GameUI::ClearBindingInMainMenu()
+    void GameUI::ClearBindingInMenu()
     {
         m_optionsMenu->ClearSelectedBinding();
     }
 
-    void GameUI::ScrollMainMenu(float notches)
+    void GameUI::ScrollMenu(float notches)
     {
         m_optionsMenu->Scroll(notches);
     }
 
-    void GameUI::SetMainMenuMouseHeld(bool isHeld)
+    void GameUI::SetMenuMouseHeld(bool isHeld)
     {
         m_optionsMenu->SetMouseHeld(isHeld);
     }
@@ -283,12 +311,12 @@ namespace Abomination::UI
             m_hud->SetGameplayOptions(options);
     }
 
-    void GameUI::SetMainMenuOptions(const GameOptions& options)
+    void GameUI::SetMenuOptions(const GameOptions& options)
     {
         m_optionsMenu->SetOptions(options);
     }
 
-    void GameUI::SetMainMenuDefaultGraphics(const GraphicsOptions& options)
+    void GameUI::SetMenuDefaultGraphics(const GraphicsOptions& options)
     {
         m_optionsMenu->SetDefaultGraphicsOptions(options);
     }
@@ -329,9 +357,10 @@ namespace Abomination::UI
         return m_mainMenu->TakeChoice();
     }
 
-    std::vector<MenuFog> GameUI::GetMainMenuFogs()
+    std::vector<MenuFog> GameUI::GetMenuFogs()
     {
         std::vector<MenuFog> fogs = m_mainMenu->GetFogs();
+        std::ranges::copy(m_pauseMenu->GetFogs(), std::back_inserter(fogs));
         std::ranges::copy(m_optionsMenu->GetFogs(), std::back_inserter(fogs));
         return fogs;
     }

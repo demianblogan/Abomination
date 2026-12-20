@@ -4,6 +4,7 @@
 #include "UI/LoadingScreen.h"
 #include "UI/MainMenu.h"
 #include "UI/OptionsMenu.h"
+#include "UI/PauseMenu.h"
 
 #include <entt/entt.hpp>
 #include <glm/vec2.hpp>
@@ -78,32 +79,40 @@ namespace Abomination::UI
         void UpdateHUD(const Gameplay::GameplayState& gameplay, const entt::registry& registry, glm::vec2 viewportSize,
                        float deltaTime, bool isInLevel);
 
-        // The main menu (see MainMenu): shown on its screen; moved on by the real time of the frame; the keys of its
-        // selection (an arrow: step -1 up, 1 down; Enter; Esc); the item chosen since the last call, once; the fogs behind
-        // its selected item.
+        // The main menu (see MainMenu): shown on its screen; moved on by the real time of the frame.
         void ShowMainMenu(bool isShown);
         void UpdateMainMenu(float deltaTime);
-        void MoveInMainMenu(int step);
-        void PressInMainMenu();
-        void GoBackInMainMenu();
-        void ChangeInMainMenu(int step);
 
-        // KEY BINDINGS of the main menu (see MainMenu::BindInput): whether a key waits; the key or button pressed for it;
+        // The pause menu (see PauseMenu): shown while the game is paused; moved on by the real time of the frame; how far
+        // the dark behind it has come (0..1); the item chosen since the last call, once.
+        void ShowPauseMenu(bool isShown);
+        void UpdatePauseMenu(float deltaTime);
+        [[nodiscard]] float GetPauseDarkening() const;
+        [[nodiscard]] PauseMenuChoice TakePauseMenuChoice();
+
+        // The keys of the menu shown in front (the options over the main menu or the pause menu, else that menu): its
+        // selection (an arrow: step -1 up, 1 down; Enter; Esc; left and right change a value).
+        void MoveInMenu(int step);
+        void PressInMenu();
+        void GoBackInMenu();
+        void ChangeInMenu(int step);
+
+        // KEY BINDINGS of the options (see OptionsMenu::BindInput): whether a key waits; the key or button pressed for it;
         // Esc for it; Delete; the wheel of the mouse (notches); whether a button of the mouse is held.
-        [[nodiscard]] bool IsMainMenuWaitingForInput() const;
-        void BindInMainMenu(const BoundInput& input);
-        void CancelBindingInMainMenu();
-        void ClearBindingInMainMenu();
-        void ScrollMainMenu(float notches);
-        void SetMainMenuMouseHeld(bool isHeld);
+        [[nodiscard]] bool IsMenuWaitingForInput() const;
+        void BindInMenu(const BoundInput& input);
+        void CancelBindingInMenu();
+        void ClearBindingInMenu();
+        void ScrollMenu(float notches);
+        void SetMenuMouseHeld(bool isHeld);
 
         // What the Gameplay options let the HUD show (see HUD::SetGameplayOptions).
         void SetGameplayOptions(const GameplayOptions& options);
 
-        // The options of the main menu (see MainMenu): the options now and the resolutions of the monitor; the options
+        // The options (see OptionsMenu): the options now and the resolutions of the monitor; the options
         // after each change, once; whether to save them, once; how much of the title of the menu is seen.
-        void SetMainMenuOptions(const GameOptions& options);
-        void SetMainMenuDefaultGraphics(const GraphicsOptions& options);
+        void SetMenuOptions(const GameOptions& options);
+        void SetMenuDefaultGraphics(const GraphicsOptions& options);
         void SetDisplayResolutions(const Platform::DisplayResolutions& resolutions);
         [[nodiscard]] std::optional<GameOptions> TakeChangedOptions();
         [[nodiscard]] bool TakeOptionsToSave();
@@ -112,8 +121,9 @@ namespace Abomination::UI
         // The frames a second in the corner of the screen (Assets/UI/FPSCounter.rml); empty hides them.
         void SetFPSCounter(std::optional<int> framesPerSecond);
 
+        // The item of the main menu chosen since the last call, once; the fogs behind the selected items of the menus.
         [[nodiscard]] MainMenuChoice TakeMainMenuChoice();
-        [[nodiscard]] std::vector<MenuFog> GetMainMenuFogs();
+        [[nodiscard]] std::vector<MenuFog> GetMenuFogs();
 
         // The loading screen (see LoadingScreen): shown on its screen; the level that loads; the level ready; moved on by
         // the real time of the frame; the slot its fill is drawn into, empty when there is none.
@@ -136,7 +146,8 @@ namespace Abomination::UI
         [[nodiscard]] Platform::RmlUiPlatformBackend* GetPlatformBackend() const noexcept;
 
     private:
-        // The menu that takes the keys: the options while they are open over the main menu.
+        // The menu that takes the keys: the options while they are open, else the pause menu while it is shown, else the
+        // main menu.
         [[nodiscard]] MenuScreen& GetFrontMenu();
 
         GameUI();
@@ -162,9 +173,10 @@ namespace Abomination::UI
         LoadingScreen m_loadingScreen;
 
         // On the heap: RmlUi keeps their addresses as the listeners of the clicks (see MenuScreen). The options before the
-        // main menu, which opens them: it is destroyed first.
+        // main menu and the pause menu, which open them: they are destroyed first.
         std::unique_ptr<OptionsMenu> m_optionsMenu;
         std::unique_ptr<MainMenu> m_mainMenu;
+        std::unique_ptr<PauseMenu> m_pauseMenu;
 
         // Owned by the context: the splash screen.
         Rml::ElementDocument* m_splashDocument = nullptr;

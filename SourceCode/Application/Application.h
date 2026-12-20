@@ -47,6 +47,7 @@
 #include "Renderer/Sprites/SpriteRenderer.h"
 #include "Renderer/LoadingFillRenderer.h"
 #include "Renderer/MenuSceneRenderer.h"
+#include "Renderer/PauseBackdrop.h"
 #include "Renderer/WeaponWheelRenderer.h"
 #include "UI/DebugOverlay.h"
 #include "UI/GameOptions.h"
@@ -123,7 +124,7 @@ namespace Abomination
         [[nodiscard]] bool IsInLevel() const noexcept;
 
         // Pauses the game in the level (Esc, the window losing the focus) or goes on with it: no ticks, the sounds of the
-        // game stand still, the mouse is free.
+        // game stand still, the mouse is free, the pause menu over the level standing still (see Renderer::PauseBackdrop).
         void SetPaused(bool isPaused);
 
         // Once per frame after the ticks: what only moves the picture (the view, the weapon in the hands, the animated
@@ -235,6 +236,8 @@ namespace Abomination
         void Render(const Core::FrameStatistics& frameStatistics, float deltaTime);
 
         // The steps of Render():
+        //   DrawScene     - the scene of the level or of the main menu, drawn and put onto the screen (Present), at the
+        //                   render scale; Render then draws the interface over it;
         //   DrawShadowMap - the shadow map of the light that throws shadows (the flashlight), if one shines: returns that
         //                   light (entt::null for none) and puts its map into lighting;
         //   DrawSunShadowMap - the shadow map of the sun of what moves (the dogs, the bodies) in front of the eyes, into
@@ -249,6 +252,7 @@ namespace Abomination
         //                         shadow map);
         //   FindWeaponProjection - the projection the weapon is drawn with in front of the eyes this frame; none when the
         //                          weapon is not drawn there (lowered out of sight, the free-fly camera).
+        void DrawScene(int widthInPixels, int heightInPixels, float deltaTime);
         entt::entity DrawShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         void DrawSunShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         [[nodiscard]] const Renderer::LevelSunShadow* UpdateLevelSunShadow();
@@ -322,6 +326,9 @@ namespace Abomination
         // The scene behind the main menu: its title, the fog behind its items, and what it keeps while it stands still.
         Renderer::MenuSceneRenderer m_menuSceneRenderer;
         Renderer::LoadingFillRenderer m_loadingFillRenderer;
+
+        // The level behind the pause menu, kept from the moment the game was paused.
+        Renderer::PauseBackdrop m_pauseBackdrop;
 
         // The joint matrices of the skinned mesh being drawn (characters bent by their skeletons).
         Renderer::SkinningBuffer m_skinningBuffer;

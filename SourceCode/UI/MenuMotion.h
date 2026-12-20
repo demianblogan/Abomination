@@ -4,7 +4,7 @@
 
 namespace Abomination::UI
 {
-    // A page of a menu (the main menu, the options): its own list of items.
+    // A page of a menu (the main menu, the options, the pause menu): its own list of items.
     enum class MenuPage
     {
         // No items: a menu that has given the screen to another one over it (the main menu while the options are open),
@@ -32,6 +32,8 @@ namespace Abomination::UI
         Gameplay,
         // The language, SAVE, RESET TO DEFAULTS, BACK.
         Language,
+        // The pause menu: RESUME, RESTART LEVEL, SAVE, LOAD, OPTIONS, MAIN MENU.
+        Pause,
     };
 
     // The timing of the items of the main menu, apart from RmlUi (so it can be tested): when each item of the page has

@@ -1,0 +1,30 @@
+<rml>
+<head>
+    <title>Pause menu</title>
+    <link type="text/rcss" href="Base.rcss"/>
+    <link type="text/rcss" href="Menu.rcss"/>
+    <link type="text/rcss" href="PauseMenu.rcss"/>
+</head>
+<!-- The pause menu (see UI::PauseMenu): PAUSED between two ornaments, its items under it. The level stands still behind
+     it, blurred and dark (drawn by Renderer::PauseBackdrop); the fog behind the selected item is drawn by the renderer
+     (Renderer::MenuFogRenderer), as in the main menu. -->
+<body>
+    <!-- PAUSED: its opacity set by the menu, it comes in with the dark. -->
+    <div id="pause-title">
+        <img class="ornament" src="Images/OptionsOrnament.png"/><span>PAUSED</span><img class="ornament right"
+            src="Images/OptionsOrnament.png"/>
+    </div>
+
+    <!-- MAIN MENU apart under the others, below a short bronze line, as QUIT of the main menu. -->
+    <div class="page spaced" id="pause-page">
+        <div class="item" id="resume">RESUME</div>
+        <div class="item" id="restart-level">RESTART LEVEL</div>
+        <div class="item" id="save">SAVE</div>
+        <div class="item" id="load">LOAD</div>
+        <div class="item" id="pause-options">OPTIONS</div>
+        <div class="item apart" id="main-menu">
+            <div class="separator"><div class="half"></div><div class="half right"></div><div class="gem"></div></div>MAIN MENU
+        </div>
+    </div>
+</body>
+</rml>

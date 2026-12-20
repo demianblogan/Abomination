@@ -650,6 +650,7 @@ namespace Abomination::Renderer
             .menuTitle = shaders.Load("Shaders/MenuTitle"),
             .menuFog = shaders.Load("Shaders/MenuFog"),
             .loadingFill = shaders.Load("Shaders/LoadingFill"),
+            .pauseBackdrop = shaders.Load("Shaders/PauseBackdrop"),
             .present = shaders.Load("Shaders/Present"),
             .fxaa = shaders.Load("Shaders/Fxaa"),
             .fsrUpscale = shaders.Load("Shaders/FsrUpscale"),

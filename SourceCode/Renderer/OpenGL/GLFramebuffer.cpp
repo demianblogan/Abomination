@@ -197,6 +197,12 @@ namespace Abomination::Renderer
                                target.m_height, GL_COLOR_BUFFER_BIT, GL_LINEAR);
     }
 
+    void GLFramebuffer::CopyColorFromScreen() const
+    {
+        glBlitNamedFramebuffer(0, m_framebufferID, 0, 0, m_width, m_height, 0, 0, m_width, m_height, GL_COLOR_BUFFER_BIT,
+                               GL_NEAREST);
+    }
+
     void GLFramebuffer::Bind() const
     {
         glBindFramebuffer(GL_FRAMEBUFFER, m_framebufferID);

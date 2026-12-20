@@ -23,12 +23,15 @@
         </div>
     </div>
 
-    <div class="page" id="play-page">
+    <!-- PLAY: the ways into the game, BACK apart under them, as on the main page. -->
+    <div class="page spaced" id="play-page">
         <div class="item" id="new-game">NEW GAME</div>
         <div class="item" id="continue">CONTINUE</div>
         <div class="item" id="load-game">LOAD GAME</div>
         <div class="item" id="select-level">SELECT LEVEL</div>
-        <div class="item" id="back">BACK</div>
+        <div class="item apart" id="back">
+            <div class="separator"><div class="half"></div><div class="half right"></div><div class="gem"></div></div>BACK
+        </div>
     </div>
 
     <!-- The Credits: an old letter from the author, and BACK under it. -->

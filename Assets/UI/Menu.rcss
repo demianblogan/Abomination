@@ -31,7 +31,7 @@ body
     transform-origin: center;
 }
 
-/* The pages with few items (the main page, the sections of the options, the pause menu): their items further apart, so
+/* The pages with few items (the main page, PLAY, the sections of the options, the pause menu): their items further apart, so
    each reads on its own; the last one (QUIT, BACK) further still, apart, under a short bronze line with a diamond in its
    middle (in the item, so it appears and fades with it). */
 .page.spaced .item

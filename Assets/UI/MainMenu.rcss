@@ -1,7 +1,7 @@
 /* The main menu (see UI::MainMenu); what every menu has is in Menu.rcss. */
 
-/* The main page a little above the middle. */
-#main-page
+/* The main page and PLAY a little above the middle, in the same place (both of five items). */
+#main-page, #play-page
 {
     top: 40%;
 }

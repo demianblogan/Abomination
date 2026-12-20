@@ -153,10 +153,12 @@ namespace Abomination::UI
     GraphicsOptions GetDefaultGraphicsOptions(bool isIntegratedGPU)
     {
         GraphicsOptions options;
+        // On the Intel UHD of the laptop the passes of FSR 3.1 took 8.4 ms of a frame, more than a smaller scene saved: the
+        // full size, smoothed by TAA, and the clouds lower.
         if (isIntegratedGPU)
         {
-            options.renderScale = 75;
             options.upscaling = GraphicsUpscaling::Bilinear;
+            options.antiAliasing = GraphicsAntiAliasing::TAA;
             options.clouds = GraphicsQuality::Low;
         }
         return options;

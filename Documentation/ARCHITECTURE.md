@@ -37,7 +37,7 @@ Abomination/
 ├── SourceCode/         Game source code, one folder per module
 ├── Tests/              GoogleTest unit tests, mirrors SourceCode/
 ├── Tools/              Helper tools: TrenchBroom game configuration, texture generator, sound generator, material maps, level builder, the scene of the main menu (MenuScene), Blender scripts, profiling scripts
-├── ThirdParty/         Third-party code not available in vcpkg or newer than there (GLAD, EnTT, Tracy)
+├── ThirdParty/         Third-party code not available in vcpkg or newer than there (GLAD, EnTT, Tracy, the pattern of FSR 3.1)
 ├── CMakeLists.txt
 ├── CMakePresets.json
 └── vcpkg.json
@@ -80,6 +80,10 @@ the in-game console and in `Abomination.log`.
     file, `TracyClient.cpp`. The CMake option `ABOMINATION_PROFILING` (on by
     default, off in the Release workflow) defines `TRACY_ENABLE`; without it
     the zones are empty and nothing of Tracy is compiled in. See section 17.
+  - `ThirdParty/FidelityFX-FSR3` — the side of the processor of AMD's FSR
+    3.1.6 (`host/`) and its GLSL passes (`shaders/`), kept only as the pattern
+    `Renderer/Fsr3` was carried over from; nothing of it is compiled. The
+    shaders the game reads are in `Assets/Shaders/FidelityFX`.
 - `CMake/CompilerOptions.cmake` applies `/W4 /WX /permissive- /utf-8 …` to
   every target of ours; third-party headers produce no warnings.
 - `CMake/Packaging.cmake` holds the install rules: `cmake --install` collects
@@ -595,25 +599,30 @@ Inside the renderer:
 ```
 SceneFramebuffer::Begin   the HDR framebuffer of the scene (the window times the render scale), cleared; with TAA
                           the picture of the last frame is first taken out of it as the history
-  Depth prepass           DrawDepthPrepass: only the depth of the opaque world (not in wireframe)
+  Depth prepass           DrawDepthPrepass: only the depth of the opaque world (not in wireframe); with TAA or
+                          FSR 3.1 also how far every pixel moved with its object
 Ambient occlusion         GTAO from that depth shrunk to half, the cut-outs (leaves, grass) drawn over it
 Water reflection          the world mirrored under the water, a third of the size, when the water was seen
 SceneFramebuffer::Resume  the scene bound again, nothing cleared
   World                   DrawMeshes: the level and the models, the opaque ones lit only where they are in front
   Sky                     DrawSky: the faces of sky brushes
+  FSR 3 opaque scene      with FSR 3.1: a copy of the scene before the water and the effects
   Water                   the surface of the lake and the rivers over a copy of the scene
   Effects                 sprites: marks, flames, particles
+  FSR 3 reactive mask     with FSR 3.1: where the water and the effects changed the scene
   Screen reflections      the picture so far, at half its size: what the next frame's puddles reflect
   Motion blur             an option: the scene smeared along the motion of the camera
-  TAA motion              with TAA: where every pixel was a frame ago, from the depth of the world
+  TAA motion              with TAA or FSR 3.1: where every pixel was a frame ago, from the depth of the world
   Debug lines
-  Weapon                  the weapon in the hands, after clearing the depth
+  Weapon                  the weapon in the hands, after clearing the depth; with TAA or FSR 3.1 its motion
   TAA resolve             with TAA: the frame blended into the frames before
+  FSR 3                   with FSR 3.1 instead: the frame blended and stretched over the screen (9 passes);
+                          everything after it at the size of the screen
 Eye adaptation            two compute shaders: the histogram of the frame, the exposure
 Bloom                     compute shaders: the scene shrunk into up to 6 levels and added back up
 Present                   one triangle: bloom, exposure, tone mapping, grade, vignette, aberration
   FXAA                    the edges smoothed in the finished picture (with TAA: none, Present sharpens)
-  FSR                     below a render scale of 1: stretched over the screen and sharpened
+  FSR                     FSR 1.0 below a render scale of 1: stretched over the screen and sharpened
                           the film grain last, at the size of the screen, then sRGB
 Game interface            RmlUi, on the screen, in sRGB
 Debug overlay             ImGui, on the screen
@@ -696,7 +705,11 @@ Debug overlay             ImGui, on the screen
     the Halton sequence of 2 and 3). A compute pass blends the frame into the
     history, about the last 10 frames: the history is read where the pixel
     was a frame ago (the motion of the camera, from the depth of the world
-    before the weapon clears it; the weapon moves with the eyes), and it is
+    before the weapon clears it, plus the motion of every object written by
+    the depth prepass: `Renderer/ObjectMotion` keeps the placement and the
+    joints of every model of the last frame; the weapon moves with the eyes,
+    and its pixels are marked in the history, so the world lets go of the
+    colors of the axe swung through it), and it is
     clipped to the box of the colors around the pixel now, in YCoCg, so what
     moved by itself leaves no ghost. Bright colors are pressed into 0..1
     first, so a spark does not rule the blend. Three pictures go round (drawn
@@ -713,6 +726,25 @@ Debug overlay             ImGui, on the screen
     screen (12 texels through a Lanczos filter turned along the edge) and
     RCAS sharpens it, as much as no channel leaves 0..1. Plain bilinear
     stretching stays as a choice.
+  - **FSR 3.1** (`Renderer/Fsr3`, `Assets/Shaders/Fsr3/*.comp` over AMD's
+    shaders in `Assets/Shaders/FidelityFX`: FidelityFX Super Resolution
+    3.1.6, MIT, carried over from Vulkan GLSL by hand), the third choice of
+    the UPSCALING row. It takes the place of the resolve of TAA: the scene
+    drawn jittered at down to a third of the screen, with its depth (of the
+    world, the weapon put back in at the depths of the world) and the motion
+    TAA measured, is blended with the frames before and stretched over the
+    screen in nine compute passes (the inputs prepared, a pyramid of
+    brightness, where the shading changed, where the history is to be
+    trusted, the instability of brightness, the accumulation). Its own
+    callbacks read combined samplers and storage buffers (the information of
+    the frame, the counter of SPD) where AMD's read Vulkan textures. The
+    reactive mask (`Fsr3GenerateReactive.comp`, as AMD makes it) is where the
+    water and the effects changed the scene since the copy taken before
+    them: there the frames before count less. The materials read their
+    textures a level finer than the size of the scene alone (the mip bias of
+    AMD, log2(scene / screen) − 1). Its sharpening is RCAS in Present. With
+    it the RENDER SCALE row offers its presets and the ANTI-ALIASING row is
+    grey.
   - **Camera motion blur** (`Renderer/MotionBlur`, `MotionBlur.comp`), an
     option off by default: where every pixel was a frame ago comes from its
     depth and the cameras of both frames, and the scene is read at 8 points
@@ -723,7 +755,12 @@ Debug overlay             ImGui, on the screen
     0.2, the grade 0.1; motion blur, when on, 2.3. TAA instead of FXAA (the
     benchmark, Tracy): its motion 0.9 ms, its resolve 3.5, the sharpening in
     Present about 1, against FXAA's 1.85 there: about 3.6 ms more. FSR at a scale of 0.75
-    costs about 1.8 ms and saves 7.3. The whole frame: 33 ms.
+    costs about 1.8 ms and saves 7.3. The whole frame: 33 ms. FSR 3.1 (the
+    benchmark, Tracy, the screen 1080p, the scene a third of it): its passes
+    8.4 ms, more than the smaller scene saves, so on a video card built into
+    the processor the game starts at BILINEAR 100% with TAA. On an RTX 3060
+    at 1440p FSR 3.1 at 50% gave the same 120–130 FPS as TAA at 100%: there
+    the frame waits for the processor.
 - **Cost** of the scene framebuffer and Present on the Intel GPU of the
   development laptop, before the effects above: about 1.3 ms per
   frame (Present 0.55 ms, writing 8 bytes per pixel instead of 4 the rest).

@@ -149,8 +149,9 @@ namespace Abomination::UI
         EXPECT_TRUE(own.isMotionBlurEnabled);
 
         const GraphicsOptions integrated = GetDefaultGraphicsOptions(true);
-        EXPECT_EQ(integrated.renderScale, 75);
+        EXPECT_EQ(integrated.renderScale, 100);
         EXPECT_EQ(integrated.upscaling, GraphicsUpscaling::Bilinear);
+        EXPECT_EQ(integrated.antiAliasing, GraphicsAntiAliasing::TAA);
         EXPECT_EQ(integrated.clouds, GraphicsQuality::Low);
     }
 

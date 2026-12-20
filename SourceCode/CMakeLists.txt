@@ -399,6 +399,10 @@ set(LIBRARY_SOURCES
     UI/MainMenu.cpp
     UI/MenuMotion.h
     UI/MenuMotion.cpp
+    UI/MenuScreen.h
+    UI/MenuScreen.cpp
+    UI/OptionsMenu.h
+    UI/OptionsMenu.cpp
     UI/DebugOverlay.h
     UI/DebugOverlay.cpp
     UI/GameUI.h

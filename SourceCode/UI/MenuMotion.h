@@ -4,9 +4,12 @@
 
 namespace Abomination::UI
 {
-    // A page of the main menu: its own list of items.
+    // A page of a menu (the main menu, the options): its own list of items.
     enum class MenuPage
     {
+        // No items: a menu that has given the screen to another one over it (the main menu while the options are open),
+        // or one that has closed (the options, after their BACK).
+        None,
         // PLAY, OPTIONS, ACHIEVEMENTS, CREDITS, QUIT.
         Main,
         // NEW GAME, CONTINUE, LOAD GAME, SELECT LEVEL, BACK.
@@ -48,8 +51,9 @@ namespace Abomination::UI
         // The pulse of an item pressed; the press counts when it is over.
         static constexpr float PressDuration = 0.2f;
 
-        // From the beginning: the first page, nothing shown yet, waiting FirstDelay.
-        void Start();
+        // From the beginning: the first page, nothing shown yet, waiting firstDelay (the main menu) or less (the options,
+        // which appear as soon as the page under them has faded out).
+        void Start(MenuPage firstPage = MenuPage::Main, float firstDelay = FirstDelay);
 
         // Moves the time on by deltaTime seconds.
         void Update(float deltaTime);

@@ -3,6 +3,7 @@
 #include "UI/DeathScreen.h"
 #include "UI/LoadingScreen.h"
 #include "UI/MainMenu.h"
+#include "UI/OptionsMenu.h"
 
 #include <entt/entt.hpp>
 #include <glm/vec2.hpp>
@@ -135,6 +136,9 @@ namespace Abomination::UI
         [[nodiscard]] Platform::RmlUiPlatformBackend* GetPlatformBackend() const noexcept;
 
     private:
+        // The menu that takes the keys: the options while they are open over the main menu.
+        [[nodiscard]] MenuScreen& GetFrontMenu();
+
         GameUI();
 
         void Destroy() noexcept;
@@ -157,7 +161,9 @@ namespace Abomination::UI
         // Owned by the context (its document), like the death screen.
         LoadingScreen m_loadingScreen;
 
-        // On the heap: RmlUi keeps its address as the listener of the clicks (see MainMenu).
+        // On the heap: RmlUi keeps their addresses as the listeners of the clicks (see MenuScreen). The options before the
+        // main menu, which opens them: it is destroyed first.
+        std::unique_ptr<OptionsMenu> m_optionsMenu;
         std::unique_ptr<MainMenu> m_mainMenu;
 
         // Owned by the context: the splash screen.

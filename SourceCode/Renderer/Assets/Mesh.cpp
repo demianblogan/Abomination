@@ -1,5 +1,6 @@
 #include "Renderer/Assets/Mesh.h"
 
+#include "Renderer/OpenGL/GLCommandCounts.h"
 #include "Renderer/OpenGL/ShaderInterface.h"
 
 #include <glad/gl.h>
@@ -79,6 +80,7 @@ namespace Abomination::Renderer
         // Intel driver reads the whole index buffer on the CPU at every draw to find the smallest and largest index:
         // measured in the benchmark (Tools/Profiling), a dog of 3850 triangles cost 0.3 ms of CPU per draw, and the frame
         // went from 5.3 ms (190 FPS) to 2.5 ms (400 FPS) with the range given.
+        CountDraw();
         m_vertexArray.Bind();
         glDrawRangeElements(GL_TRIANGLES, 0, static_cast<GLuint>(m_vertexCount - 1), static_cast<GLsizei>(m_indexCount),
                             GL_UNSIGNED_INT, nullptr);

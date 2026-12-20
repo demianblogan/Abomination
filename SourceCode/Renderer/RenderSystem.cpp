@@ -13,6 +13,7 @@
 #include "Renderer/MeshRenderer.h"
 #include "Renderer/ModelPose.h"
 #include "Renderer/ModelRenderer.h"
+#include "Renderer/OpenGL/GLCommandCounts.h"
 #include "Renderer/OpenGL/GPUProfileZone.h"
 #include "Renderer/OpenGL/RenderCommands.h"
 #include "Renderer/OpenGL/ShaderInterface.h"
@@ -164,6 +165,7 @@ namespace Abomination::Renderer
         // material does not have is read as a built-in texture of one texel: flat, white (the factor alone) or black.
         void SetMaterial(const MeshPass& pass, const GLShaderProgram& program, const Material& material, bool usesLightmap)
         {
+            CountMaterialChange();
             const TextureStore& textures = pass.assets.textures;
             textures.Get(material.baseColor).Bind(AlbedoTextureUnit);
             textures.Get(material.normal, BuiltInTexture::FlatNormal).Bind(NormalTextureUnit);

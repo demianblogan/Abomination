@@ -1,6 +1,7 @@
 #include "Renderer/OpenGL/GLShaderProgram.h"
 
 #include "Core/Files/FileSystem.h"
+#include "Renderer/OpenGL/GLCommandCounts.h"
 #include "Renderer/OpenGL/ShaderIncludes.h"
 
 #include <glad/gl.h>
@@ -228,6 +229,7 @@ namespace Abomination::Renderer
 
     void GLShaderProgram::Use() const
     {
+        CountProgramChange();
         glUseProgram(m_programID);
     }
 

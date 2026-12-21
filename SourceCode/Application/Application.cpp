@@ -639,6 +639,19 @@ namespace Abomination
         // The sweep: the player stands where they start, the renderer goes through the steps (see UpdateRenderSweep).
         if (options.isSweep)
         {
+            // Everything of the graphics options on at its highest, whatever the player chose (their file is not
+            // touched): runs on any computer measure the same steps. The full size with TAA, no upscaling.
+            UI::GraphicsOptions highest = m_options.graphics;
+            highest.renderScale = 100;
+            highest.upscaling = UI::GraphicsUpscaling::Bilinear;
+            highest.antiAliasing = UI::GraphicsAntiAliasing::TAA;
+            highest.shadows = UI::GraphicsQuality::High;
+            highest.clouds = UI::GraphicsQuality::High;
+            highest.areLightShaftsEnabled = true;
+            highest.isAmbientOcclusionEnabled = true;
+            highest.areWaterReflectionsEnabled = true;
+            highest.areScreenReflectionsEnabled = true;
+            UI::ApplyGraphicsOptions(highest, m_renderSettings);
             m_gameplay.isPlayerInvulnerable = true;
             m_renderSweep.emplace(m_renderSettings, options.sweepSteps);
             m_GPUFrameTimer.emplace();
@@ -1017,6 +1030,10 @@ namespace Abomination
         m_gameUI.ShowPauseMenu(isPaused);
         // Every pause keeps the frame of its own moment.
         m_pauseBackdrop.Forget();
+        // The FPS counter starts its second again: the frames of the pause (hundreds a second, nothing drawn but its
+        // frozen frame) would make the first number after it far too high, and the other way round.
+        m_countedFrames = 0;
+        m_countedTime = 0.0f;
         Core::Log::Write(LogCategory::Core, LogLevel::Info, "{}", isPaused ? "Game paused" : "Game goes on");
     }
 

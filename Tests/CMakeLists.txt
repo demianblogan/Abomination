@@ -6,6 +6,7 @@ find_package(RmlUi CONFIG REQUIRED)  # StyleValuesTests runs RmlUi with a render
 set(TEST_SOURCES
     Application/BenchmarkRouteTests.cpp
     Application/LaunchOptionsTests.cpp
+    Application/MenuAmbienceTests.cpp
     Application/RenderSweepTests.cpp
     Application/ScreenFlowTests.cpp
     Audio/AudioEngineTests.cpp

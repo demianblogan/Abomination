@@ -100,7 +100,8 @@ namespace Abomination::Audio
         {
             for (Voice& voice : voices)
                 ReleaseVoice(voice);
-            ReleaseMusic();
+            for (std::size_t stream = 0; stream < streams.size(); ++stream)
+                ReleaseStream(stream);
 
             // The groups after the voices that play into them, the engine last.
             if (hasDevice)
@@ -116,7 +117,7 @@ namespace Abomination::Audio
         Implementation(const Implementation&) = delete;
         Implementation& operator=(const Implementation&) = delete;
 
-        // The folder all sound paths are relative to (the music is opened from there by miniaudio itself).
+        // The folder all sound paths are relative to (the streams are opened from there by miniaudio itself).
         std::filesystem::path assetsDirectory;
 
         SoundStore sounds;
@@ -130,14 +131,15 @@ namespace Abomination::Audio
 
         std::array<Voice, VoiceCount> voices{};
 
-        // The music (see PlayMusic): a sound miniaudio reads from its file while it plays, outside the voices.
-        ma_sound music{};
-        bool hasMusic = false;
+        // The streams (see PlayStream): sounds miniaudio reads from their files while they play, outside the voices,
+        // and whether each is set up.
+        std::array<ma_sound, static_cast<std::size_t>(Stream::Count)> streams{};
+        std::array<bool, static_cast<std::size_t>(Stream::Count)> hasStreams{};
 
-        void ReleaseMusic()
+        void ReleaseStream(std::size_t stream)
         {
-            if (std::exchange(hasMusic, false))
-                ma_sound_uninit(&music);
+            if (std::exchange(hasStreams[stream], false))
+                ma_sound_uninit(&streams[stream]);
         }
 
         // Grows with every started voice (see VoiceInfo::startOrder); 0 means "no voice".
@@ -364,41 +366,45 @@ namespace Abomination::Audio
             ReleaseVoice(voice);
     }
 
-    void AudioEngine::PlayMusic(const std::string& path, float fadeInSeconds)
+    void AudioEngine::PlayStream(Stream stream, const std::string& path, float fadeInSeconds)
     {
         Implementation& state = *m_implementation;
-        state.ReleaseMusic();
+        const auto slot = static_cast<std::size_t>(stream);
+        state.ReleaseStream(slot);
         if (!state.hasDevice)
             return;
 
         // MA_SOUND_FLAG_STREAM: the resource manager of the engine decodes the file a piece at a time in its own thread,
-        // ahead of what is heard, instead of all of it now. The music is in the head of the player (no position in the
+        // ahead of what is heard, instead of all of it now. A stream is in the head of the player (no position in the
         // world). The wide-character variant of the function: the folder of the game may have any letters in its path.
         const std::filesystem::path fullPath = state.assetsDirectory / path;
         constexpr ma_uint32 flags = MA_SOUND_FLAG_STREAM | MA_SOUND_FLAG_NO_SPATIALIZATION;
-        ma_sound_group* group = &state.groups[static_cast<std::size_t>(SoundGroup::Music)];
-        if (ma_sound_init_from_file_w(&state.engine, fullPath.c_str(), flags, group, nullptr, &state.music) != MA_SUCCESS)
+        const SoundGroup soundGroup = stream == Stream::Music ? SoundGroup::Music : SoundGroup::Ambient;
+        ma_sound_group* group = &state.groups[static_cast<std::size_t>(soundGroup)];
+        ma_sound* sound = &state.streams[slot];
+        if (ma_sound_init_from_file_w(&state.engine, fullPath.c_str(), flags, group, nullptr, sound) != MA_SUCCESS)
         {
-            Core::Log::Write(LogCategory::Audio, LogLevel::Warning, "Music not played: {} cannot be opened", path);
+            Core::Log::Write(LogCategory::Audio, LogLevel::Warning, "Stream not played: {} cannot be opened", path);
             return;
         }
-        state.hasMusic = true;
+        state.hasStreams[slot] = true;
 
-        ma_sound_set_looping(&state.music, MA_TRUE);
+        ma_sound_set_looping(sound, MA_TRUE);
         // From volume 0 to 1 over the time (-1 as the start would mean "from the volume it has now").
-        ma_sound_set_fade_in_milliseconds(&state.music, 0.0f, 1.0f, static_cast<ma_uint64>(fadeInSeconds * 1000.0f));
-        ma_sound_start(&state.music);
-        Core::Log::Write(LogCategory::Audio, LogLevel::Info, "Music started: {}", path);
+        ma_sound_set_fade_in_milliseconds(sound, 0.0f, 1.0f, static_cast<ma_uint64>(fadeInSeconds * 1000.0f));
+        ma_sound_start(sound);
+        Core::Log::Write(LogCategory::Audio, LogLevel::Info, "Stream started: {}", path);
     }
 
-    void AudioEngine::StopMusic(float fadeOutSeconds)
+    void AudioEngine::StopStream(Stream stream, float fadeOutSeconds)
     {
-        // The sound stays set up while it fades; the next PlayMusic() or the end of the engine releases it.
+        // The sound stays set up while it fades; the next PlayStream() of the stream or the end of the engine releases it.
         Implementation& state = *m_implementation;
-        if (!state.hasMusic)
+        const auto slot = static_cast<std::size_t>(stream);
+        if (!state.hasStreams[slot])
             return;
-        ma_sound_stop_with_fade_in_milliseconds(&state.music, static_cast<ma_uint64>(fadeOutSeconds * 1000.0f));
-        Core::Log::Write(LogCategory::Audio, LogLevel::Info, "Music fading out");
+        ma_sound_stop_with_fade_in_milliseconds(&state.streams[slot], static_cast<ma_uint64>(fadeOutSeconds * 1000.0f));
+        Core::Log::Write(LogCategory::Audio, LogLevel::Info, "Stream fading out");
     }
 
     void AudioEngine::SetListener(const glm::vec3& position, const glm::vec3& forward)

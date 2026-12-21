@@ -26,6 +26,14 @@ namespace Abomination::Audio
         std::uint64_t startOrder = 0;  // 0: no voice (the sound was not started)
     };
 
+    // The long sounds read from their files while they play (see AudioEngine::PlayStream), one of each at a time.
+    enum class Stream
+    {
+        Music,    // In the Music group.
+        Ambience, // The bed of the sounds of the place (the wind), in the Ambient group.
+        Count,
+    };
+
     // The sound of the game: the sound card, the loaded sounds and the voices that play them. Built on miniaudio, which
     // mixes all playing sounds in its own thread, so a slow frame never makes the sound stutter; the game only gives
     // commands ("play this", "the listener is here").
@@ -95,19 +103,20 @@ namespace Abomination::Audio
         // with a click.
         void FadeOut(VoiceId voice, float seconds);
 
-        // Stops every voice. The music goes on (see PlayMusic): the sounds of a level stop when the scene of the menu
-        // loads in its place, under the theme.
+        // Stops every voice. The streams go on (see PlayStream): the sounds of a level stop when the scene of the menu
+        // loads in its place, under its theme.
         void StopAll();
 
-        // Plays a piece of music from its file (relative to the assets folder; OGG, MP3, WAV or FLAC) over and over, in the
-        // Music group, in stereo as it was recorded. It is read from the disk a little at a time while it plays, not
-        // decoded whole like the other sounds (see SoundStore): a theme of three minutes would take some 70 MB of memory,
-        // and every sound is decoded to mono there. The music playing before stops at once. fadeInSeconds: how long it
-        // rises from silence. Without a sound card, or if the file cannot be opened (a warning), nothing plays.
-        void PlayMusic(const std::string& path, float fadeInSeconds);
+        // Plays a long sound from its file (relative to the assets folder; OGG, MP3, WAV or FLAC) over and over, in the
+        // place of the stream (see Stream), in stereo as it was recorded. It is read from the disk a little at a time while
+        // it plays, not decoded whole like the other sounds (see SoundStore): a theme of three minutes would take some
+        // 70 MB of memory, and every sound is decoded to mono there. What the stream played before stops at once.
+        // fadeInSeconds: how long it rises from silence. Without a sound card, or if the file cannot be opened (a
+        // warning), nothing plays.
+        void PlayStream(Stream stream, const std::string& path, float fadeInSeconds);
 
-        // Fades the music out over seconds, then stops it; nothing if none plays.
-        void StopMusic(float fadeOutSeconds);
+        // Fades the stream out over seconds, then stops it; nothing if it plays nothing.
+        void StopStream(Stream stream, float fadeOutSeconds);
 
         // Where the ears are: position and the direction the listener looks (not necessarily normalized), game axes
         // (+Y up). Called every frame with the view of the camera.

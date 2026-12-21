@@ -2,6 +2,7 @@
 
 #include "Application/BenchmarkRoute.h"
 #include "Application/LaunchOptions.h"
+#include "Application/MenuAmbience.h"
 #include "Application/RenderSweep.h"
 #include "Application/ScreenFlow.h"
 #include "Audio/AudioEngine.h"
@@ -66,6 +67,7 @@
 #include <functional>
 #include <future>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -152,9 +154,10 @@ namespace Abomination
         // The scene of the main menu in place of the level, on the way back to the menu (RETURN TO MAIN MENU), at full
         // black: every sound stopped, the level unloaded and the scene loaded; the next frame counts no time.
         void LoadMenuScene();
-        // The theme of the main menu: it plays from the splash on and in the main menu, and fades out as the screen goes
-        // black towards the loading of a level (or the end of the game); a level has none. Once per frame.
-        void UpdateMenuMusic();
+        // The sound behind the main menu: its theme and the sounds of the place (the wind, now and then a fly or a crow, see
+        // MenuAmbience). They play from the splash on and in the main menu, and fade out as the screen goes black towards
+        // the loading of a level (or the end of the game); a level has none of them. Once per frame.
+        void UpdateMenuBackground();
         // Plays the sounds the menus asked for this frame (see UI::MenuSound).
         void PlayMenuSounds();
 
@@ -328,8 +331,23 @@ namespace Abomination
             Audio::SoundEventHandle move;
             Audio::SoundEventHandle press;
             Audio::SoundEventHandle change;
+            // The sounds of the place behind the main menu, over the wind (see MenuAmbience).
+            Audio::SoundEventHandle fly;
+            Audio::SoundEventHandle crow;
         };
         MenuSounds m_menuSounds;
+
+        // The last sound of a kind that comes in quick runs (moving between items under a fast mouse, a slider dragged):
+        // its voice, faded out under the next one, and when it started (see PlayMenuSounds).
+        struct QuickMenuSound
+        {
+            Audio::VoiceId voice;
+            Core::Clock::time_point startTime;
+        };
+        QuickMenuSound m_lastMoveSound;
+        QuickMenuSound m_lastChangeSound;
+        // Plays a sound of a quick run (see QuickMenuSound), not sooner than MenuQuickSoundSpacing after the last one.
+        void PlayQuickMenuSound(QuickMenuSound& last, Audio::SoundEventHandle sound, float pitch);
 
         // Every graphics asset of the game, loaded once.
         Renderer::RenderAssets m_renderAssets;
@@ -535,8 +553,10 @@ namespace Abomination
         // QUIT was chosen in the menu: the seconds the screen has been going black since (see QuitFadeDuration).
         std::optional<float> m_quitTime;
 
-        // The theme of the main menu was started and not faded out since (see UpdateMenuMusic).
-        bool m_isMenuMusicPlaying = false;
+        // The theme and the wind of the main menu were started and not faded out since (see UpdateMenuBackground); when
+        // the fly and the crow sound over them.
+        bool m_isMenuBackgroundPlaying = false;
+        MenuAmbience m_menuAmbience{std::random_device{}()};
 
         UI::DebugOverlay m_debugOverlay;
 

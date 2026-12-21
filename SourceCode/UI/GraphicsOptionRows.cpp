@@ -29,14 +29,13 @@ namespace Abomination::UI
             MotionBlurRow,
             VignetteRow,
             ChromaticAberrationRow,
-            ColorGradingRow,
             FilmGrainRow,
             RowCount,
         };
 
         // The first row of every tab and how many it has.
         constexpr std::array<int, GraphicsTabCount> FirstRows = {FieldOfViewRow, ShadowsRow, BloomRow};
-        constexpr std::array<int, GraphicsTabCount> RowCounts = {4, 6, 6};
+        constexpr std::array<int, GraphicsTabCount> RowCounts = {4, 6, 5};
 
         // The fields of view offered (degrees across a 16:9 screen): 80 to 110 by 5.
         constexpr int MinFieldOfView = 80;
@@ -88,7 +87,6 @@ namespace Abomination::UI
             {"MOTION BLUR", "The picture blurs a little as the eyes turn quickly."},
             {"VIGNETTE", "The corners of the screen a little darker."},
             {"CHROMATIC ABERRATION", "The colors split apart for a moment after a blow."},
-            {"COLOR GRADING", "The colors of the episode: colder, greener, paler, as purgatory is."},
             {"FILM GRAIN", "A fine grain over the picture, like an old film."},
         }};
 
@@ -122,8 +120,6 @@ namespace Abomination::UI
                     return &options.isVignetteEnabled;
                 case ChromaticAberrationRow:
                     return &options.isChromaticAberrationEnabled;
-                case ColorGradingRow:
-                    return &options.isColorGradingEnabled;
                 case FilmGrainRow:
                     return &options.isFilmGrainEnabled;
                 default:
@@ -349,7 +345,8 @@ namespace Abomination::UI
         settings.motionBlur.isEnabled = options.isMotionBlurEnabled;
         settings.film.isVignetteEnabled = options.isVignetteEnabled;
         settings.film.isChromaticAberrationEnabled = options.isChromaticAberrationEnabled;
-        settings.colorGrade.isEnabled = options.isColorGradingEnabled;
+        // No COLOR GRADING: the grade of the episode is always on (a switch of the developer only, see
+        // Renderer::ColorGradeSettings).
         settings.film.isGrainEnabled = options.isFilmGrainEnabled;
     }
 }

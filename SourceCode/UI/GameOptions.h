@@ -91,7 +91,6 @@ namespace Abomination::UI
         bool isMotionBlurEnabled = true;
         bool isVignetteEnabled = true;
         bool isChromaticAberrationEnabled = true;
-        bool isColorGradingEnabled = true;
         bool isFilmGrainEnabled = true;
 
         bool operator==(const GraphicsOptions&) const = default;

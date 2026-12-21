@@ -101,6 +101,17 @@ namespace Abomination
         // Tools/MenuScene), lit by a lightmap of its own and graded like the start map.
         const std::string MenuMapPath = "Maps/MainMenu.map";
 
+        // The theme of the main menu, relative to the assets folder, and how long it rises from silence and fades out: the
+        // fade out a little longer than the screen going black (ScreenFadeOutDuration), so it ends in the black.
+        const std::string MenuMusicPath = "Music/MainMenuTheme.mp3";
+        constexpr float MenuMusicFadeInSeconds = 1.0f;
+        constexpr float MenuMusicFadeOutSeconds = 1.0f;
+
+        // The pitch of going back against a press, and of a value to the left against one to the right: the same sound,
+        // lower, so the two ways are told apart by ear. A pitch of 0.8 is a little less than a major third lower.
+        constexpr float MenuBackPitch = 0.8f;
+        constexpr float MenuDecreasePitch = 0.85f;
+
         // The map loaded when the game starts: the scene of the menu, or a level straight away (--map, or the start map for
         // a run that skips the menu).
         std::string ChooseFirstMapPath(const LaunchOptions& options)
@@ -489,6 +500,25 @@ namespace Abomination
         m_systemShaders = Renderer::LoadSystemShaders(m_renderAssets.shaders);
 
         m_menuSceneRenderer.Load(m_renderAssets.textures);
+
+        // The sounds of the menus: the interface group, heard in the pause too. Their pitch is hardly varied, so a value to
+        // the left stays lower than one to the right. The sound of moving between items is much louder in its file than
+        // the others: it is turned down to them.
+        const auto loadMenuSound = [this](const std::string& path, float volume)
+        {
+            const Audio::SoundEventHandle handle =
+                m_audio.LoadSoundEvent(path, 1, Audio::SoundGroup::Interface, Core::AssetLifetime::Global);
+            if (Audio::SoundEvent* event = m_audio.GetSoundEvent(handle))
+            {
+                event->volume = volume;
+                event->pitchVariation = 0.02f;
+                event->maxVoices = 3;
+            }
+            return handle;
+        };
+        m_menuSounds.move = loadMenuSound("Sounds/UI/MenuItemSwitch", 0.3f);
+        m_menuSounds.press = loadMenuSound("Sounds/UI/MenuItemPress", 1.0f);
+        m_menuSounds.change = loadMenuSound("Sounds/UI/CarouselMove", 1.0f);
 
         // The fog volume, lit by the light probes once the level has them. Without it (its shader failed) the fog keeps the
         // color of the map everywhere.
@@ -1009,6 +1039,7 @@ namespace Abomination
         m_gameUI.UpdateMainMenu(m_frameDeltaTime);
         m_gameUI.UpdatePauseMenu(m_frameDeltaTime);
         UpdateOptions();
+        PlayMenuSounds();
 
         // A choice of the pause menu: RESUME (or Esc) goes on with the game; RESTART starts the level again and RETURN TO
         // MAIN MENU leaves it, both through the black (the pause ends as the screen begins).
@@ -1060,6 +1091,7 @@ namespace Abomination
         // Paused before this frame: Esc then goes to the pause menu (back a page, or on with the game), not to pause again.
         const bool wasPaused = m_isPaused;
         UpdateScreens();
+        UpdateMenuMusic();
 
         if (m_isLevelReloadRequested)
         {
@@ -1360,6 +1392,45 @@ namespace Abomination
         m_audio.StopAll();
         ChangeLevel(MenuMapPath);
         m_isFrameTimeSkipped = true;
+    }
+
+    void Application::UpdateMenuMusic()
+    {
+        // Leaving the main menu is always towards a level (NEW GAME); leaving the splash is towards the main menu, where the
+        // theme goes on.
+        const GameScreen screen = m_screenFlow.GetScreen();
+        const bool isInMenu = screen == GameScreen::Splash || (screen == GameScreen::MainMenu && !m_screenFlow.IsLeaving());
+        const bool isWanted = isInMenu && !m_quitTime.has_value();
+        if (isWanted && !m_isMenuMusicPlaying)
+            m_audio.PlayMusic(MenuMusicPath, MenuMusicFadeInSeconds);
+        else if (!isWanted && m_isMenuMusicPlaying)
+            m_audio.StopMusic(MenuMusicFadeOutSeconds);
+        m_isMenuMusicPlaying = isWanted;
+    }
+
+    void Application::PlayMenuSounds()
+    {
+        for (const UI::MenuSound sound : m_gameUI.TakeMenuSounds())
+        {
+            switch (sound)
+            {
+                case UI::MenuSound::Move:
+                    m_audio.Play(m_menuSounds.move);
+                    break;
+                case UI::MenuSound::Press:
+                    m_audio.Play(m_menuSounds.press);
+                    break;
+                case UI::MenuSound::Back:
+                    m_audio.Play(m_menuSounds.press, std::nullopt, false, 1.0f, MenuBackPitch);
+                    break;
+                case UI::MenuSound::Increase:
+                    m_audio.Play(m_menuSounds.change);
+                    break;
+                case UI::MenuSound::Decrease:
+                    m_audio.Play(m_menuSounds.change, std::nullopt, false, 1.0f, MenuDecreasePitch);
+                    break;
+            }
+        }
     }
 
     void Application::RestartLevel()

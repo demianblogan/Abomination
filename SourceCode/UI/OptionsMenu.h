@@ -180,6 +180,8 @@ namespace Abomination::UI
         // The tab of a page shown (Graphics, Controls or Gameplay), round past the ends; GAMEPAD cannot be chosen yet. The
         // tabs of a page in its strip.
         void ChooseTab(MenuPage page, int tab);
+        // Chooses a tab as the player does (the arrows, Enter, a click), with the sound of a carousel: lower to the left.
+        void SwitchTab(MenuPage page, int tab);
         [[nodiscard]] int GetTab(MenuPage page) const;
         [[nodiscard]] std::span<Rml::Element* const> GetTabElements(MenuPage page) const;
         // Lights and grows each tab of the strip of page by its own motion (see TabMotion): the one under the mouse, and

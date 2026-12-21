@@ -95,7 +95,19 @@ namespace Abomination::Audio
         // with a click.
         void FadeOut(VoiceId voice, float seconds);
 
+        // Stops every voice. The music goes on (see PlayMusic): the sounds of a level stop when the scene of the menu
+        // loads in its place, under the theme.
         void StopAll();
+
+        // Plays a piece of music from its file (relative to the assets folder; OGG, MP3, WAV or FLAC) over and over, in the
+        // Music group, in stereo as it was recorded. It is read from the disk a little at a time while it plays, not
+        // decoded whole like the other sounds (see SoundStore): a theme of three minutes would take some 70 MB of memory,
+        // and every sound is decoded to mono there. The music playing before stops at once. fadeInSeconds: how long it
+        // rises from silence. Without a sound card, or if the file cannot be opened (a warning), nothing plays.
+        void PlayMusic(const std::string& path, float fadeInSeconds);
+
+        // Fades the music out over seconds, then stops it; nothing if none plays.
+        void StopMusic(float fadeOutSeconds);
 
         // Where the ears are: position and the direction the listener looks (not necessarily normalized), game axes
         // (+Y up). Called every frame with the view of the camera.

@@ -152,6 +152,11 @@ namespace Abomination
         // The scene of the main menu in place of the level, on the way back to the menu (RETURN TO MAIN MENU), at full
         // black: every sound stopped, the level unloaded and the scene loaded; the next frame counts no time.
         void LoadMenuScene();
+        // The theme of the main menu: it plays from the splash on and in the main menu, and fades out as the screen goes
+        // black towards the loading of a level (or the end of the game); a level has none. Once per frame.
+        void UpdateMenuMusic();
+        // Plays the sounds the menus asked for this frame (see UI::MenuSound).
+        void PlayMenuSounds();
 
         // The levels of the episodes (see World::Episode):
         //   ChangeLevel    - loads another map, puts the player at its start and takes the grade of its episode;
@@ -315,6 +320,16 @@ namespace Abomination
 
         // The sound card, the loaded sounds and the voices that play them.
         Audio::AudioEngine m_audio;
+
+        // The sounds of the menus, loaded for the whole game (see PlayMenuSounds): another item selected, an item pressed
+        // (lower: going back), a value changed (lower: to the left).
+        struct MenuSounds
+        {
+            Audio::SoundEventHandle move;
+            Audio::SoundEventHandle press;
+            Audio::SoundEventHandle change;
+        };
+        MenuSounds m_menuSounds;
 
         // Every graphics asset of the game, loaded once.
         Renderer::RenderAssets m_renderAssets;
@@ -519,6 +534,9 @@ namespace Abomination
 
         // QUIT was chosen in the menu: the seconds the screen has been going black since (see QuitFadeDuration).
         std::optional<float> m_quitTime;
+
+        // The theme of the main menu was started and not faded out since (see UpdateMenuMusic).
+        bool m_isMenuMusicPlaying = false;
 
         UI::DebugOverlay m_debugOverlay;
 

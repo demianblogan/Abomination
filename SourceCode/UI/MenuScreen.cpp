@@ -126,7 +126,9 @@ namespace Abomination::UI
         {
             m_selectionPage = page;
             std::ranges::fill(m_wereHovered, false);
-            Select(FindFirstSelected(page), false);
+            // Silently: the page came with the sound of the press that brought it.
+            m_selected = FindFirstSelected(page);
+            m_isSelectedByMouse = false;
         }
 
         for (int index = 0; index < GetItemCount(); ++index)
@@ -232,9 +234,32 @@ namespace Abomination::UI
     {
         if (!IsItemAvailable(itemIndex))
             return;
-        const int place = FindPlaceOnPage(itemIndex);
-        if (m_motion.GetReveal(place) >= 1.0f)
-            m_motion.Press(place);
+        if (m_motion.GetReveal(FindPlaceOnPage(itemIndex)) >= 1.0f)
+            PressWithSound(itemIndex);
+    }
+
+    void MenuScreen::PressWithSound(int itemIndex)
+    {
+        if (!m_motion.CanPress())
+            return;
+        QueueSound(IsBackItem(itemIndex) ? MenuSound::Back : MenuSound::Press);
+        m_motion.Press(FindPlaceOnPage(itemIndex));
+    }
+
+    void MenuScreen::QueueSound(MenuSound sound)
+    {
+        m_sounds.push_back(sound);
+    }
+
+    std::vector<MenuSound> MenuScreen::TakeSounds()
+    {
+        return std::exchange(m_sounds, {});
+    }
+
+    bool MenuScreen::IsBackItem(int itemIndex) const
+    {
+        const std::string_view id = GetItem(itemIndex).id;
+        return id == "back" || id.ends_with("-back");
     }
 
     void MenuScreen::ChangeSelected(int step)
@@ -258,6 +283,9 @@ namespace Abomination::UI
 
     void MenuScreen::Select(std::optional<int> itemIndex, bool isByMouse)
     {
+        // Another item lit; the mouse leaving an item (nothing selected) is silent.
+        if (itemIndex.has_value() && itemIndex != m_selected)
+            QueueSound(MenuSound::Move);
         m_selected = itemIndex;
         m_isSelectedByMouse = isByMouse;
     }
@@ -401,7 +429,7 @@ namespace Abomination::UI
         if (event.GetId() != Rml::EventId::Click)
             return;
         Select(itemIndex, true);
-        m_motion.Press(FindPlaceOnPage(itemIndex));
+        PressWithSound(itemIndex);
     }
 
     float MenuScreen::MoveTowards(float value, float target, float step)

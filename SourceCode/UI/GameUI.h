@@ -89,6 +89,8 @@ namespace Abomination::UI
         void UpdatePauseMenu(float deltaTime);
         [[nodiscard]] float GetPauseDarkening() const;
         [[nodiscard]] PauseMenuChoice TakePauseMenuChoice();
+        // The sounds of the main menu, the pause menu and the options since the last call, once (see MenuSound).
+        [[nodiscard]] std::vector<MenuSound> TakeMenuSounds();
 
         // The keys of the menu shown in front (the options over the main menu or the pause menu, else that menu): its
         // selection (an arrow: step -1 up, 1 down; Enter; Esc; left and right change a value).

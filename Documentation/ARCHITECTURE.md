@@ -214,7 +214,9 @@ A module may depend only on modules **below** it in this diagram.
   - *Display*: screen mode, V-Sync (off, on, adaptive), FPS limit, UI scale
     and *Show performance*: nothing, an FPS counter, or a panel with the
     frame time graph, the GPU, V-Sync and the FPS limit
-    (`UI/PerformanceOverlay`). The counter and the panel stay over the game
+    (`UI/PerformanceOverlay`). The counter starts its second again when the
+    pause begins and ends: hundreds of frames of the pause would make the
+    first number after it far too high. The counter and the panel stay over the game
     while the rest of the overlay is hidden.
   - *Levels*: the episodes of `Assets/Episodes` with their levels (see
     section 11), and *Restart level*.
@@ -521,7 +523,19 @@ settings of the developer in `Assets/Settings`. A change is applied at once
 (`Application::ApplyGameOptions`) and kept only by SAVE; leaving a page with
 something unsaved asks first. The rows of every page (what a row shows, how a
 step changes it, its hint) are plain functions in `UI/*OptionRows`, without
-RmlUi, so the unit tests cover them.
+RmlUi, so the unit tests cover them. The grade of an episode is not an option
+(it was until 0.6): it is the look of the episode, a switch of the developer
+only; an old file is read past its line (`BindRetired`).
+
+What the graphics options save on the Intel laptop (0.6, the render sweep at
+the square, the courtyard and the nave, the frame 38–42 ms with all of them
+at their highest): ambient occlusion off 1.9–3.7 ms, light shafts off
+2.1–2.6, bloom off 1.7–2.1, clouds Low 0–2.4, shadows Low 0.5–1.1, screen
+reflections off 0.3–0.4, water reflections off 0–0.2 (the water is seen only
+from the square): about 9 ms together. Half the render scale saves more than
+21 ms (the frame then waits for V-Sync): the frame is mostly the lighting of
+the walls, which only the number of pixels changes. The shadow maps will
+count more with many monsters in the sun.
 
 ## 6. Renderer
 
@@ -1210,7 +1224,10 @@ shadows of everything that does not move; these are the rest:
 - **Measuring** (`--sweep[=keys]`, `Tools/Profiling/Sweep.ps1`): a fixed
   view without monsters, every feature switched off in turn between
   measurements with everything on, 2 s each, GPU time from timestamp
-  queries; the report lists what each feature costs. In the nave with the
+  queries; the report lists what each feature costs. It starts from the
+  graphics options at their highest (`ApplyGraphicsOptions`), whatever the
+  player chose; `shadows-low` and `clouds-low` measure the options at Low.
+  In the nave with the
   flashlight on the Intel GPU: 19.7 ms; GTAO 3.9, the lamps 1.8, the fog
   1.2, the flashlight shadows 0.9, the weapon occlusion 0.6, parallax 0.6,
   the weapon shadow 0.1. It was 34 ms before the opaque variants, the

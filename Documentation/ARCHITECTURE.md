@@ -856,7 +856,23 @@ Debug overlay             ImGui, on the screen
     8.4 ms, more than the smaller scene saves, so on a video card built into
     the processor the game starts at BILINEAR 100% with TAA. On an RTX 3060
     at 1440p FSR 3.1 at 50% gave the same 120–130 FPS as TAA at 100%: there
-    the frame waits for the processor.
+    the frame waited for the processor.
+  - **FSR 3.1 measured pass by pass** (0.6, the render sweep times every pass
+    with timestamp queries, `Fsr3::SetPassTiming`). On an RTX 3060 at 1440p
+    the whole frame is 5.3 ms of the GPU, so the passes count: at NATIVE AA
+    they were 3.4 ms and QUALITY was slower than TAA at 100%. The shading
+    change pyramid took 1.29 ms where the luma pyramid, almost the same pass,
+    took 0.10: it read its sets of 5 samples at an index computed at run time
+    (`fSamples[a]`), and the compiler of NVIDIA keeps such arrays in local
+    memory, not in registers. It picks them by selects now (`PickSample`, a
+    change to AMD's `ffx_fsr3upscaler_shading_change_pyramid.h`): 0.45 ms,
+    all the passes 2.5 ms at NATIVE AA, 1.75 at QUALITY; against TAA at 100%
+    QUALITY saves 0.14 ms, BALANCED 0.64, PERFORMANCE 1.15. The Intel GPU
+    keeps such arrays in registers (2.36 -> 2.22 ms). What is left is mostly
+    the accumulation at the size of the screen, about 1 ms there. Not done:
+    16-bit math (as fast as 32-bit on that card, not in OpenGL on Intel) and
+    the wave operations in the pyramids (the luma pyramid is 0.10 ms; the
+    subgroup extension is not sure on Intel).
 - **Cost** of the scene framebuffer and Present on the Intel GPU of the
   development laptop, before the effects above: about 1.3 ms per
   frame (Present 0.55 ms, writing 8 bytes per pixel instead of 4 the rest).
@@ -1224,7 +1240,10 @@ shadows of everything that does not move; these are the rest:
 - **Measuring** (`--sweep[=keys]`, `Tools/Profiling/Sweep.ps1`): a fixed
   view without monsters, every feature switched off in turn between
   measurements with everything on, 2 s each, GPU time from timestamp
-  queries; the report lists what each feature costs. It starts from the
+  queries; the report lists what each feature costs, with the video card
+  and the screen at its top and the time of every pass of FSR 3 in its steps
+  (a report can come from the computer of a friend: the package with two
+  batch files, `--sweep=fsr3-…` and the graphics options). It starts from the
   graphics options at their highest (`ApplyGraphicsOptions`), whatever the
   player chose; `shadows-low` and `clouds-low` measure the options at Low.
   In the nave with the

@@ -81,6 +81,20 @@ void SortSet(FFX_PARAMETER_INOUT SampleSet fSet)
 }
 #endif
 
+// Changed in Abomination: the samples of a set picked by selects, not read at an index computed at run time. With
+// fSamples[a] the compiler of NVIDIA keeps both sets in slow local memory instead of registers (registers cannot be
+// indexed there): this pass took 1.29 ms of an RTX 3060 at 1440p, where the luma pyramid, almost the same work, took
+// 0.10. A set has 5 samples; an index past the last gives the last (the original read past the array there, in the
+// comparison that moves b, which is not used after the last step).
+FfxFloat32 PickSample(SampleSet fSet, FfxInt32 iIndex)
+{
+    return iIndex <= 0 ? fSet.fSamples[0]
+         : iIndex == 1 ? fSet.fSamples[1]
+         : iIndex == 2 ? fSet.fSamples[2]
+         : iIndex == 3 ? fSet.fSamples[3]
+         : fSet.fSamples[4];
+}
+
 FfxFloat32 ComputeMinimumDifference(FfxInt32x2 iPxPos, SampleSet fSet0, SampleSet fSet1)
 {
     FfxFloat32 fMinDiff = FSR3UPSCALER_FP16_MAX - 1;
@@ -97,16 +111,18 @@ FfxFloat32 ComputeMinimumDifference(FfxInt32x2 iPxPos, SampleSet fSet0, SampleSe
         FFX_UNROLL
         for (FfxInt32 i = 0; i < SHADING_CHANGE_SET_SIZE && (fMinDiff < FSR3UPSCALER_FP16_MAX); i++) {
 
-            FfxFloat32 fDiff = fSet0.fSamples[a] - fSet1.fSamples[b];
+            const FfxFloat32 fSample0 = PickSample(fSet0, a);
+            const FfxFloat32 fSample1 = PickSample(fSet1, b);
+            FfxFloat32 fDiff = fSample0 - fSample1;
 
             if (abs(fDiff) > FSR3UPSCALER_FP16_MIN) {
 
-                fDiff = sign(fDiff) * (1.0f - MinDividedByMax(fSet0.fSamples[a], fSet1.fSamples[b]));
+                fDiff = sign(fDiff) * (1.0f - MinDividedByMax(fSample0, fSample1));
 
                 fMinDiff = (abs(fDiff) < abs(fMinDiff)) ? fDiff : fMinDiff;
 
-                a += FfxInt32(fSet0.fSamples[a] < fSet1.fSamples[b]);
-                b += FfxInt32(fSet0.fSamples[a] >= fSet1.fSamples[b]);
+                a += FfxInt32(fSample0 < fSample1);
+                b += FfxInt32(PickSample(fSet0, a) >= fSample1);
             }
             else
             {

@@ -651,9 +651,18 @@ namespace Abomination
             highest.isAmbientOcclusionEnabled = true;
             highest.areWaterReflectionsEnabled = true;
             highest.areScreenReflectionsEnabled = true;
+            highest.isBloomEnabled = true;
+            highest.isMotionBlurEnabled = true;
+            highest.isVignetteEnabled = true;
+            highest.isChromaticAberrationEnabled = true;
+            highest.isFilmGrainEnabled = true;
             UI::ApplyGraphicsOptions(highest, m_renderSettings);
             m_gameplay.isPlayerInvulnerable = true;
             m_renderSweep.emplace(m_renderSettings, options.sweepSteps);
+            // The video card and the screen at the top of the report: it may come from a computer of a friend.
+            const Renderer::GraphicsDeviceInfo device = Renderer::GetGraphicsDeviceInfo();
+            m_renderSweep->SetDescription(std::format("{} ({}), the screen {} x {}", device.GPUName, device.driverVersion,
+                                                      m_window.GetWidthInPixels(), m_window.GetHeightInPixels()));
             m_GPUFrameTimer.emplace();
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep started, input is ignored");
         }
@@ -843,6 +852,13 @@ namespace Abomination
 
     void Application::UpdateRenderSweep(float deltaTime)
     {
+        // The passes of FSR 3 timed too, in the steps that use it.
+        if (m_fsr3.has_value())
+        {
+            m_fsr3->SetPassTiming(true);
+            for (const Renderer::Fsr3::PassTime& pass : m_fsr3->TakePassTimes())
+                m_renderSweep->AddPassTime(pass.name, pass.milliseconds);
+        }
         m_renderSweep->AddFrame(deltaTime, m_GPUFrameTimer->Collect());
         if (!m_renderSweep->IsDone() || m_window.IsCloseRequested())
             return;

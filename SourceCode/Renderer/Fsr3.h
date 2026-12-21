@@ -3,6 +3,7 @@
 #include "Renderer/OpenGL/GLBuffer.h"
 #include "Renderer/OpenGL/GLShaderProgram.h"
 #include "Renderer/OpenGL/GLTexture.h"
+#include "Renderer/OpenGL/GPUFrameTimer.h"
 
 #include <glm/vec2.hpp>
 #include <glm/vec4.hpp>
@@ -13,6 +14,9 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace Abomination::Renderer
 {
@@ -91,6 +95,17 @@ namespace Abomination::Renderer
 
         // Forgets the frames before: the next Dispatch starts again from its own frame (a new level, the menu, a jump).
         void Reset() noexcept;
+
+        // The GPU time of every pass, for the render sweep (Application/RenderSweep.h): with timing on, every Dispatch
+        // measures its passes with timestamp queries (a few microseconds each), and TakePassTimes gives what the GPU has
+        // finished since it was last called (a frame or two late), the passes in their order. Off by default.
+        struct PassTime
+        {
+            std::string_view name;
+            float milliseconds = 0.0f;
+        };
+        void SetPassTiming(bool isEnabled) noexcept { m_isPassTimingEnabled = isEnabled; }
+        [[nodiscard]] std::vector<PassTime> TakePassTimes() { return std::exchange(m_passTimes, {}); }
 
     private:
         // A texture FSR works with, of one of the formats of FSR, deleted with the object. GLTexture has no such formats.
@@ -217,5 +232,11 @@ namespace Abomination::Renderer
         // Which of each pair is read this frame: swaps every frame.
         std::uint32_t m_resourceFrameIndex = 0;
         bool m_isReset = true;
+
+        // The timers of the passes (see SetPassTiming): one per pass, made at the first timed Dispatch; what they have
+        // finished, collected after every Dispatch until TakePassTimes takes it.
+        bool m_isPassTimingEnabled = false;
+        std::vector<GPUFrameTimer> m_passTimers;
+        std::vector<PassTime> m_passTimes;
     };
 }

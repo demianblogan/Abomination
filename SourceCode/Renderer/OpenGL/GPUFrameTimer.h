@@ -32,8 +32,9 @@ namespace Abomination::Renderer
         [[nodiscard]] std::optional<float> Collect();
 
     private:
-        // Four frames in flight are more than a driver queues.
-        static constexpr int RingSize = 4;
+        // Eight frames in flight: a driver queues up to about three, and the passes of FSR 3 (see Renderer::Fsr3) are
+        // read right after they are sent, before the GPU got to them.
+        static constexpr int RingSize = 8;
 
         std::array<unsigned, RingSize * 2> m_queries{};
         int m_nextWritten = 0; // the pair Begin writes next

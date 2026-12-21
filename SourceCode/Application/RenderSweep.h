@@ -32,10 +32,19 @@ namespace Abomination
     // All the steps the sweep knows.
     [[nodiscard]] std::span<const RenderSweepStep> GetRenderSweepSteps();
 
+    // The average GPU time of a part of a frame (a pass of FSR 3) over a measurement.
+    struct RenderSweepPassTime
+    {
+        std::string_view name;
+        float milliseconds = 0.0f;
+    };
+
     // What one step saved against everything on around it.
     struct RenderSweepResult
     {
         std::string_view name;
+        // The parts timed during the step, in their order (empty for most steps).
+        std::vector<RenderSweepPassTime> passes;
         float frameMilliseconds = 0.0f;
         float GPUMilliseconds = 0.0f;
         // Everything on, the average of the measurements before and after the step, and how far apart those two were.
@@ -62,6 +71,14 @@ namespace Abomination
         // the next measurement when this one has counted long enough.
         void AddFrame(float frameSeconds, std::optional<float> GPUMilliseconds);
 
+        // A part of a frame timed by the GPU (a pass of FSR 3, see Renderer::Fsr3::TakePassTimes), before AddFrame of the
+        // same frame. Counted as the frames are: not while a measurement settles.
+        void AddPassTime(std::string_view name, float milliseconds);
+
+        // What the report says above its table: the video card and the size of the screen, for a report sent from
+        // another computer.
+        void SetDescription(std::string description) { m_description = std::move(description); }
+
         // All measurements are done: the game can close.
         [[nodiscard]] bool IsDone() const;
 
@@ -76,6 +93,15 @@ namespace Abomination
         {
             float frameMilliseconds = 0.0f;
             float GPUMilliseconds = 0.0f;
+            std::vector<RenderSweepPassTime> passes;
+        };
+
+        // The sums of one timed part over the current measurement.
+        struct PassSum
+        {
+            std::string_view name;
+            double milliseconds = 0.0;
+            int count = 0;
         };
 
         // Measurement number index: the even ones are everything on, the odd ones the steps between them.
@@ -95,6 +121,9 @@ namespace Abomination
         int m_frameCount = 0;
         double m_GPUMillisecondsSum = 0.0;
         int m_GPUCount = 0;
+        std::vector<PassSum> m_passSums;
+
+        std::string m_description;
     };
 
     // The file the sweep writes its report into, next to the executable (Tools/Profiling/Sweep.ps1 keeps it).

@@ -24,6 +24,13 @@ namespace Abomination::Renderer
         constexpr int RcasTileSize = 16;
         constexpr int SpdTileSize = 64;
 
+        // The names of the timed parts of Dispatch, in their order (see Fsr3::SetPassTiming): the clears of every frame,
+        // then the passes.
+        constexpr std::array<std::string_view, 9> PassNames = {
+            "Clears",          "Prepare inputs",    "Luma pyramid",     "Shading change pyramid", "Shading change",
+            "Prepare reactivity", "Luma instability", "Accumulate",     "RCAS",
+        };
+
         // Texels of the table of Lanczos weights (AMD's lanczos2LutWidth).
         constexpr int LanczosTableWidth = 128;
 
@@ -453,6 +460,22 @@ namespace Abomination::Renderer
         rcas.rcasConfig[1] = PackHalf(linearSharpness) | (PackHalf(linearSharpness) << 16);
         Upload(m_rcasConstants, rcas);
 
+        // The timers of the passes, in the order the passes run (see SetPassTiming). A pass that does not run this frame
+        // (RCAS without sharpening) leaves its timer alone.
+        if (m_isPassTimingEnabled && m_passTimers.empty())
+            m_passTimers.resize(PassNames.size());
+        auto beginTiming = [this](std::size_t pass)
+        {
+            if (m_isPassTimingEnabled)
+                m_passTimers[pass].Begin();
+        };
+        auto endTiming = [this](std::size_t pass)
+        {
+            if (m_isPassTimingEnabled)
+                m_passTimers[pass].End();
+        };
+
+        beginTiming(0);
         // --- Clears of every frame ---
         // The depth rebuilt for the last frame is kept as the smallest of what lands on a pixel (imageAtomicMin on the
         // bits of the float, which sort as the floats do when positive): it starts at the far plane, 1.0.
@@ -462,6 +485,8 @@ namespace Abomination::Renderer
         for (int level = 0; level < r.spdMips.GetLevelCount(); ++level)
             glClearTexImage(r.spdMips.GetID(), level, GL_RG, GL_FLOAT, zero);
         m_spdCounter.Clear();
+        endTiming(0);
+        std::size_t timedPass = 1;
 
         // --- Bindings shared by the passes ---
         for (GLuint unit = 0; unit < TextureUnitCount; ++unit)
@@ -480,11 +505,14 @@ namespace Abomination::Renderer
         const int sourceGroupsY = CountGroups(frame.renderHeight, TileSize);
         const int displayGroupsX = CountGroups(frame.displayWidth, TileSize);
         const int displayGroupsY = CountGroups(frame.displayHeight, TileSize);
-        auto dispatch = [](const GLShaderProgram& program, int groupsX, int groupsY)
+        auto dispatch = [&](const GLShaderProgram& program, int groupsX, int groupsY)
         {
             program.Use();
+            beginTiming(timedPass);
             glDispatchCompute(static_cast<GLuint>(groupsX), static_cast<GLuint>(groupsY), 1);
             WaitForPass();
+            endTiming(timedPass);
+            ++timedPass;
         };
 
         // 1. Prepare inputs: the depth and motion grown over edges, the depth of the last frame rebuilt, the luma.
@@ -584,6 +612,12 @@ namespace Abomination::Renderer
         glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT);
 
         scene.SwapUpscaledColor(*m_resources->output);
+
+        // Everything the timers have finished. The GPU works a few frames behind (more in a slow frame of 60 ms), so a
+        // timer may have several frames ready, or none.
+        for (std::size_t pass = 0; pass < m_passTimers.size(); ++pass)
+            while (const std::optional<float> milliseconds = m_passTimers[pass].Collect())
+                m_passTimes.push_back(PassTime{PassNames[pass], *milliseconds});
         m_hasReactiveMask = false;
         m_resourceFrameIndex = (m_resourceFrameIndex + 1) % 16;
     }

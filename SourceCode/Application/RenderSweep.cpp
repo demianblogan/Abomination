@@ -55,6 +55,19 @@ namespace Abomination
                                 s.shadows.mapSize = 512;
                                 s.shadows.sunMapSize = 1024;
                             }},
+            RenderSweepStep{"shadows-medium", "Shadows Medium (maps 1024 and 2048)",
+                            [](Settings& s)
+                            {
+                                s.shadows.mapSize = 1024;
+                                s.shadows.sunMapSize = 2048;
+                            }},
+            RenderSweepStep{"clouds-medium", "Clouds Medium",
+                            [](Settings& s)
+                            {
+                                s.clouds.viewStepScale = 0.75f;
+                                s.clouds.sunSteps = 5;
+                                s.clouds.updateParts = 4;
+                            }},
             RenderSweepStep{"clouds-low", "Clouds Low",
                             [](Settings& s)
                             {
@@ -66,12 +79,13 @@ namespace Abomination
             RenderSweepStep{"grade", "Color grade off", [](Settings& s) { s.colorGrade.isEnabled = false; }},
             RenderSweepStep{"film", "Vignette and grain off",
                             [](Settings& s) { s.film.isVignetteEnabled = s.film.isGrainEnabled = false; }},
-            RenderSweepStep{"fxaa", "FXAA off", [](Settings& s) { s.antiAliasing = Renderer::AntiAliasing::None; }},
+            RenderSweepStep{"fxaa", "Anti-aliasing off", [](Settings& s) { s.antiAliasing = Renderer::AntiAliasing::None; }},
             RenderSweepStep{"taa", "TAA instead of FXAA", [](Settings& s) { s.antiAliasing = Renderer::AntiAliasing::TAA; }},
             RenderSweepStep{"prepass", "Depth prepass off", [](Settings& s) { s.isDepthPrepassEnabled = false; }},
             RenderSweepStep{"aberration", "Chromatic aberration at full",
                             [](Settings& s) { s.film.chromaticAberrationTest = 1.0f; }},
             RenderSweepStep{"motionblur", "Motion blur on", [](Settings& s) { s.motionBlur.isEnabled = true; }},
+            RenderSweepStep{"motionblur-off", "Motion blur off", [](Settings& s) { s.motionBlur.isEnabled = false; }},
             // The color of the materials without any light: what the lighting of the Lit shader costs altogether.
             RenderSweepStep{"nolight", "No lighting (base color)",
                             [](Settings& s) { s.shadingView = Renderer::ShadingView::BaseColor; }},
@@ -143,13 +157,18 @@ namespace Abomination
         m_frameCount = 0;
         m_GPUMillisecondsSum = 0.0;
         m_GPUCount = 0;
+        m_passSums.clear();
     }
 
     void RenderSweep::FinishMeasurement()
     {
+        std::vector<RenderSweepPassTime> passes;
+        for (const PassSum& sum : m_passSums)
+            passes.push_back({sum.name, static_cast<float>(sum.milliseconds / sum.count)});
         m_measurements.push_back(Measurement{
             .frameMilliseconds = static_cast<float>(m_frameSecondsSum / m_frameCount * 1000.0),
             .GPUMilliseconds = m_GPUCount > 0 ? static_cast<float>(m_GPUMillisecondsSum / m_GPUCount) : 0.0f,
+            .passes = std::move(passes),
         });
 
         // Everything on after a step: the step is done, compared with the measurements on both sides of it.
@@ -160,6 +179,7 @@ namespace Abomination
             const Measurement& after = m_measurements[m_index];
             m_results.push_back(RenderSweepResult{
                 .name = m_steps[m_index / 2 - 1]->name,
+                .passes = step.passes,
                 .frameMilliseconds = step.frameMilliseconds,
                 .GPUMilliseconds = step.GPUMilliseconds,
                 .baselineGPUMilliseconds = (before.GPUMilliseconds + after.GPUMilliseconds) / 2.0f,
@@ -192,6 +212,18 @@ namespace Abomination
         }
     }
 
+    void RenderSweep::AddPassTime(std::string_view name, float milliseconds)
+    {
+        if (IsDone() || m_seconds <= SettleSeconds)
+            return;
+        // A few parts a frame: a search is quicker than a map.
+        auto sum = std::ranges::find(m_passSums, name, &PassSum::name);
+        if (sum == m_passSums.end())
+            sum = m_passSums.insert(m_passSums.end(), PassSum{name});
+        sum->milliseconds += milliseconds;
+        ++sum->count;
+    }
+
     bool RenderSweep::IsDone() const
     {
         return m_index >= m_steps.size() * 2 + 1;
@@ -217,7 +249,8 @@ namespace Abomination
             ++count;
         }
         const float frame = frameSum / static_cast<float>(count);
-        std::string report = std::format("Everything on: {:.2f} ms per frame ({:.0f} FPS), GPU {:.2f} ms (from {:.2f} to "
+        std::string report = m_description.empty() ? std::string() : m_description + "\n\n";
+        report += std::format("Everything on: {:.2f} ms per frame ({:.0f} FPS), GPU {:.2f} ms (from {:.2f} to "
                                          "{:.2f} over the run)\n\n",
                                          frame, 1000.0f / frame, sum / static_cast<float>(count), fastest, slowest);
         report += std::format("{:<30} {:>9} {:>9} {:>12} {:>12}\n", "Step", "Frame ms", "GPU ms", "GPU saved ms",
@@ -232,6 +265,21 @@ namespace Abomination
             report += std::format("{:<30} {:>9.2f} {:>9.2f} {:>12.2f} {:>12.2f}\n", result.name, result.frameMilliseconds,
                                   result.GPUMilliseconds, result.baselineGPUMilliseconds - result.GPUMilliseconds,
                                   result.baselineSpread);
+
+        // The parts timed in each step (the passes of FSR 3), in the order the steps ran and the parts run.
+        for (const RenderSweepResult& result : m_results)
+        {
+            if (result.passes.empty())
+                continue;
+            report += std::format("\n{} (GPU ms):\n", result.name);
+            float total = 0.0f;
+            for (const RenderSweepPassTime& pass : result.passes)
+            {
+                report += std::format("  {:<28} {:>7.2f}\n", pass.name, pass.milliseconds);
+                total += pass.milliseconds;
+            }
+            report += std::format("  {:<28} {:>7.2f}\n", "All of them", total);
+        }
 
         return report;
     }

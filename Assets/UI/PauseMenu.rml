@@ -15,19 +15,20 @@
             src="Images/OptionsOrnament.png"/>
     </div>
 
-    <!-- MAIN MENU apart under the others, below a short bronze line, as QUIT of the main menu. -->
+    <!-- RETURN TO MAIN MENU apart under the others, below a short bronze line, as QUIT of the main menu. -->
     <div class="page spaced" id="pause-page">
         <div class="item" id="resume">RESUME</div>
-        <div class="item" id="restart-level">RESTART LEVEL</div>
+        <div class="item" id="restart-level">RESTART</div>
         <div class="item" id="save">SAVE</div>
         <div class="item" id="load">LOAD</div>
         <div class="item" id="pause-options">OPTIONS</div>
         <div class="item apart" id="main-menu">
-            <div class="separator"><div class="half"></div><div class="half right"></div><div class="gem"></div></div>MAIN MENU
+            <div class="separator"><div class="half"></div><div class="half right"></div><div class="gem"></div></div>
+            RETURN TO MAIN MENU
         </div>
     </div>
 
-    <!-- The question before RESTART LEVEL and MAIN MENU (the progress in the level is lost), over the items: its text set
+    <!-- The question before RESTART and RETURN TO MAIN MENU (the progress in the level is lost), over the items: its text set
          by the menu. -->
     <div class="page" id="warning-page">
         <div id="warning-shade"></div>

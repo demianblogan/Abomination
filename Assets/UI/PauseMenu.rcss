@@ -33,3 +33,9 @@
 {
     top: 34%;
 }
+
+/* RETURN TO MAIN MENU is longer than the 400dp of an item: on one line. */
+#main-menu
+{
+    width: 600dp;
+}

@@ -464,10 +464,11 @@ A menu tells it only its pages, its items and what a chosen item does.
   of the options, one document. The main menu and the pause menu each open
   the same `OptionsMenu` over themselves and get it back when it is closed, so
   the options are written once.
-- `PauseMenu` (`Assets/UI/PauseMenu.rml`): RESUME, RESTART LEVEL, SAVE and LOAD
-  (grey until there are saves), OPTIONS and MAIN MENU.
-- **The question** (`MenuScreen::AskQuestion`): a frame with WARNING!, a line of
-  text and YES and NO, NO selected and <kbd>Esc</kbd> for NO, over the page
+- `PauseMenu` (`Assets/UI/PauseMenu.rml`): RESUME, RESTART, SAVE and LOAD
+  (grey until there are saves), OPTIONS and RETURN TO MAIN MENU.
+- **The question** (`MenuScreen::AskQuestion`): a frame with WARNING!, the
+  question as a sentence in the font of the hints (the pause menu adds that all
+  unsaved progress will be lost) and YES and NO, NO selected and <kbd>Esc</kbd> for NO, over the page
   that asked; the page under it stays seen. The options ask it before unsaved
   changes are lost, the pause menu before restarting and leaving.
 
@@ -496,15 +497,19 @@ console open or while the screen changes. Paused:
 - the drawing of the level is one function, `Application::DrawScene`, called
   every frame in the level and only once in the pause.
 
-A second <kbd>Esc</kbd> or RESUME goes on. MAIN MENU leaves through the black.
+A second <kbd>Esc</kbd> or RESUME goes on. RETURN TO MAIN MENU leaves through
+the black; at full black every sound is stopped, the level is unloaded and the
+scene of the menu is loaded again (`Application::LoadMenuScene`, 0.8 s on the
+Intel laptop). That frame is long, so the next one counts no time
+(`m_isFrameTimeSkipped`): the menu fades in from its start.
 
-**The reset of the level** (`Application::ResetLevel`, 0.6): RESTART LEVEL and
+**The reset of the level** (`Application::ResetLevel`, 0.6): RESTART and
 the restart after death do not load the level again. The screen goes to black
 (`ScreenFlow::GoTo(Level)` while on `Level`), and at full black the monsters are
 destroyed and made anew at their starts, the effects, shells and gibs are
 cleared, every sound is stopped and the player is put at the start with full
-health and the shells of the start. It takes milliseconds instead of about 2 s of a still picture. **The
-rule:** anything that changes while the level is played (later the pickups, the
+health and the shells of the start. It takes milliseconds instead of about 2 s
+of a still picture. **The rule:** anything that changes while the level is played (later the pickups, the
 doors, the triggers) must be put back in `ResetLevel`. A full load
 (`ReloadLevel`) is left to the developer's restart in the debug menu.
 

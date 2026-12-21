@@ -141,7 +141,7 @@ namespace Abomination
         // loading (see LoadLevelOnLoadingScreen).
         bool ReloadLevel(const std::function<void(float)>& reportProgress = nullptr);
 
-        // The level as it was at its start, without reading anything again (RESTART LEVEL, a restart after death): the
+        // The level as it was at its start, without reading anything again (RESTART, a restart after death): the
         // monsters made anew at their starts, the traces of the fight cleared (the marks on the walls, the particles, the
         // shells, the gibs), the sounds stopped, the player at the start with full health and the shells of the start. Only
         // what changes in play is reset: the level itself (its mesh, collision, navigation, lightmap) never changes. Anything
@@ -149,6 +149,9 @@ namespace Abomination
         void ResetLevel();
         // Starts the way to the level from the start: the screen goes black, the level is reset, the screen comes back.
         void RestartLevel();
+        // The scene of the main menu in place of the level, on the way back to the menu (RETURN TO MAIN MENU), at full
+        // black: every sound stopped, the level unloaded and the scene loaded; the next frame counts no time.
+        void LoadMenuScene();
 
         // The levels of the episodes (see World::Episode):
         //   ChangeLevel    - loads another map, puts the player at its start and takes the grade of its episode;
@@ -394,7 +397,7 @@ namespace Abomination
         std::string m_requestedLevelPath;
         bool m_isLevelRestartRequested = false;
 
-        // RESTART LEVEL or a restart after death: the level is reset when the screen is black (see RestartLevel).
+        // RESTART or a restart after death: the level is reset when the screen is black (see RestartLevel).
         bool m_isLevelResetPending = false;
 
         // Set by the Reload button of the Debug views window; the level is reloaded at the start of the next frame, not in the
@@ -489,6 +492,9 @@ namespace Abomination
 
         // The real length of this frame (seconds), not slowed by GetGameTimeScale: for what counts real time in Update.
         float m_frameDeltaTime = 0.0f;
+        // A frame spent loading at full black (the scene of the menu, see UpdateScreens): the next frame counts no time,
+        // so the screen fades in from its start, not from halfway (a frame counts up to 0.25 s, half of the fade).
+        bool m_isFrameTimeSkipped = false;
 
         // The options of the player as they are applied now.
         UI::GameOptions m_options;

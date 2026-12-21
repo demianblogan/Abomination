@@ -598,7 +598,7 @@
         <div id="warning-shade"></div>
         <div class="warning-frame">
             <div class="warning-title">WARNING!</div>
-            <div class="warning-text">DO YOU WANT TO SAVE THE CHANGES?</div>
+            <div class="warning-text">Do you want to save the changes?</div>
             <div class="warning-buttons">
                 <div class="item" id="warning-yes"><div class="mark left"></div>YES<div class="mark right"></div></div>
                 <div class="item" id="warning-no"><div class="mark left"></div>NO<div class="mark right"></div></div>

@@ -695,7 +695,7 @@ namespace Abomination
                 m_inputDevices = {};
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
-            m_frameDeltaTime = frameTimer.GetDeltaTime();
+            m_frameDeltaTime = std::exchange(m_isFrameTimeSkipped, false) ? 0.0f : frameTimer.GetDeltaTime();
             UpdateFPSCounter();
 
             // 2. Everything that happens once per frame.
@@ -886,6 +886,10 @@ namespace Abomination
             // The level restarted: reset at full black, before its sounds would go on with the pause ending.
             if (*begunScreen == GameScreen::Level && std::exchange(m_isLevelResetPending, false))
                 ResetLevel();
+            // Back in the main menu from a level: its scene again in place of the level (about 1 s at full black). Every
+            // sound of the level is stopped first, before the pause ending would let them go on.
+            if (*begunScreen == GameScreen::MainMenu && m_levelPath != MenuMapPath)
+                LoadMenuScene();
             // Every screen begins with the game going on (the level from the pause menu to the main menu).
             SetPaused(false);
             m_gameUI.ShowSplash(*begunScreen == GameScreen::Splash);
@@ -977,8 +981,8 @@ namespace Abomination
         m_gameUI.UpdatePauseMenu(m_frameDeltaTime);
         UpdateOptions();
 
-        // A choice of the pause menu: RESUME (or Esc) goes on with the game; RESTART LEVEL starts the level again and MAIN
-        // MENU leaves it, both through the black (the pause ends as the screen begins).
+        // A choice of the pause menu: RESUME (or Esc) goes on with the game; RESTART starts the level again and RETURN TO
+        // MAIN MENU leaves it, both through the black (the pause ends as the screen begins).
         const UI::PauseMenuChoice pauseChoice = m_gameUI.TakePauseMenuChoice();
         if (m_isPaused && IsInLevel() && !m_screenFlow.IsLeaving())
         {
@@ -1316,6 +1320,13 @@ namespace Abomination
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
         Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} reset", m_levelPath);
+    }
+
+    void Application::LoadMenuScene()
+    {
+        m_audio.StopAll();
+        ChangeLevel(MenuMapPath);
+        m_isFrameTimeSkipped = true;
     }
 
     void Application::RestartLevel()

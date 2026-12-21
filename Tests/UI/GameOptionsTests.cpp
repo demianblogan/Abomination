@@ -57,4 +57,18 @@ namespace Abomination::UI
         EXPECT_EQ(text.find("graphics.fxaa"), std::string::npos);
         EXPECT_NE(text.find("graphics.anti_aliasing = off"), std::string::npos);
     }
+
+    TEST(GameOptions, TheOldColorGradingIsReadPastAndNotWrittenAgain)
+    {
+        // The lines after it are still read: a file of 0.5 keeps its film grain and its volume.
+        GameOptions options;
+        Core::SettingsFile file;
+        BindGameOptions(file, options);
+        ASSERT_TRUE(file.Read("graphics.color_grading = false\ngraphics.film_grain = false\naudio.master = 3\n").has_value());
+        EXPECT_FALSE(options.graphics.isFilmGrainEnabled);
+        EXPECT_EQ(options.audio.master, 3);
+        EXPECT_FALSE(file.Read("graphics.color_grading = maybe\n").has_value());
+
+        EXPECT_EQ(file.Write().find("color_grading"), std::string::npos);
+    }
 }

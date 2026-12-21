@@ -98,8 +98,11 @@ namespace Abomination::UI
         file.Bind("graphics.motion_blur", graphics.isMotionBlurEnabled);
         file.Bind("graphics.vignette", graphics.isVignetteEnabled);
         file.Bind("graphics.chromatic_aberration", graphics.isChromaticAberrationEnabled);
-        file.Bind("graphics.color_grading", graphics.isColorGradingEnabled);
         file.Bind("graphics.film_grain", graphics.isFilmGrainEnabled);
+        // COLOR GRADING was an option until 0.6: the grade is the look of an episode, not the player's choice. An old file
+        // is read past it, and the value is forgotten.
+        file.BindRetired("graphics.color_grading",
+                         [](std::string_view value) { return value == "true" || value == "false"; });
 
         AudioOptions& audio = options.audio;
         file.Bind("audio.master", audio.master);

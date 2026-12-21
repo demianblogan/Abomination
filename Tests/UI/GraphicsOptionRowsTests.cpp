@@ -25,7 +25,7 @@ namespace Abomination::UI
     {
         EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::View), 4);
         EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::Lighting), 6);
-        EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::PostEffects), 6);
+        EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::PostEffects), 5);
         EXPECT_EQ(GetGraphicsRowName(GraphicsTab::Lighting, ShadowsRow), "DYNAMIC SHADOWS");
         EXPECT_EQ(GetGraphicsRowName(GraphicsTab::PostEffects, MotionBlurRow), "MOTION BLUR");
         // A row the tab does not use has no name.

@@ -18,7 +18,7 @@ namespace Abomination::UI
     {
         // FIELD OF VIEW, UPSCALING, RENDER SCALE, ANTI-ALIASING.
         View,
-        // DYNAMIC SHADOWS, LIGHT SHAFTS, AMBIENT OCCLUSION, WATER REFLECTIONS, SCREEN REFLECTIONS.
+        // DYNAMIC SHADOWS, LIGHT SHAFTS, AMBIENT OCCLUSION, WATER REFLECTIONS, SURFACE REFLECTIONS.
         Lighting,
         // BLOOM, MOTION BLUR, VIGNETTE, CHROMATIC ABERRATION, FILM GRAIN.
         PostEffects,
@@ -34,7 +34,7 @@ namespace Abomination::UI
     [[nodiscard]] int GetGraphicsRowCount(GraphicsTab tab);
 
     // The name of a row (upper case, as the menu shows it), and the row as it shows the options. With FSR 3 RENDER SCALE
-    // offers its presets (NATIVE AA 100% to ULTRA PERF. 33%) and ANTI-ALIASING is grey, saying FSR 3; SCREEN REFLECTIONS
+    // offers its presets (NATIVE AA 100% to ULTRA PERF. 33%) and ANTI-ALIASING is grey, saying FSR 3; SURFACE REFLECTIONS
     // is grey with ambient occlusion off.
     [[nodiscard]] std::string_view GetGraphicsRowName(GraphicsTab tab, int row);
     [[nodiscard]] OptionRowView DescribeGraphicsRow(GraphicsTab tab, int row, const GraphicsOptions& options);

@@ -1689,7 +1689,7 @@ namespace Abomination
         if (!m_reflectionProbes.has_value() || !m_renderSettings.reflections.isEnabled)
             return nullptr;
 
-        // Stale: wait for the clouds (about 16 frames fill their map), then see the world from every probe.
+        // Stale: wait for the clouds (made by a thread, their first map whole at once), then see the world from every probe.
         constexpr int CloudFillFrames = 20;
         if (std::exchange(m_areReflectionsStale, false))
             m_reflectionCaptureDelay = hasClouds ? CloudFillFrames : 1;

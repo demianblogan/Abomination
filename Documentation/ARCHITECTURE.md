@@ -544,6 +544,23 @@ RmlUi, so the unit tests cover them. The grade of an episode is not an option
 only; an old file is read past its line (`BindRetired`). Nor is the quality of
 the clouds, for LOW looked the same as HIGH, in motion too: it is LOW for all.
 
+**The pictures in the hints** (`UI/OptionPictures`) show what an option does:
+the letter beside the row holds one large picture of the value chosen now and
+the names of all values under it. The game takes them itself
+(`Application/HintPictures`, `--hint-pictures[=keys]`, made into JPG files by
+`Tools/HintPictures/Take.ps1`): it goes from scene to scene of the level,
+plays each for two seconds up to its moment (standing, a blow, a shot, a turn
+of the head), stops the game there and draws the same frame again with one
+value after another, 90 frames each to settle. So nothing but the option
+differs between the pictures of a row, and only one post effect is on at a
+time. A turn goes on for the last frames while the game stands still, and ends
+where the scene looks. The torn picture of V-Sync is put together from two
+frames of a turn: the monitor tears it, the game never sees it. With
+`--start=x,y,z,angle,pitch` a scene is taken from there, the whole screen, to
+look for a place. A test compares the pictures the menu asks for with those
+the game takes. After a change of the level or of the renderer they are taken
+again.
+
 What the graphics options save on the Intel laptop (0.6, the render sweep at
 the square, the courtyard and the nave, the frame 38–42 ms with all of them
 at their highest): ambient occlusion off 1.9–3.7 ms, light shafts off
@@ -1030,10 +1047,11 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
     "powder" edges looking away from the sun, and the light of the sky
     around (the horizon from below, the top from above). The light of a
     step is integrated over its length (Hillaire 2015).
-  - **A part every frame:** one texel of every 4 × 4 block a frame, in the
+  - **A part every frame:** one texel of every 4 × 4 block of a quarter of
+    the map a frame, in the
     order of a Bayer matrix, its start jittered by interleaved gradient
     noise and the golden ratio, blended with the old value (0.75 kept): the
-    steps average out into smooth edges, a whole new map in 16 frames.
+    steps average out into smooth edges, a whole new map in 64 frames.
   - **Settings** (`CloudSettings`, the Sky & Fog window, live): on/off,
     coverage, density, wind speed (the offset is added up frame after
     frame, so a new speed does not make the clouds jump), the height and

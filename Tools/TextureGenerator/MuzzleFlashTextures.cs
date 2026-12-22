@@ -90,7 +90,8 @@ public static class MuzzleFlashTextures
         double lumps = Fbm(x * 5 + 30, y * 5 + 30, seed + 120);
 
         if (moment == 0)
-            return Math.Max(core * 1.45, Math.Min(1, tongues * 1.05 + core * 0.4)) - lumps * (0.10 + 0.75 * r) - streaks * 0.10;
+            return Math.Max(core * 1.45, Math.Min(1, tongues * 1.05 + core * 0.4)) -
+                   lumps * (0.10 + 0.75 * r) - streaks * 0.10;
         if (moment == 1)
             return Math.Max(core * 0.85, tongues * 0.85) - Math.Max(0, lumps - 0.30) * 1.1 - streaks * 0.15;
         // The middle has burnt out: thin wisps further out.

@@ -62,7 +62,7 @@ namespace Abomination::UI
             {"WATER REFLECTIONS", "WaterReflections", SwitchEndings, SwitchValues,
              [](const GameOptions& options) -> std::size_t { return options.graphics.areWaterReflectionsEnabled ? 1 : 0; }},
             // Without ambient occlusion there are none, whatever the row says (it is grey then).
-            {"SCREEN REFLECTIONS", "ScreenReflections", SwitchEndings, SwitchValues,
+            {"SURFACE REFLECTIONS", "ScreenReflections", SwitchEndings, SwitchValues,
              [](const GameOptions& options) -> std::size_t
              {
                  return options.graphics.areScreenReflectionsEnabled && options.graphics.isAmbientOcclusionEnabled ? 1 : 0;

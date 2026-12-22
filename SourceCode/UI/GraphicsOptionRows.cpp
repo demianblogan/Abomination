@@ -77,10 +77,11 @@ namespace Abomination::UI
             {"LIGHT SHAFTS", "The beams of the sun through the windows and the fog."},
             {"AMBIENT OCCLUSION", "The darkness in the corners and the creases, where the light from around hardly "
                                   "reaches."},
-            {"WATER REFLECTIONS", "The world mirrored in the water. Off, the water reflects only a rough picture of the "
-                                  "place."},
-            {"SCREEN REFLECTIONS", "What puddles and blood reflect of what is on the screen. Only with ambient occlusion "
-                                   "on."},
+            {"WATER REFLECTIONS", "The world mirrored in lakes and rivers (planar reflections). Off, the water reflects "
+                                  "only a rough picture of the place."},
+            {"SURFACE REFLECTIONS", "What puddles, blood and window glass reflect of what is on the screen, enemies too "
+                                    "(screen space reflections). Off, only a rough picture of the place. Only with ambient "
+                                    "occlusion on."},
             {"BLOOM", "The light of torches, of stained glass and of the sun spreading softly around them."},
             {"MOTION BLUR", "The picture blurs a little as the eyes turn quickly."},
             {"VIGNETTE", "The corners of the screen a little darker."},

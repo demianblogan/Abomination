@@ -132,6 +132,8 @@ namespace Abomination::UI
             std::string shownHint;
             // The picture shown last, empty in a small letter.
             std::string shownPicture;
+            // The names of the values under it, as shown last.
+            std::string shownValues;
             // The pictures loaded for the row they belong to: given back when another row is selected.
             std::string pictureRow;
             std::vector<std::string> loadedPictures;

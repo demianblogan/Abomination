@@ -72,7 +72,7 @@ namespace Abomination::UI
             options.gameplay.isCrosshairShown = isOn;
             options.gameplay.areHitMarkersShown = isOn;
             for (const std::string_view row : {"CHROMATIC ABERRATION", "LIGHT SHAFTS", "AMBIENT OCCLUSION",
-                                               "WATER REFLECTIONS", "SCREEN REFLECTIONS", "BLOOM", "MOTION BLUR",
+                                               "WATER REFLECTIONS", "SURFACE REFLECTIONS", "BLOOM", "MOTION BLUR",
                                                "PAIN EFFECTS", "HUD", "CROSSHAIR", "HIT MARKERS"})
                 show(row, options);
         }

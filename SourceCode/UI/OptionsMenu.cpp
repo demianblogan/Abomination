@@ -1327,7 +1327,23 @@ namespace Abomination::UI
                                       const std::optional<OptionPicture>& picture)
     {
         const std::string image = picture.has_value() ? picture->image : std::string();
-        if (page.hintPicture == nullptr || page.hintValues == nullptr || page.hint == nullptr || image == page.shownPicture)
+        if (page.hintPicture == nullptr || page.hintValues == nullptr || page.hint == nullptr)
+            return;
+
+        // The names under the picture on their own: two values may share a picture (V-SYNC: ADAPTIVE looks like ON), and
+        // two rows as well (RENDER SCALE at 100% and ANTI-ALIASING, both with FSR 3.1).
+        std::string values;
+        if (picture.has_value())
+            for (std::size_t index = 0; index < picture->values.size(); ++index)
+                values += std::format("<span class=\"{}\">{}</span>", index == picture->chosen ? "chosen" : "value",
+                                      picture->values[index]);
+        if (picture.has_value() && values != page.shownValues)
+        {
+            page.hintValues->SetInnerRML(values);
+            page.shownValues = values;
+        }
+
+        if (image == page.shownPicture)
             return;
         page.shownPicture = image;
         page.hint->SetClass("large", picture.has_value());
@@ -1345,11 +1361,5 @@ namespace Abomination::UI
         }
         page.hintPicture->SetAttribute("src", image);
         page.loadedPictures.push_back("UI/" + image);
-
-        std::string values;
-        for (std::size_t index = 0; index < picture->values.size(); ++index)
-            values += std::format("<span class=\"{}\">{}</span>", index == picture->chosen ? "chosen" : "value",
-                                  picture->values[index]);
-        page.hintValues->SetInnerRML(values);
     }
 }

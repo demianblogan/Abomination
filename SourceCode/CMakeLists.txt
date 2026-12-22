@@ -27,6 +27,8 @@ set(LIBRARY_SOURCES
     Application/ScreenFlow.cpp
     Application/MenuAmbience.h
     Application/MenuAmbience.cpp
+    Application/HintPictures.h
+    Application/HintPictures.cpp
     Application/LaunchOptions.h
     Application/LaunchOptions.cpp
     Application/RenderSweep.h
@@ -405,6 +407,8 @@ set(LIBRARY_SOURCES
     UI/DisplayOptionRows.cpp
     UI/LanguageOptionRows.h
     UI/LanguageOptionRows.cpp
+    UI/OptionPictures.h
+    UI/OptionPictures.cpp
     UI/GameplayOptionRows.h
     UI/GameplayOptionRows.cpp
     UI/GameOptions.h

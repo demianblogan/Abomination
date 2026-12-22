@@ -449,6 +449,28 @@ namespace Abomination::Baking
         EXPECT_EQ(values, before);
     }
 
+    TEST(LightmapBaker, OpenSunIsDarkUnderARoofButNotUnderACross)
+    {
+        // Columns of 3 probes, 1 m apart, all of them in the sun. A roof between the heights 1 and 2 over x 0..3, and
+        // something small over the single column x = 7, z = 2.
+        LightProbeGrid grid{.origin = glm::vec3(0.0f), .spacing = 1.0f, .size = glm::ivec3(10, 3, 5)};
+        grid.probes.assign(10u * 3u * 5u, LightProbe{.sunVisibility = 0.8f});
+        const std::vector<float> openSun = CalculateOpenSun(grid, [](const glm::vec3& from, const glm::vec3& to)
+        {
+            EXPECT_FLOAT_EQ(to.y, from.y + 1.0f);
+            return from.y == 1.0f && (from.x <= 3.0f || (from.x == 7.0f && from.z == 2.0f));
+        });
+
+        ASSERT_EQ(openSun.size(), grid.probes.size());
+        for (std::size_t index = 0; index < openSun.size(); ++index)
+        {
+            const glm::vec3 position = CalculateProbePosition(grid, index);
+            const bool isUnderRoof = position.x <= 3.0f && position.y <= 1.0f;
+            EXPECT_FLOAT_EQ(openSun[index], isUnderRoof ? 0.0f : 0.8f)
+                << position.x << ", " << position.y << ", " << position.z;
+        }
+    }
+
     TEST(LightmapBaker, ProbesFillTheBoxAroundTheFaces)
     {
         // A floor of 4 x 4 m: probes every meter from one edge to the other, 5 x 1 x 5.

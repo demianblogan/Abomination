@@ -40,7 +40,7 @@ namespace Abomination::UI
         int brightness = OptionStepCount / 2;
     };
 
-    // Three steps of quality: of the shadows that move and of the clouds (see GraphicsOptionRows).
+    // Three steps of quality: of the shadows that move (see GraphicsOptionRows).
     enum class GraphicsQuality
     {
         Low,
@@ -79,7 +79,6 @@ namespace Abomination::UI
 
         // LIGHTING.
         GraphicsQuality shadows = GraphicsQuality::Medium;
-        GraphicsQuality clouds = GraphicsQuality::High;
         bool areLightShaftsEnabled = true;
         bool isAmbientOcclusionEnabled = true;
         bool areWaterReflectionsEnabled = true;
@@ -202,8 +201,8 @@ namespace Abomination::UI
         Language language = Language::English;
     };
 
-    // The graphics options a game starts with: on a video card built into the processor the world is drawn at 75% (and
-    // stretched the cheap way) and the clouds are low.
+    // The graphics options a game starts with: on a video card built into the processor without FSR 1.0 (stretched the
+    // cheap way) and smoothed by TAA.
     [[nodiscard]] GraphicsOptions GetDefaultGraphicsOptions(bool isIntegratedGPU);
 
     // Binds every option to its name in the file ("display.window_mode = borderless").

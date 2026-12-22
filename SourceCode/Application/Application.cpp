@@ -28,6 +28,8 @@
 #include "Gameplay/Spin.h"
 #include "Gameplay/Weapons/MuzzleLight.h"
 #include "Gameplay/Weapons/Shells.h"
+#include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponSystem.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Gameplay/Weapons/WeaponWheel.h"
@@ -90,6 +92,17 @@ namespace Abomination
 
     namespace
     {
+        // Where --start and the scenes of the pictures put the player, as an info_player_start of the map would.
+        World::PlayerStart MakePlayerStart(const std::array<double, 5>& place)
+        {
+            const auto [x, y, z, angle, pitch] = place;
+            return {
+                .boxCenter = World::ConvertMapPosition({x, y, z + World::PlayerBoxCenterAboveOrigin + World::StartAboveFloor}),
+                .yaw = World::ConvertMapAngleToYaw(angle),
+                .pitch = glm::radians(static_cast<float>(pitch)),
+            };
+        }
+
         // A neutral dark gray, so the colors of the scene are easy to judge.
         constexpr glm::vec4 BackgroundColor{0.12f, 0.12f, 0.13f, 1.0f};
 
@@ -213,8 +226,9 @@ namespace Abomination
                 return (static_cast<std::size_t>(chunk.z) * count.y + chunk.y) * count.x + chunk.x;
             }
 
-            // Whether a line from one probe to its neighbour hits a brush: it stops at the first one found.
-            [[nodiscard]] bool IsLineBlocked(const glm::vec3& from, const glm::vec3& to) const
+            // Whether a line from one probe to its neighbour hits a brush: it stops at the first one found. With passesSky
+            // the brushes with a face of the sky do not count.
+            [[nodiscard]] bool IsLineBlocked(const glm::vec3& from, const glm::vec3& to, bool passesSky = false) const
             {
                 const std::size_t chunk = GetChunkIndex(FindChunk(glm::min(from, to)));
                 const glm::vec3 lineMinimum = glm::min(from, to) - BoxMargin;
@@ -227,12 +241,21 @@ namespace Abomination
                     if (glm::any(glm::lessThan(lineMaximum, entry.minimum)) ||
                         glm::any(glm::greaterThan(lineMinimum, entry.maximum)))
                         continue;
+                    if (passesSky && !brushes[entry.brush].isSkyFace.empty())
+                        continue;
                     const World::TraceResult trace = World::TraceBox(
                         World::CollisionWorld(brushes.subspan(entry.brush, 1)), from, to, glm::dvec3(0.0));
                     if (trace.startsInSolid || trace.fraction < 1.0)
                         return true;
                 }
                 return false;
+            }
+
+            // Whether a roof is between a probe and the one above it: as IsLineBlocked, but through the brushes of the sky,
+            // which close the level at its top.
+            [[nodiscard]] bool IsRoofBetween(const glm::vec3& from, const glm::vec3& to) const
+            {
+                return IsLineBlocked(from, to, true);
             }
 
             // The boxes are a little larger than the brushes, so a line that only grazes a face (where TraceBox, with its
@@ -285,8 +308,15 @@ namespace Abomination
 
         // How brightly fog is lit at every probe of grid compared with the open air (openAir, see
         // Baking::CalculateOpenAirFogLight), kept from shining through the walls and smoothed.
-        std::vector<glm::vec3> CalculateFogLights(const Baking::LightProbeGrid& grid, const glm::vec3& openAir,
-                                                  std::span<const World::CollisionBrush> brushes)
+        // With it how much of the sun every probe sees under the open sky (see Baking::CalculateOpenSun).
+        struct FogLights
+        {
+            std::vector<glm::vec3> lights;
+            std::vector<float> openSun;
+        };
+
+        FogLights CalculateFogLights(const Baking::LightProbeGrid& grid, const glm::vec3& openAir,
+                                     std::span<const World::CollisionBrush> brushes)
         {
             std::vector<glm::vec3> fogLights;
             fogLights.reserve(grid.probes.size());
@@ -302,7 +332,11 @@ namespace Abomination
                 return chunks.IsLineBlocked(from, to);
             });
             Baking::BlurProbeValues(fogLights, grid.size);
-            return fogLights;
+            std::vector<float> openSun = Baking::CalculateOpenSun(grid, [&chunks](const glm::vec3& from, const glm::vec3& to)
+            {
+                return chunks.IsRoofBetween(from, to);
+            });
+            return {.lights = std::move(fogLights), .openSun = std::move(openSun)};
         }
 
         // The probes of a level in video memory (see Renderer::LightProbeVolume): the fine grid and after it along z the
@@ -332,7 +366,7 @@ namespace Abomination
             // Copies grid into the textures from the layer firstZ on.
             const auto copy = [&](const Baking::LightProbeGrid& grid, int firstZ)
             {
-                const std::vector<glm::vec3> fogLights = CalculateFogLights(grid, openAir, brushes);
+                const FogLights fogLights = CalculateFogLights(grid, openAir, brushes);
                 std::size_t index = 0;
                 for (int z = 0; z < grid.size.z; ++z)
                     for (int y = 0; y < grid.size.y; ++y)
@@ -344,11 +378,11 @@ namespace Abomination
                             std::copy_n(&probe.green.x, 4, &green[texel * 4]);
                             std::copy_n(&probe.blue.x, 4, &blue[texel * 4]);
                             sunSeen[texel] = probe.sunVisibility;
-                            const glm::vec3& fogLight = fogLights[index];
+                            const glm::vec3& fogLight = fogLights.lights[index];
                             fog[texel * 4] = fogLight.r;
                             fog[texel * 4 + 1] = fogLight.g;
                             fog[texel * 4 + 2] = fogLight.b;
-                            fog[texel * 4 + 3] = 1.0f;
+                            fog[texel * 4 + 3] = fogLights.openSun[index];
                         }
             };
             copy(fine, 0);
@@ -663,15 +697,7 @@ namespace Abomination
 
         // --start: somewhere else than the map says, placed like an info_player_start there.
         if (options.startPlace.has_value())
-        {
-            const auto [x, y, z, angle, pitch] = *options.startPlace;
-            m_level.SetPlayerStart(World::PlayerStart{
-                .boxCenter = World::ConvertMapPosition(
-                    {x, y, z + World::PlayerBoxCenterAboveOrigin + World::StartAboveFloor}),
-                .yaw = World::ConvertMapAngleToYaw(angle),
-                .pitch = glm::radians(static_cast<float>(pitch)),
-            });
-        }
+            m_level.SetPlayerStart(MakePlayerStart(*options.startPlace));
 
         // The player appears where the map puts them. The free-fly camera waits at their eyes; F2 switches to it.
         // The sweep measures a view that stays the same, and the route walks the same way every time: no dogs running into
@@ -714,7 +740,6 @@ namespace Abomination
             highest.upscaling = UI::GraphicsUpscaling::Bilinear;
             highest.antiAliasing = UI::GraphicsAntiAliasing::TAA;
             highest.shadows = UI::GraphicsQuality::High;
-            highest.clouds = UI::GraphicsQuality::High;
             highest.areLightShaftsEnabled = true;
             highest.isAmbientOcclusionEnabled = true;
             highest.areWaterReflectionsEnabled = true;
@@ -733,6 +758,20 @@ namespace Abomination
                                                       m_window.GetWidthInPixels(), m_window.GetHeightInPixels()));
             m_GPUFrameTimer.emplace();
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep started, input is ignored");
+        }
+
+        // The pictures of the hints: the game goes through their scenes by itself (see PrepareHintPicture).
+        if (options.isHintPictures)
+        {
+            m_gameplay.isPlayerInvulnerable = true;
+            m_gameplay.areMonstersFrozen = true;
+            m_hintPictureOptions = m_options;
+            m_hintTrialPlace = options.startPlace;
+            m_hintFogWispCount = m_gameplay.fogWisps.settings.count;
+            m_hintBloodCount = m_gameplay.effects.settings.bloodCount;
+            m_hintLitterCount = m_gameplay.windLitter.settings.count;
+            m_hintPictures.emplace(options.hintScenes);
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Pictures of the hints started, input is ignored");
         }
 
         // The route: the player walks through the level by themself (see FixedUpdate and UpdateRoute).
@@ -776,6 +815,8 @@ namespace Abomination
             const Core::TimePoint frameStartTime = Core::Clock::now();
             // A recording: every frame counts as long as it will be shown in the film.
             frameTimer.SetFixedDeltaTime(m_recordedFrameCount > 0 ? 1.0f / static_cast<float>(RecordingFrameRate) : 0.0f);
+            if (m_hintPictures.has_value())
+                frameTimer.SetFixedDeltaTime(1.0f / static_cast<float>(HintPictureRun::FrameRate));
             frameTimer.StartFrame(frameStartTime);
 
             // 1. Input: first the devices get this frame's input, then the actions are calculated from them.
@@ -783,7 +824,8 @@ namespace Abomination
 
             // The benchmark plays with nobody at the controls: a touched key or mouse would make two runs differ. The
             // window still closes from its close button, which is not input of the game.
-            if (m_benchmarkTicksLeft.has_value() || m_renderSweep.has_value() || m_route.has_value())
+            if (m_benchmarkTicksLeft.has_value() || m_renderSweep.has_value() || m_route.has_value() ||
+                m_hintPictures.has_value())
                 m_inputDevices = {};
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
@@ -792,6 +834,8 @@ namespace Abomination
 
             // 2. Everything that happens once per frame.
             Update();
+            if (m_hintPictures.has_value())
+                PrepareHintPicture();
 
             // On the loading screen nothing of the game runs and no scene is drawn: only the screen itself (the level
             // loads in Update, drawing it between its steps).
@@ -822,8 +866,10 @@ namespace Abomination
             //    Gameplay::PlayerController::CollectFrameInput).
             //    With the weapon wheel open the game runs slower: its time goes by more slowly than the real one.
             //    Outside the level (the menu) and while it is paused the game does not run at all.
+            //    So does it at the moment of a picture of the hints.
+            const bool isStopped = m_hintPictures.has_value() && m_hintPictures->GetCommand().isStopped;
             const float gameDeltaTime =
-                IsInLevel() && !m_isPaused ? frameTimer.GetDeltaTime() * GetGameTimeScale() : 0.0f;
+                IsInLevel() && !m_isPaused && !isStopped ? frameTimer.GetDeltaTime() * GetGameTimeScale() : 0.0f;
             const int tickCount = m_fixedTimestep.Advance(gameDeltaTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(m_fixedTimestep.GetTickDuration());
@@ -1263,7 +1309,9 @@ namespace Abomination
         Gameplay::UpdateFreeFlyCameraLook(m_gameplay, m_registry, m_actionStates, m_inputDevices.mouse);
 
         // The player shoots only while playing (and alive): a click on the debug overlay or in the console is not a shot.
-        m_canPlayerShoot = canUseWeapons && !isWheelOpen;
+        // The shot of a picture of the hints does not wait for the mouse.
+        const bool isShotDue = m_hintPictures.has_value() && m_hintPictures->GetCommand().isShotDue;
+        m_canPlayerShoot = (canUseWeapons && !isWheelOpen) || isShotDue;
         Gameplay::CollectWeaponInput(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot,
                                      m_inputDevices.mouse.GetWheelMovement() *
                                          UI::GetWheelDirection(m_options.controls.mouse.wheel));
@@ -1641,7 +1689,7 @@ namespace Abomination
         if (!m_reflectionProbes.has_value() || !m_renderSettings.reflections.isEnabled)
             return nullptr;
 
-        // Stale: wait for the clouds (about 16 frames fill their map), then see the world from every probe.
+        // Stale: wait for the clouds (made by a thread, their first map whole at once), then see the world from every probe.
         constexpr int CloudFillFrames = 20;
         if (std::exchange(m_areReflectionsStale, false))
             m_reflectionCaptureDelay = hasClouds ? CloudFillFrames : 1;
@@ -2306,7 +2354,9 @@ namespace Abomination
                                                                             m_level.GetFog());
         // Wrapped every hour: a float keeps its fractions of a second only while it is small, and the waves of the wind
         // jump once an hour, unnoticed.
-        m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
+        // At the moment of a picture of the hints the wind stops with the game; the eyes still adapt.
+        const bool isWindStopped = m_hintPictures.has_value() && m_hintPictures->GetCommand().isStopped;
+        m_windTime = std::fmod(m_windTime + (isWindStopped ? 0.0f : deltaTime), 3600.0f);
         lighting.windTime = m_windTime;
         if (usesFsr3)
             lighting.mipBias = Renderer::Fsr3::CalculateMipBias(sceneWidth, widthInPixels);
@@ -2731,7 +2781,12 @@ namespace Abomination
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay
             // is open).
-            m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, deltaTime, IsInLevel() && !m_isPaused);
+            // At the moment of a picture of the hints it stands still with the game.
+            const bool isHUDStopped = m_hintPictures.has_value() && m_hintPictures->GetCommand().isStopped;
+            const bool isInPicture =
+                !m_hintPictures.has_value() || m_hintPictures->IsDone() || m_hintPictures->GetScene().isInterfaceShown;
+            m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, isHUDStopped ? 0.0f : deltaTime,
+                               IsInLevel() && !m_isPaused && isInPicture);
             // The black between screens, or of quitting (smoothstep over QuitFadeDuration, like the fades of ScreenFlow).
             float darkness = m_screenFlow.GetDarkness();
             if (m_quitTime.has_value())
@@ -2785,6 +2840,8 @@ namespace Abomination
             m_isBenchmarkScreenshotDue = false;
             SaveBenchmarkScreenshot();
         }
+        if (m_hintPictures.has_value())
+            FinishHintPicture();
 
         // With V-Sync the driver may wait here for the monitor: the wait gets its own zone, so it is not taken for a slow
         // Render.
@@ -2909,6 +2966,85 @@ namespace Abomination
             Core::Log::Write(LogCategory::Core, LogLevel::Error, "Screenshot not saved: {}", saved.error());
         else
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Screenshot saved: {}", Core::ToUTF8String(path));
+    }
+
+    void Application::PrepareHintPicture()
+    {
+        if (m_hintPictures->IsDone())
+            return;
+        const HintPictureRun::Command command = m_hintPictures->GetCommand();
+        const HintScene& scene = m_hintPictures->GetScene();
+        if (command.isSceneStart)
+        {
+            // The level as it is at its start, but for the player, who stands where the scene says, and the dogs of the
+            // map, which are away.
+            m_level.SetPlayerStart(MakePlayerStart(m_hintTrialPlace.value_or(scene.place)));
+            ResetLevel();
+            m_gameplay.fogWisps.settings.count = scene.isWindSeen ? m_hintFogWispCount : 0;
+            m_gameplay.windLitter.settings.count = scene.isWindSeen ? m_hintLitterCount : 0;
+            m_gameplay.effects.settings.bloodCount = scene.moment == HintMoment::Shot ? 0 : m_hintBloodCount;
+            Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
+            m_gameplay.monsters.clear();
+            if (scene.dogDistance > 0.0f)
+            {
+                const World::MonsterStart start = Gameplay::PlaceDogInFront(
+                    m_registry.get<Core::Transform>(m_gameplay.player),
+                    m_registry.get<Physics::CharacterBody>(m_gameplay.player).halfExtents,
+                    m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw, scene.dogDistance);
+                m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, std::span(&start, 1));
+            }
+        }
+        if (command.isPictureStart)
+        {
+            // Never saved: the file of the options stays the player's.
+            UI::GameOptions options = GetHintPictureOptions(m_hintPictureOptions);
+            m_hintPictures->GetPicture().choose(options);
+            ApplyGameOptions(options);
+        }
+        m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw += glm::radians(command.turn);
+        if (command.isSceneStart)
+            Gameplay::RequestWeapon(m_registry.get<Gameplay::WeaponSwitch>(m_gameplay.player),
+                                    scene.isShotgunHeld ? Gameplay::WeaponSlot::Shotgun : Gameplay::WeaponSlot::Axe);
+        if (command.isShotDue)
+            m_registry.get<Gameplay::Weapon>(m_gameplay.player).isFireRequested = true;
+        if (command.isBlowDue)
+        {
+            // From the dog, or from straight ahead without one; as strong as the colors come fully apart.
+            constexpr float BlowDamage = 30.0f;
+            const glm::vec3 position = m_registry.get<Core::Transform>(m_gameplay.player).position;
+            const float yaw = m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw;
+            const glm::vec3 source = position + glm::vec3(-std::sin(yaw), 0.0f, -std::cos(yaw));
+            Gameplay::DamagePlayer(m_gameplay, m_registry, m_audio, {.amount = BlowDamage, .sourcePosition = source});
+        }
+    }
+
+    void Application::FinishHintPicture()
+    {
+        if (m_hintPictures->IsDone())
+            return;
+        const HintPictureRun::Command command = m_hintPictures->GetCommand();
+        const bool hasPixels = m_window.GetWidthInPixels() > 0 && m_window.GetHeightInPixels() > 0;
+        if (command.isKeepDue && hasPixels)
+            m_hintOlderFrame = Renderer::ReadFramePixels(m_window.GetWidthInPixels(), m_window.GetHeightInPixels());
+        if (command.isSaveDue && hasPixels)
+        {
+            const HintScene& scene = m_hintPictures->GetScene();
+            const std::filesystem::path directory = Platform::GetExecutableDirectory() / HintPictureDirectoryName;
+            std::error_code error;
+            std::filesystem::create_directories(directory, error);
+            const std::filesystem::path path = directory / std::format("{}.png", m_hintPictures->GetPicture().file);
+            Core::Image frame = Renderer::ReadFramePixels(m_window.GetWidthInPixels(), m_window.GetHeightInPixels());
+            if (m_hintPictures->GetPicture().isTorn && m_hintOlderFrame.pixels.size() == frame.pixels.size())
+                frame = TearHintPicture(m_hintOlderFrame, frame);
+            const Core::Image picture = CutHintPicture(frame, m_hintTrialPlace.has_value() ? 1.0f : scene.width, scene.middle);
+            if (const std::expected<void, std::string> saved = Core::SaveImageFile(path, picture); !saved.has_value())
+                Core::Log::Write(LogCategory::Core, LogLevel::Error, "Picture not saved: {}", saved.error());
+            else
+                Core::Log::Write(LogCategory::Core, LogLevel::Info, "Picture saved: {}", Core::ToUTF8String(path));
+        }
+        m_hintPictures->Advance();
+        if (m_hintPictures->IsDone())
+            m_window.RequestClose();
     }
 
     void Application::SaveRecordingFrame()
@@ -3149,6 +3285,9 @@ namespace Abomination
         // No weapon in the hands behind the menu.
         if (!IsInLevel() || weaponViewModel == nullptr || lowering >= 1.0f)
             return;
+        // Nor in a picture of the hints it would hide.
+        if (m_hintPictures.has_value() && !m_hintPictures->IsDone() && !m_hintPictures->GetScene().isWeaponShown)
+            return;
         weaponViewModel->lowered = lowering * m_gameplay.playerDeath.settings.weaponLowerDistance;
 
         // Seen by the player, the weapon and the hands are drawn over everything relative to the eyes. Seen from the
@@ -3206,10 +3345,7 @@ namespace Abomination
         const auto toWorld = [&](const glm::vec3& point) { return glm::vec3(eyesToWorld * glm::vec4(point, 1.0f)); };
         const Gameplay::Effects& effects = m_gameplay.effects;
         m_sprites.Clear();
-        if (weaponViewModel->flashTimeLeft > 0.0f)
-            m_sprites.AddBillboard(toWorld(Gameplay::CalculateWeaponViewModelMuzzle(*weaponViewModel)),
-                                   effects.settings.flashHalfSize, weaponViewModel->flashRotation, glm::vec4(1.0f),
-                                   effects.textures.muzzleFlash, Renderer::SpriteBlend::Additive);
+        Gameplay::AddMuzzleFlash(*weaponViewModel, effects, eyesToWorld, m_sprites);
         if (const auto* axe = m_registry.try_get<Gameplay::Axe>(m_gameplay.player); axe != nullptr)
         {
             // A ribbon of quads between the moments of the trail, pale like a glint of the blade in the air, fainter

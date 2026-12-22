@@ -455,31 +455,6 @@ public static class TextureGen
     static double Radius(int x, int y, int size) { double h = size / 2.0; return Math.Sqrt((x + 0.5 - h) * (x + 0.5 - h) + (y + 0.5 - h) * (y + 0.5 - h)) / h; }
     static double Angle(int x, int y, int size) { double h = size / 2.0; return Math.Atan2(y + 0.5 - h, x + 0.5 - h); }
 
-    // The flash at the muzzle: a white-hot core with five uneven flame tongues, yellow to orange, fading at the tips.
-    static Bitmap MuzzleFlash(int seed)
-    {
-        const int size = 32;
-        Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
-        double[] white = Hex("#FFF6D8"), yellow = Hex("#FFD23C"), orange = Hex("#E8741E");
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                double r = Radius(x, y, size), a = Angle(x, y, size);
-
-                // The edge of the flame: a core of 0.35 plus tongues that reach out where |cos(2.5 * angle)| is large,
-                // each a little longer or shorter (noise along the angle).
-                double tongues = Math.Pow(Math.Abs(Math.Cos(2.5 * a)), 3.0);
-                double jitter = 0.75 + 0.5 * Rand((int)((a + Math.PI) * 4), 0, seed);
-                double edge = 0.35 + 0.6 * tongues * jitter;
-                if (r > edge) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
-
-                double t = r / edge; // 0 in the middle, 1 at the edge of the flame
-                double[] c = t < 0.35 ? Mix(white, yellow, t / 0.35) : Mix(yellow, orange, (t - 0.35) / 0.65);
-                bmp.SetPixel(x, y, ToColorAlpha(c, 1.0 - t * t * 0.7));
-            }
-        return bmp;
-    }
-
     // A spark: a tiny bright dot with a soft yellow glow around it.
     static Bitmap Spark()
     {
@@ -574,9 +549,8 @@ public static class TextureGen
 
         string effects = Path.Combine(texturesDirectory, "Effects");
         Directory.CreateDirectory(effects);
-        string[] effectNames = { "MuzzleFlash", "Spark", "Smoke", "Dust", "PelletMark", "Blood" };
+        string[] effectNames = { "Spark", "Smoke", "Dust", "PelletMark", "Blood" };
         Bitmap[] effectTextures = {
-            MuzzleFlash(11),
             Spark(),
             Puff(Hex("#8C8A84"), Hex("#4C4A46"), 12),
             Puff(WetStone, Silt, 13),

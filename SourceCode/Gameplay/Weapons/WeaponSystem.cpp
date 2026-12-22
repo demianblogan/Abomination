@@ -185,6 +185,10 @@ namespace Abomination::Gameplay
             // The flash at the muzzle of the weapon in the hands, turned differently every shot.
             weaponViewModel->flashTimeLeft = state.effects.settings.flashDuration;
             weaponViewModel->flashRotation = state.effects.random.GetFloat(0.0f, 2.0f * std::numbers::pi_v<float>);
+            weaponViewModel->flashIndex =
+                std::min(static_cast<int>(state.effects.random.GetFloat(0.0f, static_cast<float>(MuzzleFlashCount))),
+                         MuzzleFlashCount - 1);
+            weaponViewModel->isFlashNew = true;
             FlashMuzzleLight(state);
 
             // The smoke goes into the world, from where the muzzle is seen: the muzzle relative to the eyes, placed by the

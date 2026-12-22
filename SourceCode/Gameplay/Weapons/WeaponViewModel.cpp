@@ -10,6 +10,8 @@
 #include <glm/vec4.hpp>
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace Abomination::Gameplay
 {
@@ -56,6 +58,41 @@ namespace Abomination::Gameplay
     glm::vec3 CalculateWeaponViewModelMuzzle(const WeaponViewModel& weaponViewModel)
     {
         return glm::vec3(CalculateWeaponViewModelMatrix(weaponViewModel) * glm::vec4(weaponViewModel.muzzle, 1.0f));
+    }
+
+    int CalculateMuzzleFlashMoment(float timeLeft, float duration)
+    {
+        const float progress = duration > 0.0f ? 1.0f - timeLeft / duration : 0.0f;
+        return std::clamp(static_cast<int>(progress * static_cast<float>(MuzzleFlashMomentCount)), 0,
+                          MuzzleFlashMomentCount - 1);
+    }
+
+    void AddMuzzleFlash(const WeaponViewModel& weaponViewModel, const Effects& effects, const glm::mat4& eyesToWorld,
+                        Renderer::SpriteBatch& batch)
+    {
+        const EffectSettings& settings = effects.settings;
+        if (weaponViewModel.flashTimeLeft <= 0.0f)
+            return;
+
+        // The part of the sheet: the flash of this shot, at the moment it is now (the rows go down, texture coordinates up).
+        const int moment = CalculateMuzzleFlashMoment(weaponViewModel.flashTimeLeft, settings.flashDuration);
+        constexpr glm::vec2 PartSize(1.0f / static_cast<float>(MuzzleFlashCount),
+                                     1.0f / static_cast<float>(MuzzleFlashMomentCount));
+        const glm::vec2 corner(static_cast<float>(weaponViewModel.flashIndex) * PartSize.x,
+                               1.0f - static_cast<float>(moment + 1) * PartSize.y);
+
+        // Across the view, turned around its middle; the fire spreads a little from moment to moment.
+        const float halfSize = settings.flashHalfSize * (1.0f + 0.12f * static_cast<float>(moment));
+        const float cosine = std::cos(weaponViewModel.flashRotation);
+        const float sine = std::sin(weaponViewModel.flashRotation);
+        const glm::vec3 right(eyesToWorld * glm::vec4(cosine, sine, 0.0f, 0.0f));
+        const glm::vec3 up(eyesToWorld * glm::vec4(-sine, cosine, 0.0f, 0.0f));
+        const glm::vec3 center(eyesToWorld * glm::vec4(CalculateWeaponViewModelMuzzle(weaponViewModel), 1.0f));
+
+        // Brighter than white: the bloom makes it glow. The last wisps have cooled down.
+        const float glow = moment == MuzzleFlashMomentCount - 1 ? 1.0f : settings.flashGlow;
+        batch.AddQuad(center, right * halfSize, up * halfSize, glm::vec4(glow, glow, glow, 1.0f),
+                      effects.textures.muzzleFlash, Renderer::SpriteBlend::Additive, corner, corner + PartSize);
     }
 
     std::vector<AxeTrailPoint> CalculateAxeTrail(const WeaponViewModel& weaponViewModel, const Axe& axe)
@@ -145,7 +182,9 @@ namespace Abomination::Gameplay
             weaponViewModel->switchDrop = CalculateWeaponSwitchDrop(*weaponSwitch);
         }
 
-        weaponViewModel->flashTimeLeft -= deltaTime;
+        // A new flash is drawn once whole before its time runs.
+        if (!std::exchange(weaponViewModel->isFlashNew, false))
+            weaponViewModel->flashTimeLeft -= deltaTime;
 
         // The cycle of a shot (set by the weapon, see PumpAction.h): the pose at the chest and the pump now, and the sound of
         // the pump, started so that its first clack comes when the pump reaches the back.

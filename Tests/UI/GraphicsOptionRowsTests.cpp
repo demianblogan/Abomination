@@ -16,15 +16,15 @@ namespace Abomination::UI
         constexpr int RenderScaleRow = 2;
         constexpr int AntiAliasingRow = 3;
         constexpr int ShadowsRow = 0;
-        constexpr int AmbientOcclusionRow = 3;
-        constexpr int ScreenReflectionsRow = 5;
+        constexpr int AmbientOcclusionRow = 2;
+        constexpr int ScreenReflectionsRow = 4;
         constexpr int MotionBlurRow = 1;
     }
 
     TEST(GraphicsOptionRows, EveryTabHasItsRows)
     {
         EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::View), 4);
-        EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::Lighting), 6);
+        EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::Lighting), 5);
         EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::PostEffects), 5);
         EXPECT_EQ(GetGraphicsRowName(GraphicsTab::Lighting, ShadowsRow), "DYNAMIC SHADOWS");
         EXPECT_EQ(GetGraphicsRowName(GraphicsTab::PostEffects, MotionBlurRow), "MOTION BLUR");
@@ -115,7 +115,6 @@ namespace Abomination::UI
     {
         GraphicsOptions options;
         options.shadows = GraphicsQuality::High;
-        options.clouds = GraphicsQuality::Low;
         options.renderScale = 75;
         options.antiAliasing = GraphicsAntiAliasing::TAA;
         options.isMotionBlurEnabled = true;
@@ -125,8 +124,6 @@ namespace Abomination::UI
 
         EXPECT_EQ(settings.shadows.mapSize, 2048);
         EXPECT_EQ(settings.shadows.sunMapSize, 4096);
-        EXPECT_EQ(settings.clouds.updateParts, 4);
-        EXPECT_FLOAT_EQ(settings.clouds.viewStepScale, 0.5f);
         EXPECT_FLOAT_EQ(Renderer::GetActiveRenderScale(settings), 0.75f);
         EXPECT_EQ(Renderer::GetActiveUpscaling(settings), Renderer::Upscaling::FSR);
         EXPECT_EQ(settings.antiAliasing, Renderer::AntiAliasing::TAA);
@@ -145,14 +142,12 @@ namespace Abomination::UI
     {
         const GraphicsOptions own = GetDefaultGraphicsOptions(false);
         EXPECT_EQ(own.renderScale, 100);
-        EXPECT_EQ(own.clouds, GraphicsQuality::High);
         EXPECT_TRUE(own.isMotionBlurEnabled);
 
         const GraphicsOptions integrated = GetDefaultGraphicsOptions(true);
         EXPECT_EQ(integrated.renderScale, 100);
         EXPECT_EQ(integrated.upscaling, GraphicsUpscaling::Bilinear);
         EXPECT_EQ(integrated.antiAliasing, GraphicsAntiAliasing::TAA);
-        EXPECT_EQ(integrated.clouds, GraphicsQuality::Low);
     }
 
     TEST(GraphicsOptions, TheFieldOfViewIsAcrossASixteenByNineScreen)

@@ -9,7 +9,7 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
               (Join-Path $PSScriptRoot "WaterTextures.cs"), (Join-Path $PSScriptRoot "PuddleTextures.cs"),
               (Join-Path $PSScriptRoot "GrassTextures.cs"), (Join-Path $PSScriptRoot "IronTextures.cs"),
               (Join-Path $PSScriptRoot "FogTextures.cs"), (Join-Path $PSScriptRoot "LeafTextures.cs"),
-    (Join-Path $PSScriptRoot "CrowTextures.cs") `
+              (Join-Path $PSScriptRoot "CrowTextures.cs"), (Join-Path $PSScriptRoot "MuzzleFlashTextures.cs") `
               -ReferencedAssemblies System.Drawing
 [TextureGen]::Run((Join-Path $repositoryRoot "Assets\Textures"),
                   (Join-Path $repositoryRoot "Build\TexturePreviews"),
@@ -25,6 +25,7 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
                        (Join-Path $repositoryRoot "Build\TexturePreviews\ShotgunShell.png"))
 [TextureGen]::RunBoltOpening((Join-Path $repositoryRoot "Assets\Textures\Weapons"),
                              (Join-Path $repositoryRoot "Build\TexturePreviews\ShotgunOpening.png"))
+[MuzzleFlashTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Effects"))
 [TextureGen]::RunFire((Join-Path $repositoryRoot "Assets\Textures\Effects"),
                       (Join-Path $repositoryRoot "Build\TexturePreviews"))
 [TextureGen]::RunAxeImpacts((Join-Path $repositoryRoot "Assets\Textures\Effects"),

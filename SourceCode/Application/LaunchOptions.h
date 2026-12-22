@@ -58,6 +58,13 @@ namespace Abomination
         // Tools/Recording/Record.ps1, which makes it). 0: nothing recorded.
         int recordedSeconds = 0;
 
+        // --hint-pictures: takes the pictures of the hints of the options (see Application/HintPictures.h) into the folder
+        // HintPictureDirectoryName next to the executable, and closes the game; Tools/HintPictures/Take.ps1 runs it.
+        // --hint-pictures=chromatic-aberration takes only the scenes of these keys; hintScenes holds them. With --start all
+        // of them from there, the whole screen: to look for a place for a scene.
+        bool isHintPictures = false;
+        std::vector<std::string> hintScenes;
+
         // --map=Maps/MainMenu.map: the game goes straight into this map (relative to the assets folder) instead of the
         // start map; with --bake, bakes its light (the scene of the main menu has its own lightmap). Empty without it.
         std::string mapPath;

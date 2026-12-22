@@ -49,6 +49,8 @@ namespace Abomination::UI
             DrawSlider("Flash duration", settings.flashDuration, 0.0f, 0.3f, "%.3f s");
             DrawSlider("Flash half size", settings.flashHalfSize, 0.01f, 0.4f, "%.3f m",
                        "In the space of the eyes, where the weapon in the hands is: the shotgun is 1.1 m long.");
+            DrawSlider("Flash glow", settings.flashGlow, 0.5f, 4.0f, "%.2f",
+                       "How much brighter than its texture the flash is.");
             DrawIntSlider("Smoke count", settings.smokeCount, 0, 20);
             DrawSlider("Smoke lifetime", settings.smokeLifetime, 0.1f, 5.0f, "%.2f s");
             DrawSlider("Smoke half size", settings.smokeHalfSize, 0.01f, 1.0f, "%.3f m");

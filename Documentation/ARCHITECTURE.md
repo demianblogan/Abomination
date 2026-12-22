@@ -541,14 +541,32 @@ something unsaved asks first. The rows of every page (what a row shows, how a
 step changes it, its hint) are plain functions in `UI/*OptionRows`, without
 RmlUi, so the unit tests cover them. The grade of an episode is not an option
 (it was until 0.6): it is the look of the episode, a switch of the developer
-only; an old file is read past its line (`BindRetired`).
+only; an old file is read past its line (`BindRetired`). Nor is the quality of
+the clouds, for LOW looked the same as HIGH, in motion too: it is LOW for all.
+
+**The pictures in the hints** (`UI/OptionPictures`) show what an option does:
+the letter beside the row holds one large picture of the value chosen now and
+the names of all values under it. The game takes them itself
+(`Application/HintPictures`, `--hint-pictures[=keys]`, made into JPG files by
+`Tools/HintPictures/Take.ps1`): it goes from scene to scene of the level,
+plays each for two seconds up to its moment (standing, a blow, a shot, a turn
+of the head), stops the game there and draws the same frame again with one
+value after another, 90 frames each to settle. So nothing but the option
+differs between the pictures of a row, and only one post effect is on at a
+time. A turn goes on for the last frames while the game stands still, and ends
+where the scene looks. The torn picture of V-Sync is put together from two
+frames of a turn: the monitor tears it, the game never sees it. With
+`--start=x,y,z,angle,pitch` a scene is taken from there, the whole screen, to
+look for a place. A test compares the pictures the menu asks for with those
+the game takes. After a change of the level or of the renderer they are taken
+again.
 
 What the graphics options save on the Intel laptop (0.6, the render sweep at
 the square, the courtyard and the nave, the frame 38–42 ms with all of them
 at their highest): ambient occlusion off 1.9–3.7 ms, light shafts off
-2.1–2.6, bloom off 1.7–2.1, clouds Low 0–2.4, shadows Low 0.5–1.1, screen
+2.1–2.6, bloom off 1.7–2.1, shadows Low 0.5–1.1, screen
 reflections off 0.3–0.4, water reflections off 0–0.2 (the water is seen only
-from the square): about 9 ms together. Half the render scale saves more than
+from the square): about 7 ms together. Half the render scale saves more than
 21 ms (the frame then waits for V-Sync): the frame is mostly the lighting of
 the walls, which only the number of pixels changes. The shadow maps will
 count more with many monsters in the sun.
@@ -1022,22 +1040,24 @@ Material   baseColor × baseColorFactor        sRGB, crisp     what color the su
   mipmaps as blurred as a step of the walk is long, so the far clouds do not
   shimmer; 32 steps straight up, at most 64 towards the horizon, and none
   where the haze hides the clouds.
-  - **Light:** at every step the cloud towards the sun (6 short steps and
+  - **Light:** at every step the cloud towards the sun (4 short steps and
     one far sample: a tower 3 km away still shades), turned into light by
     Beer-Lambert in three octaves of multiple scattering (Wrenninge), a
     phase mostly forwards with a sharp lobe for the silver lining, the dark
     "powder" edges looking away from the sun, and the light of the sky
     around (the horizon from below, the top from above). The light of a
     step is integrated over its length (Hillaire 2015).
-  - **A part every frame:** one texel of every 4 × 4 block a frame, in the
+  - **A part every frame:** one texel of every 4 × 4 block of a quarter of
+    the map a frame, in the
     order of a Bayer matrix, its start jittered by interleaved gradient
     noise and the golden ratio, blended with the old value (0.75 kept): the
-    steps average out into smooth edges, a whole new map in 16 frames.
+    steps average out into smooth edges, a whole new map in 64 frames.
   - **Settings** (`CloudSettings`, the Sky & Fog window, live): on/off,
     coverage, density, wind speed (the offset is added up frame after
     frame, so a new speed does not make the clouds jump), the height and
-    thickness of the layer. 6 ms of the Intel GPU in the courtyard (the
-    `clouds` step of the render sweep). Shadows of the clouds on the ground
+    thickness of the layer. About 1 ms of the Intel GPU (the `clouds` step
+    of the render sweep); 3 ms with all the steps and twice the texels a
+    frame, as they were until 0.6, which looked the same. Shadows of the clouds on the ground
     were tried and dropped: the levels are small yards with no weather to
     change, and they only darkened the game.
 - **The sun** (`Renderer::Sun`): the world sets its direction, color and
@@ -1216,7 +1236,11 @@ shadows of everything that does not move; these are the rest:
   across and down only between texels of about the same depth, and the
   result added over the scene by the 4 texels around each pixel that match
   its depth. The volume then keeps only the even part of the sun there
-  (`uniPixelShafts`). 4.9 ms of the Intel GPU in the nave.
+  (`uniPixelShafts`). 4.9 ms of the Intel GPU in the nave. With the option
+  LIGHT SHAFTS off the sun lights only the fog under the open sky
+  (`Baking::CalculateOpenSun`: when a level loads, a probe with a roof over it
+  gets no sun for the fog); before, a pale cloud stood behind every window in
+  place of the beam.
 - **The sun on the models** comes from the same shadow map of the level
   (`CalculateLevelSun` in `Lit.frag`, 12 cm off the surface, 5 reads),
   colored behind the glass; the probes only outside it. The probes are a
@@ -1261,7 +1285,7 @@ shadows of everything that does not move; these are the rest:
   (a report can come from the computer of a friend: the package with two
   batch files, `--sweep=fsr3-…` and the graphics options). It starts from the
   graphics options at their highest (`ApplyGraphicsOptions`), whatever the
-  player chose; `shadows-low` and `clouds-low` measure the options at Low.
+  player chose; `shadows-low` measures the option at Low.
   In the nave with the
   flashlight on the Intel GPU: 19.7 ms; GTAO 3.9, the lamps 1.8, the fog
   1.2, the flashlight shadows 0.9, the weapon occlusion 0.6, parallax 0.6,
@@ -1587,8 +1611,11 @@ player entity                                free-fly camera entity
   written, alpha sprites sorted back to front, additive ones (fire, sparks)
   in any order. Particles move every frame (not in ticks), up to 2000.
   A shot flashes at the muzzle of the weapon in the hands (drawn in its pass,
-  with its projection; the muzzle is the front of the model) and smokes into
-  the world; a wall hit throws sparks and dust and leaves a mark (the last 64
+  with its projection; at the end of the upper tube of the shotgun, the lower
+  one is its magazine) and smokes into the world. The flash is a sheet of four
+  flashes in three moments (burst, torn flames, last wisps), one of the four
+  at random and turned at random for every shot; its first moment is always
+  drawn, however long a frame takes (`AddMuzzleFlash`). A wall hit throws sparks and dust and leaves a mark (the last 64
   stay); a character hit throws blood. Textures come from
   `Tools/TextureGenerator`. Tuned in the World window (Effects tab). The crosshair
   pulses with every shot. The flash also lights the world (`MuzzleLight`): a

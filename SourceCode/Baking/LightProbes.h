@@ -78,6 +78,15 @@ namespace Abomination::Baking
     // glow along its way. (Sharp shafts need the shadow of the sun at every point of the fog: the shadows branch.)
     void BlurProbeValues(std::vector<glm::vec3>& values, const glm::ivec3& size);
 
+    // How much of the sun every probe of grid sees under the open sky (0..1, one value per probe): its sunVisibility, but 0
+    // under a roof. For the fog without the light shafts: it keeps the light of the sun outside, and no cloud of it stands
+    // behind the windows of a building. isRoofBetween(position, position above) says whether a probe has a roof between
+    // itself and the probe above it; what is over the grid counts as sky. A probe under something small, a cross or the
+    // rail of a fence (fewer than 4 probes of the 3 x 3 around it at its height are covered), is still under the open sky:
+    // else it would be a dark spot in the haze. Runs on all cores: isRoofBetween is called from several threads at once.
+    [[nodiscard]] std::vector<float> CalculateOpenSun(
+        const LightProbeGrid& grid, const std::function<bool(const glm::vec3&, const glm::vec3&)>& isRoofBetween);
+
     // Keeps a value of the probes of grid (one per probe, in the order of LightProbeGrid::probes) from shining through
     // walls: of two neighbouring probes (in the 3 x 3 x 3 around a probe, the corners of a cell the shader blends) with a
     // wall between them (isBlocked(position, position)), the brighter takes the darker value, if it is more than 1.5

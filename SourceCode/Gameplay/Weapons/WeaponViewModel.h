@@ -8,6 +8,7 @@
 #include "Gameplay/Weapons/WeaponViewModelMotion.h"
 #include "Renderer/Assets/ModelStore.h"
 #include "Renderer/Assets/ShaderStore.h"
+#include "Renderer/Sprites/SpriteBatch.h"
 
 #include <entt/entt.hpp>
 #include <glm/mat4x4.hpp>
@@ -91,14 +92,31 @@ namespace Abomination::Gameplay
         // The hands holding the weapon (see WeaponHands.h).
         WeaponHands hands;
 
-        // How much longer the muzzle flash is shown (seconds; 0 or less: not shown) and its rotation, new every shot.
+        // How much longer the muzzle flash is shown (seconds; 0 or less: not shown), and what is new every shot: its rotation
+        // and which of the flashes of the texture it is (see AddMuzzleFlash). isFlashNew: not drawn yet, so its first moment,
+        // the brightest, is never missed, however long a frame takes.
         float flashTimeLeft = 0.0f;
         float flashRotation = 0.0f;
+        int flashIndex = 0;
+        bool isFlashNew = false;
     };
 
     // Where the muzzle of the weapon in the hands is relative to the eyes now (meters, eye space: see
     // CalculateWeaponViewModelMatrix).
     [[nodiscard]] glm::vec3 CalculateWeaponViewModelMuzzle(const WeaponViewModel& weaponViewModel);
+
+    // The texture of the muzzle flash is a sheet (see Tools/TextureGenerator/MuzzleFlashTextures.cs): different flashes side
+    // by side, and under each other the moments of its short life: the burst, the flames torn apart, the last wisps.
+    inline constexpr int MuzzleFlashCount = 4;
+    inline constexpr int MuzzleFlashMomentCount = 3;
+
+    // Which moment of the flash is shown (0 the first) with timeLeft of its duration to go (seconds).
+    [[nodiscard]] int CalculateMuzzleFlashMoment(float timeLeft, float duration);
+
+    // Adds the flash of a shot to batch, if there is one now: at the muzzle of the weapon in the hands, facing the eyes.
+    // eyesToWorld takes a point relative to the eyes into the world.
+    void AddMuzzleFlash(const WeaponViewModel& weaponViewModel, const Effects& effects, const glm::mat4& eyesToWorld,
+                        Renderer::SpriteBatch& batch);
 
     // The matrix that places the model relative to the eyes (see Renderer::DrawWeaponViewModel): the offset and the turn,
     // plus the motion. Every weapon is held on the right.

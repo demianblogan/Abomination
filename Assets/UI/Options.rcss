@@ -375,6 +375,55 @@
     font-size: 21dp;
 }
 
+/* The letter with a picture of the chosen value (UI::OptionsMenu gives it the class): as large as the place right of the
+   rows, and always there. The picture is 16:9, like the screen; under it the names of all its values, the chosen one
+   between two marks. */
+.hint.large
+{
+    left: 1204dp;
+    width: 696dp;
+    height: 640dp;
+    padding: 48dp 54dp 0;
+    font-size: 21dp;
+}
+
+.hint-picture, .hint-values
+{
+    display: none;
+}
+
+.hint.large .hint-picture
+{
+    display: block;
+    box-sizing: border-box;
+    width: 588dp;
+    height: 331dp;
+    border: 2dp #2c1c0c;
+}
+
+.hint.large .hint-values
+{
+    display: block;
+    margin: 8dp 0 10dp;
+    font-family: Alegreya SC Lining;
+    font-weight: bold;
+    font-size: 23dp;
+    text-align: center;
+    color: #160c0470;
+}
+
+.hint-values span
+{
+    margin: 0 12dp;
+    padding: 0 8dp 1dp;
+}
+
+.hint-values .chosen
+{
+    color: #e8c878;
+    background-color: #2c1c0c;
+}
+
 /* SAVE, RESET TO DEFAULTS and BACK, in the middle under the rows. */
 .options-buttons
 {

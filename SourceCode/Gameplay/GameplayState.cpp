@@ -31,6 +31,9 @@ namespace Abomination::Gameplay
         constexpr std::string_view ShotgunPath = "Models/Weapons/Shotgun.glb";
         constexpr std::string_view AxePath = "Models/Weapons/Axe.glb";
 
+        // How high the middle of the barrel of the shotgun is in its model (meters).
+        constexpr float ShotgunBarrelHeight = 0.0957f;
+
         // Where the axe is held relative to the eyes (see WeaponViewModel::offset) and how it is turned there: the model
         // lies along -Z with the edge up (see Tools/Blender/PrepareAxe.py); turned over on its length (the edge down),
         // then its front raised (63 degrees), the head stands up at the right with the edge forward, turned 12 degrees to
@@ -153,8 +156,9 @@ namespace Abomination::Gameplay
                 .model = shotgun,
                 .shaderProgram = renderAssets.shaders.Load("Shaders/Lit"),
 
-                // The model points along -Z, so its front is the end of the barrel.
-                .muzzle = shotgunModel.front,
+                // The model points along -Z, so its front is the end of the barrel. Not its middle: the shotgun has two tubes
+                // there, the barrel above and the magazine under it, and the fire comes out of the upper one.
+                .muzzle = {shotgunModel.front.x, ShotgunBarrelHeight, shotgunModel.front.z},
                 .shellWindow = FindShellWindow(shotgunModel),
 
                 // The pump, the slide behind it and the bolt in the window (taken out of the body, see

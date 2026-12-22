@@ -89,7 +89,6 @@ namespace Abomination::UI
                              return true;
                          });
         file.Bind("graphics.shadows", graphics.shadows, QualityNames);
-        file.Bind("graphics.clouds", graphics.clouds, QualityNames);
         file.Bind("graphics.light_shafts", graphics.areLightShaftsEnabled);
         file.Bind("graphics.ambient_occlusion", graphics.isAmbientOcclusionEnabled);
         file.Bind("graphics.water_reflections", graphics.areWaterReflectionsEnabled);
@@ -103,6 +102,10 @@ namespace Abomination::UI
         // is read past it, and the value is forgotten.
         file.BindRetired("graphics.color_grading",
                          [](std::string_view value) { return value == "true" || value == "false"; });
+
+        // So was CLOUDS, their quality: nobody could tell LOW from HIGH, so they are drawn as at LOW for everyone.
+        file.BindRetired("graphics.clouds",
+                         [](std::string_view value) { return std::ranges::contains(QualityNames, value); });
 
         AudioOptions& audio = options.audio;
         file.Bind("audio.master", audio.master);
@@ -157,12 +160,11 @@ namespace Abomination::UI
     {
         GraphicsOptions options;
         // On the Intel UHD of the laptop the passes of FSR 3.1 took 8.4 ms of a frame, more than a smaller scene saved: the
-        // full size, smoothed by TAA, and the clouds lower.
+        // full size, smoothed by TAA.
         if (isIntegratedGPU)
         {
             options.upscaling = GraphicsUpscaling::Bilinear;
             options.antiAliasing = GraphicsAntiAliasing::TAA;
-            options.clouds = GraphicsQuality::Low;
         }
         return options;
     }

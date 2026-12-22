@@ -66,10 +66,12 @@ namespace Abomination::Gameplay
         float bloodLifetime = 0.5f;
         float bloodHalfSize = 0.035f;
 
-        // The flash at the muzzle, drawn with the weapon in the hands (half size in the space of the eyes), and the smoke
-        // that drifts from the muzzle into the world.
+        // The flash at the muzzle, drawn with the weapon in the hands (half size in the space of the eyes, see
+        // AddMuzzleFlash), and the smoke that drifts from the muzzle into the world.
+        // flashGlow: how much brighter than its texture the flash is (an sRGB color: 1.2 is about half as much light again).
         float flashDuration = 0.05f;
-        float flashHalfSize = 0.09f;
+        float flashHalfSize = 0.13f;
+        float flashGlow = 1.2f;
         int smokeCount = 3;
         float smokeLifetime = 0.9f;
         float smokeHalfSize = 0.12f;

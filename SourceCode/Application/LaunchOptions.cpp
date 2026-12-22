@@ -43,6 +43,19 @@ namespace Abomination
         }
     }
 
+    namespace
+    {
+        // The keys between the commas; empty ones (",," or a comma at the end) are left out.
+        std::vector<std::string> SplitKeys(std::string_view text)
+        {
+            std::vector<std::string> keys;
+            for (const auto key : std::views::split(text, ','))
+                if (!key.empty())
+                    keys.emplace_back(std::string_view(key));
+            return keys;
+        }
+    }
+
     LaunchOptions ParseLaunchOptions(std::span<const std::string_view> arguments)
     {
         LaunchOptions options;
@@ -67,11 +80,15 @@ namespace Abomination
                 options.isSweep = true;
             else if (constexpr std::string_view Sweep = "--sweep="; argument.starts_with(Sweep))
             {
-                // The keys between the commas; empty ones (",," or a comma at the end) are left out.
                 options.isSweep = true;
-                for (const auto key : std::views::split(argument.substr(Sweep.size()), ','))
-                    if (!key.empty())
-                        options.sweepSteps.emplace_back(std::string_view(key));
+                options.sweepSteps = SplitKeys(argument.substr(Sweep.size()));
+            }
+            else if (argument == "--hint-pictures")
+                options.isHintPictures = true;
+            else if (constexpr std::string_view Hints = "--hint-pictures="; argument.starts_with(Hints))
+            {
+                options.isHintPictures = true;
+                options.hintScenes = SplitKeys(argument.substr(Hints.size()));
             }
             else if (constexpr std::string_view Start = "--start="; argument.starts_with(Start) &&
                                                                      ParseStartNumbers(argument.substr(Start.size())))
@@ -87,7 +104,7 @@ namespace Abomination
 
     bool StartsInLevel(const LaunchOptions& options)
     {
-        return options.isBenchmark || options.isRoute || options.isSweep || options.isBake || options.startPlace.has_value() ||
-               !options.mapPath.empty();
+        return options.isBenchmark || options.isRoute || options.isSweep || options.isBake ||
+               options.isHintPictures || options.startPlace.has_value() || !options.mapPath.empty();
     }
 }

@@ -252,6 +252,51 @@ namespace Abomination::Gameplay
         file.Bind("marks.half_size", effects.markHalfSize);
         file.Bind("marks.maximum", effects.maximumMarkCount);
 
+        // The wisps of fog the wind carries over the ground.
+        FogWispSettings& wisps = gameplay.fogWisps.settings;
+        file.Bind("fog_wisps.count", wisps.count);
+        file.Bind("fog_wisps.radius", wisps.radius);
+        file.Bind("fog_wisps.opacity", wisps.opacity);
+        file.Bind("fog_wisps.brightness", wisps.brightness);
+        file.Bind("fog_wisps.smallest_reach", wisps.smallestReach.x);
+        file.Bind("fog_wisps.smallest_height", wisps.smallestReach.y);
+        file.Bind("fog_wisps.largest_reach", wisps.largestReach.x);
+        file.Bind("fog_wisps.largest_height", wisps.largestReach.y);
+        file.Bind("fog_wisps.speed", wisps.speed);
+        file.Bind("fog_wisps.shortest_life", wisps.shortestLife);
+        file.Bind("fog_wisps.longest_life", wisps.longestLife);
+        file.Bind("fog_wisps.fade_time", wisps.fadeTime);
+
+        // The leaves and twigs it lifts.
+        WindLitterSettings& litter = gameplay.windLitter.settings;
+        file.Bind("litter.count", litter.count);
+        file.Bind("litter.radius", litter.radius);
+        file.Bind("litter.smallest_half_size", litter.smallestHalfSize);
+        file.Bind("litter.largest_half_size", litter.largestHalfSize);
+        file.Bind("litter.brightness", litter.brightness);
+        file.Bind("litter.lift_rate", litter.liftRate);
+        file.Bind("litter.wind_speed", litter.windSpeed);
+        file.Bind("litter.sink_speed", litter.sinkSpeed);
+        file.Bind("litter.fall_rate", litter.fallRate);
+
+        // The crows far away.
+        CrowSettings& crows = gameplay.crows.settings;
+        file.Bind("crows.count", crows.count);
+        file.Bind("crows.lowest_height", crows.lowestHeight);
+        file.Bind("crows.highest_height", crows.highestHeight);
+        file.Bind("crows.smallest_circle", crows.smallestCircle);
+        file.Bind("crows.largest_circle", crows.largestCircle);
+        file.Bind("crows.speed", crows.speed);
+        file.Bind("crows.shortest_pause", crows.shortestPause);
+        file.Bind("crows.longest_pause", crows.longestPause);
+        file.Bind("crows.largest_group", crows.largestGroup);
+        file.Bind("crows.passing_distance", crows.passingDistance);
+        file.Bind("crows.passing_lowest_height", crows.passingLowestHeight);
+        file.Bind("crows.passing_highest_height", crows.passingHighestHeight);
+        file.Bind("crows.passing_speed", crows.passingSpeed);
+        file.Bind("crows.stroke_rate", crows.strokeRate);
+        file.Bind("crows.size", crows.size);
+
         // The spent shells: how they fly out of the window, bounce, sound and smoke.
         ShellSettings& shells = gameplay.shells.settings;
         file.Bind("shells.side_speed", shells.sideSpeed);

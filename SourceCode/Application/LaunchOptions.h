@@ -49,8 +49,14 @@ namespace Abomination
 
         // --screenshot: the game opens as usual, and after ScreenshotDelay seconds on the main menu it saves the picture of
         // the scene behind the menu (without the menu and the title: ScreenshotFileName next to the executable) and closes.
-        // For pictures of the scene: to try things over it, for the README.
+        // For pictures of the scene: to try things over it, for the README. With --start the picture of the level from there.
         bool isScreenshot = false;
+
+        // --record=8: like --screenshot, but a picture of every frame of so many seconds (at most LongestRecording), as frames
+        // of a film of RecordingFrameRate, into the folder RecordingDirectoryName next to the executable. The time of the
+        // game goes by frame by frame, however long saving one takes, so the film runs smoothly (see
+        // Tools/Recording/Record.ps1, which makes it). 0: nothing recorded.
+        int recordedSeconds = 0;
 
         // --map=Maps/MainMenu.map: the game goes straight into this map (relative to the assets folder) instead of the
         // start map; with --bake, bakes its light (the scene of the main menu has its own lightmap). Empty without it.
@@ -71,6 +77,11 @@ namespace Abomination
     // --screenshot: how long the menu is seen before its scene is saved, and the file (next to the executable).
     constexpr float ScreenshotDelay = 3.0f;
     constexpr std::string_view ScreenshotFileName = "MenuScene.png";
+
+    // --record: frames per second of the film, how long it may get (seconds), and the folder of its frames.
+    constexpr int RecordingFrameRate = 30;
+    constexpr int LongestRecording = 60;
+    constexpr std::string_view RecordingDirectoryName = "Recording";
 
     // The frame the benchmark saves halfway, next to the executable (Tools/Profiling/Capture.ps1 keeps it with the capture).
     constexpr std::string_view BenchmarkScreenshotFileName = "Benchmark.png";

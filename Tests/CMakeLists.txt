@@ -50,8 +50,11 @@ set(TEST_SOURCES
     Gameplay/Enemies/GroundFitTests.cpp
     Gameplay/Effects/EffectsTests.cpp
     Gameplay/Effects/FiresTests.cpp
+    Gameplay/Effects/CrowsTests.cpp
+    Gameplay/Effects/FogWispsTests.cpp
     Gameplay/Effects/ParticlesTests.cpp
     Gameplay/Effects/TumblingTests.cpp
+    Gameplay/Effects/WindLitterTests.cpp
     Gameplay/Player/DamageReactionTests.cpp
     Gameplay/Player/FlashlightTests.cpp
     Gameplay/Player/LandingDipTests.cpp

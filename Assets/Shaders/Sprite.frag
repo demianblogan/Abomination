@@ -2,6 +2,9 @@
 
 // The texture of a sprite tinted by its color. The blending (see Renderer::SpriteBlend) mixes it with what is behind.
 // The fog between the sprite and the eyes covers it like any surface (see Lit.frag).
+//
+// Defined SOLID (the variant "Shaders/Sprite#SOLID", for a leaf in the wind) nothing is mixed: the texels are there or
+// not, and how far the pixel moved with the sprite is written too (see Renderer::SpriteBlend::Solid).
 
 layout(location = 0) in vec2 TexCoord;
 layout(location = 1) in vec4 Color;
@@ -80,6 +83,17 @@ const float Pi = 3.14159265;
 
 layout(location = 0) out vec4 FragColor;
 
+#ifdef SOLID
+// The same as in ShadowDepth.frag: where this point of the sprite was minus where it is, both seen by the camera of the
+// frame before, in 0..1 of the screen.
+layout(location = 6) in vec4 PlaceNow;
+layout(location = 7) in vec4 PlaceBefore;
+layout(location = 1) out vec2 ObjectMotion;
+
+// Lower than the 0.5 of Lit.frag: in the smaller copies of the texture a thin twig is mostly holes, and must not vanish.
+const float AlphaCutoff = 0.35;
+#endif
+
 // An sRGB number (0..1) as a linear value, by the exact formula of the standard (the same as
 // Renderer::ConvertSRGBToLinear): the colors given in the code are sRGB, the way they were picked, but the scene is drawn
 // in linear values.
@@ -155,8 +169,15 @@ void main()
     vec4 color = texture(uniAlbedoTexture, TexCoord) * vec4(ConvertSRGBToLinear(Color.rgb), Color.a);
 
     // Fully transparent pixels change nothing on the screen; throwing them away saves the work of blending them.
+#ifdef SOLID
+    if (color.a < AlphaCutoff)
+        discard;
+    color.a = 1.0;
+    ObjectMotion = (PlaceBefore.xy / PlaceBefore.w - PlaceNow.xy / PlaceNow.w) * 0.5;
+#else
     if (color.a < 0.01)
         discard;
+#endif
 
     // A sprite that covers is lit like the surfaces around it, by the light probes: its texture is the color it reflects
     // (as the base color of a surface), times the light that arrives there, divided by pi as a matte surface scatters

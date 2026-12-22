@@ -19,11 +19,16 @@ namespace Abomination::Core
         // Starts a new frame at the given time: measures the time passed since the previous frame.
         void StartFrame(TimePoint now) noexcept;
 
+        // From the next StartFrame on every frame counts as this long (seconds), however long it takes: a recording saves its
+        // frames slower than they are shown later (see LaunchOptions::recordedSeconds). 0: measured again.
+        void SetFixedDeltaTime(float deltaTime) noexcept;
+
         // Duration of the last frame in seconds, at most MaxDeltaTime. 0 before the first StartFrame().
         [[nodiscard]] float GetDeltaTime() const noexcept;
 
     private:
         TimePoint m_previousFrameTime;
         float m_deltaTime = 0.0f;
+        float m_fixedDeltaTime = 0.0f;
     };
 }

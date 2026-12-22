@@ -15,7 +15,12 @@ namespace Abomination::Core
         const double deltaTime = std::clamp(elapsedSeconds, 0.0, MaxDeltaTime);
 
         m_previousFrameTime = now;
-        m_deltaTime = static_cast<float>(deltaTime);
+        m_deltaTime = m_fixedDeltaTime > 0.0f ? m_fixedDeltaTime : static_cast<float>(deltaTime);
+    }
+
+    void FrameTimer::SetFixedDeltaTime(float deltaTime) noexcept
+    {
+        m_fixedDeltaTime = deltaTime;
     }
 
     float FrameTimer::GetDeltaTime() const noexcept

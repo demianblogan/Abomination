@@ -44,6 +44,7 @@
 #include "Renderer/ScreenReflections.h"
 #include "Renderer/ShadowMap.h"
 #include "Renderer/SkinningBuffer.h"
+#include "Renderer/FogWispRenderer.h"
 #include "Renderer/Sprites/SpriteBatch.h"
 #include "Renderer/Sprites/SpriteRenderer.h"
 #include "Renderer/LoadingFillRenderer.h"
@@ -132,6 +133,10 @@ namespace Abomination
         // Once per frame after the ticks: what only moves the picture (the view, the weapon in the hands, the animated
         // models, the shells and gibs), so it is as smooth as the view. deltaTime: the length of the frame (seconds).
         void UpdateVisuals(float deltaTime);
+
+        // What the wind carries around the eyes (the wisps of fog, the leaves, the crows), in the level and in the scene
+        // of the main menu.
+        void UpdateWindEffects(float deltaTime);
 
         // Hot reload of shaders (Debug builds): every ShaderCheckInterval seconds, the programs whose files changed are
         // compiled again (see Renderer::ShaderStore::ReloadChangedPrograms). deltaTime: the length of the frame (seconds).
@@ -268,6 +273,9 @@ namespace Abomination
         //                      lighting;
         //   UpdateLevelSunShadow - the shadow of the sun of the whole level for the beams in the fog, drawn again only when
         //                          the probes or the sun change; returns it (nullptr: no beams);
+        //   DrawWindLitter - the leaves in the wind and the crows, solid; with previousViewProjection (the camera of the
+        //                    frame before) also how they moved on the screen, for TAA and FSR 3;
+        //   DrawFogWisps  - the wisps of fog over the ground, over everything solid;
         //   DrawEffects   - the marks on the walls, the flames and the particles, seen through the view, in the fog;
         //   AddDebugLines - the lines of the debug tools of this frame (collision, characters, pellets, world axes);
         //   DrawWeaponViewModel - the weapon in the hands with the hands and its muzzle flash, over everything (in the world
@@ -280,6 +288,9 @@ namespace Abomination
         entt::entity DrawShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         void DrawSunShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         [[nodiscard]] const Renderer::LevelSunShadow* UpdateLevelSunShadow();
+        void DrawWindLitter(const Renderer::View& view, const Renderer::SceneLighting& lighting,
+                            const glm::mat4* previousViewProjection);
+        void DrawFogWisps(const Renderer::View& view, const Renderer::SceneLighting& lighting);
         void DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting);
         void AddDebugLines(float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
@@ -305,6 +316,10 @@ namespace Abomination
 
         // Saves the frame drawn so far (the scene, before the interface) as the scene of the menu, and closes the game.
         void SaveMenuSceneScreenshot();
+
+        // Saves the frame drawn so far as the next one of the recording (see LaunchOptions::recordedSeconds), and closes the
+        // game after the last.
+        void SaveRecordingFrame();
 
         // After every frame of a sweep (--sweep): counts the frame, and once all steps are measured writes the report
         // (RenderSweepFileName next to the executable) and closes the game.
@@ -370,6 +385,10 @@ namespace Abomination
         // The sprites of a frame (particles, marks, the muzzle flash) and what draws them.
         Renderer::SpriteBatch m_sprites;
         Renderer::SpriteRenderer m_spriteRenderer;
+
+        // The wisps of fog of a frame, the farthest first, and what draws them.
+        std::vector<Renderer::FogWispVolume> m_fogWispVolumes;
+        Renderer::FogWispRenderer m_fogWispRenderer;
         Renderer::WeaponWheelRenderer m_weaponWheelRenderer;
 
         // The scene behind the main menu: its title, the fog behind its items, and what it keeps while it stands still.
@@ -601,6 +620,11 @@ namespace Abomination
 
         // --screenshot: the scene of the menu is saved once it has been seen for ScreenshotDelay (see LaunchOptions).
         bool m_isScreenshotRun = false;
+
+        // --record: the frames still to be saved, how many are saved already, and the ones being written to disk.
+        int m_recordingFramesLeft = 0;
+        int m_recordedFrameCount = 0;
+        std::vector<std::future<void>> m_recordingWrites;
 
         // Started with --sweep: the steps of the render sweep, and the timer of the GPU it measures frames with.
         std::optional<RenderSweep> m_renderSweep;

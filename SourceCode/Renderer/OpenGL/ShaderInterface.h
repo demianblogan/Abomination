@@ -359,6 +359,30 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SpriteExposureToCancelUniform = 20;
     inline constexpr std::uint32_t SpriteCancelsEyeAdaptationUniform = 21;
 
+    // The variant SOLID: where the corner was the frame before (vec3, in the world), and the camera of that frame without
+    // its jitter (mat4). The shader writes the motion into the second output (see SceneFramebuffer::BeginObjectMotion).
+    inline constexpr std::uint32_t SpritePreviousPositionAttribute = 3;
+    inline constexpr std::uint32_t SpritePreviousViewProjectionUniform = 22;
+
+    // --- FogWisp (see FogWispRenderer) ---
+
+    // The wisps (a FogWispVolume each), the noise they are made of and the depth of the scene (sampler2D, see
+    // SceneDepthCopy). Also reads the fog volume at FogVolumeTextureUnit.
+    inline constexpr std::uint32_t FogWispsStorageBinding = 7;
+    inline constexpr std::uint32_t FogWispNoiseTextureUnit = 0;
+    inline constexpr std::uint32_t FogWispSceneDepthTextureUnit = 1;
+
+    // Uniforms besides the view and the projection: the color of the fog of the map (vec3), the eyes in the world (vec3),
+    // whether there is a fog volume (bool), 1 / the size of the scene in pixels (vec2), the depths of the first and last
+    // slices of the volume (vec2), the seconds the wind has blown (float), how much brighter than the fog they are (float).
+    inline constexpr std::uint32_t FogWispColorUniform = 3;
+    inline constexpr std::uint32_t FogWispCameraPositionUniform = 4;
+    inline constexpr std::uint32_t FogWispHasFogVolumeUniform = 5;
+    inline constexpr std::uint32_t FogWispInverseScreenSizeUniform = 6;
+    inline constexpr std::uint32_t FogWispFogVolumeDepthsUniform = 7;
+    inline constexpr std::uint32_t FogWispWindTimeUniform = 8;
+    inline constexpr std::uint32_t FogWispBrightnessUniform = 9;
+
     // --- GameUI (see RmlUiRendererBackend) ---
 
     // Vertex inputs: the corner in window pixels, its color (4 bytes, alpha premultiplied) and texture coordinates.

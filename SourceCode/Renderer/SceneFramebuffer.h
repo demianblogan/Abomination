@@ -101,6 +101,9 @@ namespace Abomination::Renderer
         // object, see ObjectMotion) into a picture of its own (rg16f, cleared to no motion), and nothing into the colors.
         void BeginObjectMotion();
         void EndObjectMotion();
+        // The same for draws after the prepass, which write their colors too (the leaves in the wind): added to the motion
+        // the prepass wrote in this frame, or to none. Ended by EndObjectMotion as well.
+        void BeginColorAndObjectMotion();
         // That picture, once the prepass wrote it in this frame (since Begin); none otherwise.
         [[nodiscard]] const GLTexture* GetObjectMotion() const noexcept;
 

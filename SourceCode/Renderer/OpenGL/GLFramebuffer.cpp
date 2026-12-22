@@ -177,6 +177,12 @@ namespace Abomination::Renderer
             glNamedFramebufferDrawBuffers(m_framebufferID, 1, &firstOnly);
     }
 
+    void GLFramebuffer::DrawIntoBothColors()
+    {
+        const std::array<GLenum, 2> both{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+        glNamedFramebufferDrawBuffers(m_framebufferID, 2, both.data());
+    }
+
     void GLFramebuffer::CopyColorTo(std::uint32_t colorTextureID) const
     {
         glCopyImageSubData(m_colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, colorTextureID, GL_TEXTURE_2D, 0, 0, 0, 0, m_width,

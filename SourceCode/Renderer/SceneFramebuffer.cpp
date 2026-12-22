@@ -70,6 +70,14 @@ namespace Abomination::Renderer
         m_hasObjectMotion = true;
     }
 
+    void SceneFramebuffer::BeginColorAndObjectMotion()
+    {
+        // Without the prepass nothing has made and cleared the picture of the motion yet.
+        if (!m_hasObjectMotion)
+            BeginObjectMotion();
+        m_framebuffer->DrawIntoBothColors();
+    }
+
     void SceneFramebuffer::EndObjectMotion()
     {
         assert(m_framebuffer.has_value());

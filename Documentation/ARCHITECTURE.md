@@ -1594,6 +1594,41 @@ player entity                                free-fly camera entity
   pulses with every shot. The flash also lights the world (`MuzzleLight`): a
   `Light` at the muzzle, seen from the eyes, whose intensity falls with the
   square of the time left (0.08 s); between shots its entity has no `Light`.
+- **Wind** (`Gameplay/Effects/Wind.h`): one direction for everything it carries
+  (the way the clouds drift) and gusts, the same waves the grass sways by.
+  `IsUnderSky` tells whether it blows at a point: a ray upwards meets the sky
+  and not a roof. Nothing the wind carries starts indoors.
+- **Wisps of fog** (`Gameplay/Effects/FogWisps`, `Renderer/FogWispRenderer`):
+  90 low domes of fog around the eyes, creeping with the wind over the ground
+  and the lake, in the level and behind the main menu. A wisp needs room (a box
+  traced against the walls) and fades out before the wind would carry it into a
+  wall or under a roof. They are volumes, not sprites: the box around each is
+  drawn, and `FogWisp.frag` adds up the fog on the way of the look through the
+  dome, up to the depth of the scene (a copy at half its size,
+  `SceneDepthCopy`). Flat pictures turned with the eyes, which was seen when
+  walking into one. Tuned in the World window (Wind tab).
+- **Leaves and twigs** (`Gameplay/Effects/WindLitter`): 650 flat quads around
+  the eyes, lying on the ground as it slopes, not billboards. They are solid
+  sprites (`SpriteBlend::Solid`, `Shaders/Sprite#SOLID`), drawn right after the
+  sky: written into the depth, so the wisps of fog cover them, and with their
+  motion since the frame before in the picture of the object motion, so TAA and
+  FSR 3 draw no trail behind them (as see-through sprites they had one). A
+  strong gust lifts some, they take over the speed of the air,
+  turn over and lie down again; one the wind would carry under a roof is not
+  lifted, and one in the air is let go. Leaves also fall from the trees (the
+  models named after a tree, `CollectTrees`). Tuned in the Wind tab.
+- **Crows** (`Gameplay/Effects/Crows`): a flock of eight always circles over the
+  highest place of the level (`FindHighestPlace`: the tower of the chapel, so it
+  shows where to go), and every 6 to 18 seconds one to three others cross the
+  sky, on a way of long bends, some by way of the tower. Of several ways found at
+  random one is taken that begins where the player does not look; in sight they
+  grow out of a dot far away. A crow is six solid quads in the world (two of the
+  body, two of each wing), so its wings really beat and it faces nobody; it
+  beats, glides, leans into its turns and climbs over a roof in its way. Tuned in
+  the Wind tab.
+- **Recording** (`--record=8`, `Tools/Recording/Record.ps1`): the game saves a
+  picture of every frame, its time going by 1/30 s a frame however long that
+  takes, and Blender makes an MP4 of them.
 - **Fire** (`Renderer/Fire.h`, `Gameplay/Effects/Fires`): a `Flame` is an
   animated sprite (a flipbook: 16 frames of 32×32 in one 128×128 texture,
   `Sprite::texCoordMinimum`/`Maximum` choose the frame) standing upright and

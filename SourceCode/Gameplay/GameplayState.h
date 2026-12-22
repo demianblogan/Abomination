@@ -3,8 +3,11 @@
 #include "Audio/SoundEvent.h"
 #include "Gameplay/Camera/FreeFlyCameraController.h"
 #include "Gameplay/Characters/DamageKind.h"
+#include "Gameplay/Effects/Crows.h"
 #include "Gameplay/Effects/Effects.h"
+#include "Gameplay/Effects/FogWisps.h"
 #include "Gameplay/Effects/Gibs.h"
+#include "Gameplay/Effects/WindLitter.h"
 #include "Gameplay/Enemies/DogMind.h"
 #include "Gameplay/Player/PlayerController.h"
 #include "Gameplay/Player/Flashlight.h"
@@ -150,6 +153,15 @@ namespace Abomination::Gameplay
 
         // The visual effects of shots (see Effects.h).
         Effects effects;
+
+        // The wisps of fog the wind carries over the ground (see FogWisps.h).
+        FogWisps fogWisps;
+
+        // The dead leaves and twigs it lifts and lays down (see WindLitter.h).
+        WindLitter windLitter;
+
+        // The crows circling far away over the roofs (see Crows.h).
+        Crows crows;
 
         // The light of the shots (see MuzzleLight.h).
         MuzzleLight muzzleLight;

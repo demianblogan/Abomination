@@ -33,6 +33,26 @@ namespace Abomination::Renderer
         });
     }
 
+    void SpriteBatch::AddSolidQuad(const QuadPlace& place, const QuadPlace& previousPlace, const glm::vec4& color,
+                                   TextureHandle texture, const glm::vec2& texCoordMinimum,
+                                   const glm::vec2& texCoordMaximum)
+    {
+        m_sprites.push_back(Sprite{
+            .center = place.center,
+            .isBillboard = false,
+            .right = place.right,
+            .up = place.up,
+            .previousCenter = previousPlace.center,
+            .previousRight = previousPlace.right,
+            .previousUp = previousPlace.up,
+            .color = color,
+            .texCoordMinimum = texCoordMinimum,
+            .texCoordMaximum = texCoordMaximum,
+            .texture = texture,
+            .blend = SpriteBlend::Solid,
+        });
+    }
+
     void SpriteBatch::AddCornerQuad(const std::array<glm::vec3, 4>& corners, const std::array<glm::vec4, 4>& colors,
                                     TextureHandle texture, SpriteBlend blend)
     {

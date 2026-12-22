@@ -42,6 +42,8 @@
                 looks like I made it. I hope you enjoy the game.</div>
             <div class="paragraph">The game is written in C++ with OpenGL 4.6, SDL3, EnTT, RmlUi, Dear ImGui, miniaudio,
                 GLM and Recast &amp; Detour.</div>
+            <!-- The license of the theme (CC BY 4.0) asks for its name, its author and the license. -->
+            <div class="paragraph">Music: "SCP-x7x (6th Floor)" by Kevin MacLeod (incompetech.com), CC BY 4.0.</div>
             <div id="credits-heading">MY SOCIAL MEDIA</div>
             <div class="link"><span class="label">The Game Code</span>github.com/demianblogan/Abomination</div>
             <div class="link"><span class="label">My Portfolio</span>github.com/demianblogan</div>

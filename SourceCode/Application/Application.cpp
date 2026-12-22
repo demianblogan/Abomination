@@ -3022,14 +3022,20 @@ namespace Abomination
     {
         if (m_hintPictures->IsDone())
             return;
-        if (m_hintPictures->GetCommand().isSaveDue && m_window.GetWidthInPixels() > 0 && m_window.GetHeightInPixels() > 0)
+        const HintPictureRun::Command command = m_hintPictures->GetCommand();
+        const bool hasPixels = m_window.GetWidthInPixels() > 0 && m_window.GetHeightInPixels() > 0;
+        if (command.isKeepDue && hasPixels)
+            m_hintOlderFrame = Renderer::ReadFramePixels(m_window.GetWidthInPixels(), m_window.GetHeightInPixels());
+        if (command.isSaveDue && hasPixels)
         {
             const HintScene& scene = m_hintPictures->GetScene();
             const std::filesystem::path directory = Platform::GetExecutableDirectory() / HintPictureDirectoryName;
             std::error_code error;
             std::filesystem::create_directories(directory, error);
             const std::filesystem::path path = directory / std::format("{}.png", m_hintPictures->GetPicture().file);
-            const Core::Image frame = Renderer::ReadFramePixels(m_window.GetWidthInPixels(), m_window.GetHeightInPixels());
+            Core::Image frame = Renderer::ReadFramePixels(m_window.GetWidthInPixels(), m_window.GetHeightInPixels());
+            if (m_hintPictures->GetPicture().isTorn && m_hintOlderFrame.pixels.size() == frame.pixels.size())
+                frame = TearHintPicture(m_hintOlderFrame, frame);
             const Core::Image picture = CutHintPicture(frame, m_hintTrialPlace.has_value() ? 1.0f : scene.width, scene.middle);
             if (const std::expected<void, std::string> saved = Core::SaveImageFile(path, picture); !saved.has_value())
                 Core::Log::Write(LogCategory::Core, LogLevel::Error, "Picture not saved: {}", saved.error());

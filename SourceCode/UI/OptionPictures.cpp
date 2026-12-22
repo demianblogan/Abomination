@@ -30,6 +30,9 @@ namespace Abomination::UI
         // In the order of CrosshairColor.
         constexpr std::array<std::string_view, 4> ColorEndings = {"White", "Yellow", "Green", "Cyan"};
         constexpr std::array<std::string_view, 4> ColorValues = {"WHITE", "YELLOW", "GREEN", "CYAN"};
+        // In the order of Platform::VSyncMode; adaptive looks like on.
+        constexpr std::array<std::string_view, 3> VSyncEndings = {"Off", "On", "On"};
+        constexpr std::array<std::string_view, 3> VSyncValues = {"OFF", "ON", "ADAPTIVE"};
         constexpr std::array<std::string_view, 1> Fsr3Only = {"FSR 3.1"};
         constexpr std::array<std::string_view, 3> UpscalingValues = {"BILINEAR", "FSR 1.0", "FSR 3.1"};
         // In the order of GetRenderScales.
@@ -45,7 +48,9 @@ namespace Abomination::UI
             return std::format("Images/Hints/Upscaling{}{}.jpg", name, scale);
         }
 
-        constexpr std::array<PictureRow, 14> PictureRows = {{
+        constexpr std::array<PictureRow, 15> PictureRows = {{
+            {"V-SYNC", "VSync", VSyncEndings, VSyncValues,
+             [](const GameOptions& options) { return static_cast<std::size_t>(options.display.vSync); }},
             {"ANTI-ALIASING", "AntiAliasing", AntiAliasingEndings, AntiAliasingValues,
              [](const GameOptions& options) { return static_cast<std::size_t>(options.graphics.antiAliasing); }},
             {"DYNAMIC SHADOWS", "DynamicShadows", QualityEndings, QualityValues,

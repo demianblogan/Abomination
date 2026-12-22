@@ -649,6 +649,8 @@ namespace Abomination
         int m_hintFogWispCount = 0;
         int m_hintBloodCount = 0;
         int m_hintLitterCount = 0;
+        // The older part of a torn picture (see HintPicture::isTorn).
+        Core::Image m_hintOlderFrame;
         // With --start: from there instead of the places of the scenes, the whole screen, to look for a place.
         std::optional<std::array<double, 5>> m_hintTrialPlace;
     };

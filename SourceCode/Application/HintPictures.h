@@ -46,6 +46,10 @@ namespace Abomination
     {
         std::string_view file;
         void (*choose)(UI::GameOptions& options);
+
+        // Torn in two, as a monitor shows a turn without V-Sync: the upper part of the screen is still an older frame. The
+        // game cannot see that itself (the monitor tears the picture), so it is put together from two frames of the turn.
+        bool isTorn = false;
     };
 
     struct HintScene
@@ -90,6 +94,10 @@ namespace Abomination
     // The part of a picture described by HintScene::width and middle, moved inside if it would stick out.
     [[nodiscard]] Core::Image CutHintPicture(const Core::Image& frame, float width, glm::vec2 middle);
 
+    // A torn picture (see HintPicture::isTorn): the rows of older above the tear, those of newer below it. Both frames of the
+    // same size.
+    [[nodiscard]] Core::Image TearHintPicture(const Core::Image& older, const Core::Image& newer);
+
     // Which scene and picture it is now; the application does what it says every frame (see Application::UpdateHintPictures).
     class HintPictureRun
     {
@@ -108,6 +116,8 @@ namespace Abomination
         // left): 180 a second, a player looking round quickly.
         static constexpr int TurnFrames = 8;
         static constexpr float TurnDegrees = 3.0f;
+        // How many frames older the upper part of a torn picture is: far enough apart to see at a glance.
+        static constexpr int TearFrames = 2;
 
         // What to do in a frame.
         struct Command
@@ -124,6 +134,8 @@ namespace Abomination
             bool isPictureStart = false;
             // How far the eyes turn in this frame (degrees, to the left).
             float turn = 0.0f;
+            // The frame is kept once it is drawn: the older part of a torn picture.
+            bool isKeepDue = false;
             // The frame is saved once it is drawn.
             bool isSaveDue = false;
         };

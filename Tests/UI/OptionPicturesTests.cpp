@@ -91,6 +91,14 @@ namespace Abomination::UI
             show("CROSSHAIR COLOR", options);
         }
 
+        for (const Platform::VSyncMode mode :
+             {Platform::VSyncMode::Off, Platform::VSyncMode::On, Platform::VSyncMode::Adaptive})
+        {
+            GameOptions options;
+            options.display.vSync = mode;
+            show("V-SYNC", options);
+        }
+
         std::set<std::string> taken;
         for (const HintScene& scene : GetHintScenes())
             for (const HintPicture& picture : scene.pictures)

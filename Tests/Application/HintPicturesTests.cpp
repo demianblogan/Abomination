@@ -40,6 +40,18 @@ namespace Abomination
         EXPECT_EQ(corner.pixels[1], 45);
     }
 
+    TEST(HintPictures, ATornPictureIsOlderAboveTheTear)
+    {
+        const Core::Image newer = MakeFrame(16, 100);
+        Core::Image older = newer;
+        for (std::size_t index = 2; index < older.pixels.size(); index += 4)
+            older.pixels[index] = 200;
+        const Core::Image torn = TearHintPicture(older, newer);
+        ASSERT_EQ(torn.pixels.size(), newer.pixels.size());
+        EXPECT_EQ(torn.pixels[2], 0);
+        EXPECT_EQ(torn.pixels[torn.pixels.size() - 2], 200);
+    }
+
     TEST(HintPictures, EveryPictureIsSavedOnceAndOnlyWhileTheGameStandsStill)
     {
         HintPictureRun run({});

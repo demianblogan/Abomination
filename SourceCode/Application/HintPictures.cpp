@@ -154,6 +154,17 @@ namespace Abomination
             {"HitMarkersOn", ChooseHitMarkers<true>},
         }};
 
+        // Smoothed in one picture, as for motion blur: only the tear must differ. ADAPTIVE looks like ON.
+        void ChooseVSync(GameOptions& options)
+        {
+            options.graphics.antiAliasing = UI::GraphicsAntiAliasing::FXAA;
+        }
+
+        constexpr std::array<HintPicture, 2> VSync = {{
+            {.file = "VSyncOff", .choose = ChooseVSync, .isTorn = true},
+            {.file = "VSyncOn", .choose = ChooseVSync},
+        }};
+
         // The graveyard and the chapel: these parts of the level are finished, the pictures stay true.
         // VIEW is about single pixels: a small part of the screen shown large, the twigs of a bare tree before the sky, the
         // roofs behind it and the iron fence.
@@ -161,7 +172,16 @@ namespace Abomination
         constexpr float TwigsWidth = 294.0f / 1920.0f;
         constexpr glm::vec2 TwigsMiddle{0.411f, 0.432f};
 
-        constexpr std::array<HintScene, 15> Scenes = {{
+        constexpr std::array<HintScene, 16> Scenes = {{
+            // The tomb in the graveyard: its straight columns show the tear best.
+            {.key = "v-sync",
+             .place = {1104.0, 1050.0, 40.0, 82.0, 8.0},
+             .moment = HintMoment::Turn,
+             .width = 0.5f,
+             .middle = {0.55f, 0.52f},
+             .isWeaponShown = false,
+             .isWindSeen = false,
+             .pictures = VSync},
             {.key = "anti-aliasing",
              .place = TwigsPlace,
              .width = TwigsWidth,
@@ -328,6 +348,17 @@ namespace Abomination
         return cut;
     }
 
+    Core::Image TearHintPicture(const Core::Image& older, const Core::Image& newer)
+    {
+        // The rows go from the bottom up: up to the tear, a little under the middle, those of the newer frame stay.
+        constexpr float TearHeight = 0.46f;
+        Core::Image torn = newer;
+        const auto rows = static_cast<std::size_t>(static_cast<float>(newer.height) * TearHeight);
+        const std::size_t start = rows * static_cast<std::size_t>(newer.width) * Core::ImageChannelCount;
+        std::ranges::copy(std::span(older.pixels).subspan(start), torn.pixels.begin() + static_cast<std::ptrdiff_t>(start));
+        return torn;
+    }
+
     HintPictureRun::HintPictureRun(std::span<const std::string> keys)
     {
         for (const HintScene& scene : Scenes)
@@ -352,6 +383,7 @@ namespace Abomination
         command.isStopped = true;
         command.isPictureStart = m_frame == 0;
         command.isSaveDue = m_frame == SettleFrames - 1;
+        command.isKeepDue = GetPicture().isTorn && m_frame == SettleFrames - 1 - TearFrames;
         if (GetScene().moment == HintMoment::Turn)
         {
             // First away to where the turn begins, there everything settles; then back, a step a frame.

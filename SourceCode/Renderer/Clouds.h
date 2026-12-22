@@ -53,7 +53,7 @@ namespace Abomination::Renderer
         // Computes this frame's part of the map: the clouds as settings say, carried by the wind since the last Update
         // (time: seconds since the game started), lit by sun, between the sky colors horizonColor and topColor (linear).
         // The first frame after the noise is made computes the whole map at once. parts: how many bands of columns the
-        // map is cut into, one computed a frame: 2, or 4 (low clouds: half the cost, see CloudSettings).
+        // map is cut into, one computed a frame: 2, or 4 (half the cost, see CloudSettings).
         void Update(float time, const CloudSettings& settings, const Sun& sun, const glm::vec3& horizonColor,
                     const glm::vec3& topColor, int parts);
 

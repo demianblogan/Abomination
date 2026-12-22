@@ -86,7 +86,7 @@ namespace Abomination::UI
     TEST(OptionPictures, ARowSeenAtOnceBehindTheMenuHasNone)
     {
         for (const std::string_view row :
-             {"FIELD OF VIEW", "CLOUDS", "VIGNETTE", "FILM GRAIN", "BRIGHTNESS", "MASTER VOLUME", ""})
+             {"FIELD OF VIEW", "VIGNETTE", "FILM GRAIN", "BRIGHTNESS", "MASTER VOLUME", ""})
             EXPECT_FALSE(FindOptionPicture(row, GameOptions()).has_value()) << row;
     }
 }

@@ -185,14 +185,6 @@
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
             </div>
-            <div class="item row" id="graphics-row-5">
-                <div class="name"></div>
-                <div class="value">
-                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
-                    <div class="text"></div>
-                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
-                </div>
-            </div>
         </div>
         <div class="hint" id="graphics-hint">
             <img class="hint-picture" id="graphics-hint-picture"/>

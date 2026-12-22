@@ -137,12 +137,12 @@ namespace Abomination::Renderer
         float bottomHeight = 1500.0f;
         float thickness = 2000.0f;
 
-        // The quality (set by the options, see UI::ApplyGraphicsOptions): the share of the steps of the walk through the
-        // layer taken (0.5: half as many, each twice as long), the steps towards the sun, and in how many parts the map
-        // is computed, one a frame (2 or 4, see Clouds::Update).
-        float viewStepScale = 1.0f;
-        int sunSteps = 6;
-        int updateParts = 2;
+        // The quality: the share of the steps of the walk through the layer taken (0.5: half as many, each twice as long),
+        // the steps towards the sun, and in how many parts the map is computed, one a frame (2 or 4, see Clouds::Update).
+        // Until 0.6 an option of the player; 1, 6 and 2 look the same, in motion too, and cost 2 ms more on the Intel laptop.
+        float viewStepScale = 0.5f;
+        int sunSteps = 4;
+        int updateParts = 4;
 
         bool operator==(const CloudSettings&) const = default;
     };

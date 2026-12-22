@@ -71,4 +71,16 @@ namespace Abomination::UI
 
         EXPECT_EQ(file.Write().find("color_grading"), std::string::npos);
     }
+
+    TEST(GameOptions, TheOldCloudsAreReadPastAndNotWrittenAgain)
+    {
+        GameOptions options;
+        Core::SettingsFile file;
+        BindGameOptions(file, options);
+        ASSERT_TRUE(file.Read("graphics.clouds = high\ngraphics.light_shafts = false\n").has_value());
+        EXPECT_FALSE(options.graphics.areLightShaftsEnabled);
+        EXPECT_FALSE(file.Read("graphics.clouds = maybe\n").has_value());
+
+        EXPECT_EQ(file.Write().find("graphics.clouds"), std::string::npos);
+    }
 }

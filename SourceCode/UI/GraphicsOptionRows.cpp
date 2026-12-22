@@ -20,7 +20,6 @@ namespace Abomination::UI
             RenderScaleRow,
             AntiAliasingRow,
             ShadowsRow,
-            CloudsRow,
             LightShaftsRow,
             AmbientOcclusionRow,
             WaterReflectionsRow,
@@ -35,7 +34,7 @@ namespace Abomination::UI
 
         // The first row of every tab and how many it has.
         constexpr std::array<int, GraphicsTabCount> FirstRows = {FieldOfViewRow, ShadowsRow, BloomRow};
-        constexpr std::array<int, GraphicsTabCount> RowCounts = {4, 6, 5};
+        constexpr std::array<int, GraphicsTabCount> RowCounts = {4, 5, 5};
 
         // The fields of view offered (degrees across a 16:9 screen): 80 to 110 by 5.
         constexpr int MinFieldOfView = 80;
@@ -75,7 +74,6 @@ namespace Abomination::UI
                               "smoother, also the thinnest edges. With FSR 3.1, FSR 3.1 smooths them."},
             {"DYNAMIC SHADOWS", "How sharp the shadows of the flashlight, of the weapon and of what moves in the sun are. "
                                 "The shadows of the walls are always there."},
-            {"CLOUDS", "How finely the clouds are drawn. Lower is faster; the sky stays the same."},
             {"LIGHT SHAFTS", "The beams of the sun through the windows and the fog."},
             {"AMBIENT OCCLUSION", "The darkness in the corners and the creases, where the light from around hardly "
                                   "reaches."},
@@ -132,8 +130,6 @@ namespace Abomination::UI
         {
             if (row == ShadowsRow)
                 return &options.shadows;
-            if (row == CloudsRow)
-                return &options.clouds;
             return nullptr;
         }
 
@@ -318,27 +314,6 @@ namespace Abomination::UI
         const auto shadows = static_cast<int>(options.shadows);
         settings.shadows.mapSize = 512 << shadows;
         settings.shadows.sunMapSize = 1024 << shadows;
-
-        // The clouds: how many steps their walk takes through the layer and towards the sun (fewer: coarser, the
-        // edges noisier before the frames average them out), and in how many parts the map is computed, one a frame.
-        switch (options.clouds)
-        {
-            case GraphicsQuality::Low:
-                settings.clouds.viewStepScale = 0.5f;
-                settings.clouds.sunSteps = 4;
-                settings.clouds.updateParts = 4;
-                break;
-            case GraphicsQuality::Medium:
-                settings.clouds.viewStepScale = 0.75f;
-                settings.clouds.sunSteps = 5;
-                settings.clouds.updateParts = 4;
-                break;
-            case GraphicsQuality::High:
-                settings.clouds.viewStepScale = 1.0f;
-                settings.clouds.sunSteps = 6;
-                settings.clouds.updateParts = 2;
-                break;
-        }
 
         settings.shadows.areLightShaftsEnabled = options.areLightShaftsEnabled;
         settings.ambientOcclusion.isEnabled = options.isAmbientOcclusionEnabled;

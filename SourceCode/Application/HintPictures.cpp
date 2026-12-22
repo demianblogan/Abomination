@@ -87,8 +87,6 @@ namespace Abomination
         }};
 
         // The graveyard and the chapel: these parts of the level are finished, the pictures stay true.
-        // LIGHTING has no scene for CLOUDS: in a picture all of their values look the same.
-
         // VIEW is about single pixels: a small part of the screen shown large, the twigs of a bare tree before the sky, the
         // roofs behind it and the iron fence.
         constexpr std::array<double, 5> TwigsPlace = {1104.0, 1150.0, 40.0, 120.0, 10.0};
@@ -166,7 +164,6 @@ namespace Abomination
         graphics.upscaling = UI::GraphicsUpscaling::Bilinear;
         graphics.antiAliasing = UI::GraphicsAntiAliasing::TAA;
         graphics.shadows = UI::GraphicsQuality::High;
-        graphics.clouds = UI::GraphicsQuality::High;
         graphics.areLightShaftsEnabled = true;
         graphics.isAmbientOcclusionEnabled = true;
         graphics.areWaterReflectionsEnabled = true;

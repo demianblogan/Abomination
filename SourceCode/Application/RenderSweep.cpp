@@ -48,7 +48,7 @@ namespace Abomination
             RenderSweepStep{"eye", "Eye adaptation off", [](Settings& s) { s.eyeAdaptation.isEnabled = false; }},
             RenderSweepStep{"clouds", "Clouds off", [](Settings& s) { s.clouds.isEnabled = false; }},
             // The options at Low instead of High (see UI::ApplyGraphicsOptions): the shadow maps a quarter as large each
-            // way, the clouds walked in fewer steps and computed in more parts.
+            // way.
             RenderSweepStep{"shadows-low", "Shadows Low (maps 512 and 1024)",
                             [](Settings& s)
                             {
@@ -60,20 +60,6 @@ namespace Abomination
                             {
                                 s.shadows.mapSize = 1024;
                                 s.shadows.sunMapSize = 2048;
-                            }},
-            RenderSweepStep{"clouds-medium", "Clouds Medium",
-                            [](Settings& s)
-                            {
-                                s.clouds.viewStepScale = 0.75f;
-                                s.clouds.sunSteps = 5;
-                                s.clouds.updateParts = 4;
-                            }},
-            RenderSweepStep{"clouds-low", "Clouds Low",
-                            [](Settings& s)
-                            {
-                                s.clouds.viewStepScale = 0.5f;
-                                s.clouds.sunSteps = 4;
-                                s.clouds.updateParts = 4;
                             }},
             RenderSweepStep{"bloom", "Bloom off", [](Settings& s) { s.bloom.isEnabled = false; }},
             RenderSweepStep{"grade", "Color grade off", [](Settings& s) { s.colorGrade.isEnabled = false; }},

@@ -738,7 +738,6 @@ namespace Abomination
             highest.upscaling = UI::GraphicsUpscaling::Bilinear;
             highest.antiAliasing = UI::GraphicsAntiAliasing::TAA;
             highest.shadows = UI::GraphicsQuality::High;
-            highest.clouds = UI::GraphicsQuality::High;
             highest.areLightShaftsEnabled = true;
             highest.isAmbientOcclusionEnabled = true;
             highest.areWaterReflectionsEnabled = true;

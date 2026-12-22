@@ -18,7 +18,7 @@ namespace Abomination::UI
     {
         // FIELD OF VIEW, UPSCALING, RENDER SCALE, ANTI-ALIASING.
         View,
-        // DYNAMIC SHADOWS, CLOUDS, LIGHT SHAFTS, AMBIENT OCCLUSION, WATER REFLECTIONS, SCREEN REFLECTIONS.
+        // DYNAMIC SHADOWS, LIGHT SHAFTS, AMBIENT OCCLUSION, WATER REFLECTIONS, SCREEN REFLECTIONS.
         Lighting,
         // BLOOM, MOTION BLUR, VIGNETTE, CHROMATIC ABERRATION, FILM GRAIN.
         PostEffects,
@@ -27,7 +27,7 @@ namespace Abomination::UI
     inline constexpr int GraphicsTabCount = 3;
 
     // The most rows a tab has: the page has this many, and hides the ones a tab does not use.
-    inline constexpr int MaxGraphicsRowCount = 6;
+    inline constexpr int MaxGraphicsRowCount = 5;
 
     // The rows of the Graphics page, like those of the Display page (see DisplayOptionRows): kept apart from RmlUi, so
     // they can be tested. Rows are counted from 0 at the top of their tab.
@@ -50,7 +50,7 @@ namespace Abomination::UI
     [[nodiscard]] std::span<const int> GetRenderScales(GraphicsUpscaling upscaling);
     [[nodiscard]] std::size_t FindRenderScaleIndex(const GraphicsOptions& options);
 
-    // Sets the renderer as the options say: the size of the shadow maps, the steps of the clouds, the effects on or off.
+    // Sets the renderer as the options say: the size of the shadow maps, the effects on or off.
     // What the options do not cover (the strengths, the fog, the debug views) is left as it is.
     void ApplyGraphicsOptions(const GraphicsOptions& options, Renderer::RenderSettings& settings);
 }

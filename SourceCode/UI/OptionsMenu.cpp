@@ -150,7 +150,7 @@ namespace Abomination::UI
             {MenuPage::Audio, "audio-page"},         {MenuPage::Controls, "controls-page"},
             {MenuPage::Gameplay, "gameplay-page"},   {MenuPage::Language, "language-page"},
         };
-        static_assert(DisplayRowCount == 6 && MaxGraphicsRowCount == 6 && AudioRowCount == 7 && MouseRowCount == 4);
+        static_assert(DisplayRowCount == 6 && MaxGraphicsRowCount == 5 && AudioRowCount == 7 && MouseRowCount == 4);
 
         // The pages of options, each with a page of its own in the document.
         constexpr MenuPage OptionsPages[] = {MenuPage::Display, MenuPage::Graphics, MenuPage::Audio, MenuPage::Controls,

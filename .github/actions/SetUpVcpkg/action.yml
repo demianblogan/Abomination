@@ -27,14 +27,20 @@ runs:
         "VCPKG_ROOT=$vcpkgRoot" >> $env:GITHUB_ENV
         "VCPKG_BINARY_SOURCES=clear;files,$cacheDir,readwrite" >> $env:GITHUB_ENV
         "VCPKG_BINARY_CACHE_DIR=$cacheDir" >> $env:GITHUB_ENV
+        # The version of the machine's image (its compiler and tools), for the key of the cache below.
+        "RUNNER_IMAGE_VERSION=$env:ImageVersion" >> $env:GITHUB_ENV
 
     # Already built libraries are restored from the cache instead of being
-    # compiled again. The key changes when vcpkg.json (dependencies or
-    # baseline) changes.
+    # compiled again. vcpkg takes a built library only if the compiler is
+    # the same too, and a cache is never written again under its key: so the
+    # key changes with vcpkg.json (dependencies or baseline) and with the
+    # image of the machine. Without the image in it, the libraries were
+    # downloaded and built in every run after GitHub updated the compiler,
+    # and a run failed when one of their sites refused the download.
     - name: Cache vcpkg binaries
       uses: actions/cache@v6
       with:
         path: ${{ env.VCPKG_BINARY_CACHE_DIR }}
-        key: vcpkg-${{ runner.os }}-${{ inputs.configuration }}-${{ hashFiles('vcpkg.json') }}
+        key: vcpkg-${{ runner.os }}-${{ inputs.configuration }}-${{ env.RUNNER_IMAGE_VERSION }}-${{ hashFiles('vcpkg.json') }}
         restore-keys: |
-          vcpkg-${{ runner.os }}-${{ inputs.configuration }}-
+          vcpkg-${{ runner.os }}-${{ inputs.configuration }}-${{ env.RUNNER_IMAGE_VERSION }}-

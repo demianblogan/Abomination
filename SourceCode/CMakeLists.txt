@@ -130,12 +130,16 @@ set(LIBRARY_SOURCES
     Gameplay/Effects/Effects.cpp
     Gameplay/Effects/Fires.h
     Gameplay/Effects/Fires.cpp
+    Gameplay/Effects/FogWisps.h
+    Gameplay/Effects/FogWisps.cpp
     Gameplay/Effects/Gibs.h
     Gameplay/Effects/Gibs.cpp
     Gameplay/Effects/Particles.h
     Gameplay/Effects/Particles.cpp
     Gameplay/Effects/Tumbling.h
     Gameplay/Effects/Tumbling.cpp
+    Gameplay/Effects/Wind.h
+    Gameplay/Effects/Wind.cpp
     Gameplay/Enemies/Corpses.h
     Gameplay/Enemies/Corpses.cpp
     Gameplay/Enemies/DogMind.h
@@ -295,6 +299,10 @@ set(LIBRARY_SOURCES
     Renderer/LevelSunShadow.cpp
     Renderer/AmbientOcclusion.h
     Renderer/AmbientOcclusion.cpp
+    Renderer/FogWispRenderer.h
+    Renderer/FogWispRenderer.cpp
+    Renderer/SceneDepthCopy.h
+    Renderer/SceneDepthCopy.cpp
     Renderer/StainedGlass.h
     Renderer/SkinningBuffer.h
     Renderer/SkinningBuffer.cpp

@@ -1594,6 +1594,19 @@ player entity                                free-fly camera entity
   pulses with every shot. The flash also lights the world (`MuzzleLight`): a
   `Light` at the muzzle, seen from the eyes, whose intensity falls with the
   square of the time left (0.08 s); between shots its entity has no `Light`.
+- **Wind** (`Gameplay/Effects/Wind.h`): one direction for everything it carries
+  (the way the clouds drift) and gusts, the same waves the grass sways by.
+  `IsUnderSky` tells whether it blows at a point: a ray upwards meets the sky
+  and not a roof. Nothing the wind carries starts indoors.
+- **Wisps of fog** (`Gameplay/Effects/FogWisps`, `Renderer/FogWispRenderer`):
+  90 low domes of fog around the eyes, creeping with the wind over the ground
+  and the lake, in the level and behind the main menu. A wisp needs room (a box
+  traced against the walls) and fades out before the wind would carry it into a
+  wall or under a roof. They are volumes, not sprites: the box around each is
+  drawn, and `FogWisp.frag` adds up the fog on the way of the look through the
+  dome, up to the depth of the scene (a copy at half its size,
+  `SceneDepthCopy`). Flat pictures turned with the eyes, which was seen when
+  walking into one. Tuned in the World window (Wind tab).
 - **Fire** (`Renderer/Fire.h`, `Gameplay/Effects/Fires`): a `Flame` is an
   animated sprite (a flipbook: 16 frames of 32×32 in one 128×128 texture,
   `Sprite::texCoordMinimum`/`Maximum` choose the frame) standing upright and

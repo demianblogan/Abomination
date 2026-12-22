@@ -235,6 +235,10 @@ namespace Abomination::Gameplay
         state.playerSounds = LoadPlayerSounds(audio);
         state.dogSounds = LoadDogSounds(audio);
         state.effects.textures = LoadEffectTextures(renderAssets.textures);
+        // Numbers, not colors, and read smoothly: fog has no crisp texels.
+        state.fogWisps.texture =
+            renderAssets.textures.Load("Textures/Effects/FogNoise.png", Core::AssetLifetime::Global,
+                                       Renderer::TextureEncoding::Raw, Renderer::TextureFiltering::Smooth);
         state.shells = LoadShells(renderAssets, audio);
         state.gibs = LoadGibs(renderAssets, audio);
 

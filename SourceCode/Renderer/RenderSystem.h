@@ -173,6 +173,9 @@ namespace Abomination::Renderer
         // Draws sprites: particles, the muzzle flash, marks on walls (see SpriteRenderer).
         ShaderHandle sprites;
 
+        // Draws the wisps of fog creeping over the ground (see FogWispRenderer).
+        ShaderHandle fogWisps;
+
         // Draws the game interface: the HUD, menus (see RmlUiRendererBackend).
         ShaderHandle gameUI;
 

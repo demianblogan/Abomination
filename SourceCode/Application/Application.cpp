@@ -1325,6 +1325,7 @@ namespace Abomination
         if (!IsInLevel())
         {
             Gameplay::UpdateFires(m_registry, m_gameplay.effects, m_frameDeltaTime);
+            UpdateWindEffects(m_frameDeltaTime);
             return;
         }
 
@@ -1354,6 +1355,15 @@ namespace Abomination
         Gameplay::UpdateFlashlight(m_gameplay, m_registry, eyes, deltaTime);
         Gameplay::UpdateGibs(m_gameplay, m_registry, m_level.GetShotBrushes(), deltaTime);
         Gameplay::UpdateDamageReaction(m_gameplay, m_registry, m_audio, deltaTime);
+        UpdateWindEffects(deltaTime);
+    }
+
+    void Application::UpdateWindEffects(float deltaTime)
+    {
+        const glm::vec3 eyes =
+            Gameplay::CalculateViewTransform(m_gameplay, m_registry, m_fixedTimestep.GetInterpolationFactor()).position;
+        const Gameplay::WispGround ground{.walls = m_level.GetShotBrushes(), .water = m_level.GetWaterBrushes()};
+        Gameplay::UpdateFogWisps(m_gameplay.fogWisps, ground, eyes, m_windTime, deltaTime);
     }
 
     void Application::ReloadChangedShaders(float deltaTime)
@@ -1397,6 +1407,7 @@ namespace Abomination
         Gameplay::ClearEffects(m_gameplay.effects);
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
+        Gameplay::ClearFogWisps(m_gameplay.fogWisps);
         m_lightmapBake.Cancel();
         std::future<LevelFiles> levelFiles =
             std::async(std::launch::async, &Application::ReadLevelFiles, m_assetsDirectory / m_levelPath);
@@ -1416,6 +1427,7 @@ namespace Abomination
         Gameplay::ClearEffects(m_gameplay.effects);
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
+        Gameplay::ClearFogWisps(m_gameplay.fogWisps);
         // Every sound, so nothing of the fight before is heard over the start (the screen is black: no sound of the
         // interface is cut off either).
         m_audio.StopAll();
@@ -2479,7 +2491,9 @@ namespace Abomination
                                                        m_sceneFramebuffer, m_windTime, waterReflection, levelSunShadow);
         }
         {
+            // The fog first: the flames and the sparks shine through it.
             Renderer::GLDebugGroup group("Effects");
+            DrawFogWisps(view, lighting);
             DrawEffects(view, lighting);
         }
         // Where the water and the effects changed the scene. Before the sun shafts, which brighten the fog everywhere,
@@ -2664,8 +2678,9 @@ namespace Abomination
             }
             const glm::vec2 viewportSize(static_cast<float>(widthInPixels), static_cast<float>(heightInPixels));
 
-            // --screenshot: the scene alone, before the interface is drawn over it.
-            if (m_isScreenshotRun && m_screenFlow.GetScreen() == GameScreen::MainMenu &&
+            // --screenshot: the scene alone, before the interface is drawn over it (behind the main menu, or the level when
+            // the game went straight into it).
+            if (m_isScreenshotRun && (m_screenFlow.GetScreen() == GameScreen::MainMenu || IsInLevel()) &&
                 m_screenFlow.GetTimeShown() >= ScreenshotDelay)
                 SaveMenuSceneScreenshot();
 
@@ -2966,6 +2981,20 @@ namespace Abomination
             m_isLevelSunShadowStale = false;
         }
         return &m_levelSunShadow;
+    }
+
+    void Application::DrawFogWisps(const Renderer::View& view, const Renderer::SceneLighting& lighting)
+    {
+        PROFILE_ZONE();
+
+        Gameplay::CollectFogWispVolumes(m_gameplay.fogWisps, view.position, m_fogWispVolumes);
+        // The size of the scene from its inverse, which the light of the frame carries.
+        m_renderStatistics.drawCallCount += m_fogWispRenderer.Draw(
+            m_fogWispVolumes, view, m_sceneFramebuffer,
+            static_cast<int>(std::lround(1.0f / lighting.inverseScreenSize.x)),
+            static_cast<int>(std::lround(1.0f / lighting.inverseScreenSize.y)),
+            m_renderAssets.shaders.Get(m_systemShaders.fogWisps), m_renderAssets.textures.Get(m_gameplay.fogWisps.texture),
+            lighting.fog, m_gameplay.fogWisps.settings.brightness, lighting.fogVolume, m_windTime);
     }
 
     void Application::DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting)

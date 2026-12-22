@@ -252,6 +252,21 @@ namespace Abomination::Gameplay
         file.Bind("marks.half_size", effects.markHalfSize);
         file.Bind("marks.maximum", effects.maximumMarkCount);
 
+        // The wisps of fog the wind carries over the ground.
+        FogWispSettings& wisps = gameplay.fogWisps.settings;
+        file.Bind("fog_wisps.count", wisps.count);
+        file.Bind("fog_wisps.radius", wisps.radius);
+        file.Bind("fog_wisps.opacity", wisps.opacity);
+        file.Bind("fog_wisps.brightness", wisps.brightness);
+        file.Bind("fog_wisps.smallest_reach", wisps.smallestReach.x);
+        file.Bind("fog_wisps.smallest_height", wisps.smallestReach.y);
+        file.Bind("fog_wisps.largest_reach", wisps.largestReach.x);
+        file.Bind("fog_wisps.largest_height", wisps.largestReach.y);
+        file.Bind("fog_wisps.speed", wisps.speed);
+        file.Bind("fog_wisps.shortest_life", wisps.shortestLife);
+        file.Bind("fog_wisps.longest_life", wisps.longestLife);
+        file.Bind("fog_wisps.fade_time", wisps.fadeTime);
+
         // The spent shells: how they fly out of the window, bounce, sound and smoke.
         ShellSettings& shells = gameplay.shells.settings;
         file.Bind("shells.side_speed", shells.sideSpeed);

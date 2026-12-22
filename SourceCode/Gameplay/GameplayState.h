@@ -4,6 +4,7 @@
 #include "Gameplay/Camera/FreeFlyCameraController.h"
 #include "Gameplay/Characters/DamageKind.h"
 #include "Gameplay/Effects/Effects.h"
+#include "Gameplay/Effects/FogWisps.h"
 #include "Gameplay/Effects/Gibs.h"
 #include "Gameplay/Enemies/DogMind.h"
 #include "Gameplay/Player/PlayerController.h"
@@ -150,6 +151,9 @@ namespace Abomination::Gameplay
 
         // The visual effects of shots (see Effects.h).
         Effects effects;
+
+        // The wisps of fog the wind carries over the ground (see FogWisps.h).
+        FogWisps fogWisps;
 
         // The light of the shots (see MuzzleLight.h).
         MuzzleLight muzzleLight;

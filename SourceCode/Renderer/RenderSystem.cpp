@@ -645,6 +645,7 @@ namespace Abomination::Renderer
             .wireframe = shaders.Load("Shaders/Wireframe"),
             .debugLines = shaders.Load("Shaders/DebugLines"),
             .sprites = shaders.Load("Shaders/Sprite"),
+            .fogWisps = shaders.Load("Shaders/FogWisp"),
             .gameUI = shaders.Load("Shaders/GameUI"),
             .weaponWheel = shaders.Load("Shaders/WeaponWheel"),
             .menuTitle = shaders.Load("Shaders/MenuTitle"),

@@ -44,6 +44,7 @@
 #include "Renderer/ScreenReflections.h"
 #include "Renderer/ShadowMap.h"
 #include "Renderer/SkinningBuffer.h"
+#include "Renderer/FogWispRenderer.h"
 #include "Renderer/Sprites/SpriteBatch.h"
 #include "Renderer/Sprites/SpriteRenderer.h"
 #include "Renderer/LoadingFillRenderer.h"
@@ -132,6 +133,9 @@ namespace Abomination
         // Once per frame after the ticks: what only moves the picture (the view, the weapon in the hands, the animated
         // models, the shells and gibs), so it is as smooth as the view. deltaTime: the length of the frame (seconds).
         void UpdateVisuals(float deltaTime);
+
+        // What the wind carries around the eyes (the wisps of fog), in the level and in the scene of the main menu.
+        void UpdateWindEffects(float deltaTime);
 
         // Hot reload of shaders (Debug builds): every ShaderCheckInterval seconds, the programs whose files changed are
         // compiled again (see Renderer::ShaderStore::ReloadChangedPrograms). deltaTime: the length of the frame (seconds).
@@ -280,6 +284,7 @@ namespace Abomination
         entt::entity DrawShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         void DrawSunShadowMap(const Renderer::View& view, float interpolationFactor, Renderer::SceneLighting& lighting);
         [[nodiscard]] const Renderer::LevelSunShadow* UpdateLevelSunShadow();
+        void DrawFogWisps(const Renderer::View& view, const Renderer::SceneLighting& lighting);
         void DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting);
         void AddDebugLines(float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
@@ -370,6 +375,10 @@ namespace Abomination
         // The sprites of a frame (particles, marks, the muzzle flash) and what draws them.
         Renderer::SpriteBatch m_sprites;
         Renderer::SpriteRenderer m_spriteRenderer;
+
+        // The wisps of fog of a frame, the farthest first, and what draws them.
+        std::vector<Renderer::FogWispVolume> m_fogWispVolumes;
+        Renderer::FogWispRenderer m_fogWispRenderer;
         Renderer::WeaponWheelRenderer m_weaponWheelRenderer;
 
         // The scene behind the main menu: its title, the fog behind its items, and what it keeps while it stands still.

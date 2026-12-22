@@ -49,7 +49,7 @@ namespace Abomination
 
         // --screenshot: the game opens as usual, and after ScreenshotDelay seconds on the main menu it saves the picture of
         // the scene behind the menu (without the menu and the title: ScreenshotFileName next to the executable) and closes.
-        // For pictures of the scene: to try things over it, for the README.
+        // For pictures of the scene: to try things over it, for the README. With --start the picture of the level from there.
         bool isScreenshot = false;
 
         // --map=Maps/MainMenu.map: the game goes straight into this map (relative to the assets folder) instead of the

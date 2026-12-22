@@ -1,6 +1,7 @@
 #include "UI/Windows/WorldWindow.h"
 
 #include "Gameplay/Effects/Effects.h"
+#include "Gameplay/Effects/FogWisps.h"
 #include "Gameplay/Weapons/Shells.h"
 #include "Physics/CharacterMovement.h"
 #include "World/CollisionDebug.h"
@@ -65,6 +66,23 @@ namespace Abomination::UI
             ImGui::SameLine();
             if (ImGui::Button("Clear"))
                 Gameplay::ClearEffects(effects);
+        }
+
+        void DrawWindTab(Gameplay::FogWispSettings& wisps)
+        {
+            ImGui::SeparatorText("Wisps of fog");
+            DrawIntSlider("Count", wisps.count, 0, 150, "How many there are around the eyes.");
+            DrawSlider("Radius", wisps.radius, 5.0f, 80.0f, "%.0f m");
+            DrawSlider("Opacity", wisps.opacity, 0.0f, 1.0f, "%.2f", "How much a wisp hides, seen through its middle.");
+            DrawSlider("Brightness", wisps.brightness, 0.5f, 2.0f, "%.2f", "1: as bright as the fog of the map.");
+            DrawSlider("Smallest reach", wisps.smallestReach.x, 0.3f, 10.0f, "%.1f m");
+            DrawSlider("Smallest height", wisps.smallestReach.y, 0.1f, 5.0f, "%.2f m");
+            DrawSlider("Largest reach", wisps.largestReach.x, 0.3f, 10.0f, "%.1f m");
+            DrawSlider("Largest height", wisps.largestReach.y, 0.1f, 5.0f, "%.2f m");
+            DrawSlider("Speed", wisps.speed, 0.0f, 5.0f, "%.2f m/s", "In the strongest gust; half of it in a lull.");
+            DrawSlider("Fade time", wisps.fadeTime, 0.5f, 10.0f, "%.1f s");
+            if (ImGui::Button("Reset"))
+                wisps = Gameplay::FogWispSettings{};
         }
 
         void DrawPhysicsTab(Physics::PhysicsSettings& physicsSettings, World::CollisionDebugSettings& collisionSettings)
@@ -137,6 +155,7 @@ namespace Abomination::UI
 
     void DrawWorldWindow(bool* isOpen, Physics::PhysicsSettings& physicsSettings,
                          World::CollisionDebugSettings& collisionSettings, Gameplay::Effects& effects, Gameplay::Shells& shells,
+                         Gameplay::FogWispSettings& fogWisps,
                          entt::registry& registry, bool& isSaveRequested)
     {
         ImGui::SetNextWindowPos(ScaleToUI(InitialPosition), ImGuiCond_FirstUseEver);
@@ -157,6 +176,12 @@ namespace Abomination::UI
             if (ImGui::BeginTabItem("Effects"))
             {
                 DrawEffectsTab(effects);
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("Wind"))
+            {
+                DrawWindTab(fogWisps);
                 ImGui::EndTabItem();
             }
 

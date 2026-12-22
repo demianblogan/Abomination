@@ -36,6 +36,9 @@ namespace Abomination
         // The player stands and turns their head: the game has stopped, but the eyes turn for the last frames before every
         // picture and look, in the frame that is saved, exactly where the scene says.
         Turn,
+        // The player shoots the shotgun at what stands in front of them. Without the blood it would lose: on the picture its
+        // drops look like marks of a blow on the screen.
+        Shot,
     };
 
     // One picture: the file it is saved as (without ".png") and the value of the option it shows.
@@ -66,8 +69,10 @@ namespace Abomination
         // about it: anywhere else it takes the eye away from the option.
         bool isInterfaceShown = false;
 
-        // Whether the weapon in the hands is in the picture; it hides a good part of it.
+        // Whether the weapon in the hands is in the picture; it hides a good part of it. And whether it is the shotgun: the
+        // axe has no corner marks around the crosshair.
         bool isWeaponShown = true;
+        bool isShotgunHeld = false;
 
         // Whether the wind carries fog and leaves through the picture: not where they would lie over what it shows.
         bool isWindSeen = true;
@@ -94,6 +99,9 @@ namespace Abomination
         // How long a scene plays before its moment, how long before the stop the blow lands, how long a value settles.
         static constexpr int PlayFrames = 120;
         static constexpr int BlowFrames = 5;
+        // How long before the stop the shot: the last frame, so the picture has the first moment of its flash and tells what
+        // the red dots of the pellets come from.
+        static constexpr int ShotFrames = 1;
         // (FSR 3 at a third of the size gathers a pixel over 72 frames).
         static constexpr int SettleFrames = 90;
         // A turn of the head: how many frames before the picture it begins, and how far it goes every frame (degrees to the
@@ -108,6 +116,8 @@ namespace Abomination
             bool isSceneStart = false;
             // The blow lands in this frame.
             bool isBlowDue = false;
+            // The player shoots in this frame (see ShotFrames).
+            bool isShotDue = false;
             // The game stands still.
             bool isStopped = false;
             // The value shown has just changed: apply its options.

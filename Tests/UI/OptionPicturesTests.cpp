@@ -67,8 +67,13 @@ namespace Abomination::UI
             options.graphics.areScreenReflectionsEnabled = isOn;
             options.graphics.isBloomEnabled = isOn;
             options.graphics.isMotionBlurEnabled = isOn;
+            options.gameplay.arePainEffectsEnabled = isOn;
+            options.gameplay.isHUDShown = isOn;
+            options.gameplay.isCrosshairShown = isOn;
+            options.gameplay.areHitMarkersShown = isOn;
             for (const std::string_view row : {"CHROMATIC ABERRATION", "LIGHT SHAFTS", "AMBIENT OCCLUSION",
-                                               "WATER REFLECTIONS", "SCREEN REFLECTIONS", "BLOOM", "MOTION BLUR"})
+                                               "WATER REFLECTIONS", "SCREEN REFLECTIONS", "BLOOM", "MOTION BLUR",
+                                               "PAIN EFFECTS", "HUD", "CROSSHAIR", "HIT MARKERS"})
                 show(row, options);
         }
         for (const GraphicsQuality quality : {GraphicsQuality::Low, GraphicsQuality::Medium, GraphicsQuality::High})
@@ -76,6 +81,14 @@ namespace Abomination::UI
             GameOptions options;
             options.graphics.shadows = quality;
             show("DYNAMIC SHADOWS", options);
+        }
+
+        for (const CrosshairColor color :
+             {CrosshairColor::White, CrosshairColor::Yellow, CrosshairColor::Green, CrosshairColor::Cyan})
+        {
+            GameOptions options;
+            options.gameplay.crosshairColor = color;
+            show("CROSSHAIR COLOR", options);
         }
 
         std::set<std::string> taken;

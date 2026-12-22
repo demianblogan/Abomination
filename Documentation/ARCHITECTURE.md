@@ -1593,8 +1593,11 @@ player entity                                free-fly camera entity
   written, alpha sprites sorted back to front, additive ones (fire, sparks)
   in any order. Particles move every frame (not in ticks), up to 2000.
   A shot flashes at the muzzle of the weapon in the hands (drawn in its pass,
-  with its projection; the muzzle is the front of the model) and smokes into
-  the world; a wall hit throws sparks and dust and leaves a mark (the last 64
+  with its projection; at the end of the upper tube of the shotgun, the lower
+  one is its magazine) and smokes into the world. The flash is a sheet of four
+  flashes in three moments (burst, torn flames, last wisps), one of the four
+  at random and turned at random for every shot; its first moment is always
+  drawn, however long a frame takes (`AddMuzzleFlash`). A wall hit throws sparks and dust and leaves a mark (the last 64
   stay); a character hit throws blood. Textures come from
   `Tools/TextureGenerator`. Tuned in the World window (Effects tab). The crosshair
   pulses with every shot. The flash also lights the world (`MuzzleLight`): a

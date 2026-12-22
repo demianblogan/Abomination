@@ -28,6 +28,8 @@
 #include "Gameplay/Spin.h"
 #include "Gameplay/Weapons/MuzzleLight.h"
 #include "Gameplay/Weapons/Shells.h"
+#include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponSystem.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Gameplay/Weapons/WeaponWheel.h"
@@ -766,6 +768,7 @@ namespace Abomination
             m_hintPictureOptions = m_options;
             m_hintTrialPlace = options.startPlace;
             m_hintFogWispCount = m_gameplay.fogWisps.settings.count;
+            m_hintBloodCount = m_gameplay.effects.settings.bloodCount;
             m_hintLitterCount = m_gameplay.windLitter.settings.count;
             m_hintPictures.emplace(options.hintScenes);
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Pictures of the hints started, input is ignored");
@@ -1306,7 +1309,9 @@ namespace Abomination
         Gameplay::UpdateFreeFlyCameraLook(m_gameplay, m_registry, m_actionStates, m_inputDevices.mouse);
 
         // The player shoots only while playing (and alive): a click on the debug overlay or in the console is not a shot.
-        m_canPlayerShoot = canUseWeapons && !isWheelOpen;
+        // The shot of a picture of the hints does not wait for the mouse.
+        const bool isShotDue = m_hintPictures.has_value() && m_hintPictures->GetCommand().isShotDue;
+        m_canPlayerShoot = (canUseWeapons && !isWheelOpen) || isShotDue;
         Gameplay::CollectWeaponInput(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot,
                                      m_inputDevices.mouse.GetWheelMovement() *
                                          UI::GetWheelDirection(m_options.controls.mouse.wheel));
@@ -2977,6 +2982,7 @@ namespace Abomination
             ResetLevel();
             m_gameplay.fogWisps.settings.count = scene.isWindSeen ? m_hintFogWispCount : 0;
             m_gameplay.windLitter.settings.count = scene.isWindSeen ? m_hintLitterCount : 0;
+            m_gameplay.effects.settings.bloodCount = scene.moment == HintMoment::Shot ? 0 : m_hintBloodCount;
             Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
             m_gameplay.monsters.clear();
             if (scene.dogDistance > 0.0f)
@@ -2996,6 +3002,11 @@ namespace Abomination
             ApplyGameOptions(options);
         }
         m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw += glm::radians(command.turn);
+        if (command.isSceneStart)
+            Gameplay::RequestWeapon(m_registry.get<Gameplay::WeaponSwitch>(m_gameplay.player),
+                                    scene.isShotgunHeld ? Gameplay::WeaponSlot::Shotgun : Gameplay::WeaponSlot::Axe);
+        if (command.isShotDue)
+            m_registry.get<Gameplay::Weapon>(m_gameplay.player).isFireRequested = true;
         if (command.isBlowDue)
         {
             // From the dog, or from straight ahead without one; as strong as the colors come fully apart.
@@ -3328,10 +3339,7 @@ namespace Abomination
         const auto toWorld = [&](const glm::vec3& point) { return glm::vec3(eyesToWorld * glm::vec4(point, 1.0f)); };
         const Gameplay::Effects& effects = m_gameplay.effects;
         m_sprites.Clear();
-        if (weaponViewModel->flashTimeLeft > 0.0f)
-            m_sprites.AddBillboard(toWorld(Gameplay::CalculateWeaponViewModelMuzzle(*weaponViewModel)),
-                                   effects.settings.flashHalfSize, weaponViewModel->flashRotation, glm::vec4(1.0f),
-                                   effects.textures.muzzleFlash, Renderer::SpriteBlend::Additive);
+        Gameplay::AddMuzzleFlash(*weaponViewModel, effects, eyesToWorld, m_sprites);
         if (const auto* axe = m_registry.try_get<Gameplay::Axe>(m_gameplay.player); axe != nullptr)
         {
             // A ribbon of quads between the moments of the trail, pale like a glint of the blade in the air, fainter

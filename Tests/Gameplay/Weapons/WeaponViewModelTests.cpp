@@ -129,4 +129,36 @@ namespace Abomination::Gameplay
 
         EXPECT_TRUE(CalculateAxeTrail(weaponViewModel, axe).empty());
     }
+
+    // The three moments of a flash follow each other over its time; outside of it, the nearest one.
+    TEST(WeaponViewModel, TheFlashGoesThroughItsMoments)
+    {
+        EXPECT_EQ(CalculateMuzzleFlashMoment(0.06f, 0.06f), 0);
+        EXPECT_EQ(CalculateMuzzleFlashMoment(0.03f, 0.06f), 1);
+        EXPECT_EQ(CalculateMuzzleFlashMoment(0.01f, 0.06f), 2);
+        EXPECT_EQ(CalculateMuzzleFlashMoment(-1.0f, 0.06f), 2);
+        EXPECT_EQ(CalculateMuzzleFlashMoment(1.0f, 0.0f), 0);
+    }
+
+    // The flash is one sprite at the muzzle, a part of the sheet that stays inside it; without a shot there is none.
+    TEST(WeaponViewModel, TheFlashIsAtTheMuzzle)
+    {
+        const Effects effects;
+        WeaponViewModel weaponViewModel{.offset = {0.2f, -0.1f, -0.5f}, .muzzle = {0.0f, 0.05f, -0.6f}};
+        Renderer::SpriteBatch batch;
+        AddMuzzleFlash(weaponViewModel, effects, glm::mat4(1.0f), batch);
+        EXPECT_TRUE(batch.GetSprites().empty());
+
+        weaponViewModel.flashTimeLeft = effects.settings.flashDuration;
+        weaponViewModel.flashIndex = MuzzleFlashCount - 1;
+        AddMuzzleFlash(weaponViewModel, effects, glm::mat4(1.0f), batch);
+        ASSERT_EQ(batch.GetSprites().size(), 1u);
+        const Renderer::Sprite& flash = batch.GetSprites().front();
+        EXPECT_NEAR(glm::distance(flash.center, glm::vec3(0.2f, -0.05f, -1.1f)), 0.0f, 1e-5f);
+        EXPECT_NEAR(glm::length(flash.right), effects.settings.flashHalfSize, 1e-5f);
+        // The last flash of the first moment: the top right part of the sheet.
+        EXPECT_NEAR(flash.texCoordMaximum.x, 1.0f, 1e-5f);
+        EXPECT_NEAR(flash.texCoordMaximum.y, 1.0f, 1e-5f);
+        EXPECT_NEAR(flash.texCoordMinimum.x, 0.75f, 1e-5f);
+    }
 }

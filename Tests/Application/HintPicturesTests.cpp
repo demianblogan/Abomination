@@ -55,7 +55,7 @@ namespace Abomination
                 saved.emplace(run.GetPicture().file);
             }
             // The blow is over before the game stops: the scene stands still in its effects.
-            EXPECT_FALSE(command.isBlowDue && command.isStopped);
+            EXPECT_FALSE((command.isBlowDue || command.isShotDue) && command.isStopped);
             run.Advance();
         }
         ASSERT_TRUE(run.IsDone());

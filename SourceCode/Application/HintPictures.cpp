@@ -104,6 +104,56 @@ namespace Abomination
             {"MotionBlurOn", ChooseMotionBlur<true>},
         }};
 
+        // What the option does in the game: the red edges, and the colors that split if CHROMATIC ABERRATION is on too. The
+        // arc of the blow stays without it.
+        template <bool Value>
+        void ChoosePainEffects(GameOptions& options)
+        {
+            options.graphics.isChromaticAberrationEnabled = true;
+            options.gameplay.arePainEffectsEnabled = Value;
+        }
+
+        constexpr std::array<HintPicture, 2> PainEffects = {{
+            {"PainEffectsOff", ChoosePainEffects<false>},
+            {"PainEffectsOn", ChoosePainEffects<true>},
+        }};
+
+        constexpr std::array<HintPicture, 2> HUD = {{
+            {"HUDOff", [](GameOptions& options) { options.gameplay.isHUDShown = false; }},
+            {"HUDOn", [](GameOptions& options) { options.gameplay.isHUDShown = true; }},
+        }};
+
+        constexpr std::array<HintPicture, 2> Crosshair = {{
+            {"CrosshairOff", [](GameOptions& options) { options.gameplay.isCrosshairShown = false; }},
+            {"CrosshairOn", [](GameOptions& options) { options.gameplay.isCrosshairShown = true; }},
+        }};
+
+        template <UI::CrosshairColor Value>
+        void ChooseCrosshairColor(GameOptions& options)
+        {
+            options.gameplay.isCrosshairShown = true;
+            options.gameplay.crosshairColor = Value;
+        }
+
+        constexpr std::array<HintPicture, 4> CrosshairColors = {{
+            {"CrosshairColorWhite", ChooseCrosshairColor<UI::CrosshairColor::White>},
+            {"CrosshairColorYellow", ChooseCrosshairColor<UI::CrosshairColor::Yellow>},
+            {"CrosshairColorGreen", ChooseCrosshairColor<UI::CrosshairColor::Green>},
+            {"CrosshairColorCyan", ChooseCrosshairColor<UI::CrosshairColor::Cyan>},
+        }};
+
+        template <bool Value>
+        void ChooseHitMarkers(GameOptions& options)
+        {
+            options.gameplay.isCrosshairShown = true;
+            options.gameplay.areHitMarkersShown = Value;
+        }
+
+        constexpr std::array<HintPicture, 2> HitMarkers = {{
+            {"HitMarkersOff", ChooseHitMarkers<false>},
+            {"HitMarkersOn", ChooseHitMarkers<true>},
+        }};
+
         // The graveyard and the chapel: these parts of the level are finished, the pictures stay true.
         // VIEW is about single pixels: a small part of the screen shown large, the twigs of a bare tree before the sky, the
         // roofs behind it and the iron fence.
@@ -111,7 +161,7 @@ namespace Abomination
         constexpr float TwigsWidth = 294.0f / 1920.0f;
         constexpr glm::vec2 TwigsMiddle{0.411f, 0.432f};
 
-        constexpr std::array<HintScene, 10> Scenes = {{
+        constexpr std::array<HintScene, 15> Scenes = {{
             {.key = "anti-aliasing",
              .place = TwigsPlace,
              .width = TwigsWidth,
@@ -178,6 +228,42 @@ namespace Abomination
              .moment = HintMoment::Blow,
              .dogDistance = 2.3f,
              .pictures = ChromaticAberration},
+            // GAMEPLAY is about the interface over the picture: the only scenes that show it.
+            {.key = "pain-effects",
+             .place = {1104.0, 920.0, 40.0, 90.0, -8.0},
+             .moment = HintMoment::Blow,
+             .dogDistance = 2.3f,
+             .isInterfaceShown = true,
+             .pictures = PainEffects},
+            {.key = "hud",
+             .place = {1104.0, 920.0, 40.0, 90.0, 0.0},
+             .isInterfaceShown = true,
+             .isShotgunHeld = true,
+             .pictures = HUD},
+            {.key = "crosshair",
+             .place = {1104.0, 920.0, 40.0, 90.0, 0.0},
+             .width = 0.3f,
+             .isInterfaceShown = true,
+             .isShotgunHeld = true,
+             .isWindSeen = false,
+             .pictures = Crosshair},
+            {.key = "crosshair-color",
+             .place = {1104.0, 920.0, 40.0, 90.0, 0.0},
+             .width = 0.12f,
+             .isInterfaceShown = true,
+             .isShotgunHeld = true,
+             .isWindSeen = false,
+             .pictures = CrosshairColors},
+            {.key = "hit-markers",
+             .place = {1104.0, 920.0, 40.0, 90.0, -17.0},
+             .moment = HintMoment::Shot,
+             .dogDistance = 4.0f,
+             .width = 0.36f,
+             .middle = {0.57f, 0.47f},
+             .isInterfaceShown = true,
+             .isShotgunHeld = true,
+             .isWindSeen = false,
+             .pictures = HitMarkers},
         }};
     }
 
@@ -260,6 +346,7 @@ namespace Abomination
             // The scene plays with the options of its first picture.
             command.isPictureStart = m_frame == 0;
             command.isBlowDue = GetScene().moment == HintMoment::Blow && m_frame == PlayFrames - BlowFrames;
+            command.isShotDue = GetScene().moment == HintMoment::Shot && m_frame == PlayFrames - ShotFrames;
             return command;
         }
         command.isStopped = true;

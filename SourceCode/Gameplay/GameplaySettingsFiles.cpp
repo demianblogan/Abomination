@@ -242,6 +242,7 @@ namespace Abomination::Gameplay
         file.Bind("blood.half_size", effects.bloodHalfSize);
         file.Bind("muzzle.flash_duration", effects.flashDuration);
         file.Bind("muzzle.flash_half_size", effects.flashHalfSize);
+        file.Bind("muzzle.flash_glow", effects.flashGlow);
         file.Bind("muzzle.smoke_count", effects.smokeCount);
         file.Bind("muzzle.smoke_lifetime", effects.smokeLifetime);
         file.Bind("muzzle.smoke_half_size", effects.smokeHalfSize);

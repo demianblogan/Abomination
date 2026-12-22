@@ -27,6 +27,9 @@ namespace Abomination::UI
         constexpr std::array<std::string_view, 3> AntiAliasingValues = {"OFF", "FXAA", "TAA"};
         constexpr std::array<std::string_view, 3> QualityEndings = {"Low", "Medium", "High"};
         constexpr std::array<std::string_view, 3> QualityValues = {"LOW", "MEDIUM", "HIGH"};
+        // In the order of CrosshairColor.
+        constexpr std::array<std::string_view, 4> ColorEndings = {"White", "Yellow", "Green", "Cyan"};
+        constexpr std::array<std::string_view, 4> ColorValues = {"WHITE", "YELLOW", "GREEN", "CYAN"};
         constexpr std::array<std::string_view, 1> Fsr3Only = {"FSR 3.1"};
         constexpr std::array<std::string_view, 3> UpscalingValues = {"BILINEAR", "FSR 1.0", "FSR 3.1"};
         // In the order of GetRenderScales.
@@ -42,7 +45,7 @@ namespace Abomination::UI
             return std::format("Images/Hints/Upscaling{}{}.jpg", name, scale);
         }
 
-        constexpr std::array<PictureRow, 9> PictureRows = {{
+        constexpr std::array<PictureRow, 14> PictureRows = {{
             {"ANTI-ALIASING", "AntiAliasing", AntiAliasingEndings, AntiAliasingValues,
              [](const GameOptions& options) { return static_cast<std::size_t>(options.graphics.antiAliasing); }},
             {"DYNAMIC SHADOWS", "DynamicShadows", QualityEndings, QualityValues,
@@ -66,6 +69,16 @@ namespace Abomination::UI
             {"CHROMATIC ABERRATION", "ChromaticAberration", SwitchEndings, SwitchValues,
              [](const GameOptions& options) -> std::size_t
              { return options.graphics.isChromaticAberrationEnabled ? 1 : 0; }},
+            {"PAIN EFFECTS", "PainEffects", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t { return options.gameplay.arePainEffectsEnabled ? 1 : 0; }},
+            {"HUD", "HUD", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t { return options.gameplay.isHUDShown ? 1 : 0; }},
+            {"CROSSHAIR", "Crosshair", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t { return options.gameplay.isCrosshairShown ? 1 : 0; }},
+            {"CROSSHAIR COLOR", "CrosshairColor", ColorEndings, ColorValues,
+             [](const GameOptions& options) { return static_cast<std::size_t>(options.gameplay.crosshairColor); }},
+            {"HIT MARKERS", "HitMarkers", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t { return options.gameplay.areHitMarkersShown ? 1 : 0; }},
         }};
     }
 

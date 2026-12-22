@@ -116,7 +116,7 @@ the license check before a commercial release.
 | `Sounds/Weapons/Kill1.ogg` – `Kill3.ogg` | Kenney | Same pack | CC0 | Renamed from `impactPlate_heavy_000.ogg` – `002.ogg` | A shot killed something (temporary) |
 | `Sounds/Weapons/Axe/HitStone1.ogg` – `5`, `HitMetal1` – `5`, `HitWood1` – `5`, `HitEarth1` – `5`, `HitBody1` – `5`, `HitWater1` – `3` | Kenney | Same pack | CC0 | Renamed from `impactMining`, `impactMetal_heavy`, `impactWood_heavy`, `impactSoft_heavy`, `impactPunch_heavy` (`_000` – `_004`) and `impactSoft_medium` (`_000` – `_002`) | A blow of the axe by the surface it lands on (earth and cloth share one; the water a softer thud until a splash is found) |
 | `Sounds/Weapons/Axe/Swing1.ogg` – `Swing3.ogg`, `Sounds/UI/WheelHover1.ogg` | Alone Bull | — | Own work | Synthesized by `Tools/SoundGenerator/SoundGenerator.py` (noise and tones, run in Blender for the OGG encoder) | The axe cutting the air (a low, torn rush of air, loudest at the blow); the pointer of the weapon wheel coming to a segment (a dull knock, played a note higher for every next segment) |
-| `Textures/Effects/MuzzleFlash.png` | Alone Bull | `Tools/TextureGenerator` (32×32) | Own work | — | Flash at the muzzle of a weapon |
+| `Textures/Effects/MuzzleFlash.png` | Alone Bull | `Tools/TextureGenerator` (four flashes in three moments, 64×64 each) | Own work | — | Flash at the muzzle of a weapon |
 | `Textures/Effects/Spark.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | Spark of a pellet hitting a wall |
 | `Textures/Effects/Smoke.png` | Alone Bull | `Tools/TextureGenerator` (32×32) | Own work | — | Smoke from the muzzle |
 | `Textures/Effects/Dust.png` | Alone Bull | `Tools/TextureGenerator` (32×32) | Own work | — | Dust of a pellet hitting a wall |

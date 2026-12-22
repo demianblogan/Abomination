@@ -9,6 +9,7 @@
 #include "UI/GraphicsOptionRows.h"
 #include "UI/LanguageOptionRows.h"
 #include "UI/MenuScreen.h"
+#include "UI/OptionPictures.h"
 
 #include <array>
 #include <memory>
@@ -122,10 +123,24 @@ namespace Abomination::UI
             Rml::Element* hint = nullptr;
             Rml::Element* hintTitle = nullptr;
             Rml::Element* hintText = nullptr;
+            // The picture of the hint and the names of its values under it (see OptionPictures.h); nullptr on the pages
+            // without pictures.
+            Rml::Element* hintPicture = nullptr;
+            Rml::Element* hintValues = nullptr;
             Rml::Element* title = nullptr;
             // The words of the hint shown last (RmlUi gives its text back written its own way, so it is kept here).
             std::string shownHint;
+            // The picture shown last, empty in a small letter.
+            std::string shownPicture;
+            // The pictures loaded for the row they belong to: given back when another row is selected.
+            std::string pictureRow;
+            std::vector<std::string> loadedPictures;
         };
+
+        // Shows the picture of the value chosen in the letter of the hint, with the names of all values under it, and makes
+        // the letter large; without a picture, small.
+        static void ShowHintPicture(OptionsPageElements& page, std::string_view row,
+                                    const std::optional<OptionPicture>& picture);
 
         // A key of a line of KEY BINDINGS: its cap, the name in it, the small mouse before a button of the mouse.
         struct KeyCapElements

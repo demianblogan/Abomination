@@ -90,6 +90,17 @@ namespace Abomination
 
     namespace
     {
+        // Where --start and the scenes of the pictures put the player, as an info_player_start of the map would.
+        World::PlayerStart MakePlayerStart(const std::array<double, 5>& place)
+        {
+            const auto [x, y, z, angle, pitch] = place;
+            return {
+                .boxCenter = World::ConvertMapPosition({x, y, z + World::PlayerBoxCenterAboveOrigin + World::StartAboveFloor}),
+                .yaw = World::ConvertMapAngleToYaw(angle),
+                .pitch = glm::radians(static_cast<float>(pitch)),
+            };
+        }
+
         // A neutral dark gray, so the colors of the scene are easy to judge.
         constexpr glm::vec4 BackgroundColor{0.12f, 0.12f, 0.13f, 1.0f};
 
@@ -663,15 +674,7 @@ namespace Abomination
 
         // --start: somewhere else than the map says, placed like an info_player_start there.
         if (options.startPlace.has_value())
-        {
-            const auto [x, y, z, angle, pitch] = *options.startPlace;
-            m_level.SetPlayerStart(World::PlayerStart{
-                .boxCenter = World::ConvertMapPosition(
-                    {x, y, z + World::PlayerBoxCenterAboveOrigin + World::StartAboveFloor}),
-                .yaw = World::ConvertMapAngleToYaw(angle),
-                .pitch = glm::radians(static_cast<float>(pitch)),
-            });
-        }
+            m_level.SetPlayerStart(MakePlayerStart(*options.startPlace));
 
         // The player appears where the map puts them. The free-fly camera waits at their eyes; F2 switches to it.
         // The sweep measures a view that stays the same, and the route walks the same way every time: no dogs running into
@@ -735,6 +738,16 @@ namespace Abomination
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Render sweep started, input is ignored");
         }
 
+        // The pictures of the hints: the game goes through their scenes by itself (see PrepareHintPicture).
+        if (options.isHintPictures)
+        {
+            m_gameplay.isPlayerInvulnerable = true;
+            m_gameplay.areMonstersFrozen = true;
+            m_hintPictureOptions = m_options;
+            m_hintPictures.emplace(options.hintScenes);
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Pictures of the hints started, input is ignored");
+        }
+
         // The route: the player walks through the level by themself (see FixedUpdate and UpdateRoute).
         if (options.isRoute)
         {
@@ -776,6 +789,8 @@ namespace Abomination
             const Core::TimePoint frameStartTime = Core::Clock::now();
             // A recording: every frame counts as long as it will be shown in the film.
             frameTimer.SetFixedDeltaTime(m_recordedFrameCount > 0 ? 1.0f / static_cast<float>(RecordingFrameRate) : 0.0f);
+            if (m_hintPictures.has_value())
+                frameTimer.SetFixedDeltaTime(1.0f / static_cast<float>(HintPictureRun::FrameRate));
             frameTimer.StartFrame(frameStartTime);
 
             // 1. Input: first the devices get this frame's input, then the actions are calculated from them.
@@ -783,7 +798,8 @@ namespace Abomination
 
             // The benchmark plays with nobody at the controls: a touched key or mouse would make two runs differ. The
             // window still closes from its close button, which is not input of the game.
-            if (m_benchmarkTicksLeft.has_value() || m_renderSweep.has_value() || m_route.has_value())
+            if (m_benchmarkTicksLeft.has_value() || m_renderSweep.has_value() || m_route.has_value() ||
+                m_hintPictures.has_value())
                 m_inputDevices = {};
 
             m_actionStates.Update(m_inputDevices, m_inputBindings);
@@ -792,6 +808,8 @@ namespace Abomination
 
             // 2. Everything that happens once per frame.
             Update();
+            if (m_hintPictures.has_value())
+                PrepareHintPicture();
 
             // On the loading screen nothing of the game runs and no scene is drawn: only the screen itself (the level
             // loads in Update, drawing it between its steps).
@@ -822,8 +840,10 @@ namespace Abomination
             //    Gameplay::PlayerController::CollectFrameInput).
             //    With the weapon wheel open the game runs slower: its time goes by more slowly than the real one.
             //    Outside the level (the menu) and while it is paused the game does not run at all.
+            //    So does it at the moment of a picture of the hints.
+            const bool isStopped = m_hintPictures.has_value() && m_hintPictures->GetCommand().isStopped;
             const float gameDeltaTime =
-                IsInLevel() && !m_isPaused ? frameTimer.GetDeltaTime() * GetGameTimeScale() : 0.0f;
+                IsInLevel() && !m_isPaused && !isStopped ? frameTimer.GetDeltaTime() * GetGameTimeScale() : 0.0f;
             const int tickCount = m_fixedTimestep.Advance(gameDeltaTime);
             for (int tick = 0; tick < tickCount; ++tick)
                 FixedUpdate(m_fixedTimestep.GetTickDuration());
@@ -2306,7 +2326,9 @@ namespace Abomination
                                                                             m_level.GetFog());
         // Wrapped every hour: a float keeps its fractions of a second only while it is small, and the waves of the wind
         // jump once an hour, unnoticed.
-        m_windTime = std::fmod(m_windTime + deltaTime, 3600.0f);
+        // At the moment of a picture of the hints the wind stops with the game; the eyes still adapt.
+        const bool isWindStopped = m_hintPictures.has_value() && m_hintPictures->GetCommand().isStopped;
+        m_windTime = std::fmod(m_windTime + (isWindStopped ? 0.0f : deltaTime), 3600.0f);
         lighting.windTime = m_windTime;
         if (usesFsr3)
             lighting.mipBias = Renderer::Fsr3::CalculateMipBias(sceneWidth, widthInPixels);
@@ -2731,7 +2753,12 @@ namespace Abomination
 
             // The game interface over everything (the HUD); it gets the mouse only while the cursor is free (the debug overlay
             // is open).
-            m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, deltaTime, IsInLevel() && !m_isPaused);
+            // At the moment of a picture of the hints it stands still with the game.
+            const bool isHUDStopped = m_hintPictures.has_value() && m_hintPictures->GetCommand().isStopped;
+            const bool isInPicture =
+                !m_hintPictures.has_value() || m_hintPictures->IsDone() || m_hintPictures->GetScene().isInterfaceShown;
+            m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, isHUDStopped ? 0.0f : deltaTime,
+                               IsInLevel() && !m_isPaused && isInPicture);
             // The black between screens, or of quitting (smoothstep over QuitFadeDuration, like the fades of ScreenFlow).
             float darkness = m_screenFlow.GetDarkness();
             if (m_quitTime.has_value())
@@ -2785,6 +2812,8 @@ namespace Abomination
             m_isBenchmarkScreenshotDue = false;
             SaveBenchmarkScreenshot();
         }
+        if (m_hintPictures.has_value())
+            FinishHintPicture();
 
         // With V-Sync the driver may wait here for the monitor: the wait gets its own zone, so it is not taken for a slow
         // Render.
@@ -2909,6 +2938,70 @@ namespace Abomination
             Core::Log::Write(LogCategory::Core, LogLevel::Error, "Screenshot not saved: {}", saved.error());
         else
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Screenshot saved: {}", Core::ToUTF8String(path));
+    }
+
+    void Application::PrepareHintPicture()
+    {
+        if (m_hintPictures->IsDone())
+            return;
+        const HintPictureRun::Command command = m_hintPictures->GetCommand();
+        const HintScene& scene = m_hintPictures->GetScene();
+        if (command.isSceneStart)
+        {
+            // The level as it is at its start, but for the player, who stands where the scene says, and the dogs of the
+            // map, which are away.
+            m_level.SetPlayerStart(MakePlayerStart(scene.place));
+            ResetLevel();
+            Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
+            m_gameplay.monsters.clear();
+            if (scene.dogDistance > 0.0f)
+            {
+                const World::MonsterStart start = Gameplay::PlaceDogInFront(
+                    m_registry.get<Core::Transform>(m_gameplay.player),
+                    m_registry.get<Physics::CharacterBody>(m_gameplay.player).halfExtents,
+                    m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw, scene.dogDistance);
+                m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, std::span(&start, 1));
+            }
+        }
+        if (command.isPictureStart)
+        {
+            // Never saved: the file of the options stays the player's.
+            UI::GameOptions options = GetHintPictureOptions(m_hintPictureOptions);
+            m_hintPictures->GetPicture().choose(options);
+            ApplyGameOptions(options);
+        }
+        if (command.isBlowDue)
+        {
+            // From the dog, or from straight ahead without one; as strong as the colors come fully apart.
+            constexpr float BlowDamage = 30.0f;
+            const glm::vec3 position = m_registry.get<Core::Transform>(m_gameplay.player).position;
+            const float yaw = m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw;
+            const glm::vec3 source = position + glm::vec3(-std::sin(yaw), 0.0f, -std::cos(yaw));
+            Gameplay::DamagePlayer(m_gameplay, m_registry, m_audio, {.amount = BlowDamage, .sourcePosition = source});
+        }
+    }
+
+    void Application::FinishHintPicture()
+    {
+        if (m_hintPictures->IsDone())
+            return;
+        if (m_hintPictures->GetCommand().isSaveDue && m_window.GetWidthInPixels() > 0 && m_window.GetHeightInPixels() > 0)
+        {
+            const HintScene& scene = m_hintPictures->GetScene();
+            const std::filesystem::path directory = Platform::GetExecutableDirectory() / HintPictureDirectoryName;
+            std::error_code error;
+            std::filesystem::create_directories(directory, error);
+            const std::filesystem::path path = directory / std::format("{}.png", m_hintPictures->GetPicture().file);
+            const Core::Image frame = Renderer::ReadFramePixels(m_window.GetWidthInPixels(), m_window.GetHeightInPixels());
+            const Core::Image picture = CutHintPicture(frame, scene.width, scene.middle);
+            if (const std::expected<void, std::string> saved = Core::SaveImageFile(path, picture); !saved.has_value())
+                Core::Log::Write(LogCategory::Core, LogLevel::Error, "Picture not saved: {}", saved.error());
+            else
+                Core::Log::Write(LogCategory::Core, LogLevel::Info, "Picture saved: {}", Core::ToUTF8String(path));
+        }
+        m_hintPictures->Advance();
+        if (m_hintPictures->IsDone())
+            m_window.RequestClose();
     }
 
     void Application::SaveRecordingFrame()

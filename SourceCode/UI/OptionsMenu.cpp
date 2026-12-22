@@ -236,6 +236,8 @@ namespace Abomination::UI
         constexpr float RowSpacing = 60.0f;
         constexpr float HintAboveRow = 100.0f;
         constexpr float TabbedHintTop = 230.0f;
+        // The large letter with a picture does not move: from under the strip of the tabs down past the rows.
+        constexpr float LargeHintTop = 228.0f;
 
         // KEY BINDINGS: where the first line of the window is (dp, see Options.rcss), and the lowest the letter goes; the
         // window is 420 dp high, the rail of its scroll as high.
@@ -338,6 +340,8 @@ namespace Abomination::UI
             elements.hint = document.GetElementById(std::format("{}-hint", name));
             elements.hintTitle = document.GetElementById(std::format("{}-hint-title", name));
             elements.hintText = document.GetElementById(std::format("{}-hint-text", name));
+            elements.hintPicture = document.GetElementById(std::format("{}-hint-picture", name));
+            elements.hintValues = document.GetElementById(std::format("{}-hint-values", name));
             elements.title = document.GetElementById(std::format("{}-title", name));
             for (int row = 0; row < MaxRowCount; ++row)
             {
@@ -529,6 +533,9 @@ namespace Abomination::UI
         const int selectedSlot = isOnPage ? MenuItems[*m_selected].slot : -1;
         const bool isHintShown =
             (selectedRow >= 0 || selectedSlot >= 0) && m_motion.GetReveal(FindPlaceOnPage(*m_selected)) >= 1.0f;
+        // A letter with a picture is large and stays in its place, a small one stands beside its row: between the two the
+        // letter goes away first, then comes as the other one.
+        bool isHintChanging = false;
         if (isHintShown)
         {
             const bool isTabbed = page == MenuPage::Graphics || page == MenuPage::Controls || page == MenuPage::Gameplay;
@@ -561,21 +568,30 @@ namespace Abomination::UI
                                                     : GetDisplayRowHint(selectedRow);
                 words = hint.text;
             }
+            const std::optional<OptionPicture> picture =
+                shown->hintPicture != nullptr ? FindOptionPicture(hint.title, m_options) : std::nullopt;
+            if (picture.has_value())
+                targetTop = LargeHintTop;
+            isHintChanging = picture.has_value() == shown->shownPicture.empty() && m_hintOpacity > 0.0f;
+            if (!isHintChanging)
+                ShowHintPicture(*shown, hint.title, picture);
+
             // Coming out of nothing, it appears in its place; otherwise it slides there, slowing down at the end (the
             // share of the way left it goes this frame: 1 - e^(-speed * time), the same at any frame rate).
             if (m_hintOpacity <= 0.0f)
                 m_hintTop = targetTop;
-            else
+            else if (!isHintChanging)
                 m_hintTop += (targetTop - m_hintTop) * (1.0f - std::exp(-HintSlideSpeed * deltaTime));
             const std::string shownHint = std::format("{}|{}", hint.title, words);
-            if (shown->hintTitle != nullptr && shown->hintText != nullptr && shownHint != shown->shownHint)
+            if (shown->hintTitle != nullptr && shown->hintText != nullptr && shownHint != shown->shownHint &&
+                !isHintChanging)
             {
                 shown->hintTitle->SetInnerRML(Rml::String(hint.title));
                 shown->hintText->SetInnerRML(words);
                 shown->shownHint = shownHint;
             }
         }
-        m_hintOpacity = MoveTowards(m_hintOpacity, isHintShown ? 1.0f : 0.0f, deltaTime / HintFadeDuration);
+        m_hintOpacity = MoveTowards(m_hintOpacity, isHintShown && !isHintChanging ? 1.0f : 0.0f, deltaTime / HintFadeDuration);
         SetOpacity(shown->hint, m_hintOpacity);
         SetProperty(shown->hint, "top", std::format("{:.1f}dp", m_hintTop));
     }
@@ -1305,5 +1321,35 @@ namespace Abomination::UI
             case ItemAction::None:
                 break;
         }
+    }
+
+    void OptionsMenu::ShowHintPicture(OptionsPageElements& page, std::string_view row,
+                                      const std::optional<OptionPicture>& picture)
+    {
+        const std::string image = picture.has_value() ? picture->image : std::string();
+        if (page.hintPicture == nullptr || page.hintValues == nullptr || page.hint == nullptr || image == page.shownPicture)
+            return;
+        page.shownPicture = image;
+        page.hint->SetClass("large", picture.has_value());
+        if (!picture.has_value())
+            return;
+
+        // RmlUi keeps every image it has loaded. The pictures of one row stay, so going back and forth between its values is
+        // instant; those of the row before are given back: all of them together would take some 150 MB of video memory.
+        if (page.pictureRow != row)
+        {
+            for (const std::string& loaded : page.loadedPictures)
+                Rml::ReleaseTexture(loaded);
+            page.loadedPictures.clear();
+            page.pictureRow = row;
+        }
+        page.hintPicture->SetAttribute("src", image);
+        page.loadedPictures.push_back("UI/" + image);
+
+        std::string values;
+        for (std::size_t index = 0; index < picture->values.size(); ++index)
+            values += std::format("<span class=\"{}\">{}</span>", index == picture->chosen ? "chosen" : "value",
+                                  picture->values[index]);
+        page.hintValues->SetInnerRML(values);
     }
 }

@@ -69,7 +69,8 @@ namespace Abomination::Gameplay
         for (std::size_t index = 0; index < before.size(); ++index)
         {
             const glm::vec3 step = crows.flock[index].position - before[index].position;
-            EXPECT_LT(glm::length(step), crows.settings.speed * 1.5f * Step);
+            // Its haste (up to 1.2) and the push of a gust on top of its own speed.
+            EXPECT_LT(glm::length(step), crows.settings.speed * 2.0f * Step);
             EXPECT_GT(glm::dot(step, crows.flock[index].forward), 0.0f);
         }
     }

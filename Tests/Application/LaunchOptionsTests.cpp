@@ -122,6 +122,20 @@ namespace Abomination
         EXPECT_TRUE(options.unknownArguments.empty());
     }
 
+    TEST(LaunchOptions, HintPicturesTakeTheKeysOfTheirScenes)
+    {
+        const std::array<std::string_view, 1> all = {"--hint-pictures"};
+        EXPECT_TRUE(ParseLaunchOptions(all).isHintPictures);
+        EXPECT_TRUE(ParseLaunchOptions(all).hintScenes.empty());
+
+        const std::array<std::string_view, 1> some = {"--hint-pictures=bloom,,clouds"};
+        const LaunchOptions options = ParseLaunchOptions(some);
+        EXPECT_TRUE(options.isHintPictures);
+        EXPECT_EQ(options.hintScenes, (std::vector<std::string>{"bloom", "clouds"}));
+        EXPECT_TRUE(StartsInLevel(options));
+        EXPECT_TRUE(options.unknownArguments.empty());
+    }
+
     TEST(LaunchOptions, SweepTakesTheKeysOfItsSteps)
     {
         const std::array<std::string_view, 1> arguments{"--sweep=ao,,aoread,"};

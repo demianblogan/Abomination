@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Application/BenchmarkRoute.h"
+#include "Application/HintPictures.h"
 #include "Application/LaunchOptions.h"
 #include "Application/MenuAmbience.h"
 #include "Application/RenderSweep.h"
@@ -325,6 +326,12 @@ namespace Abomination
         // (RenderSweepFileName next to the executable) and closes the game.
         void UpdateRenderSweep(float deltaTime);
 
+        // The pictures of the hints (--hint-pictures, see HintPictures.h): before the frame it puts the player and the dog of
+        // a new scene in their places, lands the blow and applies the options of a new picture; after the frame is drawn
+        // it saves the picture that is due and goes on, and closes the game after the last.
+        void PrepareHintPicture();
+        void FinishHintPicture();
+
         // How fast the game runs against real time: 1 as usual, slower with the weapon wheel open.
         [[nodiscard]] float GetGameTimeScale() const;
 
@@ -633,5 +640,9 @@ namespace Abomination
         // Started with --route: the route the player walks and the frames measured on it (the GPU by m_GPUFrameTimer).
         std::optional<BenchmarkRoute> m_route;
         RouteMeasurement m_routeMeasurement;
+
+        // Started with --hint-pictures: which scene and picture it is, and the options the game started with.
+        std::optional<HintPictureRun> m_hintPictures;
+        UI::GameOptions m_hintPictureOptions;
     };
 }

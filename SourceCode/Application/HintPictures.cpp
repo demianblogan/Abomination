@@ -115,11 +115,11 @@ namespace Abomination
              .isWeaponShown = false,
              .isWindSeen = false,
              .pictures = Shadows},
-            // The sun through a barred window of the chapel.
+            // The sun through the barred windows of the chapel, from below: the beams fall slanting down to the left.
             {.key = "light-shafts",
-             .place = {384.0, 560.0, 40.0, 330.0, 12.0},
-             .width = 0.34f,
-             .middle = {0.63f, 0.47f},
+             .place = {500.0, 400.0, 40.0, 340.0, 18.0},
+             .width = 0.8f,
+             .middle = {0.41f, 0.5f},
              .isWeaponShown = false,
              .pictures = LightShafts},
             // Sacks at a wall of the chapel in the light of the lanterns: the shade under them and along the wall.

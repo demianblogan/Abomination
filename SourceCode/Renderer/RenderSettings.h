@@ -173,8 +173,8 @@ namespace Abomination::Renderer
         // (see Renderer/WeaponShadow.h): on or off.
         bool isWeaponEnabled = true;
 
-        // The beams of the sun in the fog (see Renderer::LevelSunShadow and FogVolume): on (off, the sun lights the fog
-        // evenly, as much as the probes see of it) and how much more of the sun the fog sends forwards than back (the g of
+        // The beams of the sun in the fog (see Renderer::LevelSunShadow and FogVolume): on (off, the sun lights only the
+        // fog under the open sky, evenly, and none in the buildings) and how much more of the sun the fog sends forwards than back (the g of
         // the Henyey-Greenstein function: 0 the same every way, 0.9 almost only towards the sun).
         bool areLightShaftsEnabled = true;
         float forwardScattering = 0.35f;

@@ -1216,7 +1216,11 @@ shadows of everything that does not move; these are the rest:
   across and down only between texels of about the same depth, and the
   result added over the scene by the 4 texels around each pixel that match
   its depth. The volume then keeps only the even part of the sun there
-  (`uniPixelShafts`). 4.9 ms of the Intel GPU in the nave.
+  (`uniPixelShafts`). 4.9 ms of the Intel GPU in the nave. With the option
+  LIGHT SHAFTS off the sun lights only the fog under the open sky
+  (`Baking::CalculateOpenSun`: when a level loads, a probe with a roof over it
+  gets no sun for the fog); before, a pale cloud stood behind every window in
+  place of the beam.
 - **The sun on the models** comes from the same shadow map of the level
   (`CalculateLevelSun` in `Lit.frag`, 12 cm off the surface, 5 reads),
   colored behind the glass; the probes only outside it. The probes are a

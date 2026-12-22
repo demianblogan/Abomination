@@ -224,8 +224,9 @@ namespace Abomination
                 return (static_cast<std::size_t>(chunk.z) * count.y + chunk.y) * count.x + chunk.x;
             }
 
-            // Whether a line from one probe to its neighbour hits a brush: it stops at the first one found.
-            [[nodiscard]] bool IsLineBlocked(const glm::vec3& from, const glm::vec3& to) const
+            // Whether a line from one probe to its neighbour hits a brush: it stops at the first one found. With passesSky
+            // the brushes with a face of the sky do not count.
+            [[nodiscard]] bool IsLineBlocked(const glm::vec3& from, const glm::vec3& to, bool passesSky = false) const
             {
                 const std::size_t chunk = GetChunkIndex(FindChunk(glm::min(from, to)));
                 const glm::vec3 lineMinimum = glm::min(from, to) - BoxMargin;
@@ -238,12 +239,21 @@ namespace Abomination
                     if (glm::any(glm::lessThan(lineMaximum, entry.minimum)) ||
                         glm::any(glm::greaterThan(lineMinimum, entry.maximum)))
                         continue;
+                    if (passesSky && !brushes[entry.brush].isSkyFace.empty())
+                        continue;
                     const World::TraceResult trace = World::TraceBox(
                         World::CollisionWorld(brushes.subspan(entry.brush, 1)), from, to, glm::dvec3(0.0));
                     if (trace.startsInSolid || trace.fraction < 1.0)
                         return true;
                 }
                 return false;
+            }
+
+            // Whether a roof is between a probe and the one above it: as IsLineBlocked, but through the brushes of the sky,
+            // which close the level at its top.
+            [[nodiscard]] bool IsRoofBetween(const glm::vec3& from, const glm::vec3& to) const
+            {
+                return IsLineBlocked(from, to, true);
             }
 
             // The boxes are a little larger than the brushes, so a line that only grazes a face (where TraceBox, with its
@@ -296,8 +306,15 @@ namespace Abomination
 
         // How brightly fog is lit at every probe of grid compared with the open air (openAir, see
         // Baking::CalculateOpenAirFogLight), kept from shining through the walls and smoothed.
-        std::vector<glm::vec3> CalculateFogLights(const Baking::LightProbeGrid& grid, const glm::vec3& openAir,
-                                                  std::span<const World::CollisionBrush> brushes)
+        // With it how much of the sun every probe sees under the open sky (see Baking::CalculateOpenSun).
+        struct FogLights
+        {
+            std::vector<glm::vec3> lights;
+            std::vector<float> openSun;
+        };
+
+        FogLights CalculateFogLights(const Baking::LightProbeGrid& grid, const glm::vec3& openAir,
+                                     std::span<const World::CollisionBrush> brushes)
         {
             std::vector<glm::vec3> fogLights;
             fogLights.reserve(grid.probes.size());
@@ -313,7 +330,11 @@ namespace Abomination
                 return chunks.IsLineBlocked(from, to);
             });
             Baking::BlurProbeValues(fogLights, grid.size);
-            return fogLights;
+            std::vector<float> openSun = Baking::CalculateOpenSun(grid, [&chunks](const glm::vec3& from, const glm::vec3& to)
+            {
+                return chunks.IsRoofBetween(from, to);
+            });
+            return {.lights = std::move(fogLights), .openSun = std::move(openSun)};
         }
 
         // The probes of a level in video memory (see Renderer::LightProbeVolume): the fine grid and after it along z the
@@ -343,7 +364,7 @@ namespace Abomination
             // Copies grid into the textures from the layer firstZ on.
             const auto copy = [&](const Baking::LightProbeGrid& grid, int firstZ)
             {
-                const std::vector<glm::vec3> fogLights = CalculateFogLights(grid, openAir, brushes);
+                const FogLights fogLights = CalculateFogLights(grid, openAir, brushes);
                 std::size_t index = 0;
                 for (int z = 0; z < grid.size.z; ++z)
                     for (int y = 0; y < grid.size.y; ++y)
@@ -355,11 +376,11 @@ namespace Abomination
                             std::copy_n(&probe.green.x, 4, &green[texel * 4]);
                             std::copy_n(&probe.blue.x, 4, &blue[texel * 4]);
                             sunSeen[texel] = probe.sunVisibility;
-                            const glm::vec3& fogLight = fogLights[index];
+                            const glm::vec3& fogLight = fogLights.lights[index];
                             fog[texel * 4] = fogLight.r;
                             fog[texel * 4 + 1] = fogLight.g;
                             fog[texel * 4 + 2] = fogLight.b;
-                            fog[texel * 4 + 3] = 1.0f;
+                            fog[texel * 4 + 3] = fogLights.openSun[index];
                         }
             };
             copy(fine, 0);

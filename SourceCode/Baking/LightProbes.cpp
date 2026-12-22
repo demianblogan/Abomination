@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <vector>
 
@@ -99,6 +100,57 @@ namespace Abomination::Baking
                     }
             values.swap(pass);
         }
+    }
+
+    std::vector<float> CalculateOpenSun(const LightProbeGrid& grid,
+                                        const std::function<bool(const glm::vec3&, const glm::vec3&)>& isRoofBetween)
+    {
+        const glm::ivec3 size = grid.size;
+        const auto index = [&size](int x, int y, int z)
+        {
+            return (static_cast<std::size_t>(z) * size.y + y) * size.x + x;
+        };
+
+        // Every column from its top down: below a roof all the probes are covered, so no more lines are traced there. Bytes,
+        // not vector<bool>: its bits share bytes, which the cores would overwrite for each other.
+        std::vector<std::uint8_t> isCovered(grid.probes.size(), 0);
+        Core::ParallelFor(static_cast<std::size_t>(size.z), 1, [&](std::size_t layer)
+        {
+            const int z = static_cast<int>(layer);
+            for (int x = 0; x < size.x; ++x)
+                for (int y = size.y - 2; y >= 0; --y)
+                {
+                    const std::size_t here = index(x, y, z);
+                    const std::size_t above = index(x, y + 1, z);
+                    isCovered[here] = isCovered[above] != 0 ||
+                                              isRoofBetween(CalculateProbePosition(grid, here),
+                                                            CalculateProbePosition(grid, above))
+                                          ? 1
+                                          : 0;
+                }
+        });
+
+        // A roof covers at least the corner of a room: 4 of the 9 probes around. Beyond the edge the edge is repeated.
+        constexpr int MinimumCovered = 4;
+        std::vector<float> openSun(grid.probes.size(), 0.0f);
+        Core::ParallelFor(static_cast<std::size_t>(size.z), 1, [&](std::size_t layer)
+        {
+            const int z = static_cast<int>(layer);
+            for (int y = 0; y < size.y; ++y)
+                for (int x = 0; x < size.x; ++x)
+                {
+                    const std::size_t here = index(x, y, z);
+                    int coveredCount = 0;
+                    if (isCovered[here] != 0)
+                        for (int dz = -1; dz <= 1; ++dz)
+                            for (int dx = -1; dx <= 1; ++dx)
+                                coveredCount += isCovered[index(std::clamp(x + dx, 0, size.x - 1), y,
+                                                                std::clamp(z + dz, 0, size.z - 1))];
+                    if (coveredCount < MinimumCovered)
+                        openSun[here] = grid.probes[here].sunVisibility;
+                }
+        });
+        return openSun;
     }
 
     void SealProbeValuesAcrossWalls(std::vector<glm::vec3>& values, const LightProbeGrid& grid,

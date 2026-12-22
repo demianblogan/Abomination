@@ -24,7 +24,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 // The fog volume: rgb the average light of the fog in front of the cell (1 in the open air).
 layout(binding = 0, rgba16f) uniform writeonly image3D uniFogVolume;
 
-// How brightly fog is lit at every probe (see Renderer::LightProbeVolume) and where a point of the world is in it.
+// How brightly fog is lit at every probe (rgb), how much of the sun it sees under the open sky (a, 0 under a roof; see
+// Renderer::LightProbeVolume), and where a point of the world is in it.
 layout(binding = 10) uniform sampler3D uniProbesFog;
 layout(location = 0) uniform vec3 uniProbeCorner;
 layout(location = 1) uniform vec3 uniProbeScale;
@@ -239,14 +240,17 @@ void main()
         {
             float depth = mix(start, end, (float(point) + uniJitter.z) / float(SamplesPerSlice));
             vec3 position = (uniViewToWorld * vec4(pointOneMeterDeep[point] * depth, 1.0)).xyz;
-            sliceLight += texture(uniProbesFog, FindProbes(position)).rgb;
+            vec4 probeFog = texture(uniProbesFog, FindProbes(position));
+            sliceLight += probeFog.rgb;
             if (hasSun)
             {
-                float probeSun = texture(uniProbesSun, FindProbes(position)).r;
+                // Without the shadow of the level the beams are off: the sun lights only the fog under the open sky. From
+                // the probes under a roof it would be a pale cloud behind every window, a beam after all.
+                float probeSun = uniHasLevelSunShadow ? texture(uniProbesSun, FindProbes(position)).r : probeFog.a;
                 vec3 sunSeen = vec3(probeSun);
                 if (depth < ShaftReach && uniPixelShafts && IsOnLevelSunMap(position))
                     sunSeen = vec3(probeSun * (1.0 - uniShaftStrength));
-                else if (depth < ShaftReach)
+                else if (depth < ShaftReach && uniHasLevelSunShadow)
                     sunSeen = mix(vec3(probeSun), CalculateSunSeen(position), uniShaftStrength);
                 sliceLight += sunLight * sunSeen;
             }

@@ -16,7 +16,8 @@ namespace Abomination::Renderer
     // how brightly fog is lit there by the sky and the faces around, without the sun, compared with all the light of the
     // fog in the open air of the level (rgb; see Baking::CalculateProbeFogLight and Baking::CalculateOpenAirFogLight).
     // The sun the fog volume adds itself, exactly where it shines (see FogVolume): fogSunLight on the same scale, so in
-    // the open air the two make 1, where fog has the color of the map.
+    // the open air the two make 1, where fog has the color of the map. The fourth number of fog is how much of the sun the
+    // probe sees under the open sky (0 under a roof, see Baking::CalculateOpenSun): the sun of the fog without the beams.
     //
     // The textures hold two grids (see Baking::BakeResult): the fine one (a probe every meter over the area of the fights)
     // and after it along z the coarse one (every 4 m over the whole level; none in a level that has only one grid). The

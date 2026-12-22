@@ -37,6 +37,9 @@ namespace Abomination::Renderer
     // from the farthest to the nearest (a see-through surface must be drawn over what is behind it, never under it); then
     // additive sprites, in any order. Consecutive sprites with the same texture and blend are drawn with one call.
     //
+    // Solid sprites are drawn by a call of Draw of their own, right after the solid world, with the program
+    // Shaders/Sprite#SOLID: they write the depth and their motion (see SpriteBlend::Solid).
+    //
     // Every sprite becomes 2 triangles in one dynamic vertex buffer reused every frame, which grows when a frame has more
     // sprites than fit. Requires a current OpenGL context. Move-only.
     class SpriteRenderer
@@ -50,11 +53,14 @@ namespace Abomination::Renderer
         // the world, read at the pixels of a scene of 1 / inverseScreenSize pixels. The light probes of the level (if any)
         // light the sprites that cover, with the light of the sun probeSunColor (see Sprite.frag). Returns the number of
         // draw calls. exposureToCancel: see ScreenExposure (none by default: the sprites are exposed like the world).
+        // previousViewProjection: for solid sprites, the camera of the frame before without its jitter (see
+        // TemporalAntiAliasing::GetPreviousViewProjection).
         int Draw(const SpriteBatch& batch, const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix,
                  const TextureStore& textures, const GLShaderProgram& program, const Fog& fog = {},
                  float cameraHeight = 0.0f, const GLTexture* fogVolume = nullptr,
                  const glm::vec2& inverseScreenSize = glm::vec2(0.0f), const LightProbeVolume* probes = nullptr,
-                 const glm::vec3& probeSunColor = glm::vec3(0.0f), const ScreenExposure& exposureToCancel = {});
+                 const glm::vec3& probeSunColor = glm::vec3(0.0f), const ScreenExposure& exposureToCancel = {},
+                 const glm::mat4* previousViewProjection = nullptr);
 
     private:
         struct SpriteVertex
@@ -62,6 +68,9 @@ namespace Abomination::Renderer
             glm::vec3 position{0.0f};
             glm::vec2 texCoord{0.0f};
             glm::vec4 color{1.0f};
+
+            // Where the corner was the frame before: read for solid sprites only.
+            glm::vec3 previousPosition{0.0f};
         };
 
         // Creates the buffer for vertexCapacity vertices and connects it to the vertex array.

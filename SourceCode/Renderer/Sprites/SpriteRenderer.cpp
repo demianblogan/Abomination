@@ -30,6 +30,16 @@ namespace Abomination::Renderer
 
         void SetBlend(SpriteBlend blend)
         {
+            // A solid sprite replaces what is behind it, and hides what is drawn behind it later.
+            if (blend == SpriteBlend::Solid)
+            {
+                glDisable(GL_BLEND);
+                glDepthMask(GL_TRUE);
+                return;
+            }
+            glEnable(GL_BLEND);
+            glDepthMask(GL_FALSE);
+
             // The color written = new color * new alpha + old color * (1 - new alpha) for Alpha, or + old color * 1 for
             // Additive: the old color is kept whole and the new light is added to it.
             glBlendFunc(GL_SRC_ALPHA, blend == SpriteBlend::Additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
@@ -44,13 +54,16 @@ namespace Abomination::Renderer
         m_vertexArray.SetFloatAttribute(SpritePositionAttribute, VertexBufferBinding, 3, offsetof(SpriteVertex, position));
         m_vertexArray.SetFloatAttribute(SpriteTexCoordAttribute, VertexBufferBinding, 2, offsetof(SpriteVertex, texCoord));
         m_vertexArray.SetFloatAttribute(SpriteColorAttribute, VertexBufferBinding, 4, offsetof(SpriteVertex, color));
+        m_vertexArray.SetFloatAttribute(SpritePreviousPositionAttribute, VertexBufferBinding, 3,
+                                        offsetof(SpriteVertex, previousPosition));
     }
 
     int SpriteRenderer::Draw(const SpriteBatch& batch, const glm::mat4& viewMatrix, const glm::mat4& projectionMatrix,
                              const TextureStore& textures, const GLShaderProgram& program, const Fog& fog,
                              float cameraHeight, const GLTexture* fogVolume,
                              const glm::vec2& inverseScreenSize, const LightProbeVolume* probes,
-                             const glm::vec3& probeSunColor, const ScreenExposure& exposureToCancel)
+                             const glm::vec3& probeSunColor, const ScreenExposure& exposureToCancel,
+                             const glm::mat4* previousViewProjection)
     {
         PROFILE_ZONE();
         PROFILE_GPU_ZONE("Sprites");
@@ -122,6 +135,14 @@ namespace Abomination::Renderer
                 topRight.color = sprite->cornerColors[2];
                 topLeft.color = sprite->cornerColors[3];
             }
+            if (sprite->blend == SpriteBlend::Solid)
+            {
+                const glm::vec3& before = sprite->previousCenter;
+                bottomLeft.previousPosition = before - sprite->previousRight - sprite->previousUp;
+                bottomRight.previousPosition = before + sprite->previousRight - sprite->previousUp;
+                topRight.previousPosition = before + sprite->previousRight + sprite->previousUp;
+                topLeft.previousPosition = before - sprite->previousRight + sprite->previousUp;
+            }
             m_vertices.insert(m_vertices.end(), {bottomLeft, bottomRight, topRight, bottomLeft, topRight, topLeft});
         }
 
@@ -145,6 +166,9 @@ namespace Abomination::Renderer
         program.SetUniform(SpriteInverseScreenSizeUniform, inverseScreenSize);
         program.SetUniform(SpriteFogVolumeDepthsUniform, glm::vec2(FogVolume::NearDepth, FogVolume::FarDepth));
 
+        if (previousViewProjection != nullptr)
+            program.SetUniform(SpritePreviousViewProjectionUniform, *previousViewProjection);
+
         // The exposure to divide by (see ScreenExposure).
         program.SetUniform(SpriteExposureToCancelUniform, exposureToCancel.multiplier);
         program.SetUniform(SpriteCancelsEyeAdaptationUniform, exposureToCancel.usesEyeAdaptation);
@@ -166,12 +190,10 @@ namespace Abomination::Renderer
         }
         m_vertexArray.Bind();
 
-        // See-through: tested against the depth of the world, but not written into it. Both sides visible. A small
-        // polygon offset pulls the sprites a hair towards the camera, so marks lying on a wall do not flicker with it.
+        // Tested against the depth of the world, but not written into it unless solid (see SetBlend). Both sides visible. A
+        // small polygon offset pulls the sprites a hair towards the camera, so marks lying on a wall do not flicker with it.
         glEnable(GL_DEPTH_TEST);
-        glDepthMask(GL_FALSE);
         glDisable(GL_CULL_FACE);
-        glEnable(GL_BLEND);
         glEnable(GL_POLYGON_OFFSET_FILL);
         glPolygonOffset(-1.0f, -1.0f);
 

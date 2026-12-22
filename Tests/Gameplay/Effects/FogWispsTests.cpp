@@ -58,7 +58,7 @@ namespace Abomination::Gameplay
         const std::vector<World::CollisionBrush> walls = MakeYardWithRoof();
         const std::vector<World::CollisionBrush> water = {
             World::CreateBoxCollisionBrush({-50.0, 0.25, 0.0}, {10.0, 0.25, 10.0})};
-        const WispGround ground{.walls = walls, .water = water};
+        const WindGround ground{.walls = walls, .water = water};
 
         const std::optional<glm::vec3> onGround = FindWispPlace(ground, {0.0f, 1.0f, 0.0f}, Reach);
         ASSERT_TRUE(onGround.has_value());
@@ -73,7 +73,7 @@ namespace Abomination::Gameplay
     {
         std::vector<World::CollisionBrush> walls = MakeYardWithRoof();
         walls.push_back(World::CreateBoxCollisionBrush({-20.0, 2.0, 0.0}, {0.5, 2.0, 10.0}));
-        const WispGround ground{.walls = walls};
+        const WindGround ground{.walls = walls};
 
         EXPECT_FALSE(FindWispPlace(ground, {20.0f, 1.0f, 0.0f}, Reach).has_value());
         EXPECT_FALSE(FindWispPlace(ground, {-18.5f, 1.0f, 0.0f}, Reach).has_value());
@@ -83,7 +83,7 @@ namespace Abomination::Gameplay
     TEST(FogWisps, FillThePlaceAtOnceAndNeverGetUnderTheRoof)
     {
         const std::vector<World::CollisionBrush> walls = MakeYardWithRoof();
-        const WispGround ground{.walls = walls};
+        const WindGround ground{.walls = walls};
         const glm::vec3 eyes(0.0f, 1.7f, 0.0f);
 
         FogWisps fogWisps;
@@ -123,7 +123,7 @@ namespace Abomination::Gameplay
     TEST(FogWisps, ClearedPlaceIsFilledAgainAtOnce)
     {
         const std::vector<World::CollisionBrush> walls = MakeYardWithRoof();
-        const WispGround ground{.walls = walls};
+        const WindGround ground{.walls = walls};
         FogWisps fogWisps;
         UpdateFogWisps(fogWisps, ground, {0.0f, 1.7f, 0.0f}, 0.0f, 0.016f);
         ClearFogWisps(fogWisps);

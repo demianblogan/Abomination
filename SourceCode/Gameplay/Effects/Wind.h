@@ -16,6 +16,13 @@ namespace Abomination::Gameplay
     // grass bends most.
     [[nodiscard]] float CalculateGust(const glm::vec3& position, float time);
 
+    // What the things in the wind lie on and are stopped by (see World::Level::GetShotBrushes and GetWaterBrushes).
+    struct WindGround
+    {
+        World::BrushSet walls;
+        World::BrushSet water;
+    };
+
     // Whether the sky is right above a point: a ray straight up meets a face of the sky (or nothing at all, in a level
     // without a sky over it) before any roof. Inside a wall: no. walls: the brushes of shots (see
     // World::Level::GetShotBrushes).

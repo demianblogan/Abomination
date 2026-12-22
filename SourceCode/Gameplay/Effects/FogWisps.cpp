@@ -60,7 +60,7 @@ namespace Abomination::Gameplay
 
         // Whether the wind has a free way for the wisp until the next look and until it could fade out after it: the
         // place where it will be then is as good as the one it is at. Also learns the height of the ground there.
-        bool LookAhead(FogWisp& wisp, const WispGround& ground, const FogWispSettings& settings)
+        bool LookAhead(FogWisp& wisp, const WindGround& ground, const FogWispSettings& settings)
         {
             const glm::vec3 way = GetWindDirection() * (settings.speed * (settings.fadeTime + LookInterval));
             const std::optional<glm::vec3> ahead =
@@ -75,7 +75,7 @@ namespace Abomination::Gameplay
 
         // Tries to make a wisp at a random place around the eyes. None where the wind would carry it straight into a
         // wall or under a roof. A wisp that fills the place at the start is somewhere in the middle of its life already.
-        void TryAddWisp(FogWisps& fogWisps, const WispGround& ground, const glm::vec3& eyes, bool isFilling)
+        void TryAddWisp(FogWisps& fogWisps, const WindGround& ground, const glm::vec3& eyes, bool isFilling)
         {
             const FogWispSettings& settings = fogWisps.settings;
             Core::Random& random = fogWisps.random;
@@ -109,7 +109,7 @@ namespace Abomination::Gameplay
         }
     }
 
-    std::optional<glm::vec3> FindWispPlace(const WispGround& ground, const glm::vec3& place, float reach)
+    std::optional<glm::vec3> FindWispPlace(const WindGround& ground, const glm::vec3& place, float reach)
     {
         // The higher of the ground and the water: over the lake the wisps creep on its surface, not on its bed.
         const glm::vec3 above = place + glm::vec3(0.0f, LookUp, 0.0f);
@@ -134,7 +134,7 @@ namespace Abomination::Gameplay
         return foot;
     }
 
-    void UpdateFogWisps(FogWisps& fogWisps, const WispGround& ground, const glm::vec3& eyes, float windTime,
+    void UpdateFogWisps(FogWisps& fogWisps, const WindGround& ground, const glm::vec3& eyes, float windTime,
                         float deltaTime)
     {
         PROFILE_ZONE();

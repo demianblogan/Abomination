@@ -21,6 +21,12 @@ namespace Abomination::Renderer
         // Adds its light to what is behind it, so it can only brighten: fire, sparks, the muzzle flash. The order of such
         // sprites does not matter (addition does not care about order), and black parts of the texture add nothing.
         Additive,
+
+        // Not see-through: every texel is there or not. Written into the depth like the solid world, so see-through things
+        // drawn after it (the fog, the smoke) cover it as they should, and with its motion since the frame before, so TAA
+        // and FSR 3 follow it instead of drawing a trail behind it. Drawn by a pass of its own with the program
+        // Shaders/Sprite#SOLID (see SpriteRenderer::Draw). For small things that fly: the leaves in the wind.
+        Solid,
     };
 
     // One textured rectangle: its center, and the vectors from the center to the middle of its right edge and of its top
@@ -38,6 +44,11 @@ namespace Abomination::Renderer
         // A flat quad (isBillboard false).
         glm::vec3 right{0.1f, 0.0f, 0.0f};
         glm::vec3 up{0.0f, 0.1f, 0.0f};
+
+        // Where a solid quad (SpriteBlend::Solid) was the frame before.
+        glm::vec3 previousCenter{0.0f};
+        glm::vec3 previousRight{0.0f};
+        glm::vec3 previousUp{0.0f};
 
         // A quad of any four corners instead (hasCorners): bottom left, bottom right, top right, top left, each with a
         // color of its own that blends across the quad (a ribbon fading along its length). center is their middle.
@@ -57,6 +68,14 @@ namespace Abomination::Renderer
         SpriteBlend blend = SpriteBlend::Alpha;
     };
 
+    // A place of a flat quad: its center and the vectors to the middle of its right and of its top edge (see Sprite).
+    struct QuadPlace
+    {
+        glm::vec3 center{0.0f};
+        glm::vec3 right{0.0f};
+        glm::vec3 up{0.0f};
+    };
+
     // The sprites of one frame: game code adds them, SpriteRenderer draws them, and they are cleared for the next frame
     // (like DebugLines). Needs no OpenGL.
     class SpriteBatch
@@ -70,6 +89,11 @@ namespace Abomination::Renderer
         void AddQuad(const glm::vec3& center, const glm::vec3& right, const glm::vec3& up, const glm::vec4& color,
                      TextureHandle texture, SpriteBlend blend, const glm::vec2& texCoordMinimum = glm::vec2(0.0f),
                      const glm::vec2& texCoordMaximum = glm::vec2(1.0f));
+
+        // A solid flat quad (SpriteBlend::Solid), where it is and where it was the frame before.
+        void AddSolidQuad(const QuadPlace& place, const QuadPlace& previousPlace, const glm::vec4& color,
+                          TextureHandle texture, const glm::vec2& texCoordMinimum = glm::vec2(0.0f),
+                          const glm::vec2& texCoordMaximum = glm::vec2(1.0f));
 
         // A quad of four corners (bottom left, bottom right, top right, top left), each with its color (see Sprite).
         void AddCornerQuad(const std::array<glm::vec3, 4>& corners, const std::array<glm::vec4, 4>& colors,

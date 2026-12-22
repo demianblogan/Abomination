@@ -8,7 +8,7 @@ New-Item -ItemType Directory -Force (Join-Path $repositoryRoot "Documentation\Im
 Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSScriptRoot "HouseTextures.cs"),
               (Join-Path $PSScriptRoot "WaterTextures.cs"), (Join-Path $PSScriptRoot "PuddleTextures.cs"),
               (Join-Path $PSScriptRoot "GrassTextures.cs"), (Join-Path $PSScriptRoot "IronTextures.cs"),
-              (Join-Path $PSScriptRoot "FogTextures.cs") `
+              (Join-Path $PSScriptRoot "FogTextures.cs"), (Join-Path $PSScriptRoot "LeafTextures.cs") `
               -ReferencedAssemblies System.Drawing
 [TextureGen]::Run((Join-Path $repositoryRoot "Assets\Textures"),
                   (Join-Path $repositoryRoot "Build\TexturePreviews"),
@@ -45,4 +45,7 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
                             (Join-Path $repositoryRoot "Build\TexturePreviews\Grass.png"))
 [IronTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Episode1"))
 [FogTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Effects"))
+[LeafTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Effects"))
+[LeafTextures]::RunPreview((Join-Path $repositoryRoot "Assets\Textures\Episode1"),
+                           (Join-Path $repositoryRoot "Build\TexturePreviews\LitterLeaves.png"))
 Write-Host "Textures written to Assets\Textures, HUD icons and effects to Assets\UI, previews to Build\TexturePreviews"

@@ -157,7 +157,8 @@ namespace Abomination::UI
 
             if (m_isWorldWindowOpen)
                 DrawWorldWindow(&m_isWorldWindowOpen, gameplay.physicsSettings, context.collisionSettings, gameplay.effects,
-                                gameplay.shells, gameplay.fogWisps.settings, registry, context.saveRequests.world);
+                                gameplay.shells, gameplay.fogWisps.settings, gameplay.windLitter.settings, registry,
+                                context.saveRequests.world);
         }
 
         // The FPS counter or the performance panel stays while the rest of the overlay is hidden (see Display > Show

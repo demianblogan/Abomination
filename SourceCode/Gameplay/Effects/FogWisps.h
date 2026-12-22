@@ -1,9 +1,9 @@
 #pragma once
 
 #include "Core/Math/Random.h"
+#include "Gameplay/Effects/Wind.h"
 #include "Renderer/Assets/TextureStore.h"
 #include "Renderer/FogWispRenderer.h"
-#include "World/BrushGrid.h"
 
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
@@ -79,21 +79,14 @@ namespace Abomination::Gameplay
         bool isFillingDue = true;
     };
 
-    // What the wisps creep over and stop at (see World::Level::GetShotBrushes and GetWaterBrushes).
-    struct WispGround
-    {
-        World::BrushSet walls;
-        World::BrushSet water;
-    };
-
     // Where the foot of a wisp reaching so far to the sides (meters) would be at place: the ground or the water under it
     // or a little over it; nothing if there is none, if it is not under the open sky, or if a wall stands too close.
-    [[nodiscard]] std::optional<glm::vec3> FindWispPlace(const WispGround& ground, const glm::vec3& place,
+    [[nodiscard]] std::optional<glm::vec3> FindWispPlace(const WindGround& ground, const glm::vec3& place,
                                                          float reach);
 
     // Carries the wisps with the wind by deltaTime (seconds), lets the ones leave that would run into a wall or under a
     // roof, and makes new ones around the eyes. windTime: see CalculateGust.
-    void UpdateFogWisps(FogWisps& fogWisps, const WispGround& ground, const glm::vec3& eyes, float windTime,
+    void UpdateFogWisps(FogWisps& fogWisps, const WindGround& ground, const glm::vec3& eyes, float windTime,
                         float deltaTime);
 
     // Replaces the contents of volumes by the wisps worth drawing, the farthest from the camera first (see

@@ -1607,6 +1607,16 @@ player entity                                free-fly camera entity
   dome, up to the depth of the scene (a copy at half its size,
   `SceneDepthCopy`). Flat pictures turned with the eyes, which was seen when
   walking into one. Tuned in the World window (Wind tab).
+- **Leaves and twigs** (`Gameplay/Effects/WindLitter`): 650 flat quads around
+  the eyes, lying on the ground as it slopes, not billboards. They are solid
+  sprites (`SpriteBlend::Solid`, `Shaders/Sprite#SOLID`), drawn right after the
+  sky: written into the depth, so the wisps of fog cover them, and with their
+  motion since the frame before in the picture of the object motion, so TAA and
+  FSR 3 draw no trail behind them (as see-through sprites they had one). A
+  strong gust lifts some, they take over the speed of the air,
+  turn over and lie down again; one the wind would carry under a roof is not
+  lifted, and one in the air is let go. Leaves also fall from the trees (the
+  models named after a tree, `CollectTrees`). Tuned in the Wind tab.
 - **Fire** (`Renderer/Fire.h`, `Gameplay/Effects/Fires`): a `Flame` is an
   animated sprite (a flipbook: 16 frames of 32×32 in one 128×128 texture,
   `Sprite::texCoordMinimum`/`Maximum` choose the frame) standing upright and

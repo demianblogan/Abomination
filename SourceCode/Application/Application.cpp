@@ -1362,8 +1362,13 @@ namespace Abomination
     {
         const glm::vec3 eyes =
             Gameplay::CalculateViewTransform(m_gameplay, m_registry, m_fixedTimestep.GetInterpolationFactor()).position;
-        const Gameplay::WispGround ground{.walls = m_level.GetShotBrushes(), .water = m_level.GetWaterBrushes()};
+        const Gameplay::WindGround ground{.walls = m_level.GetShotBrushes(), .water = m_level.GetWaterBrushes()};
         Gameplay::UpdateFogWisps(m_gameplay.fogWisps, ground, eyes, m_windTime, deltaTime);
+
+        // The trees leaves fall from: once for a level, which has just been filled with its models.
+        if (m_gameplay.windLitter.isFillingDue)
+            m_gameplay.windLitter.trees = Gameplay::CollectTrees(m_registry, m_renderAssets.models);
+        Gameplay::UpdateWindLitter(m_gameplay.windLitter, ground, eyes, m_windTime, deltaTime);
     }
 
     void Application::ReloadChangedShaders(float deltaTime)
@@ -1408,6 +1413,7 @@ namespace Abomination
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
         Gameplay::ClearFogWisps(m_gameplay.fogWisps);
+        Gameplay::ClearWindLitter(m_gameplay.windLitter);
         m_lightmapBake.Cancel();
         std::future<LevelFiles> levelFiles =
             std::async(std::launch::async, &Application::ReadLevelFiles, m_assetsDirectory / m_levelPath);
@@ -1428,6 +1434,7 @@ namespace Abomination
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
         Gameplay::ClearFogWisps(m_gameplay.fogWisps);
+        Gameplay::ClearWindLitter(m_gameplay.windLitter);
         // Every sound, so nothing of the fight before is heard over the start (the screen is black: no sound of the
         // interface is cut off either).
         m_audio.StopAll();
@@ -2482,6 +2489,16 @@ namespace Abomination
                 Renderer::DrawSky(m_registry, view, m_renderAssets, m_systemShaders, m_renderSettings,
                                   hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
         }
+        {
+            // The leaves in the wind, solid like the world: the water and the fog are drawn over them, and TAA and FSR 3
+            // know their depth and how they moved.
+            Renderer::GLDebugGroup group("Wind litter");
+            const bool writesObjectMotion = usesTemporalAntiAliasing || usesFsr3;
+            const glm::mat4 previousViewProjection =
+                writesObjectMotion ? m_temporalAntiAliasing->GetPreviousViewProjection(unjitteredViewProjection)
+                                   : unjitteredViewProjection;
+            DrawWindLitter(view, lighting, writesObjectMotion ? &previousViewProjection : nullptr);
+        }
         // FSR 3: the scene before its transparent things, for the reactive mask (see Renderer::Fsr3::CaptureOpaque).
         if (usesFsr3)
             m_fsr3->CaptureOpaque(m_sceneFramebuffer);
@@ -2995,6 +3012,25 @@ namespace Abomination
             static_cast<int>(std::lround(1.0f / lighting.inverseScreenSize.y)),
             m_renderAssets.shaders.Get(m_systemShaders.fogWisps), m_renderAssets.textures.Get(m_gameplay.fogWisps.texture),
             lighting.fog, m_gameplay.fogWisps.settings.brightness, lighting.fogVolume, m_windTime);
+    }
+
+    void Application::DrawWindLitter(const Renderer::View& view, const Renderer::SceneLighting& lighting,
+                                     const glm::mat4* previousViewProjection)
+    {
+        PROFILE_ZONE();
+
+        m_sprites.Clear();
+        Gameplay::AddLitterSprites(m_gameplay.windLitter, view.position, m_sprites);
+        const glm::mat4 viewProjection = view.projectionMatrix * view.viewMatrix;
+        if (previousViewProjection != nullptr)
+            m_sceneFramebuffer.BeginColorAndObjectMotion();
+        m_renderStatistics.drawCallCount += m_spriteRenderer.Draw(
+            m_sprites, view.viewMatrix, view.projectionMatrix, m_renderAssets.textures,
+            m_renderAssets.shaders.Get(m_systemShaders.solidSprites), lighting.fog, lighting.cameraHeight,
+            lighting.fogVolume, lighting.inverseScreenSize, lighting.probes, lighting.probeSunColor, {},
+            previousViewProjection != nullptr ? previousViewProjection : &viewProjection);
+        if (previousViewProjection != nullptr)
+            m_sceneFramebuffer.EndObjectMotion();
     }
 
     void Application::DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting)

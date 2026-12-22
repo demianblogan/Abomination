@@ -53,6 +53,7 @@ set(TEST_SOURCES
     Gameplay/Effects/FogWispsTests.cpp
     Gameplay/Effects/ParticlesTests.cpp
     Gameplay/Effects/TumblingTests.cpp
+    Gameplay/Effects/WindLitterTests.cpp
     Gameplay/Player/DamageReactionTests.cpp
     Gameplay/Player/FlashlightTests.cpp
     Gameplay/Player/LandingDipTests.cpp

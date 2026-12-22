@@ -359,6 +359,11 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t SpriteExposureToCancelUniform = 20;
     inline constexpr std::uint32_t SpriteCancelsEyeAdaptationUniform = 21;
 
+    // The variant SOLID: where the corner was the frame before (vec3, in the world), and the camera of that frame without
+    // its jitter (mat4). The shader writes the motion into the second output (see SceneFramebuffer::BeginObjectMotion).
+    inline constexpr std::uint32_t SpritePreviousPositionAttribute = 3;
+    inline constexpr std::uint32_t SpritePreviousViewProjectionUniform = 22;
+
     // --- FogWisp (see FogWispRenderer) ---
 
     // The wisps (a FogWispVolume each), the noise they are made of and the depth of the scene (sampler2D, see

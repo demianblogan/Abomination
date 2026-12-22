@@ -140,6 +140,8 @@ set(LIBRARY_SOURCES
     Gameplay/Effects/Tumbling.cpp
     Gameplay/Effects/Wind.h
     Gameplay/Effects/Wind.cpp
+    Gameplay/Effects/WindLitter.h
+    Gameplay/Effects/WindLitter.cpp
     Gameplay/Enemies/Corpses.h
     Gameplay/Enemies/Corpses.cpp
     Gameplay/Enemies/DogMind.h

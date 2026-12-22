@@ -267,6 +267,18 @@ namespace Abomination::Gameplay
         file.Bind("fog_wisps.longest_life", wisps.longestLife);
         file.Bind("fog_wisps.fade_time", wisps.fadeTime);
 
+        // The leaves and twigs it lifts.
+        WindLitterSettings& litter = gameplay.windLitter.settings;
+        file.Bind("litter.count", litter.count);
+        file.Bind("litter.radius", litter.radius);
+        file.Bind("litter.smallest_half_size", litter.smallestHalfSize);
+        file.Bind("litter.largest_half_size", litter.largestHalfSize);
+        file.Bind("litter.brightness", litter.brightness);
+        file.Bind("litter.lift_rate", litter.liftRate);
+        file.Bind("litter.wind_speed", litter.windSpeed);
+        file.Bind("litter.sink_speed", litter.sinkSpeed);
+        file.Bind("litter.fall_rate", litter.fallRate);
+
         // The spent shells: how they fly out of the window, bounce, sound and smoke.
         ShellSettings& shells = gameplay.shells.settings;
         file.Bind("shells.side_speed", shells.sideSpeed);

@@ -3,6 +3,7 @@
 #include "UI/DisplayOptionRows.h"
 #include "UI/GameOptions.h"
 
+#include <span>
 #include <string_view>
 
 namespace Abomination::Renderer
@@ -43,6 +44,11 @@ namespace Abomination::UI
     bool ChangeGraphicsRow(GraphicsTab tab, int row, int step, bool wraps, GraphicsOptions& options);
 
     [[nodiscard]] OptionHint GetGraphicsRowHint(GraphicsTab tab, int row);
+
+    // The render scales the RENDER SCALE row offers with an upscaling (percent of the screen, from the smallest), and the
+    // place of the one the options have among them (the closest one, if they have another).
+    [[nodiscard]] std::span<const int> GetRenderScales(GraphicsUpscaling upscaling);
+    [[nodiscard]] std::size_t FindRenderScaleIndex(const GraphicsOptions& options);
 
     // Sets the renderer as the options say: the size of the shadow maps, the steps of the clouds, the effects on or off.
     // What the options do not cover (the strengths, the fog, the debug views) is left as it is.

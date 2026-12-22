@@ -382,8 +382,8 @@
 {
     left: 1204dp;
     width: 696dp;
-    height: 610dp;
-    padding: 46dp 54dp 0;
+    height: 640dp;
+    padding: 48dp 54dp 0;
     font-size: 21dp;
 }
 

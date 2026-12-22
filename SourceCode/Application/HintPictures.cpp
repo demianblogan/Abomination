@@ -10,6 +10,44 @@ namespace Abomination
     {
         using UI::GameOptions;
 
+        template <UI::GraphicsAntiAliasing Value>
+        void ChooseAntiAliasing(GameOptions& options)
+        {
+            options.graphics.antiAliasing = Value;
+        }
+
+        constexpr std::array<HintPicture, 3> AntiAliasing = {{
+            {"AntiAliasingOff", ChooseAntiAliasing<UI::GraphicsAntiAliasing::Off>},
+            {"AntiAliasingFXAA", ChooseAntiAliasing<UI::GraphicsAntiAliasing::FXAA>},
+            {"AntiAliasingTAA", ChooseAntiAliasing<UI::GraphicsAntiAliasing::TAA>},
+        }};
+
+        // How the smaller picture is stretched and how small it is: one set for both rows, UPSCALING and RENDER SCALE.
+        template <UI::GraphicsUpscaling Value, int Scale>
+        void ChooseUpscaling(GameOptions& options)
+        {
+            options.graphics.upscaling = Value;
+            options.graphics.renderScale = Scale;
+        }
+
+        constexpr std::array<HintPicture, 15> Upscaling = {{
+            {"UpscalingBilinear50", ChooseUpscaling<UI::GraphicsUpscaling::Bilinear, 50>},
+            {"UpscalingBilinear67", ChooseUpscaling<UI::GraphicsUpscaling::Bilinear, 67>},
+            {"UpscalingBilinear75", ChooseUpscaling<UI::GraphicsUpscaling::Bilinear, 75>},
+            {"UpscalingBilinear85", ChooseUpscaling<UI::GraphicsUpscaling::Bilinear, 85>},
+            {"UpscalingBilinear100", ChooseUpscaling<UI::GraphicsUpscaling::Bilinear, 100>},
+            {"UpscalingFSR50", ChooseUpscaling<UI::GraphicsUpscaling::FSR, 50>},
+            {"UpscalingFSR67", ChooseUpscaling<UI::GraphicsUpscaling::FSR, 67>},
+            {"UpscalingFSR75", ChooseUpscaling<UI::GraphicsUpscaling::FSR, 75>},
+            {"UpscalingFSR85", ChooseUpscaling<UI::GraphicsUpscaling::FSR, 85>},
+            {"UpscalingFSR100", ChooseUpscaling<UI::GraphicsUpscaling::FSR, 100>},
+            {"UpscalingFSR3At33", ChooseUpscaling<UI::GraphicsUpscaling::FSR3, 33>},
+            {"UpscalingFSR3At50", ChooseUpscaling<UI::GraphicsUpscaling::FSR3, 50>},
+            {"UpscalingFSR3At59", ChooseUpscaling<UI::GraphicsUpscaling::FSR3, 59>},
+            {"UpscalingFSR3At67", ChooseUpscaling<UI::GraphicsUpscaling::FSR3, 67>},
+            {"UpscalingFSR3At100", ChooseUpscaling<UI::GraphicsUpscaling::FSR3, 100>},
+        }};
+
         // With the pain effects, without which the colors do not come apart at all; their red edges belong to the interface,
         // which is not in these pictures.
         constexpr std::array<HintPicture, 2> ChromaticAberration = {{
@@ -23,7 +61,23 @@ namespace Abomination
         }};
 
         // The graveyard and the chapel: these parts of the level are finished, the pictures stay true.
-        constexpr std::array<HintScene, 1> Scenes = {{
+        // VIEW is about single pixels: a small part of the screen shown large, the twigs of a bare tree before the sky, the
+        // roofs behind it and the iron fence.
+        constexpr std::array<double, 5> TwigsPlace = {1104.0, 1150.0, 40.0, 120.0, 10.0};
+        constexpr float TwigsWidth = 294.0f / 1920.0f;
+        constexpr glm::vec2 TwigsMiddle{0.411f, 0.432f};
+
+        constexpr std::array<HintScene, 3> Scenes = {{
+            {.key = "anti-aliasing",
+             .place = TwigsPlace,
+             .width = TwigsWidth,
+             .middle = TwigsMiddle,
+             .pictures = AntiAliasing},
+            {.key = "upscaling",
+             .place = TwigsPlace,
+             .width = TwigsWidth,
+             .middle = TwigsMiddle,
+             .pictures = Upscaling},
             {.key = "chromatic-aberration",
              .place = {1104.0, 920.0, 40.0, 90.0, -8.0},
              .moment = HintMoment::Blow,

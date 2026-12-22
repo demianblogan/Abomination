@@ -155,14 +155,6 @@ namespace Abomination::UI
             return std::clamp(value + step, 0, count - 1);
         }
 
-        // The render scales the upscaling offers: its presets for FSR 3, the plain ones for the others.
-        std::span<const int> GetRenderScales(GraphicsUpscaling upscaling)
-        {
-            if (upscaling == GraphicsUpscaling::FSR3)
-                return Fsr3RenderScales;
-            return RenderScales;
-        }
-
         // The place of a render scale among those offered, or of the closest one (a scale written into the file by hand,
         // or one of the other upscaling).
         int FindRenderScale(std::span<const int> scales, int scale)
@@ -293,6 +285,19 @@ namespace Abomination::UI
             return {};
         const RowText& text = Texts[static_cast<std::size_t>(found)];
         return {.title = text.name, .text = text.hint};
+    }
+
+    std::span<const int> GetRenderScales(GraphicsUpscaling upscaling)
+    {
+        // The presets of FSR 3, the plain ones for the others.
+        if (upscaling == GraphicsUpscaling::FSR3)
+            return Fsr3RenderScales;
+        return RenderScales;
+    }
+
+    std::size_t FindRenderScaleIndex(const GraphicsOptions& options)
+    {
+        return static_cast<std::size_t>(FindRenderScale(GetRenderScales(options.upscaling), options.renderScale));
     }
 
     void ApplyGraphicsOptions(const GraphicsOptions& options, Renderer::RenderSettings& settings)

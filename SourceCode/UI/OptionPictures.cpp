@@ -1,5 +1,7 @@
 #include "UI/OptionPictures.h"
 
+#include "UI/GraphicsOptionRows.h"
+
 #include <array>
 #include <format>
 
@@ -21,7 +23,26 @@ namespace Abomination::UI
         constexpr std::array<std::string_view, 2> SwitchEndings = {"Off", "On"};
         constexpr std::array<std::string_view, 2> SwitchValues = {"OFF", "ON"};
 
-        constexpr std::array<PictureRow, 1> PictureRows = {{
+        constexpr std::array<std::string_view, 3> AntiAliasingEndings = {"Off", "FXAA", "TAA"};
+        constexpr std::array<std::string_view, 3> AntiAliasingValues = {"OFF", "FXAA", "TAA"};
+        constexpr std::array<std::string_view, 1> Fsr3Only = {"FSR 3.1"};
+        constexpr std::array<std::string_view, 3> UpscalingValues = {"BILINEAR", "FSR 1.0", "FSR 3.1"};
+        // In the order of GetRenderScales.
+        constexpr std::array<std::string_view, 5> ScaleValues = {"50%", "67%", "75%", "85%", "100%"};
+        constexpr std::array<std::string_view, 5> Fsr3ScaleValues = {"33%", "50%", "59%", "67%", "100%"};
+
+        // The picture of an upscaling at a render scale (see the scene "upscaling" of Application/HintPictures.cpp).
+        std::string GetUpscalingImage(GraphicsUpscaling upscaling, int scale)
+        {
+            const std::string_view name = upscaling == GraphicsUpscaling::FSR3  ? "FSR3At"
+                                          : upscaling == GraphicsUpscaling::FSR ? "FSR"
+                                                                                : "Bilinear";
+            return std::format("Images/Hints/Upscaling{}{}.jpg", name, scale);
+        }
+
+        constexpr std::array<PictureRow, 2> PictureRows = {{
+            {"ANTI-ALIASING", "AntiAliasing", AntiAliasingEndings, AntiAliasingValues,
+             [](const GameOptions& options) { return static_cast<std::size_t>(options.graphics.antiAliasing); }},
             {"CHROMATIC ABERRATION", "ChromaticAberration", SwitchEndings, SwitchValues,
              [](const GameOptions& options) -> std::size_t
              { return options.graphics.isChromaticAberrationEnabled ? 1 : 0; }},
@@ -30,6 +51,29 @@ namespace Abomination::UI
 
     std::optional<OptionPicture> FindOptionPicture(std::string_view rowName, const GameOptions& options)
     {
+        const GraphicsOptions& graphics = options.graphics;
+        if (rowName == "UPSCALING")
+        {
+            // All three at half the size, which all of them offer: at 100% there would be nothing to stretch, and no
+            // difference to see.
+            constexpr int ComparedScale = 50;
+            return OptionPicture{.image = GetUpscalingImage(graphics.upscaling, ComparedScale),
+                                 .values = UpscalingValues,
+                                 .chosen = static_cast<std::size_t>(graphics.upscaling)};
+        }
+        if (rowName == "RENDER SCALE")
+        {
+            // As the upscaling chosen in the row above shows it.
+            const std::size_t chosen = FindRenderScaleIndex(graphics);
+            const bool isFsr3 = graphics.upscaling == GraphicsUpscaling::FSR3;
+            return OptionPicture{.image = GetUpscalingImage(graphics.upscaling, GetRenderScales(graphics.upscaling)[chosen]),
+                                 .values = isFsr3 ? Fsr3ScaleValues : ScaleValues,
+                                 .chosen = chosen};
+        }
+        // FSR 3.1 smooths the edges itself, the row is grey and says so.
+        if (rowName == "ANTI-ALIASING" && graphics.upscaling == GraphicsUpscaling::FSR3)
+            return OptionPicture{.image = GetUpscalingImage(GraphicsUpscaling::FSR3, 100), .values = Fsr3Only, .chosen = 0};
+
         for (const PictureRow& row : PictureRows)
         {
             if (row.row != rowName)

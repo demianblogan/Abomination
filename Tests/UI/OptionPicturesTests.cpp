@@ -1,10 +1,14 @@
 #include "UI/OptionPictures.h"
 
 #include "Application/HintPictures.h"
+#include "UI/GraphicsOptionRows.h"
 
 #include <gtest/gtest.h>
 
 #include <format>
+#include <set>
+#include <string>
+#include <string_view>
 
 namespace Abomination::UI
 {
@@ -22,6 +26,49 @@ namespace Abomination::UI
         ASSERT_TRUE(off.has_value());
         EXPECT_EQ(off->image, "Images/Hints/ChromaticAberrationOff.jpg");
         EXPECT_EQ(off->values[off->chosen], "OFF");
+    }
+
+    // Every picture the menu can ask for is one the game takes (see Application/HintPictures.h), and the other way round.
+    TEST(OptionPictures, EveryPictureTakenIsShownAndEveryPictureShownIsTaken)
+    {
+        std::set<std::string> shown;
+        const auto show = [&shown](std::string_view row, const GameOptions& options)
+        {
+            const std::optional<OptionPicture> picture = FindOptionPicture(row, options);
+            ASSERT_TRUE(picture.has_value()) << row;
+            EXPECT_LT(picture->chosen, picture->values.size()) << row;
+            shown.insert(picture->image);
+        };
+        for (const GraphicsUpscaling upscaling :
+             {GraphicsUpscaling::Bilinear, GraphicsUpscaling::FSR, GraphicsUpscaling::FSR3})
+            for (const int scale : GetRenderScales(upscaling))
+            {
+                GameOptions options;
+                options.graphics.upscaling = upscaling;
+                options.graphics.renderScale = scale;
+                show("UPSCALING", options);
+                show("RENDER SCALE", options);
+                show("ANTI-ALIASING", options);
+            }
+        for (const GraphicsAntiAliasing antiAliasing :
+             {GraphicsAntiAliasing::Off, GraphicsAntiAliasing::FXAA, GraphicsAntiAliasing::TAA})
+        {
+            GameOptions options;
+            options.graphics.antiAliasing = antiAliasing;
+            show("ANTI-ALIASING", options);
+        }
+        for (const bool isOn : {false, true})
+        {
+            GameOptions options;
+            options.graphics.isChromaticAberrationEnabled = isOn;
+            show("CHROMATIC ABERRATION", options);
+        }
+
+        std::set<std::string> taken;
+        for (const HintScene& scene : GetHintScenes())
+            for (const HintPicture& picture : scene.pictures)
+                taken.insert(std::format("Images/Hints/{}.jpg", picture.file));
+        EXPECT_EQ(shown, taken);
     }
 
     TEST(OptionPictures, ARowSeenAtOnceBehindTheMenuHasNone)

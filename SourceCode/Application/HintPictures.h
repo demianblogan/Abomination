@@ -85,7 +85,8 @@ namespace Abomination
         // How long a scene plays before its moment, how long before the stop the blow lands, how long a value settles.
         static constexpr int PlayFrames = 120;
         static constexpr int BlowFrames = 5;
-        static constexpr int SettleFrames = 60;
+        // (FSR 3 at a third of the size gathers a pixel over 72 frames).
+        static constexpr int SettleFrames = 90;
 
         // What to do in a frame.
         struct Command

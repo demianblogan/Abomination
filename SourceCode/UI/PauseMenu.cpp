@@ -93,9 +93,15 @@ namespace Abomination::UI
         if (!IsShown() || !m_motion.CanPress() || m_isAnswered)
             return;
         if (m_motion.GetPage() == MenuPage::Pause)
+        {
+            QueueSound(MenuSound::Back);
             m_choice = PauseMenuChoice::Resume;
+        }
         else if (m_motion.GetPage() == MenuPage::Question)
+        {
+            QueueSound(MenuSound::Back);
             m_motion.GoTo(MenuPage::Pause);
+        }
     }
 
     float PauseMenu::GetDarkening() const noexcept

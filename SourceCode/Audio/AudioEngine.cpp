@@ -92,13 +92,16 @@ namespace Abomination::Audio
     struct AudioEngine::Implementation
     {
         explicit Implementation(const std::filesystem::path& assetsDirectory)
-            : sounds(assetsDirectory)
+            : assetsDirectory(assetsDirectory)
+            , sounds(assetsDirectory)
         {}
 
         ~Implementation()
         {
             for (Voice& voice : voices)
                 ReleaseVoice(voice);
+            for (std::size_t stream = 0; stream < streams.size(); ++stream)
+                ReleaseStream(stream);
 
             // The groups after the voices that play into them, the engine last.
             if (hasDevice)
@@ -114,6 +117,9 @@ namespace Abomination::Audio
         Implementation(const Implementation&) = delete;
         Implementation& operator=(const Implementation&) = delete;
 
+        // The folder all sound paths are relative to (the streams are opened from there by miniaudio itself).
+        std::filesystem::path assetsDirectory;
+
         SoundStore sounds;
 
         // The sound events, by name ("Sounds/Weapons/Shotgun/Fire"): whoever plays one keeps its handle.
@@ -124,6 +130,22 @@ namespace Abomination::Audio
         bool hasDevice = false;
 
         std::array<Voice, VoiceCount> voices{};
+
+        // The streams (see PlayStream): sounds miniaudio reads from their files while they play, outside the voices,
+        // and whether each is set up.
+        std::array<ma_sound, static_cast<std::size_t>(Stream::Count)> streams{};
+        std::array<bool, static_cast<std::size_t>(Stream::Count)> hasStreams{};
+        // What each stream plays or played last.
+        std::array<std::string, static_cast<std::size_t>(Stream::Count)> streamPaths;
+
+        // The volumes tuned by ear (see SoundTuning).
+        SoundTuning tuning;
+
+        void ReleaseStream(std::size_t stream)
+        {
+            if (std::exchange(hasStreams[stream], false))
+                ma_sound_uninit(&streams[stream]);
+        }
 
         // Grows with every started voice (see VoiceInfo::startOrder); 0 means "no voice".
         std::uint64_t nextStartOrder = 1;
@@ -212,7 +234,7 @@ namespace Abomination::Audio
             return *loaded;
         }
 
-        SoundEvent event{.group = group};
+        SoundEvent event{.group = group, .tunedVolume = FindTunedVolume(m_implementation->tuning, pathWithoutNumber)};
         for (int variant = 1; variant <= variantCount; ++variant)
             event.variants.push_back(LoadSound(pathWithoutNumber + std::to_string(variant) + ".ogg", lifetime));
 
@@ -304,7 +326,7 @@ namespace Abomination::Audio
         voice.eventKey = event.variants.front();
         voice.startOrder = state.nextStartOrder++;
 
-        ma_sound_set_volume(&voice.sound, event.volume * volumeScale);
+        ma_sound_set_volume(&voice.sound, event.volume * event.tunedVolume * volumeScale);
         voice.basePitch = pitchScale * (1.0f + state.random.GetFloat(-event.pitchVariation, event.pitchVariation));
         voice.isSlowed = IsOfTheWorld(event.group);
         ma_sound_set_pitch(&voice.sound, voice.basePitch * (voice.isSlowed ? state.timeScale : 1.0f));
@@ -347,6 +369,79 @@ namespace Abomination::Audio
     {
         for (Voice& voice : m_implementation->voices)
             ReleaseVoice(voice);
+    }
+
+    void AudioEngine::PlayStream(Stream stream, const std::string& path, float fadeInSeconds)
+    {
+        Implementation& state = *m_implementation;
+        const auto slot = static_cast<std::size_t>(stream);
+        state.ReleaseStream(slot);
+        state.streamPaths[slot] = path;
+        if (!state.hasDevice)
+            return;
+
+        // MA_SOUND_FLAG_STREAM: the resource manager of the engine decodes the file a piece at a time in its own thread,
+        // ahead of what is heard, instead of all of it now. A stream is in the head of the player (no position in the
+        // world). The wide-character variant of the function: the folder of the game may have any letters in its path.
+        const std::filesystem::path fullPath = state.assetsDirectory / path;
+        constexpr ma_uint32 flags = MA_SOUND_FLAG_STREAM | MA_SOUND_FLAG_NO_SPATIALIZATION;
+        const SoundGroup soundGroup = stream == Stream::Music ? SoundGroup::Music : SoundGroup::Ambient;
+        ma_sound_group* group = &state.groups[static_cast<std::size_t>(soundGroup)];
+        ma_sound* sound = &state.streams[slot];
+        if (ma_sound_init_from_file_w(&state.engine, fullPath.c_str(), flags, group, nullptr, sound) != MA_SUCCESS)
+        {
+            Core::Log::Write(LogCategory::Audio, LogLevel::Warning, "Stream not played: {} cannot be opened", path);
+            return;
+        }
+        state.hasStreams[slot] = true;
+
+        ma_sound_set_looping(sound, MA_TRUE);
+        // Its volume as tuned; the fade below changes the volume of its own fader, which multiplies this one.
+        ma_sound_set_volume(sound, FindTunedVolume(state.tuning, path));
+        // From volume 0 to 1 over the time (-1 as the start would mean "from the volume it has now").
+        ma_sound_set_fade_in_milliseconds(sound, 0.0f, 1.0f, static_cast<ma_uint64>(fadeInSeconds * 1000.0f));
+        ma_sound_start(sound);
+        Core::Log::Write(LogCategory::Audio, LogLevel::Info, "Stream started: {}", path);
+    }
+
+    void AudioEngine::StopStream(Stream stream, float fadeOutSeconds)
+    {
+        // The sound stays set up while it fades; the next PlayStream() of the stream or the end of the engine releases it.
+        Implementation& state = *m_implementation;
+        const auto slot = static_cast<std::size_t>(stream);
+        if (!state.hasStreams[slot])
+            return;
+        ma_sound_stop_with_fade_in_milliseconds(&state.streams[slot], static_cast<ma_uint64>(fadeOutSeconds * 1000.0f));
+        Core::Log::Write(LogCategory::Audio, LogLevel::Info, "Stream fading out");
+    }
+
+    const std::string& AudioEngine::GetStreamPath(Stream stream) const
+    {
+        return m_implementation->streamPaths[static_cast<std::size_t>(stream)];
+    }
+
+    void AudioEngine::SetTuning(SoundTuning tuning)
+    {
+        m_implementation->tuning = std::move(tuning);
+    }
+
+    const SoundTuning& AudioEngine::GetTuning() const noexcept
+    {
+        return m_implementation->tuning;
+    }
+
+    void AudioEngine::TuneVolume(std::string_view name, float volume)
+    {
+        Implementation& state = *m_implementation;
+        state.tuning.insert_or_assign(std::string(name), volume);
+
+        // A voice of the event playing now keeps its volume; the next play has the new one.
+        if (const std::optional<SoundEventHandle> event = state.events.Find(std::string(name)); event.has_value())
+            state.events.Get(*event)->tunedVolume = volume;
+
+        for (std::size_t stream = 0; stream < state.streams.size(); ++stream)
+            if (state.hasStreams[stream] && state.streamPaths[stream] == name)
+                ma_sound_set_volume(&state.streams[stream], volume);
     }
 
     void AudioEngine::SetListener(const glm::vec3& position, const glm::vec3& forward)

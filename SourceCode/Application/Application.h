@@ -2,6 +2,7 @@
 
 #include "Application/BenchmarkRoute.h"
 #include "Application/LaunchOptions.h"
+#include "Application/MenuAmbience.h"
 #include "Application/RenderSweep.h"
 #include "Application/ScreenFlow.h"
 #include "Audio/AudioEngine.h"
@@ -66,6 +67,7 @@
 #include <functional>
 #include <future>
 #include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -152,6 +154,12 @@ namespace Abomination
         // The scene of the main menu in place of the level, on the way back to the menu (RETURN TO MAIN MENU), at full
         // black: every sound stopped, the level unloaded and the scene loaded; the next frame counts no time.
         void LoadMenuScene();
+        // The sound behind the main menu: its theme and the sounds of the place (the wind, now and then a fly or a crow, see
+        // MenuAmbience). They play from the splash on and in the main menu, and fade out as the screen goes black towards
+        // the loading of a level (or the end of the game); a level has none of them. Once per frame.
+        void UpdateMenuBackground();
+        // Plays the sounds the menus asked for this frame (see UI::MenuSound).
+        void PlayMenuSounds();
 
         // The levels of the episodes (see World::Episode):
         //   ChangeLevel    - loads another map, puts the player at its start and takes the grade of its episode;
@@ -241,6 +249,10 @@ namespace Abomination
         void ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const;
         void SaveRequestedSettings();
         void SaveSettingsFile(const Core::SettingsFile& file, const std::string& path) const;
+        // Writes the text of a file (path relative to the assets folder) into every folder of GetSaveFolders.
+        void SaveTextFile(const std::string& text, const std::string& path) const;
+        // The volumes of the sounds tuned by ear (see Audio::SoundTuning), from their file, before any sound is loaded.
+        void LoadSoundTuning();
         [[nodiscard]] std::vector<std::filesystem::path> GetSaveFolders() const;
 
         // Draws the frame (the game, then the debug overlay on top) and shows it on the screen.
@@ -315,6 +327,31 @@ namespace Abomination
 
         // The sound card, the loaded sounds and the voices that play them.
         Audio::AudioEngine m_audio;
+
+        // The sounds of the menus, loaded for the whole game (see PlayMenuSounds): another item selected, an item pressed
+        // (lower: going back), a value changed (lower: to the left).
+        struct MenuSounds
+        {
+            Audio::SoundEventHandle move;
+            Audio::SoundEventHandle press;
+            Audio::SoundEventHandle change;
+            // The sounds of the place behind the main menu, over the wind (see MenuAmbience).
+            Audio::SoundEventHandle fly;
+            Audio::SoundEventHandle crow;
+        };
+        MenuSounds m_menuSounds;
+
+        // The last sound of a kind that comes in quick runs (moving between items under a fast mouse, a slider dragged):
+        // its voice, faded out under the next one, and when it started (see PlayMenuSounds).
+        struct QuickMenuSound
+        {
+            Audio::VoiceId voice;
+            Core::Clock::time_point startTime;
+        };
+        QuickMenuSound m_lastMoveSound;
+        QuickMenuSound m_lastChangeSound;
+        // Plays a sound of a quick run (see QuickMenuSound), not sooner than MenuQuickSoundSpacing after the last one.
+        void PlayQuickMenuSound(QuickMenuSound& last, Audio::SoundEventHandle sound, float pitch);
 
         // Every graphics asset of the game, loaded once.
         Renderer::RenderAssets m_renderAssets;
@@ -519,6 +556,11 @@ namespace Abomination
 
         // QUIT was chosen in the menu: the seconds the screen has been going black since (see QuitFadeDuration).
         std::optional<float> m_quitTime;
+
+        // The theme and the wind of the main menu were started and not faded out since (see UpdateMenuBackground); when
+        // the fly and the crow sound over them.
+        bool m_isMenuBackgroundPlaying = false;
+        MenuAmbience m_menuAmbience{std::random_device{}()};
 
         UI::DebugOverlay m_debugOverlay;
 

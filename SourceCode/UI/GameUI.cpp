@@ -255,6 +255,14 @@ namespace Abomination::UI
         return m_pauseMenu->TakeChoice();
     }
 
+    std::vector<MenuSound> GameUI::TakeMenuSounds()
+    {
+        std::vector<MenuSound> sounds = m_mainMenu->TakeSounds();
+        std::ranges::copy(m_pauseMenu->TakeSounds(), std::back_inserter(sounds));
+        std::ranges::copy(m_optionsMenu->TakeSounds(), std::back_inserter(sounds));
+        return sounds;
+    }
+
     void GameUI::MoveInMenu(int step)
     {
         GetFrontMenu().MoveSelection(step);

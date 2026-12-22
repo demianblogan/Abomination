@@ -25,6 +25,8 @@ set(LIBRARY_SOURCES
     Application/BenchmarkRoute.cpp
     Application/ScreenFlow.h
     Application/ScreenFlow.cpp
+    Application/MenuAmbience.h
+    Application/MenuAmbience.cpp
     Application/LaunchOptions.h
     Application/LaunchOptions.cpp
     Application/RenderSweep.h
@@ -39,6 +41,8 @@ set(LIBRARY_SOURCES
     Audio/SoundGroup.h
     Audio/SoundStore.h
     Audio/SoundStore.cpp
+    Audio/SoundTuning.h
+    Audio/SoundTuning.cpp
     Audio/VoiceSelection.h
     Audio/VoiceSelection.cpp
 

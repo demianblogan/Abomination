@@ -3,6 +3,7 @@
 #include "Audio/SoundEvent.h"
 #include "Audio/SoundGroup.h"
 #include "Audio/SoundStore.h"
+#include "Audio/SoundTuning.h"
 #include "Core/Assets/AssetLifetime.h"
 
 #include <glm/vec3.hpp>
@@ -13,6 +14,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,6 +26,14 @@ namespace Abomination::Audio
     {
         std::size_t index = 0;
         std::uint64_t startOrder = 0;  // 0: no voice (the sound was not started)
+    };
+
+    // The long sounds read from their files while they play (see AudioEngine::PlayStream), one of each at a time.
+    enum class Stream
+    {
+        Music,    // In the Music group.
+        Ambience, // The bed of the sounds of the place (the wind), in the Ambient group.
+        Count,
     };
 
     // The sound of the game: the sound card, the loaded sounds and the voices that play them. Built on miniaudio, which
@@ -95,7 +105,32 @@ namespace Abomination::Audio
         // with a click.
         void FadeOut(VoiceId voice, float seconds);
 
+        // Stops every voice. The streams go on (see PlayStream): the sounds of a level stop when the scene of the menu
+        // loads in its place, under its theme.
         void StopAll();
+
+        // Plays a long sound from its file (relative to the assets folder; OGG, MP3, WAV or FLAC) over and over, in the
+        // place of the stream (see Stream), in stereo as it was recorded. It is read from the disk a little at a time while
+        // it plays, not decoded whole like the other sounds (see SoundStore): a theme of three minutes would take some
+        // 70 MB of memory, and every sound is decoded to mono there. What the stream played before stops at once.
+        // fadeInSeconds: how long it rises from silence. Without a sound card, or if the file cannot be opened (a
+        // warning), nothing plays.
+        void PlayStream(Stream stream, const std::string& path, float fadeInSeconds);
+
+        // Fades the stream out over seconds, then stops it; nothing if it plays nothing.
+        void StopStream(Stream stream, float fadeOutSeconds);
+
+        // The path of what the stream plays or played last (see PlayStream), or empty if it never played.
+        [[nodiscard]] const std::string& GetStreamPath(Stream stream) const;
+
+        // The volume of every sound tuned by ear (see SoundTuning), from its file as the game starts: every sound event
+        // loaded after it takes its tuned volume, every stream started after it too.
+        void SetTuning(SoundTuning tuning);
+        // The tuning now, with what was tuned in the Audio window since, for its file.
+        [[nodiscard]] const SoundTuning& GetTuning() const noexcept;
+        // Tunes the volume of a sound by its name (a sound event, or the path of a stream): kept in the tuning, heard at
+        // once if the event is loaded or the stream plays it.
+        void TuneVolume(std::string_view name, float volume);
 
         // Where the ears are: position and the direction the listener looks (not necessarily normalized), game axes
         // (+Y up). Called every frame with the view of the camera.

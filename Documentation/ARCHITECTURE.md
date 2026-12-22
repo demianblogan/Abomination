@@ -138,7 +138,7 @@ A module may depend only on modules **below** it in this diagram.
 | `World`       | `.map` parsing, brush geometry, the level, collision brushes and box traces (see section 11); level compiler later | 0.2 |
 | `Physics`     | Characters moving through the level like in Quake: gravity, sliding along walls, steps, walking, jumping, air control, on top of the box traces of `World` (see section 12) | 0.2 |
 | `Navigation`  | The navigation mesh of a level (Recast) and the paths on it (Detour); see section 13. The behaviour of the enemies is in `Gameplay/Enemies` | 0.4 |
-| `Audio`       | Sounds (miniaudio): sound store, voices, 2D and 3D sound; music later | 0.3 |
+| `Audio`       | Sounds (miniaudio): sound store, voices, 2D and 3D sound, streams (music, the wind), the volumes tuned by ear | 0.3 |
 | `Gameplay`    | Game rules: the player (entity, controller, view), free-fly camera, mouse look, spin (0.1–0.2); the shotgun in the hands, shooting, damage, recoil, effects, crosshair, target dummies (0.3); skeletal animation, the dog, bodies and gibs, the death of the player (0.4); the axe, switching weapons, the weapon wheel (0.6) | 0.1 |
 | `UI`          | Dear ImGui debug overlay: the menu bar with the Display, Levels and Graphics menus, the Player, Enemies, World and Audio windows and the Tools (console, animation, controls); the FPS counter and the performance panel over the game (0.1–0.5); the game interface on RmlUi (`GameUI`, 0.4): the HUD with the crosshair (`HUD`), the death screen, the menus (0.6): what every menu does with its items in `MenuScreen`, the main menu (`MainMenu`), the options (`OptionsMenu`, shown over the main menu and over the pause; the rows of each page in `*OptionRows`, kept apart from RmlUi so they are tested; the options themselves in `GameOptions`), the pause menu (`PauseMenu`); the loading screen (0.6) | 0.1 |
 | `Save`        | Serialization of the game state                                 | Planned |
@@ -504,6 +504,22 @@ the black; at full black every sound is stopped, the level is unloaded and the
 scene of the menu is loaded again (`Application::LoadMenuScene`, 0.8 s on the
 Intel laptop). That frame is long, so the next one counts no time
 (`m_isFrameTimeSkipped`): the menu fades in from its start.
+
+**The sound of the menus** (0.6). The menus have no sound of their own: a
+`MenuScreen` queues what happened (`MenuSound`: another item selected, an item
+pressed, back a page, a value up or down) and the application plays it
+(`Application::PlayMenuSounds`), the same in the main menu, the options and the
+pause menu. Going back is the sound of a press at 0.8 of its pitch, a value to
+the left the sound of a carousel at 0.85. A fast mouse or a slider dragged
+asks for sounds quicker than they last; a voice cut off in the middle of its
+wave clicks, so the sound before is faded out over 50 ms under the next one,
+and the sounds of such a run come no closer than 40 ms.
+
+Behind the main menu, from the splash on, two streams play: the theme and the
+wind (`Application::UpdateMenuBackground`). Over them, after a random pause of
+8–20 s, comes a fly close to one ear or a crow far away to one side;
+`MenuAmbience` decides when and where, apart from the sound, so it is tested.
+The streams fade out over a second towards a level or the end of the game.
 
 **The reset of the level** (`Application::ResetLevel`, 0.6): RESTART and
 the restart after death do not load the level again. The screen goes to black
@@ -1719,11 +1735,20 @@ Renderer::RenderAssets                     all graphics stores, owned by Applica
   purpose (`pitchScale`: the notes of the weapon wheel). A sound plays in 2D, "in the head" (the player's own body), or
   in 3D at a position; the listener is put at the eyes of the camera every
   frame. Without a sound card the game runs silently. A missing sound file
-  becomes a short beep, the audible magenta texture. Audio window (Audio in
-  the menu bar): the master and group volumes, every sound event with sliders
-  for its volume and pitch variation and a Play button (to balance the sounds
-  without rebuilding; the numbers then go into the code, later into the
-  configuration files of 0.6), the loaded files, a repeating 3D test sound.
+  becomes a short beep, the audible magenta texture.
+- **Streams** (`AudioEngine::PlayStream`, 0.6) are the long sounds: the music
+  and the bed of the sounds of the place, one of each at a time, looping. They
+  are read from the disk a little at a time while they play, in stereo: a
+  theme of three minutes decoded whole would take some 70 MB, and in mono.
+  They play outside the voices, so `StopAll` leaves them alone.
+- **The volumes tuned by ear** (`Audio::SoundTuning`, 0.6): the Audio window
+  (Audio in the menu bar) lists every sound by its group, the streams too, with
+  a volume and a Play button; Save sounds writes the volumes into
+  `Assets/Settings/Sounds.settings`, which the game reads before any sound is
+  loaded. A sound is heard at master × group × the volume of the code × the
+  tuned one. The window also has the master and group volumes, the loaded files
+  and a repeating 3D test sound. The sounds of a level are listed once it is
+  loaded; saving keeps the volumes of those not loaded now.
 - `Renderer::RenderAssets` groups the stores of all graphics assets. Code that
   draws gets it as one parameter; a new graphics asset type adds a member.
 - **Fallbacks:** a missing or broken texture becomes a magenta and black

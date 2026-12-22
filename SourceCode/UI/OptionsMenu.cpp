@@ -618,7 +618,7 @@ namespace Abomination::UI
             else if (item.slot >= 0)
                 StartBinding(item.slot);
             else
-                ChooseTab(item.page, GetTab(item.page) + 1);
+                SwitchTab(item.page, GetTab(item.page) + 1);
             return;
         }
         PressItem(*m_selected);
@@ -627,7 +627,10 @@ namespace Abomination::UI
     void OptionsMenu::GoBack()
     {
         if (IsShown() && m_motion.CanPress())
+        {
+            QueueSound(MenuSound::Back);
             LeavePage(m_motion.GetPage());
+        }
     }
 
     void OptionsMenu::ChangeSelected(int step)
@@ -647,7 +650,7 @@ namespace Abomination::UI
         else if (item.slot >= 0)
             m_bindingColumn = step > 0 ? 1 : 0;
         else if (item.action == ItemAction::Tabs)
-            ChooseTab(item.page, GetTab(item.page) + step);
+            SwitchTab(item.page, GetTab(item.page) + step);
     }
 
     void OptionsMenu::SetOptions(const GameOptions& options)
@@ -789,18 +792,28 @@ namespace Abomination::UI
         if (!isChanged)
             return;
         m_areOptionsChanged = true;
+        QueueSound(step < 0 ? MenuSound::Decrease : MenuSound::Increase);
         RowElements& parts = FindOptionsPage(page)->rows[static_cast<std::size_t>(row)];
         (step < 0 ? parts.decreaseKick : parts.increaseKick) = ArrowKickDuration;
     }
 
     void OptionsMenu::SetRowSteps(MenuPage page, int row, int steps)
     {
-        if (page == MenuPage::Display && SetDisplayRowSteps(row, steps, m_options.display))
-            m_areOptionsChanged = true;
-        else if (page == MenuPage::Audio && SetAudioRowSteps(row, steps, m_options.audio))
-            m_areOptionsChanged = true;
-        else if (page == MenuPage::Controls && SetMouseRowSteps(row, steps, m_options.controls.mouse))
-            m_areOptionsChanged = true;
+        const int stepsBefore = DescribeRow(page, row).filledSteps;
+        bool isChanged = false;
+        if (page == MenuPage::Display)
+            isChanged = SetDisplayRowSteps(row, steps, m_options.display);
+        else if (page == MenuPage::Audio)
+            isChanged = SetAudioRowSteps(row, steps, m_options.audio);
+        else if (page == MenuPage::Controls)
+            isChanged = SetMouseRowSteps(row, steps, m_options.controls.mouse);
+        if (!isChanged)
+            return;
+        m_areOptionsChanged = true;
+        // A slider dragged ticks at every step it passes, lower to the left, like the arrows of a carousel.
+        const int stepsAfter = DescribeRow(page, row).filledSteps;
+        if (stepsAfter != stepsBefore)
+            QueueSound(stepsAfter > stepsBefore ? MenuSound::Increase : MenuSound::Decrease);
     }
 
     void OptionsMenu::SetRowStepsAt(MenuPage page, int row, float mouseX)
@@ -906,6 +919,15 @@ namespace Abomination::UI
         m_controlsTab = chosen;
     }
 
+    void OptionsMenu::SwitchTab(MenuPage page, int tab)
+    {
+        const int tabBefore = GetTab(page);
+        ChooseTab(page, tab);
+        // Round from the last tab to the first is still a step on.
+        if (GetTab(page) != tabBefore)
+            QueueSound(tab > tabBefore ? MenuSound::Increase : MenuSound::Decrease);
+    }
+
     int OptionsMenu::GetTab(MenuPage page) const
     {
         if (page == MenuPage::Graphics)
@@ -960,6 +982,7 @@ namespace Abomination::UI
         const int line = GetSlotLine(slot);
         if (line < 0 || IsBindingLineFixed(line))
             return;
+        QueueSound(MenuSound::Press);
         m_waitingLine = line;
         m_isWaitingFresh = true;
         m_takenShake = 0.0f;
@@ -1163,8 +1186,6 @@ namespace Abomination::UI
     void OptionsMenu::ProcessItemEvent(int index, Rml::Event& event)
     {
         const MenuItem& item = MenuItems[index];
-        const int place = FindPlaceOnPage(index);
-
         // A press: only one on the track of a slider does something (takes hold of it, and moves it there at once);
         // the rest waits for the click.
         if (event.GetId() == Rml::EventId::Mousedown)
@@ -1189,7 +1210,7 @@ namespace Abomination::UI
                 {
                     const auto chosen = static_cast<int>(tab - tabs.begin());
                     if (item.page != MenuPage::Controls || chosen != static_cast<int>(ControlsTab::Gamepad))
-                        ChooseTab(item.page, chosen);
+                        SwitchTab(item.page, chosen);
                     break;
                 }
             return;
@@ -1208,7 +1229,7 @@ namespace Abomination::UI
         }
         if (item.row < 0)
         {
-            m_motion.Press(place);
+            PressWithSound(index);
             return;
         }
 

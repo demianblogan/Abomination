@@ -93,7 +93,10 @@ namespace Abomination::UI
     {
         const MenuPage page = m_motion.GetPage();
         if (IsShown() && page != MenuPage::Main && page != MenuPage::None && m_motion.CanPress())
+        {
+            QueueSound(MenuSound::Back);
             m_motion.GoTo(MenuPage::Main);
+        }
     }
 
     float MainMenu::GetTitleOpacity() const noexcept

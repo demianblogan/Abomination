@@ -8,6 +8,7 @@
 #include <glm/geometric.hpp>
 #include <imgui.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <format>
 #include <string>
@@ -58,7 +59,7 @@ namespace Abomination::UI
         }
     }
 
-    void AudioWindow::Draw(bool* isOpen, Audio::AudioEngine& audio)
+    void AudioWindow::Draw(bool* isOpen, Audio::AudioEngine& audio, bool& isSaveRequested)
     {
         ImGui::SetNextWindowPos(ScaleToUI(InitialPosition), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Audio", isOpen))
@@ -72,7 +73,7 @@ namespace Abomination::UI
         ImGui::SetItemTooltip("A voice is one sound playing. When all are busy, the oldest sound is cut off.");
 
         DrawVolumes(audio);
-        DrawSoundEvents(audio);
+        DrawEverySound(audio, isSaveRequested);
         DrawTestSound(audio);
         DrawSoundList(audio);
 
@@ -97,58 +98,102 @@ namespace Abomination::UI
         }
     }
 
-    void AudioWindow::DrawSoundEvents(Audio::AudioEngine& audio)
+    void AudioWindow::DrawEverySound(Audio::AudioEngine& audio, bool& isSaveRequested)
     {
-        ImGui::SeparatorText("Sound events");
-        ImGui::TextUnformatted("Tune the volume of every sound here, then write the numbers into the code.");
+        ImGui::SeparatorText("Every sound");
+        ImGui::TextWrapped("Tune every sound by ear. Its volume here multiplies the one the code gives it; the group and "
+                           "the master come on top. The sounds of a level are listed once it is loaded.");
+        DrawSaveButton("Save sounds", isSaveRequested,
+                       "Writes the volume of every sound tuned so far into Settings/Sounds.settings,\n"
+                       "which the game reads as it starts (in the build and in the project).");
 
-        // A table: one row per event. The flags give it borders between the columns and lighter and darker rows.
+        // What is listed: the sound events and the streams (the music, the wind), each in its group, by name.
+        struct Row
+        {
+            std::string name;
+            Audio::SoundGroup group = Audio::SoundGroup::Effects;
+            Audio::SoundEventHandle event;  // Invalid for a stream.
+        };
+        std::vector<Row> rows;
+        for (const auto& [name, handle] : audio.ListSoundEvents())
+            rows.push_back({.name = name, .group = audio.GetSoundEvent(handle)->group, .event = handle});
+        for (const auto [stream, group] : {std::pair(Audio::Stream::Music, Audio::SoundGroup::Music),
+                                           std::pair(Audio::Stream::Ambience, Audio::SoundGroup::Ambient)})
+            if (const std::string& path = audio.GetStreamPath(stream); !path.empty())
+                rows.push_back({.name = path, .group = group});
+        std::ranges::sort(rows, {}, &Row::name);
+
+        // A table per group: one row per sound. The flags give it borders between the columns and lighter and darker
+        // rows. The event is played after the tables, so playing does not happen in the middle of reading the list.
         constexpr ImGuiTableFlags TableFlags =
             ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit;
-        if (!ImGui::BeginTable("SoundEvents", 5, TableFlags))
-            return;
-
-        ImGui::TableSetupColumn("");
-        ImGui::TableSetupColumn("Event");
-        ImGui::TableSetupColumn("Group");
-        ImGui::TableSetupColumn("Volume");
-        ImGui::TableSetupColumn("Pitch +-");
-        ImGui::TableHeadersRow();
-
-        // The event is played after the table, so playing does not happen in the middle of reading the list.
         Audio::SoundEventHandle eventToPlay;
-        for (const auto& [name, handle] : audio.ListSoundEvents())
+        for (std::size_t groupIndex = 0; groupIndex < Audio::SoundGroupCount; ++groupIndex)
         {
-            Audio::SoundEvent* event = audio.GetSoundEvent(handle);
-            ImGui::PushID(name.c_str());
-            ImGui::TableNextRow();
+            const auto group = static_cast<Audio::SoundGroup>(groupIndex);
+            const auto count = std::ranges::count(rows, group, &Row::group);
+            // "###" keeps the id of the header the same while the count in its label changes.
+            const std::string header =
+                std::format("{} ({})###Group{}", Audio::SoundGroupNames[groupIndex], count, groupIndex);
+            if (count == 0 || !ImGui::CollapsingHeader(header.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+                continue;
 
-            ImGui::TableNextColumn();
-            if (ImGui::SmallButton("Play"))
-                eventToPlay = handle;
+            ImGui::PushID(static_cast<int>(groupIndex));
+            if (ImGui::BeginTable("Sounds", 4, TableFlags))
+            {
+                ImGui::TableSetupColumn("");
+                ImGui::TableSetupColumn("Sound");
+                ImGui::TableSetupColumn("Volume");
+                ImGui::TableSetupColumn("Pitch +-");
+                ImGui::TableHeadersRow();
 
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(name.c_str());
-            if (event->variants.empty())
-                ImGui::SetItemTooltip("No sound files yet: the event plays nothing.");
+                for (const Row& row : rows)
+                {
+                    if (row.group != group)
+                        continue;
+                    Audio::SoundEvent* event = audio.GetSoundEvent(row.event);
+                    ImGui::PushID(row.name.c_str());
+                    ImGui::TableNextRow();
 
-            ImGui::TableNextColumn();
-            ImGui::TextUnformatted(Audio::SoundGroupNames[static_cast<std::size_t>(event->group)].data());
+                    ImGui::TableNextColumn();
+                    if (event != nullptr && ImGui::SmallButton("Play"))
+                        eventToPlay = row.event;
 
-            // "##" hides the labels: the column headers say what the sliders are.
-            ImGui::TableNextColumn();
-            ImGui::SetNextItemWidth(ScaleToUI(120.0f));
-            ImGui::SliderFloat("##Volume", &event->volume, 0.0f, 2.0f, "%.2f");
-            ImGui::SetItemTooltip("Its own volume, before the group and the master. Above 1: louder than recorded.");
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(row.name.c_str());
+                    if (event == nullptr)
+                        ImGui::SetItemTooltip("Read from its file while it plays, over and over (a stream).");
+                    else if (event->variants.empty())
+                        ImGui::SetItemTooltip("No sound files yet: the event plays nothing.");
 
-            ImGui::TableNextColumn();
-            ImGui::SetNextItemWidth(ScaleToUI(100.0f));
-            ImGui::SliderFloat("##Pitch", &event->pitchVariation, 0.0f, 0.3f, "%.2f");
-            ImGui::SetItemTooltip("How much the pitch changes at random every play: 0.05 is up to 5%% lower or higher.");
+                    // "##" hides the labels: the column headers say what the sliders are.
+                    ImGui::TableNextColumn();
+                    ImGui::SetNextItemWidth(ScaleToUI(140.0f));
+                    float volume = Audio::FindTunedVolume(audio.GetTuning(), row.name);
+                    if (ImGui::SliderFloat("##Volume", &volume, 0.0f, 2.0f, "%.2f"))
+                        audio.TuneVolume(row.name, volume);
+                    if (event != nullptr)
+                        ImGui::SetItemTooltip("Times the volume the code gives it (%.2f), before the group and the master.\n"
+                                              "1: as the code says; 2: twice as loud.",
+                                              static_cast<double>(event->volume));
+                    else
+                        ImGui::SetItemTooltip("Its volume, before the group and the master. 1: as recorded.");
 
+                    ImGui::TableNextColumn();
+                    if (event != nullptr)
+                    {
+                        ImGui::SetNextItemWidth(ScaleToUI(100.0f));
+                        ImGui::SliderFloat("##Pitch", &event->pitchVariation, 0.0f, 0.3f, "%.2f");
+                        ImGui::SetItemTooltip("How much the pitch changes at random every play: 0.05 is up to 5%% lower\n"
+                                              "or higher. Not saved: write the number into the code.");
+                    }
+
+                    ImGui::PopID();
+                }
+                ImGui::EndTable();
+            }
             ImGui::PopID();
         }
-        ImGui::EndTable();
 
         audio.Play(eventToPlay);
     }

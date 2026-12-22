@@ -101,6 +101,27 @@ namespace Abomination
         // Tools/MenuScene), lit by a lightmap of its own and graded like the start map.
         const std::string MenuMapPath = "Maps/MainMenu.map";
 
+        // The theme of the main menu, relative to the assets folder, and how long it rises from silence and fades out: the
+        // fade out a little longer than the screen going black (ScreenFadeOutDuration), so it ends in the black.
+        const std::string MenuMusicPath = "Music/MainMenuTheme.mp3";
+        constexpr float MenuMusicFadeInSeconds = 1.0f;
+        constexpr float MenuMusicFadeOutSeconds = 1.0f;
+
+        // The wind in the grass under the sounds of the place behind the main menu (a loop of almost five minutes, read
+        // from the disk like the theme), rising and fading with it.
+        const std::string MenuWindPath = "Sounds/Ambient/WindLoop.ogg";
+
+        // The pitch of going back against a press, and of a value to the left against one to the right: the same sound,
+        // lower, so the two ways are told apart by ear. A pitch of 0.8 is a little less than a major third lower.
+        constexpr float MenuBackPitch = 0.8f;
+        constexpr float MenuDecreasePitch = 0.85f;
+
+        // A fast mouse runs over the items quicker than their sound lasts. A voice cut off in the middle of its wave clicks:
+        // so the sound before is faded out under the next one instead, and the sounds of such a run come no closer than
+        // this (the ones between are dropped; the ear hears a run of ticks either way).
+        constexpr auto MenuQuickSoundSpacing = std::chrono::milliseconds(40);
+        constexpr float MenuQuickSoundFadeSeconds = 0.05f;
+
         // The map loaded when the game starts: the scene of the menu, or a level straight away (--map, or the start map for
         // a run that skips the menu).
         std::string ChooseFirstMapPath(const LaunchOptions& options)
@@ -129,6 +150,13 @@ namespace Abomination
         const std::string PlayerSettingsPath = "Settings/Player.settings";
         const std::string EnemySettingsPath = "Settings/Enemies.settings";
         const std::string WorldSettingsPath = "Settings/World.settings";
+
+        // The volume of every sound tuned by ear in the Audio window (see Audio::SoundTuning), and the comment a new file
+        // of it starts with.
+        const std::string SoundTuningPath = "Settings/Sounds.settings";
+        constexpr std::string_view SoundTuningComment =
+            "# The volume of every sound, tuned by ear in the Audio window of the debug overlay (F1): it multiplies the\r\n"
+            "# volume the code gives the sound, before its group and the master. See Audio::SoundTuning.\r\n";
 
         // The comment a settings file gets when it is saved for the first time; later saves keep the one in the file.
         constexpr std::string_view SettingsFileComment =
@@ -489,6 +517,45 @@ namespace Abomination
         m_systemShaders = Renderer::LoadSystemShaders(m_renderAssets.shaders);
 
         m_menuSceneRenderer.Load(m_renderAssets.textures);
+
+        LoadSoundTuning();
+
+        // The sounds of the menus: the interface group, heard in the pause too. Their pitch is hardly varied, so a value to
+        // the left stays lower than one to the right. The sound of moving between items is much louder in its file than
+        // the others: it is turned down to them.
+        const auto loadMenuSound = [this](const std::string& path, float volume)
+        {
+            const Audio::SoundEventHandle handle =
+                m_audio.LoadSoundEvent(path, 1, Audio::SoundGroup::Interface, Core::AssetLifetime::Global);
+            if (Audio::SoundEvent* event = m_audio.GetSoundEvent(handle))
+            {
+                event->volume = volume;
+                event->pitchVariation = 0.02f;
+                // Room for a sound and the ones fading out under it (see MenuQuickSoundSpacing): taking the voice of a
+                // sound still heard would cut it off with a click.
+                event->maxVoices = 4;
+            }
+            return handle;
+        };
+        m_menuSounds.move = loadMenuSound("Sounds/UI/MenuItemSwitch", 0.3f);
+        m_menuSounds.press = loadMenuSound("Sounds/UI/MenuItemPress", 1.0f);
+        m_menuSounds.change = loadMenuSound("Sounds/UI/CarouselMove", 1.0f);
+
+        // The fly and the crow of the main menu: the sounds of the place, placed around the ears; the pitch of each call is
+        // chosen by MenuAmbience.
+        const auto loadPlaceSound = [this](const std::string& path)
+        {
+            const Audio::SoundEventHandle handle =
+                m_audio.LoadSoundEvent(path, 1, Audio::SoundGroup::Ambient, Core::AssetLifetime::Global);
+            if (Audio::SoundEvent* event = m_audio.GetSoundEvent(handle))
+            {
+                event->pitchVariation = 0.0f;
+                event->maxVoices = 2;
+            }
+            return handle;
+        };
+        m_menuSounds.fly = loadPlaceSound("Sounds/Ambient/FlyBuzzing");
+        m_menuSounds.crow = loadPlaceSound("Sounds/Ambient/CrowCaw");
 
         // The fog volume, lit by the light probes once the level has them. Without it (its shader failed) the fog keeps the
         // color of the map everywhere.
@@ -1009,6 +1076,7 @@ namespace Abomination
         m_gameUI.UpdateMainMenu(m_frameDeltaTime);
         m_gameUI.UpdatePauseMenu(m_frameDeltaTime);
         UpdateOptions();
+        PlayMenuSounds();
 
         // A choice of the pause menu: RESUME (or Esc) goes on with the game; RESTART starts the level again and RETURN TO
         // MAIN MENU leaves it, both through the black (the pause ends as the screen begins).
@@ -1060,6 +1128,7 @@ namespace Abomination
         // Paused before this frame: Esc then goes to the pause menu (back a page, or on with the game), not to pause again.
         const bool wasPaused = m_isPaused;
         UpdateScreens();
+        UpdateMenuBackground();
 
         if (m_isLevelReloadRequested)
         {
@@ -1360,6 +1429,79 @@ namespace Abomination
         m_audio.StopAll();
         ChangeLevel(MenuMapPath);
         m_isFrameTimeSkipped = true;
+    }
+
+    void Application::UpdateMenuBackground()
+    {
+        // Leaving the main menu is always towards a level (NEW GAME); leaving the splash is towards the main menu, where the
+        // theme goes on.
+        const GameScreen screen = m_screenFlow.GetScreen();
+        const bool isInMenu = screen == GameScreen::Splash || (screen == GameScreen::MainMenu && !m_screenFlow.IsLeaving());
+        const bool isWanted = isInMenu && !m_quitTime.has_value();
+        if (isWanted && !m_isMenuBackgroundPlaying)
+        {
+            m_audio.PlayStream(Audio::Stream::Music, MenuMusicPath, MenuMusicFadeInSeconds);
+            m_audio.PlayStream(Audio::Stream::Ambience, MenuWindPath, MenuMusicFadeInSeconds);
+            m_menuAmbience.Restart();
+        }
+        else if (!isWanted && m_isMenuBackgroundPlaying)
+        {
+            m_audio.StopStream(Audio::Stream::Music, MenuMusicFadeOutSeconds);
+            m_audio.StopStream(Audio::Stream::Ambience, MenuMusicFadeOutSeconds);
+        }
+        m_isMenuBackgroundPlaying = isWanted;
+        if (!isWanted)
+            return;
+
+        // A fly or a crow, now and then: placed around the ears as the menu camera looks, along the ground (the ears may
+        // look a little up or down; the sounds stay level with the ground).
+        const std::optional<MenuAmbience::Call> call = m_menuAmbience.Update(m_frameDeltaTime);
+        if (!call.has_value())
+            return;
+        glm::vec3 ahead = m_audio.GetListenerForward();
+        ahead.y = 0.0f;
+        ahead = glm::length(ahead) > 0.001f ? glm::normalize(ahead) : glm::vec3(0.0f, 0.0f, -1.0f);
+        const glm::vec3 up(0.0f, 1.0f, 0.0f);
+        const glm::vec3 right = glm::cross(ahead, up);
+        const glm::vec3 position =
+            m_audio.GetListenerPosition() + right * call->offset.x + up * call->offset.y + ahead * call->offset.z;
+        const Audio::SoundEventHandle sound =
+            call->kind == MenuAmbience::Kind::Fly ? m_menuSounds.fly : m_menuSounds.crow;
+        m_audio.Play(sound, position, false, call->volume, call->pitch);
+    }
+
+    void Application::PlayMenuSounds()
+    {
+        for (const UI::MenuSound sound : m_gameUI.TakeMenuSounds())
+        {
+            switch (sound)
+            {
+                case UI::MenuSound::Move:
+                    PlayQuickMenuSound(m_lastMoveSound, m_menuSounds.move, 1.0f);
+                    break;
+                case UI::MenuSound::Press:
+                    m_audio.Play(m_menuSounds.press);
+                    break;
+                case UI::MenuSound::Back:
+                    m_audio.Play(m_menuSounds.press, std::nullopt, false, 1.0f, MenuBackPitch);
+                    break;
+                case UI::MenuSound::Increase:
+                    PlayQuickMenuSound(m_lastChangeSound, m_menuSounds.change, 1.0f);
+                    break;
+                case UI::MenuSound::Decrease:
+                    PlayQuickMenuSound(m_lastChangeSound, m_menuSounds.change, MenuDecreasePitch);
+                    break;
+            }
+        }
+    }
+
+    void Application::PlayQuickMenuSound(QuickMenuSound& last, Audio::SoundEventHandle sound, float pitch)
+    {
+        const Core::Clock::time_point now = Core::Clock::now();
+        if (last.voice.startOrder != 0 && now - last.startTime < MenuQuickSoundSpacing)
+            return;
+        m_audio.FadeOut(last.voice, MenuQuickSoundFadeSeconds);
+        last = {.voice = m_audio.Play(sound, std::nullopt, false, 1.0f, pitch), .startTime = now};
     }
 
     void Application::RestartLevel()
@@ -1890,7 +2032,11 @@ namespace Abomination
     {
         // The comment at the top of the file the game reads is kept (what the file is, who approved the grade).
         const std::expected<std::string, std::string> oldText = Core::ReadTextFile(m_assetsDirectory / path);
-        const std::string text = file.Write(oldText.has_value() ? std::string_view(*oldText) : SettingsFileComment);
+        SaveTextFile(file.Write(oldText.has_value() ? std::string_view(*oldText) : SettingsFileComment), path);
+    }
+
+    void Application::SaveTextFile(const std::string& text, const std::string& path) const
+    {
         for (const std::filesystem::path& folder : GetSaveFolders())
         {
             if (const std::expected<void, std::string> written = Core::WriteTextFile(folder / path, text);
@@ -1901,8 +2047,36 @@ namespace Abomination
         }
     }
 
+    void Application::LoadSoundTuning()
+    {
+        const std::filesystem::path fullPath = m_assetsDirectory / SoundTuningPath;
+        if (!std::filesystem::exists(fullPath))
+            return;
+        const std::expected<std::string, std::string> text = Core::ReadTextFile(fullPath);
+        if (!text.has_value())
+        {
+            Core::Log::Write(LogCategory::Audio, LogLevel::Error, "{} not read: {}", SoundTuningPath, text.error());
+            return;
+        }
+        std::expected<Audio::SoundTuning, std::string> tuning = Audio::ParseSoundTuning(*text);
+        if (!tuning.has_value())
+        {
+            Core::Log::Write(LogCategory::Audio, LogLevel::Error, "{}, {}", SoundTuningPath, tuning.error());
+            return;
+        }
+        m_audio.SetTuning(std::move(*tuning));
+    }
+
     void Application::SaveRequestedSettings()
     {
+        if (std::exchange(m_saveRequests.sounds, false))
+        {
+            const std::expected<std::string, std::string> oldText = Core::ReadTextFile(m_assetsDirectory / SoundTuningPath);
+            SaveTextFile(Audio::FormatSoundTuning(m_audio.GetTuning(),
+                                                  oldText.has_value() ? std::string_view(*oldText) : SoundTuningComment),
+                         SoundTuningPath);
+        }
+
         if (std::exchange(m_saveRequests.graphics, false))
         {
             Core::SettingsFile file;

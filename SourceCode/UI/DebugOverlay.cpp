@@ -131,7 +131,7 @@ namespace Abomination::UI
 
             // Every window is in a file of its own and gets only what it shows from the context.
             if (m_isAudioWindowOpen)
-                m_audioWindow.Draw(&m_isAudioWindowOpen, context.audio);
+                m_audioWindow.Draw(&m_isAudioWindowOpen, context.audio, context.saveRequests.sounds);
 
             if (m_isAnimationWindowOpen)
                 DrawAnimationWindow(&m_isAnimationWindowOpen, context.registry, context.renderAssets.models);

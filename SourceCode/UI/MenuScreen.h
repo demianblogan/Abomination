@@ -33,6 +33,17 @@ namespace Abomination::UI
         float seed = 0.0f;
     };
 
+    // What a menu sounds like (see MenuScreen::TakeSounds). The menus have no sound of their own: the application plays
+    // these, the same in the main menu, the options and the pause menu.
+    enum class MenuSound
+    {
+        Move,     // Another item selected, by the mouse or by the arrows.
+        Press,    // An item pressed.
+        Back,     // Back a page (BACK, Esc): the press, lower.
+        Increase, // A value a step on: a carousel or a slider to the right, the next tab.
+        Decrease, // A value a step back, to the left: the same, lower.
+    };
+
     // An item of a menu as every menu has it: its id in the document, the page it is on, and whether it can be pressed
     // at all (an item not available yet is grey and ignores the mouse and the arrows).
     struct MenuItemInfo
@@ -81,6 +92,9 @@ namespace Abomination::UI
         // Called by RmlUi for a click on an item (its id says which), and for the other events a menu listens to.
         void ProcessEvent(Rml::Event& event) override;
 
+        // The sounds of the menu since the last call, in their order, once.
+        [[nodiscard]] std::vector<MenuSound> TakeSounds();
+
     protected:
         // How much an item grows under the mouse; how long its light takes to fall after the mouse leaves it (seconds).
         static constexpr float HoverGrowth = 0.06f;
@@ -112,6 +126,13 @@ namespace Abomination::UI
         void MoveAmongItems(int step);
         void Select(std::optional<int> itemIndex, bool isByMouse);
         void PressItem(int itemIndex);
+        // Presses an item that has appeared, with its sound (BACK sounds as going back); nothing while the menu cannot
+        // take a press.
+        void PressWithSound(int itemIndex);
+        // A sound of the menu, for the application to play (see TakeSounds).
+        void QueueSound(MenuSound sound);
+        // Whether the item goes back a page: BACK, whose id is "back" or ends with "-back".
+        [[nodiscard]] bool IsBackItem(int itemIndex) const;
 
         // The items: their count, one of them, the index of the one with an id (it is there: the ids are the menu's own),
         // the place of an item among those of its page (from 0 at the top), the place of the last item of a page.
@@ -186,5 +207,7 @@ namespace Abomination::UI
         MenuPage m_questionedPage = MenuPage::None;
         bool m_isQuestionedPageKept = false;
         bool m_isShown = false;
+        // The sounds not taken yet (see TakeSounds).
+        std::vector<MenuSound> m_sounds;
     };
 }

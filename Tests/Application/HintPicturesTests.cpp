@@ -68,6 +68,28 @@ namespace Abomination
         EXPECT_EQ(saved, expected);
     }
 
+    TEST(HintPictures, ATurnEndsWhereTheSceneLooksInEveryPicture)
+    {
+        const std::vector<std::string> keys = {"motion-blur"};
+        HintPictureRun run(keys);
+        float angle = 0.0f;
+        int savedCount = 0;
+        while (!run.IsDone())
+        {
+            const HintPictureRun::Command command = run.GetCommand();
+            angle += command.turn;
+            if (command.isSaveDue)
+            {
+                // Turning in the very frame that is saved, and back at the angle of the scene.
+                EXPECT_FLOAT_EQ(command.turn, HintPictureRun::TurnDegrees);
+                EXPECT_FLOAT_EQ(angle, 0.0f);
+                ++savedCount;
+            }
+            run.Advance();
+        }
+        EXPECT_EQ(savedCount, 2);
+    }
+
     TEST(HintPictures, NoTwoPostEffectsMixInAPicture)
     {
         for (const HintScene& scene : GetHintScenes())

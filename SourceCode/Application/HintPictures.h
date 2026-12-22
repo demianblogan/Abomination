@@ -33,6 +33,9 @@ namespace Abomination
         Still,
         // The player has just been hurt by what stands in front of them.
         Blow,
+        // The player stands and turns their head: the game has stopped, but the eyes turn for the last frames before every
+        // picture and look, in the frame that is saved, exactly where the scene says.
+        Turn,
     };
 
     // One picture: the file it is saved as (without ".png") and the value of the option it shows.
@@ -93,6 +96,10 @@ namespace Abomination
         static constexpr int BlowFrames = 5;
         // (FSR 3 at a third of the size gathers a pixel over 72 frames).
         static constexpr int SettleFrames = 90;
+        // A turn of the head: how many frames before the picture it begins, and how far it goes every frame (degrees to the
+        // left): 180 a second, a player looking round quickly.
+        static constexpr int TurnFrames = 8;
+        static constexpr float TurnDegrees = 3.0f;
 
         // What to do in a frame.
         struct Command
@@ -105,6 +112,8 @@ namespace Abomination
             bool isStopped = false;
             // The value shown has just changed: apply its options.
             bool isPictureStart = false;
+            // How far the eyes turn in this frame (degrees, to the left).
+            float turn = 0.0f;
             // The frame is saved once it is drawn.
             bool isSaveDue = false;
         };

@@ -2995,6 +2995,7 @@ namespace Abomination
             m_hintPictures->GetPicture().choose(options);
             ApplyGameOptions(options);
         }
+        m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw += glm::radians(command.turn);
         if (command.isBlowDue)
         {
             // From the dog, or from straight ahead without one; as strong as the colors come fully apart.

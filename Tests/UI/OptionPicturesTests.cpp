@@ -65,8 +65,10 @@ namespace Abomination::UI
             options.graphics.isAmbientOcclusionEnabled = isOn;
             options.graphics.areWaterReflectionsEnabled = isOn;
             options.graphics.areScreenReflectionsEnabled = isOn;
+            options.graphics.isBloomEnabled = isOn;
+            options.graphics.isMotionBlurEnabled = isOn;
             for (const std::string_view row : {"CHROMATIC ABERRATION", "LIGHT SHAFTS", "AMBIENT OCCLUSION",
-                                               "WATER REFLECTIONS", "SCREEN REFLECTIONS"})
+                                               "WATER REFLECTIONS", "SCREEN REFLECTIONS", "BLOOM", "MOTION BLUR"})
                 show(row, options);
         }
         for (const GraphicsQuality quality : {GraphicsQuality::Low, GraphicsQuality::Medium, GraphicsQuality::High})

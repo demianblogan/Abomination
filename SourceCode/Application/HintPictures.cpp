@@ -86,6 +86,24 @@ namespace Abomination
              }},
         }};
 
+        constexpr std::array<HintPicture, 2> Bloom = {{
+            {"BloomOff", [](GameOptions& options) { options.graphics.isBloomEnabled = false; }},
+            {"BloomOn", [](GameOptions& options) { options.graphics.isBloomEnabled = true; }},
+        }};
+
+        // Smoothed in one picture: TAA softens a picture that moves a little too, and only the blur must differ.
+        template <bool Value>
+        void ChooseMotionBlur(GameOptions& options)
+        {
+            options.graphics.antiAliasing = UI::GraphicsAntiAliasing::FXAA;
+            options.graphics.isMotionBlurEnabled = Value;
+        }
+
+        constexpr std::array<HintPicture, 2> MotionBlur = {{
+            {"MotionBlurOff", ChooseMotionBlur<false>},
+            {"MotionBlurOn", ChooseMotionBlur<true>},
+        }};
+
         // The graveyard and the chapel: these parts of the level are finished, the pictures stay true.
         // VIEW is about single pixels: a small part of the screen shown large, the twigs of a bare tree before the sky, the
         // roofs behind it and the iron fence.
@@ -93,7 +111,7 @@ namespace Abomination
         constexpr float TwigsWidth = 294.0f / 1920.0f;
         constexpr glm::vec2 TwigsMiddle{0.411f, 0.432f};
 
-        constexpr std::array<HintScene, 8> Scenes = {{
+        constexpr std::array<HintScene, 10> Scenes = {{
             {.key = "anti-aliasing",
              .place = TwigsPlace,
              .width = TwigsWidth,
@@ -143,6 +161,18 @@ namespace Abomination
              .isWeaponShown = false,
              .isWindSeen = false,
              .pictures = ScreenReflections},
+            // The bright windows over the altar of the dark chapel.
+            {.key = "bloom",
+             .place = {384.0, 1100.0, 40.0, 90.0, 16.0},
+             .width = 0.7f,
+             .middle = {0.5f, 0.52f},
+             .isWeaponShown = false,
+             .pictures = Bloom},
+            // The weapon stays sharp: it moves with the eyes.
+            {.key = "motion-blur",
+             .place = {1104.0, 700.0, 40.0, 90.0, 5.0},
+             .moment = HintMoment::Turn,
+             .pictures = MotionBlur},
             {.key = "chromatic-aberration",
              .place = {1104.0, 920.0, 40.0, 90.0, -8.0},
              .moment = HintMoment::Blow,
@@ -235,6 +265,14 @@ namespace Abomination
         command.isStopped = true;
         command.isPictureStart = m_frame == 0;
         command.isSaveDue = m_frame == SettleFrames - 1;
+        if (GetScene().moment == HintMoment::Turn)
+        {
+            // First away to where the turn begins, there everything settles; then back, a step a frame.
+            if (m_frame == 0)
+                command.turn = -TurnDegrees * static_cast<float>(TurnFrames);
+            else if (m_frame >= SettleFrames - TurnFrames)
+                command.turn = TurnDegrees;
+        }
         return command;
     }
 

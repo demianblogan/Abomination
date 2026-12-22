@@ -42,7 +42,7 @@ namespace Abomination::UI
             return std::format("Images/Hints/Upscaling{}{}.jpg", name, scale);
         }
 
-        constexpr std::array<PictureRow, 7> PictureRows = {{
+        constexpr std::array<PictureRow, 9> PictureRows = {{
             {"ANTI-ALIASING", "AntiAliasing", AntiAliasingEndings, AntiAliasingValues,
              [](const GameOptions& options) { return static_cast<std::size_t>(options.graphics.antiAliasing); }},
             {"DYNAMIC SHADOWS", "DynamicShadows", QualityEndings, QualityValues,
@@ -59,6 +59,10 @@ namespace Abomination::UI
              {
                  return options.graphics.areScreenReflectionsEnabled && options.graphics.isAmbientOcclusionEnabled ? 1 : 0;
              }},
+            {"BLOOM", "Bloom", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t { return options.graphics.isBloomEnabled ? 1 : 0; }},
+            {"MOTION BLUR", "MotionBlur", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t { return options.graphics.isMotionBlurEnabled ? 1 : 0; }},
             {"CHROMATIC ABERRATION", "ChromaticAberration", SwitchEndings, SwitchValues,
              [](const GameOptions& options) -> std::size_t
              { return options.graphics.isChromaticAberrationEnabled ? 1 : 0; }},

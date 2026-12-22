@@ -63,6 +63,12 @@ namespace Abomination
         // about it: anywhere else it takes the eye away from the option.
         bool isInterfaceShown = false;
 
+        // Whether the weapon in the hands is in the picture; it hides a good part of it.
+        bool isWeaponShown = true;
+
+        // Whether the wind carries fog and leaves through the picture: not where they would lie over what it shows.
+        bool isWindSeen = true;
+
         std::span<const HintPicture> pictures;
     };
 

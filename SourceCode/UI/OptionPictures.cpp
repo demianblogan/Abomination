@@ -25,6 +25,8 @@ namespace Abomination::UI
 
         constexpr std::array<std::string_view, 3> AntiAliasingEndings = {"Off", "FXAA", "TAA"};
         constexpr std::array<std::string_view, 3> AntiAliasingValues = {"OFF", "FXAA", "TAA"};
+        constexpr std::array<std::string_view, 3> QualityEndings = {"Low", "Medium", "High"};
+        constexpr std::array<std::string_view, 3> QualityValues = {"LOW", "MEDIUM", "HIGH"};
         constexpr std::array<std::string_view, 1> Fsr3Only = {"FSR 3.1"};
         constexpr std::array<std::string_view, 3> UpscalingValues = {"BILINEAR", "FSR 1.0", "FSR 3.1"};
         // In the order of GetRenderScales.
@@ -40,9 +42,23 @@ namespace Abomination::UI
             return std::format("Images/Hints/Upscaling{}{}.jpg", name, scale);
         }
 
-        constexpr std::array<PictureRow, 2> PictureRows = {{
+        constexpr std::array<PictureRow, 7> PictureRows = {{
             {"ANTI-ALIASING", "AntiAliasing", AntiAliasingEndings, AntiAliasingValues,
              [](const GameOptions& options) { return static_cast<std::size_t>(options.graphics.antiAliasing); }},
+            {"DYNAMIC SHADOWS", "DynamicShadows", QualityEndings, QualityValues,
+             [](const GameOptions& options) { return static_cast<std::size_t>(options.graphics.shadows); }},
+            {"LIGHT SHAFTS", "LightShafts", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t { return options.graphics.areLightShaftsEnabled ? 1 : 0; }},
+            {"AMBIENT OCCLUSION", "AmbientOcclusion", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t { return options.graphics.isAmbientOcclusionEnabled ? 1 : 0; }},
+            {"WATER REFLECTIONS", "WaterReflections", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t { return options.graphics.areWaterReflectionsEnabled ? 1 : 0; }},
+            // Without ambient occlusion there are none, whatever the row says (it is grey then).
+            {"SCREEN REFLECTIONS", "ScreenReflections", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t
+             {
+                 return options.graphics.areScreenReflectionsEnabled && options.graphics.isAmbientOcclusionEnabled ? 1 : 0;
+             }},
             {"CHROMATIC ABERRATION", "ChromaticAberration", SwitchEndings, SwitchValues,
              [](const GameOptions& options) -> std::size_t
              { return options.graphics.isChromaticAberrationEnabled ? 1 : 0; }},

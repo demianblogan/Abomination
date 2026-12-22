@@ -744,6 +744,9 @@ namespace Abomination
             m_gameplay.isPlayerInvulnerable = true;
             m_gameplay.areMonstersFrozen = true;
             m_hintPictureOptions = m_options;
+            m_hintTrialPlace = options.startPlace;
+            m_hintFogWispCount = m_gameplay.fogWisps.settings.count;
+            m_hintLitterCount = m_gameplay.windLitter.settings.count;
             m_hintPictures.emplace(options.hintScenes);
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Pictures of the hints started, input is ignored");
         }
@@ -2950,8 +2953,10 @@ namespace Abomination
         {
             // The level as it is at its start, but for the player, who stands where the scene says, and the dogs of the
             // map, which are away.
-            m_level.SetPlayerStart(MakePlayerStart(scene.place));
+            m_level.SetPlayerStart(MakePlayerStart(m_hintTrialPlace.value_or(scene.place)));
             ResetLevel();
+            m_gameplay.fogWisps.settings.count = scene.isWindSeen ? m_hintFogWispCount : 0;
+            m_gameplay.windLitter.settings.count = scene.isWindSeen ? m_hintLitterCount : 0;
             Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
             m_gameplay.monsters.clear();
             if (scene.dogDistance > 0.0f)
@@ -2993,7 +2998,7 @@ namespace Abomination
             std::filesystem::create_directories(directory, error);
             const std::filesystem::path path = directory / std::format("{}.png", m_hintPictures->GetPicture().file);
             const Core::Image frame = Renderer::ReadFramePixels(m_window.GetWidthInPixels(), m_window.GetHeightInPixels());
-            const Core::Image picture = CutHintPicture(frame, scene.width, scene.middle);
+            const Core::Image picture = CutHintPicture(frame, m_hintTrialPlace.has_value() ? 1.0f : scene.width, scene.middle);
             if (const std::expected<void, std::string> saved = Core::SaveImageFile(path, picture); !saved.has_value())
                 Core::Log::Write(LogCategory::Core, LogLevel::Error, "Picture not saved: {}", saved.error());
             else
@@ -3241,6 +3246,9 @@ namespace Abomination
         const float lowering = Gameplay::CalculateWeaponLowering(m_gameplay.playerDeath);
         // No weapon in the hands behind the menu.
         if (!IsInLevel() || weaponViewModel == nullptr || lowering >= 1.0f)
+            return;
+        // Nor in a picture of the hints it would hide.
+        if (m_hintPictures.has_value() && !m_hintPictures->IsDone() && !m_hintPictures->GetScene().isWeaponShown)
             return;
         weaponViewModel->lowered = lowering * m_gameplay.playerDeath.settings.weaponLowerDistance;
 

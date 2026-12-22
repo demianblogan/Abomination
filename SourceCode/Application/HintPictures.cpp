@@ -48,6 +48,32 @@ namespace Abomination
             {"UpscalingFSR3At100", ChooseUpscaling<UI::GraphicsUpscaling::FSR3, 100>},
         }};
 
+        constexpr std::array<HintPicture, 3> Shadows = {{
+            {"DynamicShadowsLow", [](GameOptions& options) { options.graphics.shadows = UI::GraphicsQuality::Low; }},
+            {"DynamicShadowsMedium", [](GameOptions& options) { options.graphics.shadows = UI::GraphicsQuality::Medium; }},
+            {"DynamicShadowsHigh", [](GameOptions& options) { options.graphics.shadows = UI::GraphicsQuality::High; }},
+        }};
+
+        constexpr std::array<HintPicture, 2> LightShafts = {{
+            {"LightShaftsOff", [](GameOptions& options) { options.graphics.areLightShaftsEnabled = false; }},
+            {"LightShaftsOn", [](GameOptions& options) { options.graphics.areLightShaftsEnabled = true; }},
+        }};
+
+        constexpr std::array<HintPicture, 2> AmbientOcclusion = {{
+            {"AmbientOcclusionOff", [](GameOptions& options) { options.graphics.isAmbientOcclusionEnabled = false; }},
+            {"AmbientOcclusionOn", [](GameOptions& options) { options.graphics.isAmbientOcclusionEnabled = true; }},
+        }};
+
+        constexpr std::array<HintPicture, 2> WaterReflections = {{
+            {"WaterReflectionsOff", [](GameOptions& options) { options.graphics.areWaterReflectionsEnabled = false; }},
+            {"WaterReflectionsOn", [](GameOptions& options) { options.graphics.areWaterReflectionsEnabled = true; }},
+        }};
+
+        constexpr std::array<HintPicture, 2> ScreenReflections = {{
+            {"ScreenReflectionsOff", [](GameOptions& options) { options.graphics.areScreenReflectionsEnabled = false; }},
+            {"ScreenReflectionsOn", [](GameOptions& options) { options.graphics.areScreenReflectionsEnabled = true; }},
+        }};
+
         // With the pain effects, without which the colors do not come apart at all; their red edges belong to the interface,
         // which is not in these pictures.
         constexpr std::array<HintPicture, 2> ChromaticAberration = {{
@@ -61,13 +87,15 @@ namespace Abomination
         }};
 
         // The graveyard and the chapel: these parts of the level are finished, the pictures stay true.
+        // LIGHTING has no scene for CLOUDS: in a picture all of their values look the same.
+
         // VIEW is about single pixels: a small part of the screen shown large, the twigs of a bare tree before the sky, the
         // roofs behind it and the iron fence.
         constexpr std::array<double, 5> TwigsPlace = {1104.0, 1150.0, 40.0, 120.0, 10.0};
         constexpr float TwigsWidth = 294.0f / 1920.0f;
         constexpr glm::vec2 TwigsMiddle{0.411f, 0.432f};
 
-        constexpr std::array<HintScene, 3> Scenes = {{
+        constexpr std::array<HintScene, 8> Scenes = {{
             {.key = "anti-aliasing",
              .place = TwigsPlace,
              .width = TwigsWidth,
@@ -78,6 +106,45 @@ namespace Abomination
              .width = TwigsWidth,
              .middle = TwigsMiddle,
              .pictures = Upscaling},
+            // The shadow of a dog in the sun, close: on the flagstones of the square, a rough ground would hide its edge.
+            {.key = "dynamic-shadows",
+             .place = {740.0, -2740.0, -22.0, 90.0, -32.0},
+             .dogDistance = 2.0f,
+             .width = 0.32f,
+             .middle = {0.42f, 0.5f},
+             .isWeaponShown = false,
+             .isWindSeen = false,
+             .pictures = Shadows},
+            // The sun through a barred window of the chapel.
+            {.key = "light-shafts",
+             .place = {384.0, 560.0, 40.0, 330.0, 12.0},
+             .width = 0.34f,
+             .middle = {0.63f, 0.47f},
+             .isWeaponShown = false,
+             .pictures = LightShafts},
+            // Sacks at a wall of the chapel in the light of the lanterns: the shade under them and along the wall.
+            {.key = "ambient-occlusion",
+             .place = {64.0, 260.0, 40.0, 122.0, -28.0},
+             .width = 0.32f,
+             .middle = {0.43f, 0.46f},
+             .isWeaponShown = false,
+             .isWindSeen = false,
+             .pictures = AmbientOcclusion},
+            // The chapel in the lake, from the shore at the bridge.
+            {.key = "water-reflections",
+             .place = {0.0, -1960.0, -22.0, 78.0, 0.0},
+             .isWeaponShown = false,
+             .isWindSeen = false,
+             .pictures = WaterReflections},
+            // A dog in a puddle: the puddles are all on the square of the town.
+            {.key = "screen-reflections",
+             .place = {427.0, -2706.0, -22.0, 90.0, -22.0},
+             .dogDistance = 4.0f,
+             .width = 0.85f,
+             .middle = {0.5f, 0.45f},
+             .isWeaponShown = false,
+             .isWindSeen = false,
+             .pictures = ScreenReflections},
             {.key = "chromatic-aberration",
              .place = {1104.0, 920.0, 40.0, 90.0, -8.0},
              .moment = HintMoment::Blow,

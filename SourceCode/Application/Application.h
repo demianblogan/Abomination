@@ -644,5 +644,10 @@ namespace Abomination
         // Started with --hint-pictures: which scene and picture it is, and the options the game started with.
         std::optional<HintPictureRun> m_hintPictures;
         UI::GameOptions m_hintPictureOptions;
+        // How much fog and litter the wind carries, for the scenes after one without it (see HintScene::isWindSeen).
+        int m_hintFogWispCount = 0;
+        int m_hintLitterCount = 0;
+        // With --start: from there instead of the places of the scenes, the whole screen, to look for a place.
+        std::optional<std::array<double, 5>> m_hintTrialPlace;
     };
 }

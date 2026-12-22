@@ -61,7 +61,19 @@ namespace Abomination::UI
         {
             GameOptions options;
             options.graphics.isChromaticAberrationEnabled = isOn;
-            show("CHROMATIC ABERRATION", options);
+            options.graphics.areLightShaftsEnabled = isOn;
+            options.graphics.isAmbientOcclusionEnabled = isOn;
+            options.graphics.areWaterReflectionsEnabled = isOn;
+            options.graphics.areScreenReflectionsEnabled = isOn;
+            for (const std::string_view row : {"CHROMATIC ABERRATION", "LIGHT SHAFTS", "AMBIENT OCCLUSION",
+                                               "WATER REFLECTIONS", "SCREEN REFLECTIONS"})
+                show(row, options);
+        }
+        for (const GraphicsQuality quality : {GraphicsQuality::Low, GraphicsQuality::Medium, GraphicsQuality::High})
+        {
+            GameOptions options;
+            options.graphics.shadows = quality;
+            show("DYNAMIC SHADOWS", options);
         }
 
         std::set<std::string> taken;
@@ -73,7 +85,8 @@ namespace Abomination::UI
 
     TEST(OptionPictures, ARowSeenAtOnceBehindTheMenuHasNone)
     {
-        for (const std::string_view row : {"FIELD OF VIEW", "VIGNETTE", "FILM GRAIN", "BRIGHTNESS", "MASTER VOLUME", ""})
+        for (const std::string_view row :
+             {"FIELD OF VIEW", "CLOUDS", "VIGNETTE", "FILM GRAIN", "BRIGHTNESS", "MASTER VOLUME", ""})
             EXPECT_FALSE(FindOptionPicture(row, GameOptions()).has_value()) << row;
     }
 }

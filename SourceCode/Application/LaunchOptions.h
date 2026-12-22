@@ -60,7 +60,8 @@ namespace Abomination
 
         // --hint-pictures: takes the pictures of the hints of the options (see Application/HintPictures.h) into the folder
         // HintPictureDirectoryName next to the executable, and closes the game; Tools/HintPictures/Take.ps1 runs it.
-        // --hint-pictures=chromatic-aberration takes only the scenes of these keys; hintScenes holds them.
+        // --hint-pictures=chromatic-aberration takes only the scenes of these keys; hintScenes holds them. With --start all
+        // of them from there, the whole screen: to look for a place for a scene.
         bool isHintPictures = false;
         std::vector<std::string> hintScenes;
 

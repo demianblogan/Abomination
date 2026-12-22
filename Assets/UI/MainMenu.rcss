@@ -23,7 +23,7 @@
     width: 1060dp;
     height: 649dp;
     margin-left: -530dp;
-    padding: 92dp 120dp 0;
+    padding: 112dp 120dp 0;
     box-sizing: border-box;
     decorator: image(Images/CreditsLetter.png);
     font-family: Alegreya;

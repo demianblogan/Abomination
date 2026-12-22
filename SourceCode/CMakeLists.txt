@@ -126,6 +126,8 @@ set(LIBRARY_SOURCES
     Gameplay/Characters/CharacterCollision.cpp
     Gameplay/Characters/DamageKind.h
     Gameplay/Characters/Health.h
+    Gameplay/Effects/Crows.h
+    Gameplay/Effects/Crows.cpp
     Gameplay/Effects/Effects.h
     Gameplay/Effects/Effects.cpp
     Gameplay/Effects/Fires.h

@@ -279,6 +279,24 @@ namespace Abomination::Gameplay
         file.Bind("litter.sink_speed", litter.sinkSpeed);
         file.Bind("litter.fall_rate", litter.fallRate);
 
+        // The crows far away.
+        CrowSettings& crows = gameplay.crows.settings;
+        file.Bind("crows.count", crows.count);
+        file.Bind("crows.lowest_height", crows.lowestHeight);
+        file.Bind("crows.highest_height", crows.highestHeight);
+        file.Bind("crows.smallest_circle", crows.smallestCircle);
+        file.Bind("crows.largest_circle", crows.largestCircle);
+        file.Bind("crows.speed", crows.speed);
+        file.Bind("crows.shortest_pause", crows.shortestPause);
+        file.Bind("crows.longest_pause", crows.longestPause);
+        file.Bind("crows.largest_group", crows.largestGroup);
+        file.Bind("crows.passing_distance", crows.passingDistance);
+        file.Bind("crows.passing_lowest_height", crows.passingLowestHeight);
+        file.Bind("crows.passing_highest_height", crows.passingHighestHeight);
+        file.Bind("crows.passing_speed", crows.passingSpeed);
+        file.Bind("crows.stroke_rate", crows.strokeRate);
+        file.Bind("crows.size", crows.size);
+
         // The spent shells: how they fly out of the window, bounce, sound and smoke.
         ShellSettings& shells = gameplay.shells.settings;
         file.Bind("shells.side_speed", shells.sideSpeed);

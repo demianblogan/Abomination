@@ -122,6 +122,7 @@ the license check before a commercial release.
 | `Textures/Effects/Dust.png` | Alone Bull | `Tools/TextureGenerator` (32×32) | Own work | — | Dust of a pellet hitting a wall |
 | `Textures/Effects/FogNoise.png` | Alone Bull | `Tools/TextureGenerator` (128×128, tiling) | Own work | — | Soft grey lumps the wisps of fog creeping over the ground are made of |
 | `Textures/Effects/Leaves.png` | Alone Bull | `Tools/TextureGenerator` (8 kinds of 16×16) | Own work | — | Dead leaves, a twig and straw the wind blows over the ground |
+| `Textures/Effects/Crow.png` | Alone Bull | `Tools/TextureGenerator` (3 parts of 32×32) | Own work | — | The body (from above, from its side) and the wing of the crows far away |
 | `Textures/Effects/PelletMark.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | Mark a pellet leaves on a wall (decal) |
 | `Textures/Effects/Blood.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | Drop of blood of a pellet hitting a character |
 | `Textures/Effects/Fire.png` | Alone Bull | `Tools/TextureGenerator` (16 frames of 32×32 in a 128×128 sheet) | Own work | — | The torn flame of torches and braziers, played in a loop |

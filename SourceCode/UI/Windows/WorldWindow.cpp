@@ -1,6 +1,7 @@
 #include "UI/Windows/WorldWindow.h"
 
 #include "Gameplay/Effects/Effects.h"
+#include "Gameplay/Effects/Crows.h"
 #include "Gameplay/Effects/FogWisps.h"
 #include "Gameplay/Effects/WindLitter.h"
 #include "Gameplay/Weapons/Shells.h"
@@ -69,7 +70,7 @@ namespace Abomination::UI
                 Gameplay::ClearEffects(effects);
         }
 
-        void DrawWindTab(Gameplay::FogWispSettings& wisps, Gameplay::WindLitterSettings& litter)
+        void DrawWindTab(Gameplay::FogWispSettings& wisps, Gameplay::WindLitterSettings& litter, Gameplay::Crows& flock)
         {
             ImGui::SeparatorText("Wisps of fog");
             DrawIntSlider("Count", wisps.count, 0, 150, "How many there are around the eyes.");
@@ -95,10 +96,35 @@ namespace Abomination::UI
             DrawSlider("Wind speed", litter.windSpeed, 0.0f, 10.0f, "%.1f m/s");
             DrawSlider("Sink speed", litter.sinkSpeed, 0.1f, 4.0f, "%.2f m/s");
             DrawSlider("Falling leaves", litter.fallRate, 0.0f, 10.0f, "%.1f 1/s", "From the trees around the eyes.");
+
+            ImGui::SeparatorText("Crows");
+            Gameplay::CrowSettings& crows = flock.settings;
+            ImGui::TextUnformatted("The flock over the highest building");
+            DrawIntSlider("Count##Crows", crows.count, 0, 40);
+            DrawSlider("Lowest height", crows.lowestHeight, -30.0f, 30.0f, "%.0f m", "Over the top of the building.");
+            DrawSlider("Highest height", crows.highestHeight, -30.0f, 30.0f, "%.0f m");
+            DrawSlider("Smallest circle", crows.smallestCircle, 3.0f, 60.0f, "%.0f m");
+            DrawSlider("Largest circle", crows.largestCircle, 3.0f, 60.0f, "%.0f m");
+            DrawSlider("Speed##Crows", crows.speed, 0.0f, 20.0f, "%.1f m/s");
+            ImGui::TextUnformatted("The ones that pass");
+            DrawSlider("Shortest pause", crows.shortestPause, 0.5f, 60.0f, "%.1f s");
+            DrawSlider("Longest pause", crows.longestPause, 0.5f, 120.0f, "%.1f s");
+            DrawIntSlider("Largest group", crows.largestGroup, 0, 8, "0: none pass.");
+            DrawSlider("Passing distance", crows.passingDistance, 30.0f, 200.0f, "%.0f m", "Where their way begins and ends.");
+            DrawSlider("Passing lowest height", crows.passingLowestHeight, 5.0f, 50.0f, "%.0f m", "Over the eyes.");
+            DrawSlider("Passing highest height", crows.passingHighestHeight, 5.0f, 50.0f, "%.0f m");
+            DrawSlider("Passing speed", crows.passingSpeed, 2.0f, 25.0f, "%.1f m/s");
+            ImGui::TextUnformatted("All of them");
+            DrawSlider("Strokes", crows.strokeRate, 0.5f, 8.0f, "%.1f 1/s", "Strokes of the wings per second.");
+            DrawSlider("Size##Crows", crows.size, 0.5f, 5.0f, "%.2f", "1: half a meter from beak to tail, a real crow.");
+            // The circles and heights are chosen when a crow comes.
+            if (ImGui::Button("Fly in again"))
+                Gameplay::ClearCrows(flock);
             if (ImGui::Button("Reset"))
             {
                 wisps = Gameplay::FogWispSettings{};
                 litter = Gameplay::WindLitterSettings{};
+                crows = Gameplay::CrowSettings{};
             }
         }
 
@@ -173,6 +199,7 @@ namespace Abomination::UI
     void DrawWorldWindow(bool* isOpen, Physics::PhysicsSettings& physicsSettings,
                          World::CollisionDebugSettings& collisionSettings, Gameplay::Effects& effects, Gameplay::Shells& shells,
                          Gameplay::FogWispSettings& fogWisps, Gameplay::WindLitterSettings& litter,
+                         Gameplay::Crows& crows,
                          entt::registry& registry, bool& isSaveRequested)
     {
         ImGui::SetNextWindowPos(ScaleToUI(InitialPosition), ImGuiCond_FirstUseEver);
@@ -198,7 +225,7 @@ namespace Abomination::UI
 
             if (ImGui::BeginTabItem("Wind"))
             {
-                DrawWindTab(fogWisps, litter);
+                DrawWindTab(fogWisps, litter, crows);
                 ImGui::EndTabItem();
             }
 

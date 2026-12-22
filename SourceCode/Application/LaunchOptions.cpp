@@ -1,5 +1,6 @@
 #include "Application/LaunchOptions.h"
 
+#include <algorithm>
 #include <charconv>
 #include <ranges>
 #include <system_error>
@@ -31,6 +32,17 @@ namespace Abomination
         }
     }
 
+    namespace
+    {
+        // The whole seconds of --record, at most LongestRecording; 0 if the text is not a number.
+        int ParseSeconds(std::string_view text)
+        {
+            int seconds = 0;
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), seconds);
+            return error == std::errc{} && end == text.data() + text.size() ? std::clamp(seconds, 0, LongestRecording) : 0;
+        }
+    }
+
     LaunchOptions ParseLaunchOptions(std::span<const std::string_view> arguments)
     {
         LaunchOptions options;
@@ -46,6 +58,9 @@ namespace Abomination
                 options.isBake = options.isBakeDraft = true;
             else if (argument == "--screenshot")
                 options.isScreenshot = true;
+            else if (constexpr std::string_view Record = "--record="; argument.starts_with(Record) &&
+                                                                       ParseSeconds(argument.substr(Record.size())) > 0)
+                options.recordedSeconds = ParseSeconds(argument.substr(Record.size()));
             else if (argument == "--flashlight")
                 options.isFlashlightOn = true;
             else if (argument == "--sweep")

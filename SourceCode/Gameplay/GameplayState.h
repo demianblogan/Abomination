@@ -3,6 +3,7 @@
 #include "Audio/SoundEvent.h"
 #include "Gameplay/Camera/FreeFlyCameraController.h"
 #include "Gameplay/Characters/DamageKind.h"
+#include "Gameplay/Effects/Crows.h"
 #include "Gameplay/Effects/Effects.h"
 #include "Gameplay/Effects/FogWisps.h"
 #include "Gameplay/Effects/Gibs.h"
@@ -158,6 +159,9 @@ namespace Abomination::Gameplay
 
         // The dead leaves and twigs it lifts and lays down (see WindLitter.h).
         WindLitter windLitter;
+
+        // The crows circling far away over the roofs (see Crows.h).
+        Crows crows;
 
         // The light of the shots (see MuzzleLight.h).
         MuzzleLight muzzleLight;

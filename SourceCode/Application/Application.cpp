@@ -657,6 +657,7 @@ namespace Abomination
 
         // The game opens on the splash, then the main menu; a run for measuring goes straight into the level, with no fade.
         m_isScreenshotRun = options.isScreenshot;
+        m_recordingFramesLeft = options.recordedSeconds * RecordingFrameRate;
         if (StartsInLevel(options))
             m_screenFlow = ScreenFlow(GameScreen::Level, false);
 
@@ -773,6 +774,8 @@ namespace Abomination
         while (!m_window.IsCloseRequested())
         {
             const Core::TimePoint frameStartTime = Core::Clock::now();
+            // A recording: every frame counts as long as it will be shown in the film.
+            frameTimer.SetFixedDeltaTime(m_recordedFrameCount > 0 ? 1.0f / static_cast<float>(RecordingFrameRate) : 0.0f);
             frameTimer.StartFrame(frameStartTime);
 
             // 1. Input: first the devices get this frame's input, then the actions are calculated from them.
@@ -1360,8 +1363,9 @@ namespace Abomination
 
     void Application::UpdateWindEffects(float deltaTime)
     {
-        const glm::vec3 eyes =
-            Gameplay::CalculateViewTransform(m_gameplay, m_registry, m_fixedTimestep.GetInterpolationFactor()).position;
+        const Core::Transform viewTransform =
+            Gameplay::CalculateViewTransform(m_gameplay, m_registry, m_fixedTimestep.GetInterpolationFactor());
+        const glm::vec3 eyes = viewTransform.position;
         const Gameplay::WindGround ground{.walls = m_level.GetShotBrushes(), .water = m_level.GetWaterBrushes()};
         Gameplay::UpdateFogWisps(m_gameplay.fogWisps, ground, eyes, m_windTime, deltaTime);
 
@@ -1369,6 +1373,8 @@ namespace Abomination
         if (m_gameplay.windLitter.isFillingDue)
             m_gameplay.windLitter.trees = Gameplay::CollectTrees(m_registry, m_renderAssets.models);
         Gameplay::UpdateWindLitter(m_gameplay.windLitter, ground, eyes, m_windTime, deltaTime);
+        Gameplay::UpdateCrows(m_gameplay.crows, ground.walls, eyes, viewTransform.rotation * glm::vec3(0.0f, 0.0f, -1.0f),
+                              m_windTime, deltaTime);
     }
 
     void Application::ReloadChangedShaders(float deltaTime)
@@ -1414,6 +1420,7 @@ namespace Abomination
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
         Gameplay::ClearFogWisps(m_gameplay.fogWisps);
         Gameplay::ClearWindLitter(m_gameplay.windLitter);
+        Gameplay::ClearCrows(m_gameplay.crows);
         m_lightmapBake.Cancel();
         std::future<LevelFiles> levelFiles =
             std::async(std::launch::async, &Application::ReadLevelFiles, m_assetsDirectory / m_levelPath);
@@ -1435,6 +1442,7 @@ namespace Abomination
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
         Gameplay::ClearFogWisps(m_gameplay.fogWisps);
         Gameplay::ClearWindLitter(m_gameplay.windLitter);
+        Gameplay::ClearCrows(m_gameplay.crows);
         // Every sound, so nothing of the fight before is heard over the start (the screen is black: no sound of the
         // interface is cut off either).
         m_audio.StopAll();
@@ -2490,8 +2498,8 @@ namespace Abomination
                                   hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
         }
         {
-            // The leaves in the wind, solid like the world: the water and the fog are drawn over them, and TAA and FSR 3
-            // know their depth and how they moved.
+            // The leaves in the wind and the crows, solid like the world: the water and the fog are drawn over them, and
+            // TAA and FSR 3 know their depth and how they moved.
             Renderer::GLDebugGroup group("Wind litter");
             const bool writesObjectMotion = usesTemporalAntiAliasing || usesFsr3;
             const glm::mat4 previousViewProjection =
@@ -2700,6 +2708,9 @@ namespace Abomination
             if (m_isScreenshotRun && (m_screenFlow.GetScreen() == GameScreen::MainMenu || IsInLevel()) &&
                 m_screenFlow.GetTimeShown() >= ScreenshotDelay)
                 SaveMenuSceneScreenshot();
+            if (m_recordingFramesLeft > 0 && (m_screenFlow.GetScreen() == GameScreen::MainMenu || IsInLevel()) &&
+                m_screenFlow.GetTimeShown() >= ScreenshotDelay)
+                SaveRecordingFrame();
 
             // The title of the main menu and the fog behind the items of the menus under the mouse: under their text and
             // under the fade, which are in the interface. The pause menu has PAUSED in the interface, no title here.
@@ -2900,6 +2911,44 @@ namespace Abomination
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Screenshot saved: {}", Core::ToUTF8String(path));
     }
 
+    void Application::SaveRecordingFrame()
+    {
+        const std::filesystem::path directory = Platform::GetExecutableDirectory() / RecordingDirectoryName;
+        if (m_recordedFrameCount == 0)
+        {
+            std::error_code error;
+            std::filesystem::create_directories(directory, error);
+        }
+        ++m_recordedFrameCount;
+        --m_recordingFramesLeft;
+
+        // Packing a PNG takes longer than drawing the frame: on threads, a few at a time (every one holds a picture of the
+        // whole screen).
+        constexpr std::size_t LargestWriteCount = 4;
+        if (m_recordingWrites.size() >= LargestWriteCount)
+        {
+            m_recordingWrites.front().wait();
+            m_recordingWrites.erase(m_recordingWrites.begin());
+        }
+        m_recordingWrites.push_back(std::async(
+            std::launch::async,
+            [path = directory / std::format("Frame{:04}.png", m_recordedFrameCount),
+             frame = Renderer::ReadFramePixels(m_window.GetWidthInPixels(), m_window.GetHeightInPixels())]
+            {
+                if (const std::expected<void, std::string> saved = Core::SaveImageFile(path, frame); !saved.has_value())
+                    Core::Log::Write(LogCategory::Core, LogLevel::Error, "Frame not saved: {}", saved.error());
+            }));
+
+        if (m_recordingFramesLeft == 0)
+        {
+            // The destructors of the futures wait for the last frames.
+            m_recordingWrites.clear();
+            Core::Log::Write(LogCategory::Core, LogLevel::Info, "Recording saved: {} frames in {}", m_recordedFrameCount,
+                             Core::ToUTF8String(directory));
+            m_window.RequestClose();
+        }
+    }
+
     entt::entity Application::DrawShadowMap(const Renderer::View& view, float interpolationFactor,
                                             Renderer::SceneLighting& lighting)
     {
@@ -3021,6 +3070,7 @@ namespace Abomination
 
         m_sprites.Clear();
         Gameplay::AddLitterSprites(m_gameplay.windLitter, view.position, m_sprites);
+        Gameplay::AddCrowSprites(m_gameplay.crows, m_sprites);
         const glm::mat4 viewProjection = view.projectionMatrix * view.viewMatrix;
         if (previousViewProjection != nullptr)
             m_sceneFramebuffer.BeginColorAndObjectMotion();

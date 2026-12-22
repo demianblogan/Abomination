@@ -40,6 +40,23 @@ namespace Abomination
         EXPECT_FALSE(StartsInLevel(options));
     }
 
+    TEST(LaunchOptions, RecordTakesWholeSeconds)
+    {
+        const auto parse = [](std::string_view argument)
+        {
+            return ParseLaunchOptions(std::array<std::string_view, 1>{argument});
+        };
+
+        EXPECT_EQ(parse("--record=8").recordedSeconds, 8);
+        EXPECT_EQ(parse("--record=100000").recordedSeconds, LongestRecording);
+        EXPECT_FALSE(StartsInLevel(parse("--record=8")));
+        for (const std::string_view wrong : {"--record=", "--record=long", "--record=0", "--record=5s"})
+        {
+            EXPECT_EQ(parse(wrong).recordedSeconds, 0) << wrong;
+            EXPECT_EQ(parse(wrong).unknownArguments.size(), 1u) << wrong;
+        }
+    }
+
     TEST(LaunchOptions, MapIsRecognized)
     {
         const std::array<std::string_view, 2> arguments{"--bake", "--map=Maps/MainMenu.map"};

@@ -134,8 +134,8 @@ namespace Abomination
         // models, the shells and gibs), so it is as smooth as the view. deltaTime: the length of the frame (seconds).
         void UpdateVisuals(float deltaTime);
 
-        // What the wind carries around the eyes (the wisps of fog, the leaves), in the level and in the scene of the
-        // main menu.
+        // What the wind carries around the eyes (the wisps of fog, the leaves, the crows), in the level and in the scene
+        // of the main menu.
         void UpdateWindEffects(float deltaTime);
 
         // Hot reload of shaders (Debug builds): every ShaderCheckInterval seconds, the programs whose files changed are
@@ -273,8 +273,8 @@ namespace Abomination
         //                      lighting;
         //   UpdateLevelSunShadow - the shadow of the sun of the whole level for the beams in the fog, drawn again only when
         //                          the probes or the sun change; returns it (nullptr: no beams);
-        //   DrawWindLitter - the leaves in the wind, solid; with previousViewProjection (the camera of the frame before)
-        //                    also how they moved on the screen, for TAA and FSR 3;
+        //   DrawWindLitter - the leaves in the wind and the crows, solid; with previousViewProjection (the camera of the
+        //                    frame before) also how they moved on the screen, for TAA and FSR 3;
         //   DrawFogWisps  - the wisps of fog over the ground, over everything solid;
         //   DrawEffects   - the marks on the walls, the flames and the particles, seen through the view, in the fog;
         //   AddDebugLines - the lines of the debug tools of this frame (collision, characters, pellets, world axes);
@@ -316,6 +316,10 @@ namespace Abomination
 
         // Saves the frame drawn so far (the scene, before the interface) as the scene of the menu, and closes the game.
         void SaveMenuSceneScreenshot();
+
+        // Saves the frame drawn so far as the next one of the recording (see LaunchOptions::recordedSeconds), and closes the
+        // game after the last.
+        void SaveRecordingFrame();
 
         // After every frame of a sweep (--sweep): counts the frame, and once all steps are measured writes the report
         // (RenderSweepFileName next to the executable) and closes the game.
@@ -616,6 +620,11 @@ namespace Abomination
 
         // --screenshot: the scene of the menu is saved once it has been seen for ScreenshotDelay (see LaunchOptions).
         bool m_isScreenshotRun = false;
+
+        // --record: the frames still to be saved, how many are saved already, and the ones being written to disk.
+        int m_recordingFramesLeft = 0;
+        int m_recordedFrameCount = 0;
+        std::vector<std::future<void>> m_recordingWrites;
 
         // Started with --sweep: the steps of the render sweep, and the timer of the GPU it measures frames with.
         std::optional<RenderSweep> m_renderSweep;

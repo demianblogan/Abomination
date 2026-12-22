@@ -237,6 +237,7 @@ namespace Abomination::Gameplay
         state.effects.textures = LoadEffectTextures(renderAssets.textures);
         state.windLitter.texture =
             renderAssets.textures.Load("Textures/Effects/Leaves.png", Core::AssetLifetime::Global);
+        state.crows.texture = renderAssets.textures.Load("Textures/Effects/Crow.png", Core::AssetLifetime::Global);
         // Numbers, not colors, and read smoothly: fog has no crisp texels.
         state.fogWisps.texture =
             renderAssets.textures.Load("Textures/Effects/FogNoise.png", Core::AssetLifetime::Global,

@@ -151,6 +151,13 @@ namespace Abomination
         const std::string EnemySettingsPath = "Settings/Enemies.settings";
         const std::string WorldSettingsPath = "Settings/World.settings";
 
+        // The volume of every sound tuned by ear in the Audio window (see Audio::SoundTuning), and the comment a new file
+        // of it starts with.
+        const std::string SoundTuningPath = "Settings/Sounds.settings";
+        constexpr std::string_view SoundTuningComment =
+            "# The volume of every sound, tuned by ear in the Audio window of the debug overlay (F1): it multiplies the\r\n"
+            "# volume the code gives the sound, before its group and the master. See Audio::SoundTuning.\r\n";
+
         // The comment a settings file gets when it is saved for the first time; later saves keep the one in the file.
         constexpr std::string_view SettingsFileComment =
             "# Saved from the debug overlay (F1); names left out keep the defaults of the code. See Core::SettingsFile.\r\n";
@@ -510,6 +517,8 @@ namespace Abomination
         m_systemShaders = Renderer::LoadSystemShaders(m_renderAssets.shaders);
 
         m_menuSceneRenderer.Load(m_renderAssets.textures);
+
+        LoadSoundTuning();
 
         // The sounds of the menus: the interface group, heard in the pause too. Their pitch is hardly varied, so a value to
         // the left stays lower than one to the right. The sound of moving between items is much louder in its file than
@@ -2023,7 +2032,11 @@ namespace Abomination
     {
         // The comment at the top of the file the game reads is kept (what the file is, who approved the grade).
         const std::expected<std::string, std::string> oldText = Core::ReadTextFile(m_assetsDirectory / path);
-        const std::string text = file.Write(oldText.has_value() ? std::string_view(*oldText) : SettingsFileComment);
+        SaveTextFile(file.Write(oldText.has_value() ? std::string_view(*oldText) : SettingsFileComment), path);
+    }
+
+    void Application::SaveTextFile(const std::string& text, const std::string& path) const
+    {
         for (const std::filesystem::path& folder : GetSaveFolders())
         {
             if (const std::expected<void, std::string> written = Core::WriteTextFile(folder / path, text);
@@ -2034,8 +2047,36 @@ namespace Abomination
         }
     }
 
+    void Application::LoadSoundTuning()
+    {
+        const std::filesystem::path fullPath = m_assetsDirectory / SoundTuningPath;
+        if (!std::filesystem::exists(fullPath))
+            return;
+        const std::expected<std::string, std::string> text = Core::ReadTextFile(fullPath);
+        if (!text.has_value())
+        {
+            Core::Log::Write(LogCategory::Audio, LogLevel::Error, "{} not read: {}", SoundTuningPath, text.error());
+            return;
+        }
+        std::expected<Audio::SoundTuning, std::string> tuning = Audio::ParseSoundTuning(*text);
+        if (!tuning.has_value())
+        {
+            Core::Log::Write(LogCategory::Audio, LogLevel::Error, "{}, {}", SoundTuningPath, tuning.error());
+            return;
+        }
+        m_audio.SetTuning(std::move(*tuning));
+    }
+
     void Application::SaveRequestedSettings()
     {
+        if (std::exchange(m_saveRequests.sounds, false))
+        {
+            const std::expected<std::string, std::string> oldText = Core::ReadTextFile(m_assetsDirectory / SoundTuningPath);
+            SaveTextFile(Audio::FormatSoundTuning(m_audio.GetTuning(),
+                                                  oldText.has_value() ? std::string_view(*oldText) : SoundTuningComment),
+                         SoundTuningPath);
+        }
+
         if (std::exchange(m_saveRequests.graphics, false))
         {
             Core::SettingsFile file;

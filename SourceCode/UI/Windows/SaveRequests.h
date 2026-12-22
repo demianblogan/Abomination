@@ -16,5 +16,8 @@ namespace Abomination::UI
         bool player = false;
         bool enemies = false;
         bool world = false;
+
+        // The volume of every sound tuned by ear in the Audio window (see Audio::SoundTuning).
+        bool sounds = false;
     };
 }

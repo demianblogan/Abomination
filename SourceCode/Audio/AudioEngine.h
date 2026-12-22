@@ -3,6 +3,7 @@
 #include "Audio/SoundEvent.h"
 #include "Audio/SoundGroup.h"
 #include "Audio/SoundStore.h"
+#include "Audio/SoundTuning.h"
 #include "Core/Assets/AssetLifetime.h"
 
 #include <glm/vec3.hpp>
@@ -13,6 +14,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -117,6 +119,18 @@ namespace Abomination::Audio
 
         // Fades the stream out over seconds, then stops it; nothing if it plays nothing.
         void StopStream(Stream stream, float fadeOutSeconds);
+
+        // The path of what the stream plays or played last (see PlayStream), or empty if it never played.
+        [[nodiscard]] const std::string& GetStreamPath(Stream stream) const;
+
+        // The volume of every sound tuned by ear (see SoundTuning), from its file as the game starts: every sound event
+        // loaded after it takes its tuned volume, every stream started after it too.
+        void SetTuning(SoundTuning tuning);
+        // The tuning now, with what was tuned in the Audio window since, for its file.
+        [[nodiscard]] const SoundTuning& GetTuning() const noexcept;
+        // Tunes the volume of a sound by its name (a sound event, or the path of a stream): kept in the tuning, heard at
+        // once if the event is loaded or the stream plays it.
+        void TuneVolume(std::string_view name, float volume);
 
         // Where the ears are: position and the direction the listener looks (not necessarily normalized), game axes
         // (+Y up). Called every frame with the view of the camera.

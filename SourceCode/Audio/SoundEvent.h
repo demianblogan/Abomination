@@ -29,6 +29,10 @@ namespace Abomination::Audio
         // 1 plays the sound as recorded, 0.5 at half the volume.
         float volume = 1.0f;
 
+        // Times volume: the volume tuned by ear in the Audio window of the debug overlay and kept in its file (see
+        // SoundTuning), set when the event is loaded. volume is what the code gives the sound; this corrects it.
+        float tunedVolume = 1.0f;
+
         // The pitch changes at random by up to this part: 0.05 plays the sound between 5% lower and 5% higher (and
         // shorter or longer by as much, like a record played a bit faster or slower).
         float pitchVariation = 0.05f;

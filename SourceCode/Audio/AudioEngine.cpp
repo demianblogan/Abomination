@@ -135,6 +135,11 @@ namespace Abomination::Audio
         // and whether each is set up.
         std::array<ma_sound, static_cast<std::size_t>(Stream::Count)> streams{};
         std::array<bool, static_cast<std::size_t>(Stream::Count)> hasStreams{};
+        // What each stream plays or played last.
+        std::array<std::string, static_cast<std::size_t>(Stream::Count)> streamPaths;
+
+        // The volumes tuned by ear (see SoundTuning).
+        SoundTuning tuning;
 
         void ReleaseStream(std::size_t stream)
         {
@@ -229,7 +234,7 @@ namespace Abomination::Audio
             return *loaded;
         }
 
-        SoundEvent event{.group = group};
+        SoundEvent event{.group = group, .tunedVolume = FindTunedVolume(m_implementation->tuning, pathWithoutNumber)};
         for (int variant = 1; variant <= variantCount; ++variant)
             event.variants.push_back(LoadSound(pathWithoutNumber + std::to_string(variant) + ".ogg", lifetime));
 
@@ -321,7 +326,7 @@ namespace Abomination::Audio
         voice.eventKey = event.variants.front();
         voice.startOrder = state.nextStartOrder++;
 
-        ma_sound_set_volume(&voice.sound, event.volume * volumeScale);
+        ma_sound_set_volume(&voice.sound, event.volume * event.tunedVolume * volumeScale);
         voice.basePitch = pitchScale * (1.0f + state.random.GetFloat(-event.pitchVariation, event.pitchVariation));
         voice.isSlowed = IsOfTheWorld(event.group);
         ma_sound_set_pitch(&voice.sound, voice.basePitch * (voice.isSlowed ? state.timeScale : 1.0f));
@@ -371,6 +376,7 @@ namespace Abomination::Audio
         Implementation& state = *m_implementation;
         const auto slot = static_cast<std::size_t>(stream);
         state.ReleaseStream(slot);
+        state.streamPaths[slot] = path;
         if (!state.hasDevice)
             return;
 
@@ -390,6 +396,8 @@ namespace Abomination::Audio
         state.hasStreams[slot] = true;
 
         ma_sound_set_looping(sound, MA_TRUE);
+        // Its volume as tuned; the fade below changes the volume of its own fader, which multiplies this one.
+        ma_sound_set_volume(sound, FindTunedVolume(state.tuning, path));
         // From volume 0 to 1 over the time (-1 as the start would mean "from the volume it has now").
         ma_sound_set_fade_in_milliseconds(sound, 0.0f, 1.0f, static_cast<ma_uint64>(fadeInSeconds * 1000.0f));
         ma_sound_start(sound);
@@ -405,6 +413,35 @@ namespace Abomination::Audio
             return;
         ma_sound_stop_with_fade_in_milliseconds(&state.streams[slot], static_cast<ma_uint64>(fadeOutSeconds * 1000.0f));
         Core::Log::Write(LogCategory::Audio, LogLevel::Info, "Stream fading out");
+    }
+
+    const std::string& AudioEngine::GetStreamPath(Stream stream) const
+    {
+        return m_implementation->streamPaths[static_cast<std::size_t>(stream)];
+    }
+
+    void AudioEngine::SetTuning(SoundTuning tuning)
+    {
+        m_implementation->tuning = std::move(tuning);
+    }
+
+    const SoundTuning& AudioEngine::GetTuning() const noexcept
+    {
+        return m_implementation->tuning;
+    }
+
+    void AudioEngine::TuneVolume(std::string_view name, float volume)
+    {
+        Implementation& state = *m_implementation;
+        state.tuning.insert_or_assign(std::string(name), volume);
+
+        // A voice of the event playing now keeps its volume; the next play has the new one.
+        if (const std::optional<SoundEventHandle> event = state.events.Find(std::string(name)); event.has_value())
+            state.events.Get(*event)->tunedVolume = volume;
+
+        for (std::size_t stream = 0; stream < state.streams.size(); ++stream)
+            if (state.hasStreams[stream] && state.streamPaths[stream] == name)
+                ma_sound_set_volume(&state.streams[stream], volume);
     }
 
     void AudioEngine::SetListener(const glm::vec3& position, const glm::vec3& forward)

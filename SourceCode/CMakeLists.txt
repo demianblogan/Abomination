@@ -41,6 +41,8 @@ set(LIBRARY_SOURCES
     Audio/SoundGroup.h
     Audio/SoundStore.h
     Audio/SoundStore.cpp
+    Audio/SoundTuning.h
+    Audio/SoundTuning.cpp
     Audio/VoiceSelection.h
     Audio/VoiceSelection.cpp
 

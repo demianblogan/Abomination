@@ -249,6 +249,10 @@ namespace Abomination
         void ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const;
         void SaveRequestedSettings();
         void SaveSettingsFile(const Core::SettingsFile& file, const std::string& path) const;
+        // Writes the text of a file (path relative to the assets folder) into every folder of GetSaveFolders.
+        void SaveTextFile(const std::string& text, const std::string& path) const;
+        // The volumes of the sounds tuned by ear (see Audio::SoundTuning), from their file, before any sound is loaded.
+        void LoadSoundTuning();
         [[nodiscard]] std::vector<std::filesystem::path> GetSaveFolders() const;
 
         // Draws the frame (the game, then the debug overlay on top) and shows it on the screen.

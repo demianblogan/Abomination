@@ -5,10 +5,13 @@
 #include "Gameplay/Characters/DamageKind.h"
 #include "Gameplay/Effects/Crows.h"
 #include "Gameplay/Effects/Effects.h"
+#include "Gameplay/Effects/Flies.h"
 #include "Gameplay/Effects/FogWisps.h"
 #include "Gameplay/Effects/Gibs.h"
 #include "Gameplay/Effects/WindLitter.h"
+#include "Gameplay/Effects/WorldSounds.h"
 #include "Gameplay/Enemies/DogMind.h"
+#include "Gameplay/Player/Footsteps.h"
 #include "Gameplay/Player/PlayerController.h"
 #include "Gameplay/Player/Flashlight.h"
 #include "Gameplay/Player/PlayerDeath.h"
@@ -110,6 +113,8 @@ namespace Abomination::Gameplay
         PlayerDeath playerDeath;
 
         PlayerSounds playerSounds;
+        // Their steps (see Footsteps.h).
+        Footsteps footsteps;
         DogSounds dogSounds;
 
         // The monsters of the level (see Monsters.h); replaced when the level is.
@@ -162,6 +167,12 @@ namespace Abomination::Gameplay
 
         // The crows circling far away over the roofs (see Crows.h).
         Crows crows;
+
+        // The flies over the bodies (see Flies.h).
+        Flies flies;
+
+        // The fires, the lake, the crows and the flies heard (see WorldSounds.h).
+        WorldSounds worldSounds;
 
         // The light of the shots (see MuzzleLight.h).
         MuzzleLight muzzleLight;

@@ -74,6 +74,9 @@ namespace Abomination::World
         // hits the water itself (the axe). Without a grid: there are few.
         [[nodiscard]] BrushSet GetWaterBrushes() const noexcept;
 
+        // Places on the open water (see FindOpenWater); empty without water.
+        [[nodiscard]] std::span<const glm::vec3> GetOpenWater() const noexcept { return m_openWater; }
+
         // The navmesh of the world, built for the size of the dog; nullptr while it is still being built (see
         // CollectNavMesh) or if it could not be built (logged).
         [[nodiscard]] const Navigation::NavMesh* GetNavMesh() const noexcept;
@@ -136,6 +139,7 @@ namespace Abomination::World
         std::vector<CollisionBrush> m_collisionBrushes;
         std::vector<CollisionBrush> m_shotBrushes;
         std::vector<CollisionBrush> m_waterBrushes;
+        std::vector<glm::vec3> m_openWater;
         BrushGrid m_collisionGrid;
         BrushGrid m_shotGrid;
         std::optional<Navigation::NavMesh> m_navMesh;

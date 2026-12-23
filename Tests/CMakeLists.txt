@@ -52,12 +52,15 @@ set(TEST_SOURCES
     Gameplay/Effects/EffectsTests.cpp
     Gameplay/Effects/FiresTests.cpp
     Gameplay/Effects/CrowsTests.cpp
+    Gameplay/Effects/FliesTests.cpp
     Gameplay/Effects/FogWispsTests.cpp
     Gameplay/Effects/ParticlesTests.cpp
     Gameplay/Effects/TumblingTests.cpp
     Gameplay/Effects/WindLitterTests.cpp
+    Gameplay/Effects/WorldSoundsTests.cpp
     Gameplay/Player/DamageReactionTests.cpp
     Gameplay/Player/FlashlightTests.cpp
+    Gameplay/Player/FootstepsTests.cpp
     Gameplay/Player/LandingDipTests.cpp
     Gameplay/Player/PlayerDeathTests.cpp
     Gameplay/Player/PlayerSystemTests.cpp

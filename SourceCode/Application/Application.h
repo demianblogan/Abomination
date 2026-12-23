@@ -586,6 +586,8 @@ namespace Abomination
         // The theme and the wind of the main menu were started and not faded out since (see UpdateMenuBackground); when
         // the fly and the crow sound over them.
         bool m_isMenuBackgroundPlaying = false;
+        // The wind of the level plays.
+        bool m_isLevelWindPlaying = false;
         MenuAmbience m_menuAmbience{std::random_device{}()};
 
         UI::DebugOverlay m_debugOverlay;

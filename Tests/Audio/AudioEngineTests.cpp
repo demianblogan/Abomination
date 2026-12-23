@@ -75,4 +75,31 @@ namespace Abomination::Audio
         audio.SetGroupVolume(SoundGroup::Music, 3.0f);
         EXPECT_FLOAT_EQ(audio.GetGroupVolume(SoundGroup::Music), 1.0f);
     }
+
+    TEST(AudioEngine, TheLastVariantIsSkipped)
+    {
+        // Four variants, the third played last: the draws 0, 1, 2 give the other three.
+        EXPECT_EQ(SkipLastVariant(0, 2), 0u);
+        EXPECT_EQ(SkipLastVariant(1, 2), 1u);
+        EXPECT_EQ(SkipLastVariant(2, 2), 3u);
+    }
+
+    TEST(AudioEngine, AStoppedVoiceNoLongerPlays)
+    {
+        AudioEngine audio(GetEmptyAssetsDirectory());
+        const SoundEventHandle loop = audio.LoadSoundEvent("Sounds/Test/Loop", 1, SoundGroup::Ambient,
+                                                           Core::AssetLifetime::Global);
+        audio.GetSoundEvent(loop)->isOutdoors = true;
+        const VoiceId voice = audio.Play(loop, glm::vec3(3.0f, 0.0f, 0.0f), true, 0.0f);
+        EXPECT_EQ(audio.IsPlaying(voice), audio.HasDevice());
+
+        // Harmless with or without a sound card, and for a voice that is gone.
+        audio.SetVoiceVolume(voice, 0.0f);
+        audio.SetVoicePosition(voice, glm::vec3(1.0f));
+        audio.SetIndoors(0.5f);
+        audio.Stop(voice);
+        EXPECT_FALSE(audio.IsPlaying(voice));
+        audio.SetVoiceVolume(voice, 1.0f);
+        EXPECT_FALSE(audio.IsPlaying(VoiceId{}));
+    }
 }

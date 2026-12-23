@@ -134,6 +134,8 @@ set(LIBRARY_SOURCES
     Gameplay/Effects/Effects.cpp
     Gameplay/Effects/Fires.h
     Gameplay/Effects/Fires.cpp
+    Gameplay/Effects/Flies.h
+    Gameplay/Effects/Flies.cpp
     Gameplay/Effects/FogWisps.h
     Gameplay/Effects/FogWisps.cpp
     Gameplay/Effects/Gibs.h
@@ -146,6 +148,8 @@ set(LIBRARY_SOURCES
     Gameplay/Effects/Wind.cpp
     Gameplay/Effects/WindLitter.h
     Gameplay/Effects/WindLitter.cpp
+    Gameplay/Effects/WorldSounds.h
+    Gameplay/Effects/WorldSounds.cpp
     Gameplay/Enemies/Corpses.h
     Gameplay/Enemies/Corpses.cpp
     Gameplay/Enemies/DogMind.h
@@ -166,6 +170,8 @@ set(LIBRARY_SOURCES
     Gameplay/Player/Player.cpp
     Gameplay/Player/PlayerController.h
     Gameplay/Player/PlayerController.cpp
+    Gameplay/Player/Footsteps.h
+    Gameplay/Player/Footsteps.cpp
     Gameplay/Player/PlayerDeath.h
     Gameplay/Player/PlayerDeath.cpp
     Gameplay/Player/PlayerSystem.h

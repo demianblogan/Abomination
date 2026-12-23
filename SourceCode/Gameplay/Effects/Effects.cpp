@@ -108,6 +108,53 @@ namespace Abomination::Gameplay
                 });
         }
 
+        // A pellet went into the water at point: it is fast and small, so the water closes behind it and shoots up in a
+        // narrow jet, the drops of one jet strung out from the surface to its top.
+        void SpawnWaterJet(Effects& effects, const glm::vec3& point, const glm::vec3& normal)
+        {
+            const EffectSettings& settings = effects.settings;
+            Core::Random& random = effects.random;
+            constexpr float FullTurn = 2.0f * std::numbers::pi_v<float>;
+
+            // Every jet of a shot is of another height.
+            const float jetSpeed = settings.pelletJetSpeed * random.GetFloat(0.65f, 1.0f);
+            for (int drop = 0; drop < settings.pelletJetDropCount; ++drop)
+            {
+                // The drops of the top fly the straightest.
+                const float rise = random.GetFloat(0.35f, 1.0f);
+                const float size = random.GetFloat(0.5f, 1.1f);
+                effects.particles.Emit(Particle{
+                    .position = point + normal * 0.03f,
+                    .velocity = RandomDirectionAround(random, normal, 0.7f + 0.25f * rise) * jetSpeed * rise,
+                    .lifetime = 0.35f + 0.55f * rise,
+                    .startHalfSize = settings.axeBitHalfSize * size,
+                    .endHalfSize = settings.axeBitHalfSize * size * 0.6f,
+                    .rotation = random.GetFloat(0.0f, FullTurn),
+                    .startColor = {1.0f, 1.0f, 1.0f, 1.0f},
+                    .endColor = {1.0f, 1.0f, 1.0f, 0.2f},
+                    .gravityScale = 1.0f,
+                    .drag = 0.3f,
+                    .texture = effects.textures.waterDrop,
+                });
+            }
+
+            // The spray round the jet: puffs that rise with it, each a little higher, and are blown apart.
+            for (int puff = 0; puff < 3; ++puff)
+                effects.particles.Emit(Particle{
+                    .position = point + normal * 0.08f,
+                    .velocity = normal * jetSpeed * (0.25f + 0.2f * static_cast<float>(puff)) * random.GetFloat(0.8f, 1.2f),
+                    .lifetime = random.GetFloat(0.3f, 0.5f),
+                    .startHalfSize = settings.splashSprayHalfSize * 0.35f,
+                    .endHalfSize = settings.splashSprayHalfSize * 1.1f,
+                    .rotation = random.GetFloat(0.0f, FullTurn),
+                    .startColor = {1.0f, 1.0f, 1.0f, 0.75f},
+                    .endColor = {1.0f, 1.0f, 1.0f, 0.0f},
+                    .gravityScale = 0.7f,
+                    .drag = 1.5f,
+                    .texture = effects.textures.spray,
+                });
+        }
+
         // Bits thrown off a solid surface: sparks off stone and iron, chips off wood, clods off earth (count of them, see
         // EffectSettings::axeBit...). Nothing off cloth, water or a dead body (its heart has stopped: no blood spurts).
         void EmitSurfaceBits(Effects& effects, const glm::vec3& point, const glm::vec3& normal, World::Surface surface,
@@ -205,10 +252,11 @@ namespace Abomination::Gameplay
         const EffectSettings& settings = effects.settings;
         Core::Random& random = effects.random;
 
-        // Water: a small splash and a ring, no mark.
+        // Water: a small splash, a jet thrown up and a ring, no mark.
         if (surface == World::Surface::Water)
         {
             SpawnSplash(effects, point, normal, settings.pelletSplashStrength);
+            SpawnWaterJet(effects, point, normal);
             return;
         }
 

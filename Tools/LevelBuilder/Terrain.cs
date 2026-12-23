@@ -20,8 +20,10 @@ using System.Collections.Generic;
 // to the edge of the water (Water) along the shores over BankWidth, and flattened round the square of the battle.
 //
 // Under the water the bed goes on down: shallow at the shores, deepest (3 m in the lake, 2 m in the rivers) once 12 m
-// out, and uneven. Round the stone of the island and the bridge it rises again into a shoal of mud and stones at their
-// foot, so they stand on the bed and not over a pit. Inside the island there are no triangles: the island is there.
+// out, and uneven. Round the stone of the island it rises again into a shoal of mud and stones at its foot, so it stands on
+// the bed and not over a pit; but not under the bridge, which is there because the water is deep: the bed is at its depth
+// there, and the piers and the stone of the island go down to it. Inside the island there are no triangles: the island
+// is there.
 // Under all of it lies one slab of mud, deeper than the deepest bed, so no gap ever opens into the void.
 //
 // The whole layer has a lightmap scale of 8: a luxel every meter instead of 12.5 cm (see World::MapBrush::lightmapScale),
@@ -39,15 +41,17 @@ public static class Terrain
     const string NoDraw = "Common/NoDraw";
 
     // The heights of the island (its ground) and of the edge of the water, where the shores meet the bed (as in
-    // Courtyard.cs; the stone of the island and the bridge goes down to Water - 32).
+    // Courtyard.cs; the stone of the island goes down to Water - 32, at the bridge down to the slab under the bed).
     public const double Ground = -48, Water = -128;
 
     // How deep the bed goes under the edge of the water: in the lake and in the rivers; how far out it gets there (12 m);
-    // how high the shoal at the foot of the island and the bridge stands over the edge of the water, and how wide it is.
+    // how high the shoal at the foot of the island stands over the edge of the water, how wide it is, and how far from the
+    // bridge it begins and is whole again.
     const double LakeDepth = 96, RiverDepth = 64, DeepAfter = 384, ShoalHeight = 16, ShoalWidth = 192;
+    const double ShoalFromBridge = 288, ShoalWholeFromBridge = 640;
 
     // The slab of mud under everything: its top below the deepest bed.
-    const double BedSlabTop = Water - LakeDepth - 64;
+    public const double BedSlabTop = Water - LakeDepth - 64;
 
     // The box of the sky round the whole town: walls at the edges of the land, its top 64 m up (the hills rise 14 m, the
     // houses and trees on them as much again).
@@ -244,11 +248,13 @@ public static class Terrain
         double bump = 16 * Noise(xm / 6 + 41, ym / 6 + 3) * SmoothStep(0, DeepAfter, -toWater);
         double bedHeight = Water - depth + bump;
 
-        // Up again into the shoal at the foot of the stone: highest at the stone, down to the bed ShoalWidth away, its top
-        // uneven (stones and heaps of mud, up to half a meter).
-        double toStone = Math.Min(DistanceToRectangles(Island, x, y), DistanceToRectangles(Bridge, x, y));
+        // Up again into the shoal at the foot of the island: highest at the stone, down to the bed ShoalWidth away, its top
+        // uneven (stones and heaps of mud, up to half a meter). Under the bridge and beside it no shoal: open water.
+        double toStone = DistanceToRectangles(Island, x, y);
         double shoal = Water + ShoalHeight + 16 * Noise(xm / 3 + 7, ym / 3 + 29);
-        return bedHeight + (shoal - bedHeight) * (1 - SmoothStep(0, ShoalWidth, toStone));
+        double share = (1 - SmoothStep(0, ShoalWidth, toStone)) *
+                       SmoothStep(ShoalFromBridge, ShoalWholeFromBridge, DistanceToRectangles(Bridge, x, y));
+        return bedHeight + (shoal - bedHeight) * share;
     }
 
     // A brush of the ground: the triangle a, b, c (counter-clockwise or not) as its top, walls straight down from its

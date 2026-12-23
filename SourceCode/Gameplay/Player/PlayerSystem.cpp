@@ -5,6 +5,7 @@
 #include "Core/Scene/Transform.h"
 #include "Core/Scene/TransformInterpolation.h"
 #include "Gameplay/Characters/CharacterCollision.h"
+#include "Gameplay/Player/Footsteps.h"
 #include "Gameplay/Player/Player.h"
 #include "Gameplay/Player/PlayerDeath.h"
 #include "Physics/CharacterBody.h"
@@ -112,7 +113,8 @@ namespace Abomination::Gameplay
         return glm::mix(QuietestVolume, 1.0f, loudness);
     }
 
-    void UpdatePlayerSounds(GameplayState& state, const entt::registry& registry, Audio::AudioEngine& audio)
+    void UpdatePlayerSounds(GameplayState& state, const entt::registry& registry, const World::BrushSet& walls,
+                            Audio::AudioEngine& audio, float tickDuration)
     {
         PlayerSounds& sounds = state.playerSounds;
         const Physics::CharacterBody& body = registry.get<Physics::CharacterBody>(state.player);
@@ -127,13 +129,14 @@ namespace Abomination::Gameplay
         if (body.hasJumped)
             audio.Play(sounds.jump, position);
 
+        // Before the landing, which sounds of the ground found here.
+        UpdateFootsteps(state, registry, walls, audio, position, tickDuration);
+
         if (!sounds.wasOnGround && body.isOnGround)
         {
             const float volume = CalculateLandingVolume(-sounds.previousVerticalSpeed);
             if (volume > 0.0f)
-            {
-                audio.Play(sounds.land, position, false, volume);
-            }
+                PlayLanding(state, audio, position, volume);
         }
 
         sounds.wasOnGround = body.isOnGround;

@@ -283,6 +283,18 @@ namespace Abomination::UI
         GetFrontMenu().ChangeSelected(step);
     }
 
+    void GameUI::UseGamepadInMenu()
+    {
+        // Until the mouse moves again, RmlUi then has nothing under the cursor.
+        m_context->ProcessMouseLeave();
+        GetFrontMenu().KeepSelection();
+    }
+
+    void GameUI::ResumeFromPauseMenu()
+    {
+        m_pauseMenu->Resume();
+    }
+
     bool GameUI::IsMenuWaitingForInput() const
     {
         return m_optionsMenu->IsWaitingForInput();

@@ -43,6 +43,10 @@ namespace Abomination::UI
         // Esc: on its own page RESUME (a second Esc goes on with the game, as the first one paused it); on the question NO.
         void GoBack() override;
 
+        // The Menu button of a gamepad, which paused the game: the game goes on from any page. With options changed and not
+        // saved they are asked about first.
+        void Resume();
+
         // How far the dark behind the menu has come, 0..1: it comes in over DarkeningDuration after the menu is shown.
         [[nodiscard]] float GetDarkening() const noexcept;
 

@@ -1095,27 +1095,39 @@ namespace Abomination
                                  !m_screenFlow.IsLeaving();
         if (isMenuShown && m_gameUI.IsMenuWaitingForInput())
             TakeBindingInput();
-        // The keys of the menu: the arrows move its selection, Enter presses it, Esc goes back a page, Delete empties a
-        // key of KEY BINDINGS; the wheel scrolls its list.
+        // The keys of the menu: the arrows (the D-pad) move its selection, Enter (A) presses it, Esc (B) goes back a page,
+        // Delete empties a key of KEY BINDINGS; the wheel scrolls its list. The Menu button of the gamepad, which paused the
+        // game, lets it go on from any page of the pause menu.
         else if (isMenuShown)
         {
             const Input::Keyboard& keyboard = m_inputDevices.keyboard;
+            const Input::Gamepad& gamepad = m_inputDevices.gamepad;
             if (keyboard.WasKeyPressed(Input::Key::Delete))
                 m_gameUI.ClearBindingInMenu();
             m_gameUI.ScrollMenu(mouse.GetWheelMovement());
-            if (keyboard.WasKeyPressed(Input::Key::Up))
+            if (keyboard.WasKeyPressed(Input::Key::Up) || gamepad.WasButtonPressed(Input::GamepadButton::DPadUp))
                 m_gameUI.MoveInMenu(-1);
-            if (keyboard.WasKeyPressed(Input::Key::Down))
+            if (keyboard.WasKeyPressed(Input::Key::Down) || gamepad.WasButtonPressed(Input::GamepadButton::DPadDown))
                 m_gameUI.MoveInMenu(1);
-            if (keyboard.WasKeyPressed(Input::Key::Left))
+            if (keyboard.WasKeyPressed(Input::Key::Left) || gamepad.WasButtonPressed(Input::GamepadButton::DPadLeft))
                 m_gameUI.ChangeInMenu(-1);
-            if (keyboard.WasKeyPressed(Input::Key::Right))
+            if (keyboard.WasKeyPressed(Input::Key::Right) || gamepad.WasButtonPressed(Input::GamepadButton::DPadRight))
                 m_gameUI.ChangeInMenu(1);
-            if (keyboard.WasKeyPressed(Input::Key::Enter) || keyboard.WasKeyPressed(Input::Key::KeypadEnter))
+            if (keyboard.WasKeyPressed(Input::Key::Enter) || keyboard.WasKeyPressed(Input::Key::KeypadEnter) ||
+                gamepad.WasButtonPressed(Input::GamepadButton::South))
                 m_gameUI.PressInMenu();
-            if (m_actionStates.WasActionStarted(Input::Action::Pause))
+            if (keyboard.WasKeyPressed(Input::Key::Escape) || gamepad.WasButtonPressed(Input::GamepadButton::East))
                 m_gameUI.GoBackInMenu();
+            if (m_isPaused && gamepad.WasButtonPressed(Input::GamepadButton::Start))
+                m_gameUI.ResumeFromPauseMenu();
         }
+
+        // With a gamepad in the hands the cursor is in the way: it is hidden until the mouse moves, unless a debug window
+        // needs it. After the presses above: the first press of the D-pad selects the first item, not the second.
+        const bool isGamepadInUse = m_inputDevices.deviceInUse == Input::DeviceInUse::Gamepad;
+        m_window.SetCursorVisible(!isGamepadInUse || m_debugOverlay.IsVisible() || m_debugOverlay.IsConsoleOpen());
+        if (isMenuShown && isGamepadInUse)
+            m_gameUI.UseGamepadInMenu();
         bool isMouseButtonHeld = false;
         for (int button = 1; button <= 5; ++button)
             isMouseButtonHeld = isMouseButtonHeld || mouse.IsButtonHeld(static_cast<Input::MouseButton>(button));
@@ -2043,7 +2055,8 @@ namespace Abomination
     void Application::TakeBindingInput()
     {
         const Input::Keyboard& keyboard = m_inputDevices.keyboard;
-        if (keyboard.WasKeyPressed(Input::Key::Escape))
+        if (keyboard.WasKeyPressed(Input::Key::Escape) ||
+            m_inputDevices.gamepad.WasButtonPressed(Input::GamepadButton::East))
         {
             m_gameUI.CancelBindingInMenu();
             return;

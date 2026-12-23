@@ -164,6 +164,7 @@ namespace Abomination::Platform
         , m_widthInPixels(other.m_widthInPixels)
         , m_heightInPixels(other.m_heightInPixels)
         , m_displayScale(other.m_displayScale)
+        , m_isCursorVisible(other.m_isCursorVisible)
         , m_rmlUiBackend(std::exchange(other.m_rmlUiBackend, nullptr))
         , m_gamepads(std::move(other.m_gamepads))
     {}
@@ -181,6 +182,7 @@ namespace Abomination::Platform
             m_widthInPixels = other.m_widthInPixels;
             m_heightInPixels = other.m_heightInPixels;
             m_displayScale = other.m_displayScale;
+            m_isCursorVisible = other.m_isCursorVisible;
             m_rmlUiBackend = std::exchange(other.m_rmlUiBackend, nullptr);
             m_gamepads = std::move(other.m_gamepads);
         }
@@ -311,6 +313,27 @@ namespace Abomination::Platform
     void Window::SetRelativeMouseMode(bool isEnabled)
     {
         SDL_SetWindowRelativeMouseMode(m_window, isEnabled);
+    }
+
+    void Window::SetCursorVisible(bool isVisible)
+    {
+        if (isVisible == m_isCursorVisible)
+            return;
+        m_isCursorVisible = isVisible;
+
+        // ImGui shows the cursor again in every frame, unless it is told to leave it alone.
+        if (ImGui::GetCurrentContext() != nullptr)
+        {
+            ImGuiIO& io = ImGui::GetIO();
+            if (isVisible)
+                io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
+            else
+                io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+        }
+        if (isVisible)
+            SDL_ShowCursor();
+        else
+            SDL_HideCursor();
     }
 
     void Window::SetVSyncMode(VSyncMode mode)

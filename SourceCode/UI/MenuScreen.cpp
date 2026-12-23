@@ -224,6 +224,23 @@ namespace Abomination::UI
         Select(items[static_cast<std::size_t>(position)], false);
     }
 
+    void MenuScreen::KeepSelection()
+    {
+        // Not while the page changes: the page to come selects anew (see UpdateItems).
+        if (!m_isShown || !m_motion.CanPress())
+            return;
+        m_isSelectedByMouse = false;
+        if (IsSelectedOnPage())
+            return;
+        for (int index = 0; index < GetItemCount(); ++index)
+            if (GetItem(index).page == m_motion.GetPage() && IsItemAvailable(index))
+            {
+                // Silently, as on a page that selects its first item itself.
+                m_selected = index;
+                return;
+            }
+    }
+
     void MenuScreen::PressSelected()
     {
         if (m_isShown && IsSelectedOnPage())

@@ -104,6 +104,19 @@ namespace Abomination::UI
         }
     }
 
+    void PauseMenu::Resume()
+    {
+        if (!IsShown() || m_isAnswered)
+            return;
+        if (m_options.IsShown() && m_options.HasUnsavedOptions())
+        {
+            m_options.AskToSave();
+            return;
+        }
+        QueueSound(MenuSound::Back);
+        m_choice = PauseMenuChoice::Resume;
+    }
+
     float PauseMenu::GetDarkening() const noexcept
     {
         // Smoothstep: the dark eases in and settles, like the fades between the screens.

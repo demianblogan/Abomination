@@ -69,6 +69,10 @@ namespace Abomination::Platform
         // it moved, without stopping at the edges of the screen. Used for looking around with the mouse.
         void SetRelativeMouseMode(bool isEnabled);
 
+        // Shows or hides the cursor while the mouse is free (the menus with a gamepad need none). The game asks every frame;
+        // only a change does something.
+        void SetCursorVisible(bool isVisible);
+
         // Turns V-Sync off, on or adaptive (see VSyncMode). Takes effect from the next SwapBuffers(), the window does not
         // have to be created again. When the driver refuses adaptive V-Sync, the window falls back to On. The graphics
         // driver settings can force V-Sync on or off regardless of this call.
@@ -124,6 +128,7 @@ namespace Abomination::Platform
         int m_widthInPixels = 0;
         int m_heightInPixels = 0;
         float m_displayScale = 1.0f;
+        bool m_isCursorVisible = true;
         RmlUiPlatformBackend* m_rmlUiBackend = nullptr;
 
         // Their input comes with the events of the window.

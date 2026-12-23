@@ -722,6 +722,13 @@ namespace Abomination::UI
                m_options.language != m_savedOptions.language;
     }
 
+    void OptionsMenu::AskToSave()
+    {
+        // Leaving a page of options with changes asks (see LeavePage).
+        if (m_motion.GetPage() != MenuPage::Question)
+            GoBack();
+    }
+
     void OptionsMenu::LeavePage(MenuPage page)
     {
         switch (page)

@@ -74,6 +74,11 @@ namespace Abomination::UI
         // click RmlUi reports: the menu takes no click until the buttons are free again.
         void SetMouseHeld(bool isHeld);
 
+        // Whether the options were changed and not saved yet: leaving a page asks about them.
+        [[nodiscard]] bool HasUnsavedOptions() const;
+        // The game is to go on with such options: asks about them, if it is not asking already.
+        void AskToSave();
+
         // The options as they are saved (at the start, or changed elsewhere: Alt+Enter), and the resolutions of the monitor.
         void SetOptions(const GameOptions& options);
         // The graphics options RESET TO DEFAULTS gives (they depend on the video card, see GetDefaultGraphicsOptions).
@@ -178,7 +183,6 @@ namespace Abomination::UI
         // Shows the rows of options, the letter of the selected one, the title of the page and the dark behind it.
         void UpdatePage(float deltaTime) override;
 
-        [[nodiscard]] bool HasUnsavedOptions() const;
         // BACK (or Esc) on a page: to the page above it, asking first on a page of options with changes not saved; the
         // options closing from the list of the sections.
         void LeavePage(MenuPage page);

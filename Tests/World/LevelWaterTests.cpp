@@ -142,4 +142,27 @@ namespace Abomination::World
         ASSERT_TRUE(world.has_value());
         EXPECT_TRUE(world->brushes.empty());
     }
+
+    TEST(LevelWater, OpenWaterIsFoundOnlyWhereThereIsWater)
+    {
+        // Water 20 m square at height -1, its eastern half filled with land.
+        Renderer::MeshData water;
+        for (const glm::vec2 corner : {glm::vec2(0.0f, 0.0f), glm::vec2(20.0f, 0.0f), glm::vec2(20.0f, -20.0f),
+                                       glm::vec2(0.0f, -20.0f)})
+            water.vertices.push_back(Renderer::MeshVertex{.position = glm::vec3(corner.x, -1.0f, corner.y)});
+        water.indices = {0, 1, 2, 0, 2, 3};
+        const std::vector<CollisionBrush> brushes = {CreateBoxCollisionBrush({16.0, 0.0, -10.0}, {6.0, 2.0, 12.0})};
+
+        const std::vector<glm::vec3> places = FindOpenWater(water, BuildShoreDistances(water, brushes));
+        ASSERT_FALSE(places.empty());
+        for (const glm::vec3& place : places)
+        {
+            EXPECT_EQ(place.y, -1.0f);
+            EXPECT_GE(place.x, 0.0f);
+            EXPECT_LE(place.x, 10.0f - OpenWaterShore + ShoreTexelSize);
+            EXPECT_LE(place.z, 0.0f);
+            EXPECT_GE(place.z, -20.0f);
+        }
+        EXPECT_TRUE(FindOpenWater({}, {}).empty());
+    }
 }

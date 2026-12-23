@@ -86,8 +86,10 @@ namespace Abomination::Audio
 
         [[nodiscard]] const SoundStore& GetSounds() const noexcept;
 
-        // Plays one variant of the event, chosen at random, with a random pitch (see SoundEvent). position: where the
-        // sound is in the world (game meters), or nothing for a 2D sound. A looping sound plays until Stop(). volumeScale
+        // Plays one variant of the event, chosen at random but never the one it played last, with a random pitch (see
+        // SoundEvent). position: where the sound is in the world (game meters), or nothing for a 2D sound. A looping sound
+        // plays until Stop() and begins at a random place of it, so two of the same (two torches) do not run together.
+        // volumeScale
         // multiplies the volume of the event for this one play (a softer landing), pitchScale its pitch (a note of a
         // scale: 2 an octave higher). Returns the voice, or an id without a voice if nothing was started (no sound card,
         // an invalid handle, no variants).
@@ -105,6 +107,14 @@ namespace Abomination::Audio
         // with a click.
         void FadeOut(VoiceId voice, float seconds);
 
+        // Whether the voice still plays the sound it was started with: it may have ended, or been taken by another one.
+        [[nodiscard]] bool IsPlaying(VoiceId voice) const;
+
+        // Changes a sound that plays, if the voice still plays it: its volumeScale (see Play), and its place in the world. For
+        // sounds that last: a fire behind a wall, the lake along its shore.
+        void SetVoiceVolume(VoiceId voice, float volumeScale);
+        void SetVoicePosition(VoiceId voice, const glm::vec3& position);
+
         // Stops every voice. The streams go on (see PlayStream): the sounds of a level stop when the scene of the menu
         // loads in its place, under its theme.
         void StopAll();
@@ -113,9 +123,9 @@ namespace Abomination::Audio
         // place of the stream (see Stream), in stereo as it was recorded. It is read from the disk a little at a time while
         // it plays, not decoded whole like the other sounds (see SoundStore): a theme of three minutes would take some
         // 70 MB of memory, and every sound is decoded to mono there. What the stream played before stops at once.
-        // fadeInSeconds: how long it rises from silence. Without a sound card, or if the file cannot be opened (a
-        // warning), nothing plays.
-        void PlayStream(Stream stream, const std::string& path, float fadeInSeconds);
+        // fadeInSeconds: how long it rises from silence to volume (0..1, times its tuned volume). Without a sound card, or if
+        // the file cannot be opened (a warning), nothing plays.
+        void PlayStream(Stream stream, const std::string& path, float fadeInSeconds, float volume = 1.0f);
 
         // Fades the stream out over seconds, then stops it; nothing if it plays nothing.
         void StopStream(Stream stream, float fadeOutSeconds);
@@ -155,6 +165,10 @@ namespace Abomination::Audio
         // How muffled the world is now, by either.
         [[nodiscard]] float GetMuffle() const noexcept;
 
+        // How much the player is in a building, 0 (outdoors) to 1: the sounds of the outdoors (the wind of Stream::Ambience
+        // and the events with SoundEvent::isOutdoors) come in through the walls, quieter and only their lower tones.
+        void SetIndoors(float amount);
+
         // The world slowed down (the weapon wheel): every effect plays at timeScale times its pitch, lower and slower
         // like a record played slower (1: as usual, 0.25: two octaves lower), and the world is muffled by muffle (0..1,
         // see SetMuffle). The voice, the music and the interface keep their pitch.
@@ -171,6 +185,10 @@ namespace Abomination::Audio
         [[nodiscard]] bool HasDevice() const noexcept;
 
     private:
+        // Plays that variant of the event (see Play).
+        VoiceId StartVoice(const SoundEvent& event, std::size_t variant, std::optional<glm::vec3> position, bool isLooping,
+                           float volumeScale, float pitchScale);
+
         // The miniaudio objects live on the heap, behind this pointer: miniaudio keeps pointers to them in its thread,
         // so they must never move in memory, while AudioEngine itself is moved (out of Application::Create).
         struct Implementation;

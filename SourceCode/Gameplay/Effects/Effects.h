@@ -105,6 +105,11 @@ namespace Abomination::Gameplay
         // as a blow of the axe).
         int pelletBitCount = 3;
         float pelletSplashStrength = 0.35f;
+
+        // And the thin jet it throws up out of the water: how many drops, and how fast the highest of them flies (meters per
+        // second: at 7.5 it rises about a meter), puffs of spray along with them.
+        int pelletJetDropCount = 14;
+        float pelletJetSpeed = 7.5f;
         int maximumMarkCount = 64;
     };
 

@@ -124,6 +124,10 @@ namespace Abomination
         // from the disk like the theme), rising and fading with it.
         const std::string MenuWindPath = "Sounds/Ambient/WindLoop.ogg";
 
+        // The same wind in the level, quieter: there it is under the steps, the shots and the dogs.
+        constexpr float LevelWindVolume = 0.6f;
+        constexpr float LevelWindFadeInSeconds = 2.0f;
+
         // The pitch of going back against a press, and of a value to the left against one to the right: the same sound,
         // lower, so the two ways are told apart by ear. A pitch of 0.8 is a little less than a major third lower.
         constexpr float MenuBackPitch = 0.8f;
@@ -1340,7 +1344,7 @@ namespace Abomination
             m_actionStates.SetActionActive(Input::Action::MoveForward, command.isWalking);
         }
         Gameplay::UpdatePlayer(m_gameplay, m_registry, m_actionStates, brushes, tickDuration);
-        Gameplay::UpdatePlayerSounds(m_gameplay, m_registry, m_audio);
+        Gameplay::UpdatePlayerSounds(m_gameplay, m_registry, shotBrushes, m_audio, tickDuration);
         m_gameplay.shotTargets = m_level.GetShotTargets();
         Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes, m_audio,
                                tickDuration);
@@ -1407,6 +1411,19 @@ namespace Abomination
         Gameplay::UpdateGibs(m_gameplay, m_registry, m_level.GetShotBrushes(), deltaTime);
         Gameplay::UpdateDamageReaction(m_gameplay, m_registry, m_audio, deltaTime);
         UpdateWindEffects(deltaTime);
+
+        // After the crows have flown: one of them may call.
+        const Gameplay::WorldSoundPlaces places{.walls = m_level.GetShotBrushes(),
+                                                .water = m_level.GetOpenWater(),
+                                                .crows = m_gameplay.crows,
+                                                .models = m_renderAssets.models};
+        if (deltaTime > 0.0f)
+        {
+            Gameplay::UpdateWorldSounds(m_gameplay.worldSounds, m_registry, places, eyes.position, m_audio, deltaTime);
+            // Over the bodies the sounds have found.
+            if (m_gameplay.worldSounds.bodies.has_value())
+                Gameplay::UpdateFlies(m_gameplay.flies, *m_gameplay.worldSounds.bodies, eyes.position, deltaTime);
+        }
     }
 
     void Application::UpdateWindEffects(float deltaTime)
@@ -1469,6 +1486,8 @@ namespace Abomination
         Gameplay::ClearFogWisps(m_gameplay.fogWisps);
         Gameplay::ClearWindLitter(m_gameplay.windLitter);
         Gameplay::ClearCrows(m_gameplay.crows);
+        Gameplay::ClearWorldSounds(m_gameplay.worldSounds, m_audio);
+        Gameplay::ClearFlies(m_gameplay.flies);
         m_lightmapBake.Cancel();
         std::future<LevelFiles> levelFiles =
             std::async(std::launch::async, &Application::ReadLevelFiles, m_assetsDirectory / m_levelPath);
@@ -1491,6 +1510,8 @@ namespace Abomination
         Gameplay::ClearFogWisps(m_gameplay.fogWisps);
         Gameplay::ClearWindLitter(m_gameplay.windLitter);
         Gameplay::ClearCrows(m_gameplay.crows);
+        Gameplay::ClearWorldSounds(m_gameplay.worldSounds, m_audio);
+        Gameplay::ClearFlies(m_gameplay.flies);
         // Every sound, so nothing of the fight before is heard over the start (the screen is black: no sound of the
         // interface is cut off either).
         m_audio.StopAll();
@@ -1513,6 +1534,15 @@ namespace Abomination
         const GameScreen screen = m_screenFlow.GetScreen();
         const bool isInMenu = screen == GameScreen::Splash || (screen == GameScreen::MainMenu && !m_screenFlow.IsLeaving());
         const bool isWanted = isInMenu && !m_quitTime.has_value();
+
+        // The wind of the level: from when it is seen until the screen starts to leave it.
+        const bool isLevelWindWanted = screen == GameScreen::Level && !m_screenFlow.IsLeaving() && !m_quitTime.has_value();
+        if (isLevelWindWanted && !m_isLevelWindPlaying)
+            m_audio.PlayStream(Audio::Stream::Ambience, MenuWindPath, LevelWindFadeInSeconds, LevelWindVolume);
+        else if (!isLevelWindWanted && m_isLevelWindPlaying)
+            m_audio.StopStream(Audio::Stream::Ambience, MenuMusicFadeOutSeconds);
+        m_isLevelWindPlaying = isLevelWindWanted;
+
         if (isWanted && !m_isMenuBackgroundPlaying)
         {
             m_audio.PlayStream(Audio::Stream::Music, MenuMusicPath, MenuMusicFadeInSeconds);
@@ -3207,6 +3237,7 @@ namespace Abomination
         m_sprites.Clear();
         Gameplay::AddLitterSprites(m_gameplay.windLitter, view.position, m_sprites);
         Gameplay::AddCrowSprites(m_gameplay.crows, m_sprites);
+        Gameplay::AddFlySprites(m_gameplay.flies, view.viewMatrix, m_sprites);
         const glm::mat4 viewProjection = view.projectionMatrix * view.viewMatrix;
         if (previousViewProjection != nullptr)
             m_sceneFramebuffer.BeginColorAndObjectMotion();

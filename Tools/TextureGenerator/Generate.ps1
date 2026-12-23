@@ -9,7 +9,8 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
               (Join-Path $PSScriptRoot "WaterTextures.cs"), (Join-Path $PSScriptRoot "PuddleTextures.cs"),
               (Join-Path $PSScriptRoot "GrassTextures.cs"), (Join-Path $PSScriptRoot "IronTextures.cs"),
               (Join-Path $PSScriptRoot "FogTextures.cs"), (Join-Path $PSScriptRoot "LeafTextures.cs"),
-              (Join-Path $PSScriptRoot "CrowTextures.cs"), (Join-Path $PSScriptRoot "MuzzleFlashTextures.cs") `
+              (Join-Path $PSScriptRoot "CrowTextures.cs"), (Join-Path $PSScriptRoot "MuzzleFlashTextures.cs"),
+              (Join-Path $PSScriptRoot "FlyTextures.cs") `
               -ReferencedAssemblies System.Drawing
 [TextureGen]::Run((Join-Path $repositoryRoot "Assets\Textures"),
                   (Join-Path $repositoryRoot "Build\TexturePreviews"),
@@ -51,5 +52,6 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
 [LeafTextures]::RunPreview((Join-Path $repositoryRoot "Assets\Textures\Episode1"),
                            (Join-Path $repositoryRoot "Build\TexturePreviews\LitterLeaves.png"))
 [CrowTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Effects"))
+[FlyTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Effects"))
 [CrowTextures]::RunPreview((Join-Path $repositoryRoot "Build\TexturePreviews\Crow.png"))
 Write-Host "Textures written to Assets\Textures, HUD icons and effects to Assets\UI, previews to Build\TexturePreviews"

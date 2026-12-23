@@ -4,6 +4,7 @@
 #include "Audio/SoundStore.h"
 #include "Core/Assets/AssetHandle.h"
 
+#include <cstddef>
 #include <vector>
 
 namespace Abomination::Audio
@@ -39,7 +40,29 @@ namespace Abomination::Audio
 
         // At most this many copies of the event play at once (see ChooseVoice).
         int maxVoices = 4;
+
+        // In the world: up to this distance (meters) it plays at its full volume, at twice the distance at half of it, at
+        // three times at a third. A large thing (a lake) is loud farther away than a small one.
+        float fullVolumeDistance = 2.0f;
+
+        // In the world: how much more the ear turned to it hears, 1 as from a point, 0 the same in both ears (a sound from
+        // all around).
+        float panning = 1.0f;
+
+        // It comes from under the open sky: quieter and muffled while the player is in a building (see
+        // AudioEngine::SetIndoors).
+        bool isOutdoors = false;
+
+        // Which of the variants played last (none yet: their number), so the same one never plays twice in a row.
+        std::size_t lastVariant = static_cast<std::size_t>(-1);
     };
+
+    // The variant to play next out of count (at least 2), any but the last one: draw is a random number below count - 1, and
+    // the last one is skipped over, so every other one is as likely.
+    [[nodiscard]] constexpr std::size_t SkipLastVariant(std::size_t draw, std::size_t last) noexcept
+    {
+        return draw >= last ? draw + 1 : draw;
+    }
 
     using SoundEventHandle = Core::AssetHandle<SoundEvent>;
 }

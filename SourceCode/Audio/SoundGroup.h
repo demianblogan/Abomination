@@ -15,7 +15,7 @@ namespace Abomination::Audio
         Music,
         Interface, // The weapon wheel, later the menus: heard as they are, never muffled or slowed down.
         Monsters,  // The barks, bites and cries of the enemies.
-        Ambient,   // The sounds of the place: wind, rain, fire (none yet).
+        Ambient,   // The sounds of the place: wind, fire, the lake, crows, flies.
         Count,
     };
 

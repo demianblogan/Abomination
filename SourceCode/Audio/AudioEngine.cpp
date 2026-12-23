@@ -23,7 +23,7 @@ namespace Abomination::Audio
         // How a 3D sound gets quieter with distance: at full volume up to MinimumDistance, then at half the volume at
         // twice that distance, a third at three times, ... (the "inverse" model, like in the real world), never quieter
         // than at MaximumDistance. Game meters.
-        constexpr float MinimumDistance = 2.0f;
+        // MinimumDistance is of the sound (see SoundEvent::fullVolumeDistance).
         constexpr float MaximumDistance = 50.0f;
 
         // The muffle is a low-pass filter: it lets through the tones below its cutoff frequency and dampens the higher ones
@@ -32,6 +32,11 @@ namespace Abomination::Audio
         constexpr double ClearCutoff = 20000.0;
         constexpr double MuffledCutoff = 500.0;
         constexpr ma_uint32 MuffleFilterOrder = 2;
+
+        // What thick walls leave of the sounds of the outdoors in the middle of a building: the tones below this, at this
+        // part of their volume.
+        constexpr double IndoorsCutoff = 700.0;
+        constexpr float IndoorsVolume = 0.45f;
 
         // Every group at its full volume, as the game starts.
         constexpr std::array<float, SoundGroupCount> MakeFullVolumes()
@@ -50,9 +55,9 @@ namespace Abomination::Audio
 
         // The cutoff for a muffle amount (0 to 1). The ear hears frequencies in proportions (an octave is twice the
         // frequency), so the cutoff moves evenly in proportions: at 0.5 it is the geometric middle, about 3200 Hz.
-        double CalculateMuffleCutoff(float amount)
+        double CalculateMuffleCutoff(float amount, double muffledCutoff = MuffledCutoff)
         {
-            return ClearCutoff * std::pow(MuffledCutoff / ClearCutoff, static_cast<double>(amount));
+            return ClearCutoff * std::pow(muffledCutoff / ClearCutoff, static_cast<double>(amount));
         }
 
         // One voice: a sound playing (or a free place for one).
@@ -70,6 +75,9 @@ namespace Abomination::Audio
 
             SoundHandle eventKey;
             std::uint64_t startOrder = 0;
+
+            // Its volume without the volumeScale of Play and SetVoiceVolume.
+            float baseVolume = 1.0f;
 
             // Its pitch without the slow motion (the random change and the pitchScale of Play), and whether the slow motion
             // changes it (an effect).
@@ -106,6 +114,8 @@ namespace Abomination::Audio
             // The groups after the voices that play into them, the engine last.
             if (hasDevice)
             {
+                ma_sound_group_uninit(&outdoors);
+                ma_lpf_node_uninit(&outdoorsFilter, nullptr);
                 for (ma_sound_group& group : groups)
                     ma_sound_group_uninit(&group);
                 ma_lpf_node_uninit(&muffleFilter, nullptr);
@@ -156,6 +166,12 @@ namespace Abomination::Audio
         // group applies to all of its voices at once.
         std::array<ma_sound_group, SoundGroupCount> groups{};
         std::array<float, SoundGroupCount> groupVolumes = MakeFullVolumes();
+
+        // The sounds of the outdoors (see SetIndoors): they play into a group of their own, which goes through a filter of its
+        // own into the Ambient group. indoors: how much in a building the player is now.
+        ma_sound_group outdoors{};
+        ma_lpf_node outdoorsFilter{};
+        float indoors = 0.0f;
 
         // The low-pass filter the effects and the music pass through on their way to the speakers (see SetMuffle): how
         // muffled it is now, and the two amounts asked for (of a blow, of the slow motion), the stronger of which it is.
@@ -209,6 +225,14 @@ namespace Abomination::Audio
             ma_sound_group* soundGroup = &m_implementation->groups[static_cast<std::size_t>(group)];
             ma_node_attach_output_bus(soundGroup, 0, &m_implementation->muffleFilter, 0);
         }
+
+        // The outdoors, into the Ambient group through a filter: outdoors -> outdoorsFilter -> Ambient -> muffleFilter. So the
+        // volume of the group in the options, the pause and the muffle of a blow hold for them too.
+        ma_sound_group_init(engine, 0, nullptr, &m_implementation->outdoors);
+        ma_lpf_node_init(ma_engine_get_node_graph(engine), &filterConfig, nullptr, &m_implementation->outdoorsFilter);
+        ma_node_attach_output_bus(&m_implementation->outdoors, 0, &m_implementation->outdoorsFilter, 0);
+        ma_node_attach_output_bus(&m_implementation->outdoorsFilter, 0,
+                                  &m_implementation->groups[static_cast<std::size_t>(SoundGroup::Ambient)], 0);
 
         Core::Log::Write(LogCategory::Audio, LogLevel::Info, "Audio started: {} Hz, {} channels",
                          ma_engine_get_sample_rate(&m_implementation->engine),
@@ -277,15 +301,34 @@ namespace Abomination::Audio
     VoiceId AudioEngine::Play(SoundEventHandle eventHandle, std::optional<glm::vec3> position, bool isLooping,
                               float volumeScale, float pitchScale)
     {
-        const SoundEvent* event = GetSoundEvent(eventHandle);
-        return event != nullptr ? Play(*event, position, isLooping, volumeScale, pitchScale) : VoiceId{};
+        SoundEvent* event = GetSoundEvent(eventHandle);
+        if (event == nullptr || event->variants.empty())
+            return {};
+
+        // Any variant but the one that played last (if there is another).
+        const std::size_t count = event->variants.size();
+        Core::Random& random = m_implementation->random;
+        if (count == 1 || event->lastVariant >= count)
+            event->lastVariant = random.GetIndex(count);
+        else
+            event->lastVariant = SkipLastVariant(random.GetIndex(count - 1), event->lastVariant);
+        return StartVoice(*event, event->lastVariant, position, isLooping, volumeScale, pitchScale);
     }
 
     VoiceId AudioEngine::Play(const SoundEvent& event, std::optional<glm::vec3> position, bool isLooping, float volumeScale,
                               float pitchScale)
     {
+        if (event.variants.empty())
+            return {};
+        return StartVoice(event, m_implementation->random.GetIndex(event.variants.size()), position, isLooping, volumeScale,
+                          pitchScale);
+    }
+
+    VoiceId AudioEngine::StartVoice(const SoundEvent& event, std::size_t variantIndex, std::optional<glm::vec3> position,
+                                    bool isLooping, float volumeScale, float pitchScale)
+    {
         Implementation& state = *m_implementation;
-        if (!state.hasDevice || event.variants.empty())
+        if (!state.hasDevice)
             return {};
 
         // The voice: an event at its limit replaces its oldest copy, otherwise a free voice or the oldest of all.
@@ -303,7 +346,7 @@ namespace Abomination::Audio
         Voice& voice = state.voices[voiceIndex];
         ReleaseVoice(voice);
 
-        const SoundHandle variant = event.variants[state.random.GetIndex(event.variants.size())];
+        const SoundHandle variant = event.variants[variantIndex];
         const SoundClip& clip = state.sounds.Get(variant);
 
         // The data source reads the samples of the clip in place. sampleRate is set after init: the init function of
@@ -313,7 +356,8 @@ namespace Abomination::Audio
 
         // A 2D sound skips spatialization: it plays as recorded, whatever the listener does.
         const ma_uint32 flags = position.has_value() ? 0 : MA_SOUND_FLAG_NO_SPATIALIZATION;
-        ma_sound_group* group = &state.groups[static_cast<std::size_t>(event.group)];
+        ma_sound_group* group =
+            event.isOutdoors ? &state.outdoors : &state.groups[static_cast<std::size_t>(event.group)];
         if (ma_sound_init_from_data_source(&state.engine, &voice.buffer, flags, group, &voice.sound) != MA_SUCCESS)
         {
             ma_audio_buffer_ref_uninit(&voice.buffer);
@@ -326,16 +370,20 @@ namespace Abomination::Audio
         voice.eventKey = event.variants.front();
         voice.startOrder = state.nextStartOrder++;
 
-        ma_sound_set_volume(&voice.sound, event.volume * event.tunedVolume * volumeScale);
+        voice.baseVolume = event.volume * event.tunedVolume;
+        ma_sound_set_volume(&voice.sound, voice.baseVolume * volumeScale);
         voice.basePitch = pitchScale * (1.0f + state.random.GetFloat(-event.pitchVariation, event.pitchVariation));
         voice.isSlowed = IsOfTheWorld(event.group);
         ma_sound_set_pitch(&voice.sound, voice.basePitch * (voice.isSlowed ? state.timeScale : 1.0f));
         ma_sound_set_looping(&voice.sound, isLooping ? MA_TRUE : MA_FALSE);
+        if (isLooping && clip.GetFrameCount() > 0)
+            ma_sound_seek_to_pcm_frame(&voice.sound, state.random.GetIndex(clip.GetFrameCount()));
         if (position.has_value())
         {
             ma_sound_set_position(&voice.sound, position->x, position->y, position->z);
-            ma_sound_set_min_distance(&voice.sound, MinimumDistance);
+            ma_sound_set_min_distance(&voice.sound, event.fullVolumeDistance);
             ma_sound_set_max_distance(&voice.sound, MaximumDistance);
+            ma_sound_set_directional_attenuation_factor(&voice.sound, event.panning);
         }
 
         ma_sound_start(&voice.sound);
@@ -365,13 +413,37 @@ namespace Abomination::Audio
             ma_sound_stop_with_fade_in_milliseconds(&voice.sound, static_cast<ma_uint64>(seconds * 1000.0f));
     }
 
+    bool AudioEngine::IsPlaying(VoiceId voiceId) const
+    {
+        if (voiceId.startOrder == 0 || voiceId.index >= VoiceCount)
+            return false;
+
+        const Voice& voice = m_implementation->voices[voiceId.index];
+        return voice.startOrder == voiceId.startOrder && voice.isInitialized && ma_sound_is_playing(&voice.sound);
+    }
+
+    void AudioEngine::SetVoiceVolume(VoiceId voiceId, float volumeScale)
+    {
+        if (!IsPlaying(voiceId))
+            return;
+
+        Voice& voice = m_implementation->voices[voiceId.index];
+        ma_sound_set_volume(&voice.sound, voice.baseVolume * volumeScale);
+    }
+
+    void AudioEngine::SetVoicePosition(VoiceId voiceId, const glm::vec3& position)
+    {
+        if (IsPlaying(voiceId))
+            ma_sound_set_position(&m_implementation->voices[voiceId.index].sound, position.x, position.y, position.z);
+    }
+
     void AudioEngine::StopAll()
     {
         for (Voice& voice : m_implementation->voices)
             ReleaseVoice(voice);
     }
 
-    void AudioEngine::PlayStream(Stream stream, const std::string& path, float fadeInSeconds)
+    void AudioEngine::PlayStream(Stream stream, const std::string& path, float fadeInSeconds, float volume)
     {
         Implementation& state = *m_implementation;
         const auto slot = static_cast<std::size_t>(stream);
@@ -385,8 +457,9 @@ namespace Abomination::Audio
         // world). The wide-character variant of the function: the folder of the game may have any letters in its path.
         const std::filesystem::path fullPath = state.assetsDirectory / path;
         constexpr ma_uint32 flags = MA_SOUND_FLAG_STREAM | MA_SOUND_FLAG_NO_SPATIALIZATION;
-        const SoundGroup soundGroup = stream == Stream::Music ? SoundGroup::Music : SoundGroup::Ambient;
-        ma_sound_group* group = &state.groups[static_cast<std::size_t>(soundGroup)];
+        // The bed of the place is the wind: a sound of the outdoors.
+        ma_sound_group* group = stream == Stream::Music ? &state.groups[static_cast<std::size_t>(SoundGroup::Music)]
+                                                        : &state.outdoors;
         ma_sound* sound = &state.streams[slot];
         if (ma_sound_init_from_file_w(&state.engine, fullPath.c_str(), flags, group, nullptr, sound) != MA_SUCCESS)
         {
@@ -398,8 +471,8 @@ namespace Abomination::Audio
         ma_sound_set_looping(sound, MA_TRUE);
         // Its volume as tuned; the fade below changes the volume of its own fader, which multiplies this one.
         ma_sound_set_volume(sound, FindTunedVolume(state.tuning, path));
-        // From volume 0 to 1 over the time (-1 as the start would mean "from the volume it has now").
-        ma_sound_set_fade_in_milliseconds(sound, 0.0f, 1.0f, static_cast<ma_uint64>(fadeInSeconds * 1000.0f));
+        // From silence to volume over the time (-1 as the start would mean "from the volume it has now").
+        ma_sound_set_fade_in_milliseconds(sound, 0.0f, volume, static_cast<ma_uint64>(fadeInSeconds * 1000.0f));
         ma_sound_start(sound);
         Core::Log::Write(LogCategory::Audio, LogLevel::Info, "Stream started: {}", path);
     }
@@ -498,6 +571,24 @@ namespace Abomination::Audio
     {
         m_implementation->blowMuffle = std::clamp(amount, 0.0f, 1.0f);
         m_implementation->ApplyMuffle();
+    }
+
+    void AudioEngine::SetIndoors(float amount)
+    {
+        Implementation& state = *m_implementation;
+        amount = std::clamp(amount, 0.0f, 1.0f);
+        // Only when it has really changed, as for the muffle (see ApplyMuffle).
+        if (std::abs(amount - state.indoors) < 0.01f && !(amount == 0.0f && state.indoors != 0.0f))
+            return;
+
+        state.indoors = amount;
+        if (!state.hasDevice)
+            return;
+        ma_sound_group_set_volume(&state.outdoors, 1.0f + (IndoorsVolume - 1.0f) * amount);
+        const ma_lpf_config config = ma_lpf_config_init(ma_format_f32, ma_engine_get_channels(&state.engine),
+                                                        ma_engine_get_sample_rate(&state.engine),
+                                                        CalculateMuffleCutoff(amount, IndoorsCutoff), MuffleFilterOrder);
+        ma_lpf_node_reinit(&config, &state.outdoorsFilter);
     }
 
     void AudioEngine::SetGamePaused(bool isPaused)

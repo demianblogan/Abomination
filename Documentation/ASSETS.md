@@ -113,6 +113,12 @@ the license check before a commercial release.
 | `Sounds/UI/MenuItemSwitch1.ogg`, `MenuItemPress1.ogg`, `CarouselMove1.ogg` | Alone Bull | — | Own work | Converted from MP3 to OGG mono | The menus: another item selected; an item pressed (lower: going back); a value changed (lower: to the left) |
 | `Sounds/Ambient/WindLoop.ogg` | Alone Bull | — | Own work | Converted from MP3 to OGG stereo (4:51) | The wind behind the main menu |
 | `Sounds/Ambient/FlyBuzzing1.ogg`, `CrowCaw1.ogg` | Alone Bull | — | Own work | Converted from MP3 to OGG mono | Now and then behind the main menu: a fly close by, a crow far away |
+| `Sounds/Ambient/FlyLoop1.ogg` | Alone Bull | — | Own work | `FlyBuzzing1.ogg` ten times without its silence, each time a little higher or lower, blended into a loop of 13 s; OGG mono | The flies over the bodies of the level |
+| `Sounds/Ambient/CrowCall1.ogg` – `CrowCall3.ogg` | Alone Bull | — | Own work | Cut from `CrowCaw1.ogg`: its first caw, its second, both; faded out | The crows over the level |
+| `Sounds/Ambient/Fire1.ogg`, `Lake1.ogg` | Alone Bull | — | Own work | 32 and 44 s of longer recordings, the end blended into the beginning (a loop without a seam), louder, their peaks rounded off; OGG mono | The fires of the level; the lake |
+| `Sounds/Player/Steps/Stone1.ogg` – `8`, `Wood1` – `7` | Alone Bull | — | Own work | Single steps cut out of recordings of walking, brought to one loudness; OGG mono | Steps on stone and metal; on wood |
+| `Sounds/Player/Steps/Earth1.ogg` – `6` | Alone Bull | — | Own work | Single steps cut out of a recording of walking on the ground, faded out, louder; OGG mono | Steps on earth and grass |
+| `Sounds/Player/Steps/Water1.ogg` – `6` | Alone Bull | — | Own work | One step in water, its noise removed, in six pitches and tones; OGG mono | Steps in puddles |
 | `Sounds/Weapons/Hit1.ogg` – `Hit3.ogg` | Kenney | [Impact Sounds 1.0](https://kenney.nl/assets/impact-sounds) | CC0 | Renamed from `impactPunch_medium_000.ogg` – `002.ogg` | A shot hurt something (temporary) |
 | `Sounds/Weapons/Kill1.ogg` – `Kill3.ogg` | Kenney | Same pack | CC0 | Renamed from `impactPlate_heavy_000.ogg` – `002.ogg` | A shot killed something (temporary) |
 | `Sounds/Weapons/Axe/HitStone1.ogg` – `5`, `HitMetal1` – `5`, `HitWood1` – `5`, `HitEarth1` – `5`, `HitBody1` – `5`, `HitWater1` – `3` | Kenney | Same pack | CC0 | Renamed from `impactMining`, `impactMetal_heavy`, `impactWood_heavy`, `impactSoft_heavy`, `impactPunch_heavy` (`_000` – `_004`) and `impactSoft_medium` (`_000` – `_002`) | A blow of the axe by the surface it lands on (earth and cloth share one; the water a softer thud until a splash is found) |
@@ -123,6 +129,7 @@ the license check before a commercial release.
 | `Textures/Effects/Dust.png` | Alone Bull | `Tools/TextureGenerator` (32×32) | Own work | — | Dust of a pellet hitting a wall |
 | `Textures/Effects/FogNoise.png` | Alone Bull | `Tools/TextureGenerator` (128×128, tiling) | Own work | — | Soft grey lumps the wisps of fog creeping over the ground are made of |
 | `Textures/Effects/Leaves.png` | Alone Bull | `Tools/TextureGenerator` (8 kinds of 16×16) | Own work | — | Dead leaves, a twig and straw the wind blows over the ground |
+| `Textures/Effects/Fly.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | A fly over the bodies, from above |
 | `Textures/Effects/Crow.png` | Alone Bull | `Tools/TextureGenerator` (3 parts of 32×32) | Own work | — | The body (from above, from its side) and the wing of the crows far away |
 | `Textures/Effects/PelletMark.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | Mark a pellet leaves on a wall (decal) |
 | `Textures/Effects/Blood.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | Drop of blood of a pellet hitting a character |

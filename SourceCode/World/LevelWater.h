@@ -5,6 +5,7 @@
 #include "World/MapData.h"
 
 #include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -59,4 +60,11 @@ namespace Abomination::World
     // when a line straight up from there goes through one of them before CoverHeight.
     [[nodiscard]] ShoreDistances BuildShoreDistances(const Renderer::MeshData& waterMesh,
                                                      std::span<const CollisionBrush> brushes);
+
+    // Places on the open water, one for every square of OpenWaterSpacing meters that has any water at least OpenWaterShore
+    // meters away from what comes out of it: where the lake is heard from (see Gameplay::WorldSounds). waterMesh and its
+    // shore distances; meters of the game, at the height of the water.
+    inline constexpr float OpenWaterSpacing = 2.0f;
+    inline constexpr float OpenWaterShore = 0.5f;
+    [[nodiscard]] std::vector<glm::vec3> FindOpenWater(const Renderer::MeshData& waterMesh, const ShoreDistances& shore);
 }

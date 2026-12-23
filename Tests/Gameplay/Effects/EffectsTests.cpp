@@ -3,6 +3,8 @@
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 namespace Abomination::Gameplay
 {
     TEST(Effects, WallImpactThrowsParticlesAndLeavesMark)
@@ -42,6 +44,25 @@ namespace Abomination::Gameplay
         EXPECT_GT(effects.particles.GetCount(), 0u);
         EXPECT_TRUE(effects.decals.empty());
         EXPECT_EQ(effects.ripples.size(), 1u);
+    }
+
+    TEST(Effects, PelletThrowsAJetOutOfTheWater)
+    {
+        Effects effects;
+        SpawnWallImpact(effects, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f), World::Surface::Water);
+
+        // Its highest drop, over the first half second.
+        float highest = 0.0f;
+        for (int frame = 0; frame < 30; ++frame)
+        {
+            effects.particles.Update(1.0f / 60.0f, 25.0f);
+            Renderer::SpriteBatch batch;
+            effects.particles.AddSprites(batch);
+            for (const Renderer::Sprite& sprite : batch.GetSprites())
+                highest = std::max(highest, sprite.center.y);
+        }
+        EXPECT_GT(highest, 0.3f);
+        EXPECT_LT(highest, 1.5f);
     }
 
     TEST(Effects, OldestMarksDisappearBeyondTheLimit)

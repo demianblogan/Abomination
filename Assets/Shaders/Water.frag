@@ -111,17 +111,33 @@ const vec2 GustSpeed = vec2(0.6, 0.25);
 // The swell: long, low waves under the ripples (a slope of a few percent), so the reflection of the sky sways slowly.
 const float SwellSlope = 0.025;
 
-// The surf round everything that comes out of the water (the shores, the piles of the piers, the boats), from the
-// distances to it (see World::ShoreDistances): a soft rim of dirty foam a few tens of centimeters wide, torn into lace by
-// a smooth noise and breathing as if the water rose and fell, and faint lines of scum drifting in towards it, fewer the
-// farther out. The foam of a muddy lake: gray-green, half see-through, never white.
-const float FoamEdge = 0.5;
-const float FoamLineSpacing = 0.9;
-const float FoamLineSpeed = 0.18;
-const float FoamLineReach = 3.0;
+// The waves that run in to everything that comes out of the water (the shores, the piles of the piers, the boats), from
+// the distances to it (see World::ShoreDistances): a crest every WaveLength meters, one every WavePeriod seconds, bent and
+// uneven along the shore, steep towards it, rising out of the calm water WaveReach meters out.
+//
+//                    __          __                       the surface is drawn flat: the crests are only its slopes and
+//     ____________--/  \____--/   \__ water at its highest   its foam. But each pixel knows the ground under it, so where
+//      crest ->             <- swing ->  __.--''''        the water has drawn back below the ground, the ground is drawn:
+//     bed ______________________.---''''   the shore      wet, darker. So the edge runs up the shore and back.
+//
+// The mesh lies at the highest the water gets; the swing goes down from there by up to WaveSwing meters.
+const float WaveLength = 1.7;
+const float WavePeriod = 3.6;
+const float WaveReach = 3.8;
+const float WaveSlope = 0.3;
+const float WaveSwing = 0.13;
 const float MaxShoreDistance = 4.0;
-const vec3 FoamColor = vec3(0.92, 0.98, 0.82);
-const float FoamOpacity = 0.7;
+
+// How dark wet ground is against dry, and how far below the highest water it is wholly wet (meters).
+const float WetDarkening = 0.5;
+const float WetDepth = 0.03;
+
+// Their foam: along the edge of the water where it is shallower than FoamDepth, round what stands steep in it (a rim
+// FoamEdge wide) and on the crests, torn into lace by a smooth noise. The foam of a muddy lake: gray-green, not white.
+const float FoamEdge = 0.4;
+const float FoamDepth = 0.05;
+const vec3 FoamColor = vec3(0.98, 1.0, 0.88);
+const float FoamOpacity = 0.85;
 
 // How much of the light of the sky and of the reflection is taken away where the water is wholly covered (under a pier).
 const float CoverDarkening = 0.8;
@@ -244,10 +260,15 @@ vec4 ReadReflection(vec3 position, vec3 direction, float roughness)
     return vec4(0.0);
 }
 
-// Smooth noise 0..1 with a value at every whole point blended between them (value noise): for the gusts.
+// Smooth noise 0..1 with a value at every whole point blended between them (value noise): for the gusts, the waves and
+// their foam. The value of a point is mixed out of whole numbers: with the usual sin(...) * 43758.5 two cells that share a
+// point got different values for it, rounded differently, and the foam was cut along straight lines there.
 float Hash(vec2 point)
 {
-    return fract(sin(dot(point, vec2(127.1, 311.7))) * 43758.5453);
+    uvec2 bits = uvec2(ivec2(point)) * uvec2(1597334677u, 3812015801u);
+    uint mixed = (bits.x ^ bits.y) * 1597334677u;
+    mixed = (mixed ^ (mixed >> 15)) * 2246822519u;
+    return float((mixed ^ (mixed >> 13)) >> 8) / 16777215.0;
 }
 
 float ValueNoise(vec2 point)
@@ -269,6 +290,12 @@ vec3 ReadScenePoint(vec2 screen)
     return point.xyz / point.w;
 }
 
+// How far the point is from the nearest shore, 0..MaxShoreDistance meters. place: east and north.
+float ReadShore(vec2 place)
+{
+    return texture(uniShoreDistances, (place - uniShoreCorner) / uniShoreSize).r * MaxShoreDistance;
+}
+
 float ReadSceneDistance(vec2 screen)
 {
     return length(ReadScenePoint(screen));
@@ -282,8 +309,33 @@ void main()
 
     vec2 screen = gl_FragCoord.xy * uniInverseScreenSize;
 
-    // The ripples at this point. The map is east-north-up; in the world north is -z (see World::ConvertMapPosition).
+    // The map is east-north-up; in the world north is -z (see World::ConvertMapPosition).
     vec2 place = vec2(WorldPosition.x, -WorldPosition.z);
+
+    // The waves running in. The phase of a wave grows with the time and with the distance to the shore, so the places of one
+    // phase, the crests, move towards the shore; the noise bends them and lets them come at other times along it.
+    float shore = ReadShore(place);
+    float isNearShore = 1.0 - smoothstep(25.0, 60.0, distance);
+    float wavePhase = 2.0 * Pi * (uniTime / WavePeriod + shore / WaveLength + 1.3 * ValueNoise(place / 5.0));
+    // Some waves larger than others.
+    float waveSize = 0.55 + 0.45 * ValueNoise(vec2(uniTime / 7.0, 3.0) + place / 11.0);
+    // How low the water stands here now: 0 at its highest (the crest of a wave running up), 1 at its lowest.
+    float swing = waveSize * (0.5 - 0.5 * cos(wavePhase)) * isNearShore;
+    float waterDrop = WaveSwing * swing;
+
+    // The ground behind this pixel: where the ray from the eyes goes on to, and how deep it lies under the water of now.
+    // Above the water: the ground itself, dark with wet up to the highest water.
+    float groundDistance = ReadSceneDistance(screen);
+    float groundHeight = uniCameraPosition.y - towardsEye.y * groundDistance;
+    float waterDepth = WorldPosition.y - waterDrop - groundHeight;
+    if (waterDepth < 0.0)
+    {
+        float wet = smoothstep(0.0, WetDepth, WorldPosition.y - groundHeight);
+        FragColor = vec4(texture(uniSceneColor, screen).rgb * (1.0 - WetDarkening * wet), 1.0);
+        return;
+    }
+
+    // The ripples at this point.
     vec3 ripple1 = texture(uniWaterNormals, place / RippleTileSizes.x + RippleSpeed1 * uniTime).xyz * 2.0 - 1.0;
     // The second layer is read in turned coordinates; its slope is turned back (the transpose of a turn is the turn back).
     vec3 ripple2 = texture(uniWaterNormals, RippleTurn2 * place / RippleTileSizes.y + RippleSpeed2 * uniTime).xyz * 2.0 - 1.0;
@@ -299,6 +351,23 @@ void main()
     // derivative, k cos(k x - w t), scaled to SwellSlope.
     slope += SwellSlope * (vec2(0.8, 0.6) * cos(dot(place, vec2(0.8, 0.6)) * (2.0 * Pi / 22.0) - uniTime * 0.9) +
                            vec2(-0.3, 0.95) * cos(dot(place, vec2(-0.3, 0.95)) * (2.0 * Pi / 35.0) - uniTime * 0.6));
+
+    // The crests: narrow (a high power of a wave), growing out of the calm water on their way in. The front of a crest, which
+    // looks at the shore, is steep: the slope is the derivative of the crest along the way from the shore, and that way is the
+    // gradient of the distances (two reads on each side of the point).
+    float crest = 0.0;
+    if (shore < WaveReach && isNearShore > 0.0)
+    {
+        const float Step = 0.4;
+        vec2 away = vec2(ReadShore(place + vec2(Step, 0.0)) - ReadShore(place - vec2(Step, 0.0)),
+                         ReadShore(place + vec2(0.0, Step)) - ReadShore(place - vec2(0.0, Step)));
+        away *= inversesqrt(max(dot(away, away), 1e-6));
+        float grown = waveSize * (1.0 - smoothstep(0.35 * WaveReach, WaveReach, shore)) * isNearShore;
+        float wave = 0.5 + 0.5 * cos(wavePhase);
+        crest = wave * wave * wave * grown;
+        // The derivative of wave^3 by the phase is -1.5 wave^2 sin(phase); the normal leans against the slope.
+        slope += away * (1.5 * wave * wave * sin(wavePhase) * grown * WaveSlope);
+    }
     vec3 normal = normalize(vec3(slope.x, 1.0, -slope.y));
 
     // The bed through the water, shifted by the ripples. A shifted point that is in front of the water (a pier, a leg)
@@ -377,21 +446,18 @@ void main()
     float glint = pow(max(dot(normal, halfway), 0.0), 900.0) * 40.0 * fresnel * max(uniSunDirection.y, 0.0);
     color += uniSunColor * glint * sunSeen;
 
-    // The surf: the distance to the shore here (read smoothly), and two drifting noises: a broad one for how wide the
-    // rim is, a fine one that tears the foam into lace.
-    float shore = texture(uniShoreDistances, (place - uniShoreCorner) / uniShoreSize).r * MaxShoreDistance;
+    // The foam: two drifting noises tear it, a broad one into patches, a fine one into lace.
     float broad = ValueNoise(place / 1.7 + vec2(0.05, 0.03) * uniTime);
     float lace = 0.6 * ValueNoise(place / 0.45 - vec2(0.04, 0.07) * uniTime) + 0.4 * ValueNoise(place / 0.2 + 0.1 * uniTime);
-    float breath = 0.5 + 0.5 * sin(uniTime * 0.8 + dot(place, vec2(0.21, 0.13)));
-    // The rim: fading out over its outer half, wider where the noise is high and when the water rises.
-    float rimWidth = FoamEdge * (0.5 + 0.6 * broad + 0.4 * breath);
-    float foam = (1.0 - smoothstep(0.35 * rimWidth, rimWidth, shore)) * smoothstep(0.2, 0.5, lace);
-    // The lines: soft bands at the same distance from the shore that move in (the distance of a band shrinks with the
-    // time), fainter and more torn the farther out.
-    float ring = fract(shore / FoamLineSpacing + uniTime * FoamLineSpeed);
-    float band = smoothstep(0.0, 0.06, ring) * (1.0 - smoothstep(0.06, 0.2, ring));
-    float line = band * smoothstep(0.45, 0.75, lace) * (1.0 - smoothstep(0.0, FoamLineReach, shore)) * 0.6;
-    foam = max(foam, line) * (1.0 - smoothstep(25.0, 50.0, distance));
+    // Along the moving edge, where the water is only a film over the ground: the thickest right at it.
+    float edgeFoam = (1.0 - smoothstep(0.25 * FoamDepth, FoamDepth * (0.7 + broad), waterDepth)) * smoothstep(0.1, 0.4, lace);
+    // Round what stands steep in the water (a wall, a pile), where there is no film: wider when a wave comes in.
+    float rimWidth = FoamEdge * (0.4 + 0.7 * broad + 0.5 * (1.0 - swing));
+    float rimFoam = (1.0 - smoothstep(0.3 * rimWidth, rimWidth, shore)) * smoothstep(0.2, 0.5, lace);
+    // On the crests, more the nearer they come, and thin streaks left behind them.
+    float crestFoam = smoothstep(0.35, 0.8, crest) * smoothstep(0.25, 0.55, lace) +
+                      0.35 * smoothstep(0.1, 0.4, crest) * smoothstep(0.5, 0.75, lace);
+    float foam = clamp(max(max(edgeFoam, rimFoam), crestFoam), 0.0, 1.0) * (1.0 - smoothstep(30.0, 60.0, distance));
     vec3 foamLight = FoamColor * (aroundLight + uniSunColor * (0.5 * sunSeen / Pi));
     color = mix(color, foamLight, foam * FoamOpacity);
 

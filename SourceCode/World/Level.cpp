@@ -310,6 +310,7 @@ namespace Abomination::World
             const Renderer::Material material = Renderer::LoadMaterialByFileNames(
                 assets.textures, MakeTexturePath(water->textureName), Core::AssetLifetime::Level);
             const ShoreDistances shore = BuildShoreDistances(water->mesh, level.m_shotBrushes);
+            level.m_openWater = FindOpenWater(water->mesh, shore);
             const entt::entity entity = registry.create();
             registry.emplace<Core::Name>(entity, "Water");
             registry.emplace<Renderer::WaterSurface>(entity, Renderer::WaterSurface{

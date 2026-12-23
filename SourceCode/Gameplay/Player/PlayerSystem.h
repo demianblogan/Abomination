@@ -57,8 +57,10 @@ namespace Abomination::Gameplay
 
     // Once per tick, after UpdatePlayer: plays the jump when the player leaves the ground upwards, and the landing when
     // they come down on it (see CalculateLandingVolume). The sounds of the player's own body play "in the head" (2D);
-    // while the free-fly camera looks, they play in 3D where the player is, so they can be heard from far away.
-    void UpdatePlayerSounds(GameplayState& state, const entt::registry& registry, Audio::AudioEngine& audio);
+    // while the free-fly camera looks, they play in 3D where the player is, so they can be heard from far away. And their
+    // steps, by what they walk on (see UpdateFootsteps). walls: the brushes of shots.
+    void UpdatePlayerSounds(GameplayState& state, const entt::registry& registry, const World::BrushSet& walls,
+                            Audio::AudioEngine& audio, float tickDuration);
 
     // Seen from the free-fly camera, the player is drawn as a box (it has no model yet), so it is clear where they stand.
     // Adds nothing while the player is controlled.

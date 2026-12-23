@@ -1326,8 +1326,11 @@ shadows of everything that does not move; these are the rest:
   and lost in the murk by depth (Beer-Lambert); the reflection dimmed and
   tinted by the scum, its Fresnel taken from a calmer surface so the clouds
   are not torn into white blots. At load the grid of the distances to the
-  shores (`BuildShoreDistances`, 25 cm) gives the soft dirty foam at the
-  edges, and the same grid holds how much of the sky the piers and roofs
+  shores (`BuildShoreDistances`, 25 cm) gives the waves that run in to
+  them, crests of foam and slope. The mesh lies at the highest the water
+  gets; where a wave has drawn back (up to 13 cm lower), a pixel whose ground
+  stands above the water of now shows that ground, wet and dark, so the edge
+  runs up the shore and back without moving a vertex. The same grid holds how much of the sky the piers and roofs
   cover; the sun is shadowed by the map of the light shafts.
 - **The town in the water** (`PlanarReflection`): the world drawn again from
   the eyes mirrored under the water (a clip plane cuts what is under it),
@@ -1644,6 +1647,9 @@ player entity                                free-fly camera entity
   turn over and lie down again; one the wind would carry under a roof is not
   lifted, and one in the air is let go. Leaves also fall from the trees (the
   models named after a tree, `CollectTrees`). Tuned in the Wind tab.
+- **Flies** (`Gameplay/Effects/Flies`): seven over every body within 14 m,
+  darting from one place in the air over it to the next. Solid quads like the
+  leaves, 3 cm wide, turned to the camera, their heads the way they fly.
 - **Crows** (`Gameplay/Effects/Crows`): a flock of eight always circles over the
   highest place of the level (`FindHighestPlace`: the tower of the chapel, so it
   shows where to go), and every 6 to 18 seconds one to three others cross the
@@ -1803,6 +1809,29 @@ Renderer::RenderAssets                     all graphics stores, owned by Applica
   are read from the disk a little at a time while they play, in stereo: a
   theme of three minutes decoded whole would take some 70 MB, and in mono.
   They play outside the voices, so `StopAll` leaves them alone.
+- **The sounds of the level** (0.6):
+  - *Footsteps* (`Gameplay/Player/Footsteps`): a step at every dip of the
+    weapon in the hands (`HasFootLanded`), which follows the distance walked:
+    every 2.5 m, 0.36 s at full speed. A ray down finds what is under the feet
+    (`World::Surface`); metal sounds as stone, cloth as earth. A landing adds
+    the step of the ground to its thud, lower and louder.
+  - *Fires* (`Gameplay/Effects/WorldSounds`): the four nearest within 16 m
+    burn in a loop, a larger one lower and louder, one behind a wall quieter;
+    the flames of a bonfire are one fire, candles are silent.
+  - *The lake* is heard from its nearest open water: at load the grid of the
+    shores gives a place every 2 m (`World::FindOpenWater`), and the sound
+    slides along them as the player walks. It is wide: half as much panned as
+    a point, at full volume up to 5 m.
+  - *Crows* call from where one of those in the sky is, but as from 9–18 m,
+    or nothing would be left of it. *Flies* buzz without a pause
+    round the bodies in sacks, the two nearest places within 9 m.
+  - *Indoors* (`AudioEngine::SetIndoors`): of nine points around the ears
+    that a straight line reaches, how many see the sky (`CalculateOpenness`),
+    so a doorway is in between. The wind, the lake and the crows
+    (`SoundEvent::isOutdoors`) play into a group of their own with a low-pass
+    filter, under the group Ambient: quieter and hollow in the chapel.
+  - No variant of a sound plays twice in a row, and a loop starts at a random
+    place, so two torches never burn together.
 - **The volumes tuned by ear** (`Audio::SoundTuning`, 0.6): the Audio window
   (Audio in the menu bar) lists every sound by its group, the streams too, with
   a volume and a Play button; Save sounds writes the volumes into
@@ -2007,7 +2036,7 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   steps, parapet, gate, the start and the light sources) and the ground of
   the town around the lake (`Terrain.cs`: a grid of heights, a point every
   8 m, every triangle a brush of its own; under the water the bed goes down
-  to 3 m, with shoals at the foot of the island and the bridge; the box of
+  to 3 m, with shoals at the foot of the island, open water under the bridge; the box of
   the sky), its shores (`Shores.cs`: the wooden piers) and its streets
   (`Streets.cs`: the square, a fan of columns of flagstones on a wall of
   blocks, and the crooked streets, smooth Catmull-Rom curves through the

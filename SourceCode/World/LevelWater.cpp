@@ -68,6 +68,40 @@ namespace Abomination::World
         return surface;
     }
 
+    std::vector<glm::vec3> FindOpenWater(const Renderer::MeshData& waterMesh, const ShoreDistances& shore)
+    {
+        std::vector<glm::vec3> places;
+        if (waterMesh.vertices.empty())
+            return places;
+
+        // The grid reaches MaxShoreDistance over the water on every side: there is no water there.
+        const int margin = static_cast<int>(MaxShoreDistance / ShoreTexelSize);
+        const int step = static_cast<int>(OpenWaterSpacing / ShoreTexelSize);
+        const auto openTexel = static_cast<std::uint8_t>(OpenWaterShore / MaxShoreDistance * 255.0f);
+        const float height = waterMesh.vertices.front().position.y;
+        for (int row = margin; row < shore.height - margin; row += step)
+            for (int column = margin; column < shore.width - margin; column += step)
+            {
+                // The texel of the square farthest from the shores, if it is far enough.
+                std::uint8_t farthest = 0;
+                glm::vec2 place(0.0f);
+                for (int y = row; y < std::min(row + step, shore.height - margin); ++y)
+                    for (int x = column; x < std::min(column + step, shore.width - margin); ++x)
+                    {
+                        const std::uint8_t distance = shore.texels[static_cast<std::size_t>(y) * shore.width + x];
+                        if (distance > farthest)
+                        {
+                            farthest = distance;
+                            place = shore.corner + (glm::vec2(x, y) + 0.5f) * ShoreTexelSize;
+                        }
+                    }
+                // North is -z.
+                if (farthest >= openTexel)
+                    places.emplace_back(place.x, height, -place.y);
+            }
+        return places;
+    }
+
     ShoreDistances BuildShoreDistances(const Renderer::MeshData& waterMesh, std::span<const CollisionBrush> brushes)
     {
         ShoreDistances result;

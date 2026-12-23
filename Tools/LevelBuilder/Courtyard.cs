@@ -74,7 +74,8 @@ public static class Courtyard
         // The island: a base of stone in two boxes (the courtyard and the part north of it), and its top in pieces that
         // never overlap (each a slab of its own ground; the base not under the stair house). Not mud: mud is the bed of the
         // lake, the island must not look like water.
-        brushes.Add(LevelBuilder.Box(IslandLeft, IslandSouth, Water - 32, CourtyardRight, StepsSouth, Ground - 16, blocks));
+        brushes.Add(LevelBuilder.Box(IslandLeft, IslandSouth, Terrain.BedSlabTop, CourtyardRight, StepsSouth, Ground - 16,
+                                     blocks));
         aroundStair(IslandLeft, StepsSouth, IslandRight, IslandNorth, Water - 32, Ground - 16, blocks);
 
         // The courtyard: the path of wet flagstones from the gate to the steps, dead grass everywhere else.
@@ -136,7 +137,7 @@ public static class Courtyard
 
         // The bridge from the square to the gate (x 264..504, y CausewaySouth..IslandSouth), of the blocks of the island:
         //   - ArchCount arches across it, so the water passes under: flat and stepped as the doors of the chapel, 80 wide,
-        //     straight up from below the bed (Water - 32) to z -104, then three steps of 8, each closing 10 more on both
+        //     straight up from the slab under the bed to z -104, then three steps of 8, each closing 10 more on both
         //     sides (20 wide at the top, z -80); the body is cut into layers at those heights and every layer into the
         //     pieces between the arches (as ChapelShell.AddWall cuts a wall);
         //   - piers 32 long between them, each with a cutwater on both sides (a triangle pointing 24 out, up to the
@@ -149,7 +150,7 @@ public static class Courtyard
         // The arches counted from the island: the first ends 48 before it, every next one 112 further south.
         double[] arches = new double[(int)ArchCount];
         for (int k = 0; k < arches.Length; k++) arches[arches.Length - 1 - k] = IslandSouth - 128 - 112 * k;
-        double[] archLevels = { Water - 32, -104, -96, -88, -80, deckBottom };
+        double[] archLevels = { Terrain.BedSlabTop, -104, -96, -88, -80, deckBottom };
         for (int l = 0; l + 1 < archLevels.Length; l++)
         {
             // Layer l: 0 is straight up to the springing, 1..3 the steps (10 more closed on each side per step), 4 above
@@ -169,9 +170,9 @@ public static class Courtyard
         {
             double pier = arches[k] + 80;
             brushes.Add(LevelBuilder.Prism('z', new double[] { bridgeLeft, pier, bridgeLeft, pier + 32, bridgeLeft - 24,
-                                                               pier + 16 }, Water - 32, -104, blocks));
+                                                               pier + 16 }, Terrain.BedSlabTop, -104, blocks));
             brushes.Add(LevelBuilder.Prism('z', new double[] { bridgeRight, pier, bridgeRight, pier + 32, bridgeRight + 24,
-                                                               pier + 16 }, Water - 32, -104, blocks));
+                                                               pier + 16 }, Terrain.BedSlabTop, -104, blocks));
         }
         brushes.Add(LevelBuilder.Box(bridgeLeft - 4, CausewaySouth, deckBottom, bridgeRight + 4, IslandSouth, Ground - 16,
                                      LevelBuilder.All(Sandstone)));

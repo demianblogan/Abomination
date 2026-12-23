@@ -11,13 +11,19 @@
 namespace Abomination::Gameplay
 {
     void UpdateFreeFlyCameraLook(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
-                                 const Input::Mouse& mouse)
+                                 const Input::Mouse& mouse, glm::vec2 stickTurn)
     {
         if (state.controlMode != ControlMode::FreeFlyCamera)
             return;
 
         Core::Transform& transform = registry.get<Core::Transform>(state.freeFlyCamera);
-        state.freeFlyCameraController.UpdateRotation(registry.get<LookAngles>(state.freeFlyCamera), transform, actions, mouse);
+        LookAngles& look = registry.get<LookAngles>(state.freeFlyCamera);
+        state.freeFlyCameraController.UpdateRotation(look, transform, actions, mouse);
+        if (stickTurn != glm::vec2(0.0f))
+        {
+            TurnByMouse(look, stickTurn, 1.0f);
+            transform.rotation = CalculateCameraRotation(look);
+        }
 
         // The rotation from the mouse is already up to date in this frame, so it must not be interpolated between ticks:
         // drawing a rotation between the last two ticks would make the view lag behind the mouse. Setting the previous

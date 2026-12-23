@@ -121,6 +121,8 @@ set(LIBRARY_SOURCES
     Gameplay/Camera/FreeFlyCameraSystem.cpp
     Gameplay/Camera/MouseLook.h
     Gameplay/Camera/MouseLook.cpp
+    Gameplay/Camera/StickLook.h
+    Gameplay/Camera/StickLook.cpp
     Gameplay/Camera/ViewSystem.h
     Gameplay/Camera/ViewSystem.cpp
     Gameplay/Characters/Armor.h
@@ -207,9 +209,12 @@ set(LIBRARY_SOURCES
     Input/Action.h
     Input/ActionStates.h
     Input/ActionStates.cpp
+    Input/Gamepad.h
+    Input/Gamepad.cpp
     Input/InputBindings.h
     Input/InputBindings.cpp
     Input/InputDevices.h
+    Input/InputDevices.cpp
     Input/InputNames.h
     Input/InputNames.cpp
     Input/Keyboard.h
@@ -222,6 +227,8 @@ set(LIBRARY_SOURCES
     Physics/CharacterBody.h
     Physics/CharacterMovement.h
     Physics/CharacterMovement.cpp
+    Platform/Gamepads.h
+    Platform/Gamepads.cpp
     Platform/ImGuiPlatformBackend.h
     Platform/ImGuiPlatformBackend.cpp
     Platform/KeyLabels.h

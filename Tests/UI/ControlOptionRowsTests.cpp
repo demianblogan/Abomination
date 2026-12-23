@@ -81,7 +81,9 @@ namespace Abomination::UI
         EXPECT_TRUE(IsBound(bindings, Input::Action::MoveForward, Input::Key::Up));
         EXPECT_TRUE(IsBound(bindings, Input::Action::Jump, Input::MouseButton::Back));
         EXPECT_FALSE(IsBound(bindings, Input::Action::Jump, Input::Key::Space));
-        // What the player does not bind stays.
+        // What the player does not bind stays, the buttons of the gamepad too.
+        EXPECT_TRUE(IsBound(bindings, Input::Action::Jump, Input::GamepadButton::South));
+        EXPECT_TRUE(IsBound(bindings, Input::Action::MoveForward, Input::StickDirection::LeftStickUp));
         EXPECT_TRUE(IsBound(bindings, Input::Action::ToggleScreenMode,
                             Input::KeyCombination{Input::Key::LeftAlt, Input::Key::Enter}));
     }

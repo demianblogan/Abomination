@@ -49,8 +49,8 @@ namespace Abomination::Gameplay
     // nothing over a deeper gap. walls: the brushes of shots, the ones that are seen (see World::Level::GetShotBrushes).
     [[nodiscard]] std::optional<World::Surface> FindGroundSurface(const World::BrushSet& walls, const glm::vec3& feet);
 
-    // How loud a step is at a speed (meters per second): silent when the player hardly moves, half at a slow walk, full at
-    // maxSpeed.
+    // How loud a step is at a speed (meters per second): silent when the player hardly moves, 0.4 at the slowest walk of the
+    // stick (a quarter of maxSpeed), full at maxSpeed.
     [[nodiscard]] float CalculateStepVolume(float speed, float maxSpeed);
 
     // Once per tick, after the player has moved: the steps. position: nothing in the head of the player, or where they are

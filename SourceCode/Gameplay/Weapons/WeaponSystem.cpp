@@ -213,6 +213,8 @@ namespace Abomination::Gameplay
             RequestWeapon(*weaponSwitch, WeaponSlot::Axe);
         if (actions.WasActionStarted(Input::Action::SelectWeapon2))
             RequestWeapon(*weaponSwitch, WeaponSlot::Shotgun);
+        if (actions.WasActionStarted(Input::Action::SelectNextWeapon))
+            RequestWeapon(*weaponSwitch, StepWeaponSlot(weaponSwitch->wanted, 1));
         TurnMouseWheel(*weaponSwitch, wheelNotches);
     }
 

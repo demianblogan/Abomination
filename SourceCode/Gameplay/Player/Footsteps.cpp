@@ -85,7 +85,7 @@ namespace Abomination::Gameplay
 
     float CalculateStepVolume(float speed, float maxSpeed)
     {
-        return speed < SlowestStep ? 0.0f : glm::mix(0.5f, 1.0f, glm::clamp(speed / maxSpeed, 0.0f, 1.0f));
+        return speed < SlowestStep ? 0.0f : glm::mix(0.2f, 1.0f, glm::clamp(speed / maxSpeed, 0.0f, 1.0f));
     }
 
     void UpdateFootsteps(GameplayState& state, const entt::registry& registry, const World::BrushSet& walls,

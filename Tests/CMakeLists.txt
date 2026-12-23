@@ -44,6 +44,7 @@ set(TEST_SOURCES
     Gameplay/GameplaySettingsFilesTests.cpp
     Gameplay/Animation/AnimatorTests.cpp
     Gameplay/Camera/FreeFlyCameraControllerTests.cpp
+    Gameplay/Camera/StickLookTests.cpp
     Gameplay/Characters/ArmorTests.cpp
     Gameplay/Characters/CharacterCollisionTests.cpp
     Gameplay/Characters/HealthTests.cpp
@@ -77,6 +78,7 @@ set(TEST_SOURCES
     Gameplay/Weapons/WeaponViewModelTests.cpp
 
     Input/ActionStatesTests.cpp
+    Input/GamepadTests.cpp
     Input/InputBindingsTests.cpp
     Input/InputNamesTests.cpp
     Input/KeyboardTests.cpp
@@ -86,6 +88,7 @@ set(TEST_SOURCES
     Physics/CharacterMovementMapTests.cpp
     Physics/CharacterMovementTests.cpp
 
+    Platform/GamepadsTests.cpp
     Platform/RmlUiFileInterfaceTests.cpp
     Platform/VSyncModeTests.cpp
     Platform/WindowSizingTests.cpp

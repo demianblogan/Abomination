@@ -29,11 +29,13 @@ namespace Abomination::Input
         [[nodiscard]] bool WasActionStopped(Action action) const noexcept;
 
         // A pair of opposite actions as one axis: 1 while only positive is active, -1 while only negative is, 0 while
-        // both or neither are (W and S together cancel out). For moving: GetAxis(MoveForward, MoveBackward).
+        // both or neither are (W and S together cancel out). A stick pushed half way gives a half. For moving:
+        // GetAxis(MoveForward, MoveBackward).
         [[nodiscard]] float GetAxis(Action positive, Action negative) const noexcept;
 
     private:
-        // The index is the numeric value of Action.
+        // The index is the numeric value of Action. How strongly each is asked for: 1 by a key, 0..1 by a stick.
+        std::array<float, ActionCount> m_strengths{};
         std::array<bool, ActionCount> m_activeActions{};
         std::array<bool, ActionCount> m_startedActions{};
         std::array<bool, ActionCount> m_stoppedActions{};

@@ -31,6 +31,18 @@ namespace Abomination::Input
         bindings.Bind(Action::ToggleFreeFlyCamera, Key::F2);
         bindings.Bind(Action::CopyPlace, Key::F3);
 
+        // The gamepad. The right stick turns the view and is no action: it is an amount, like the movement of the mouse.
+        bindings.Bind(Action::MoveForward, StickDirection::LeftStickUp);
+        bindings.Bind(Action::MoveBackward, StickDirection::LeftStickDown);
+        bindings.Bind(Action::MoveLeft, StickDirection::LeftStickLeft);
+        bindings.Bind(Action::MoveRight, StickDirection::LeftStickRight);
+        bindings.Bind(Action::Jump, GamepadButton::South);
+        bindings.Bind(Action::Fire, GamepadButton::RightTrigger);
+        bindings.Bind(Action::SelectNextWeapon, GamepadButton::North);
+        bindings.Bind(Action::OpenWeaponWheel, GamepadButton::LeftShoulder);
+        bindings.Bind(Action::ToggleFlashlight, GamepadButton::DPadUp);
+        bindings.Bind(Action::Pause, GamepadButton::Start);
+
         return bindings;
     }
 
@@ -42,6 +54,14 @@ namespace Abomination::Input
     void InputBindings::Unbind(Action action)
     {
         m_bindings[std::to_underlying(action)].clear();
+    }
+
+    void InputBindings::UnbindKeyboardAndMouse(Action action)
+    {
+        std::erase_if(m_bindings[std::to_underlying(action)], [](const InputBinding& binding)
+        {
+            return !std::holds_alternative<GamepadButton>(binding) && !std::holds_alternative<StickDirection>(binding);
+        });
     }
 
     std::span<const InputBinding> InputBindings::GetBindings(Action action) const noexcept

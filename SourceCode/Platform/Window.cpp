@@ -165,6 +165,7 @@ namespace Abomination::Platform
         , m_heightInPixels(other.m_heightInPixels)
         , m_displayScale(other.m_displayScale)
         , m_rmlUiBackend(std::exchange(other.m_rmlUiBackend, nullptr))
+        , m_gamepads(std::move(other.m_gamepads))
     {}
 
     Window& Window::operator=(Window&& other) noexcept
@@ -181,6 +182,7 @@ namespace Abomination::Platform
             m_heightInPixels = other.m_heightInPixels;
             m_displayScale = other.m_displayScale;
             m_rmlUiBackend = std::exchange(other.m_rmlUiBackend, nullptr);
+            m_gamepads = std::move(other.m_gamepads);
         }
 
         return *this;
@@ -196,7 +198,9 @@ namespace Abomination::Platform
         // What was pressed, released or moved during the previous frame is forgotten; this frame's events fill it again.
         input.keyboard.StartFrame();
         input.mouse.StartFrame();
+        input.gamepad.StartFrame();
         input.hasLostFocus = false;
+        input.hasLostGamepad = false;
 
         SDL_Event event;
         while (SDL_PollEvent(&event))
@@ -217,6 +221,9 @@ namespace Abomination::Platform
                 if (isPress)
                     continue;
             }
+
+            // Neither ImGui nor the interface uses gamepads: the game always gets them.
+            m_gamepads.ProcessEvent(event, input);
 
             switch (event.type)
             {
@@ -286,10 +293,14 @@ namespace Abomination::Platform
                 case SDL_EVENT_WINDOW_FOCUS_LOST:
                     input.keyboard.ReleaseAllKeys();
                     input.mouse.ReleaseAllButtons();
+                    input.gamepad.ReleaseAll();
                     input.hasLostFocus = true;
                     break;
             }
         }
+
+        m_gamepads.ReadSticks(input);
+        Input::UpdateDeviceInUse(input);
     }
 
     void Window::SwapBuffers()

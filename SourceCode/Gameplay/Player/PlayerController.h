@@ -38,8 +38,8 @@ namespace Abomination::Gameplay
         // until the next move command takes it.
         void CollectFrameInput(const Input::ActionStates& actions);
 
-        // What the player wants to do this tick: MoveForward/Backward/Left/Right (WASD) relative to where the player
-        // looks, but always horizontal: looking at the floor does not make the player walk into it; and a jump if one
+        // What the player wants to do this tick: MoveForward/Backward/Left/Right (WASD, the left stick) relative to where
+        // the player looks, but always horizontal: looking at the floor does not make the player walk into it; and a jump if one
         // was pressed since the last command (see CollectFrameInput), which it takes.
         [[nodiscard]] Physics::MoveCommand CreateMoveCommand(const LookAngles& look, const Input::ActionStates& actions);
 

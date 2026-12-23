@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Platform/Gamepads.h"
 #include "Platform/ScreenMode.h"
 #include "Platform/VSyncMode.h"
 #include "Platform/WindowSizing.h"
@@ -54,7 +55,7 @@ namespace Abomination::Platform
         ~Window();
 
         // Handles all events the operating system has sent since the last call: closing and resizing the window,
-        // keys, the mouse. Starts a new input frame of every device and fills it with the input of this frame.
+        // keys, the mouse, the gamepads. Starts a new input frame of every device and fills it with the input of this frame.
         void ProcessEvents(Input::InputDevices& input);
 
         // The game interface that gets the keyboard and mouse events after ImGui (nullptr: none). Events the interface uses
@@ -124,6 +125,9 @@ namespace Abomination::Platform
         int m_heightInPixels = 0;
         float m_displayScale = 1.0f;
         RmlUiPlatformBackend* m_rmlUiBackend = nullptr;
+
+        // Their input comes with the events of the window.
+        Gamepads m_gamepads;
     };
 
     // A pointer to a function without parameters and return value. OpenGL functions have different signatures,

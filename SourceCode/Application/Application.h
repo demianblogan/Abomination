@@ -12,6 +12,7 @@
 #include "Core/Time/Clock.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
+#include "Gameplay/Camera/StickLook.h"
 #include "Gameplay/GameplayState.h"
 #include "Input/ActionStates.h"
 #include "Input/InputBindings.h"
@@ -596,13 +597,17 @@ namespace Abomination
         // window, so it is destroyed first, while the OpenGL context still exists.
         UI::GameUI m_gameUI;
 
-        // State of the keyboard and the mouse for the current frame: the window fills it, the game reads it.
+        // State of the keyboard, the mouse and the gamepad for the current frame: the window fills it, the game reads it.
         Input::InputDevices m_inputDevices;
 
         // Which keys and buttons trigger which actions, and the state of every action for the current frame.
         Input::InputBindings m_inputBindings = Input::InputBindings::CreateDefault();
         // The movement of the mouse of the frame before, for the smoothing (see ShapeMouseMovement).
         glm::vec2 m_previousMouseMovement{0.0f};
+
+        // The right stick of the gamepad turning the view, and seconds until it does so again after the weapon wheel.
+        Gameplay::StickLook m_stickLook;
+        float m_stickLookPause = 0.0f;
         Input::ActionStates m_actionStates;
 
         // Keeps the frame rate at or below the limit chosen in the debug overlay (no limit by default).

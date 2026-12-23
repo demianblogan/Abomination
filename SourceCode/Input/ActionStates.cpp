@@ -3,6 +3,7 @@
 #include "Input/InputBindings.h"
 #include "Input/InputDevices.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <utility>
 #include <variant>
@@ -13,6 +14,7 @@ namespace Abomination::Input
     {
         // True if the input is held now, or was pressed during this frame. The second part matters for a very quick
         // tap: a key pressed and released between two frames is no longer held, but the press still has to count.
+        // Not for a stick: it has a strength instead (see CalculateStrength).
         bool IsBindingActive(const InputBinding& binding, const InputDevices& devices) noexcept
         {
             if (const Key* key = std::get_if<Key>(&binding); key != nullptr)
@@ -24,17 +26,26 @@ namespace Abomination::Input
                 return devices.keyboard.IsKeyHeld(combination->modifier) &&
                        (devices.keyboard.IsKeyHeld(combination->key) || devices.keyboard.WasKeyPressed(combination->key));
 
-            const MouseButton button = std::get<MouseButton>(binding);
-            return devices.mouse.IsButtonHeld(button) || devices.mouse.WasButtonPressed(button);
+            if (const GamepadButton* button = std::get_if<GamepadButton>(&binding); button != nullptr)
+                return devices.gamepad.IsButtonHeld(*button) || devices.gamepad.WasButtonPressed(*button);
+
+            const MouseButton* button = std::get_if<MouseButton>(&binding);
+            return button != nullptr && (devices.mouse.IsButtonHeld(*button) || devices.mouse.WasButtonPressed(*button));
         }
 
-        bool IsAnyBindingActive(Action action, const InputDevices& devices, const InputBindings& bindings) noexcept
+        // How strongly the action is asked for: 1 by a key or a button, as far as it is pushed by a stick; the strongest of
+        // its inputs counts.
+        float CalculateStrength(Action action, const InputDevices& devices, const InputBindings& bindings) noexcept
         {
+            float strength = 0.0f;
             for (const InputBinding& binding : bindings.GetBindings(action))
-                if (IsBindingActive(binding, devices))
-                    return true;
-
-            return false;
+            {
+                if (const StickDirection* direction = std::get_if<StickDirection>(&binding); direction != nullptr)
+                    strength = std::max(strength, devices.gamepad.GetStrength(*direction));
+                else if (IsBindingActive(binding, devices))
+                    return 1.0f;
+            }
+            return strength;
         }
     }
 
@@ -44,7 +55,8 @@ namespace Abomination::Input
         {
             const auto action = static_cast<Action>(index);
             const bool wasActive = m_activeActions[index];
-            const bool isActive = IsAnyBindingActive(action, devices, bindings);
+            m_strengths[index] = CalculateStrength(action, devices, bindings);
+            const bool isActive = m_strengths[index] > 0.0f;
 
             // Started and stopped are found by comparing with the previous frame, not by looking at "pressed" flags of
             // the inputs: with two bindings (W and Up) pressing the second one while the first is held must not start
@@ -59,6 +71,7 @@ namespace Abomination::Input
     {
         const std::size_t index = std::to_underlying(action);
         const bool wasActive = m_activeActions[index];
+        m_strengths[index] = isActive ? 1.0f : 0.0f;
         m_activeActions[index] = isActive;
         m_startedActions[index] = isActive && !wasActive;
         m_stoppedActions[index] = !isActive && wasActive;
@@ -81,10 +94,7 @@ namespace Abomination::Input
 
     float ActionStates::GetAxis(Action positive, Action negative) const noexcept
     {
-        // Each action counts as 1 while active and 0 otherwise; subtracting lets opposite actions cancel each other out.
-        const float positiveValue = IsActionActive(positive) ? 1.0f : 0.0f;
-        const float negativeValue = IsActionActive(negative) ? 1.0f : 0.0f;
-
-        return positiveValue - negativeValue;
+        // Subtracting lets opposite actions cancel each other out.
+        return m_strengths[std::to_underlying(positive)] - m_strengths[std::to_underlying(negative)];
     }
 }

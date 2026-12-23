@@ -353,8 +353,8 @@ public static class Props
         AddCoffin(brushes, 20, 800, Floor);
         AddCoffin(brushes, 20, 806, Floor + 17);
         AddPew(brushes, 40, 112, 960, Floor, true, true);
-        AddBody(1040, 13, Floor, 90);
-        AddBody(1048, 33, Floor, 270);
+        AddBody(13, 1040, Floor, 90);
+        AddBody(33, 1048, Floor, 270);
 
         // Under the choir loft, against the south wall (y 0..40), clear of the door of the tower (x 16..80), of the
         // leaves of the main door (x 312..456) and of the foot of the south stair (x 672..768): west of the door a table

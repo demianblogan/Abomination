@@ -112,6 +112,23 @@ namespace Abomination::Gameplay
         EXPECT_EQ(CreateCommand({}, LookAngles{}).wishDirection, glm::vec3(0.0f));
     }
 
+    // The stick pushed a little walks slowly, pushed fully as fast as the keys.
+    TEST_F(PlayerControllerMoveTest, StickWalksAsFastAsItIsPushed)
+    {
+        const auto calculateSpeed = [&](glm::vec2 stick)
+        {
+            m_devices.gamepad.SetSticks(stick, {});
+            return glm::length(CreateCommand({}, LookAngles{}).wishDirection);
+        };
+        const float slow = calculateSpeed({0.0f, -0.25f});
+        const float half = calculateSpeed({0.0f, -0.55f});
+        EXPECT_GT(slow, 0.25f);
+        EXPECT_LT(slow, 0.4f);
+        EXPECT_GT(half, slow);
+        EXPECT_LT(half, 0.75f);
+        EXPECT_NEAR(calculateSpeed({0.7f, -0.7f}), 1.0f, Tolerance);
+    }
+
     TEST(Player, EyesGlideUpAfterStep)
     {
         StepSmoothing smoothing;

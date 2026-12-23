@@ -21,15 +21,21 @@ namespace Abomination::Gameplay
         // Landings slower than this (meters per second) do not move the weapon: walking down a stair is a small fall.
         constexpr float MinimumLandingSpeed = 2.0f;
 
+        // The stride of the slowest walk, as a share of the full one (see UpdateBob).
+        constexpr float ShortestStride = 0.4f;
+
         void UpdateBob(WeaponViewModelMotion& motion, const WeaponViewModelMotionSettings& settings,
                        const WeaponViewModelMotionInput& input, float deltaTime)
         {
             // One figure eight (2 pi radians) per stride: the swing follows the distance walked, so it keeps step with
-            // the feet at any speed.
-            motion.bobPhase += input.horizontalSpeed * deltaTime * 2.0f * std::numbers::pi_v<float> / settings.bobStrideLength;
+            // the feet at any speed. Walking slowly people take shorter steps, not only rarer ones: at a quarter of the
+            // full speed the stride is about half as long, and a step falls every 0.8 s instead of every 1.4 s.
+            const float speedShare = glm::clamp(input.horizontalSpeed / input.maxSpeed, 0.0f, 1.0f);
+            const float strideLength = settings.bobStrideLength * glm::mix(ShortestStride, 1.0f, speedShare);
+            motion.bobPhase += input.horizontalSpeed * deltaTime * 2.0f * std::numbers::pi_v<float> / strideLength;
             motion.bobPhase = std::fmod(motion.bobPhase, 2.0f * std::numbers::pi_v<float>);
 
-            const float targetWeight = input.isOnGround ? glm::clamp(input.horizontalSpeed / input.maxSpeed, 0.0f, 1.0f) : 0.0f;
+            const float targetWeight = input.isOnGround ? speedShare : 0.0f;
             motion.bobWeight += (targetWeight - motion.bobWeight) * Core::CalculateApproachFactor(BobFadeRate, deltaTime);
 
             // The breathing goes on all the time and repeats every two breaths (see CalculateWeaponViewModelMotionOffset);

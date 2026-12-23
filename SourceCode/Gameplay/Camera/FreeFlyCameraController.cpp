@@ -69,8 +69,10 @@ namespace Abomination::Gameplay
             return;
 
         // Without normalizing, W + D together would give a vector of length about 1.41: diagonal flying would be
-        // 41% faster than straight flying. Normalizing makes the length 1 in every direction.
-        direction = glm::normalize(direction);
+        // 41% faster than straight flying. Normalizing makes the length 1 in every direction; a stick pushed less flies
+        // slower.
+        if (glm::length(direction) > 1.0f)
+            direction = glm::normalize(direction);
 
         // 2. Distance for this tick: speed (meters per second) times the tick duration (seconds) gives meters.
         float speed = m_settings.moveSpeed;

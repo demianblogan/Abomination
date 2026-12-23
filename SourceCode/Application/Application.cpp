@@ -1056,9 +1056,7 @@ namespace Abomination
         // The splash goes on to the menu after its time, or at once at a key or a button (seen it a hundred times).
         if (m_screenFlow.GetScreen() == GameScreen::Splash)
         {
-            const bool isSkipped =
-                m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
-            if (isSkipped || m_screenFlow.GetTimeShown() >= SplashDuration)
+            if (Input::WasAnyInputPressed(m_inputDevices) || m_screenFlow.GetTimeShown() >= SplashDuration)
                 m_screenFlow.GoTo(GameScreen::MainMenu);
             return;
         }
@@ -1074,8 +1072,7 @@ namespace Abomination
                 m_isLevelLoaded = true;
                 m_gameUI.SetLevelLoaded();
             }
-            else if (m_isLevelLoaded && !m_screenFlow.IsLeaving() &&
-                     (m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed()))
+            else if (m_isLevelLoaded && !m_screenFlow.IsLeaving() && Input::WasAnyInputPressed(m_inputDevices))
             {
                 m_screenFlow.GoTo(GameScreen::Level);
             }
@@ -1199,23 +1196,23 @@ namespace Abomination
         UpdateLightmapBake();
         SaveRequestedSettings();
 
-        // Dead, with GAME OVER on the screen: any key or mouse button starts the level again (see PlayerDeath). Not
+        // Dead, with GAME OVER on the screen: any key or button starts the level again (see PlayerDeath). Not
         // through the debug overlay or the console, which take the keys for themselves.
-        const bool isAnyInputPressed =
-            m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
         if (IsInLevel() && !m_isPaused && !m_screenFlow.IsLeaving() &&
-            Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && isAnyInputPressed && !m_debugOverlay.IsVisible() &&
-            !m_debugOverlay.IsConsoleOpen())
+            Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && Input::WasAnyInputPressed(m_inputDevices) &&
+            !m_debugOverlay.IsVisible() && !m_debugOverlay.IsConsoleOpen())
             RestartLevel();
 
         // Actions of the application itself (not of the game), so they are handled here.
         // Esc in the level pauses the game (the pause menu goes on with it, see UpdateScreens); the window losing the focus
-        // (Alt+Tab) pauses it too, so nothing happens to the player meanwhile. Not while dead (GAME OVER waits for any
+        // (Alt+Tab) pauses it too, and so does the gamepad in use getting disconnected, so nothing happens to the player
+        // meanwhile. Not while dead (GAME OVER waits for any
         // key), nor while the console takes the keys, nor while the screen leaves the level. On the splash Esc skips it,
         // like any key; in the menus it goes back a page.
         const bool canPause = IsInLevel() && !wasPaused && !m_screenFlow.IsLeaving() &&
                               !Gameplay::IsPlayerDead(m_gameplay) && !m_debugOverlay.IsConsoleOpen();
-        if (canPause && (m_actionStates.WasActionStarted(Input::Action::Pause) || m_inputDevices.hasLostFocus))
+        if (canPause && (m_actionStates.WasActionStarted(Input::Action::Pause) || m_inputDevices.hasLostFocus ||
+                         m_inputDevices.hasLostGamepad))
             SetPaused(true);
 
         // Alt+Enter, like in most Windows games: windowed <-> borderless. Exclusive fullscreen is chosen only in the menu, so
@@ -1296,7 +1293,7 @@ namespace Abomination
             const bool hasChoiceChanged =
                 Gameplay::UpdateWeaponWheel(*weaponWheel, m_registry, m_gameplay.player,
                                             canUseWeapons && m_actionStates.IsActionActive(Input::Action::OpenWeaponWheel),
-                                            mouseMovement, m_frameDeltaTime) &&
+                                            mouseMovement, m_frameDeltaTime, m_inputDevices.gamepad.GetRightStick()) &&
                 wasOpen;
 
             // The pointer came to another segment (not the choice made as the wheel opens): a sound of its own pitch.
@@ -1309,8 +1306,16 @@ namespace Abomination
         }
         const bool isWheelOpen = weaponWheel != nullptr && weaponWheel->isOpen;
 
-        Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates, isWheelOpen ? glm::vec2(0.0f) : mouseMovement);
-        Gameplay::UpdateFreeFlyCameraLook(m_gameplay, m_registry, m_actionStates, m_inputDevices.mouse);
+        // The right stick turns the view by its push over the time of the frame. In the wheel it points at a weapon, and
+        // for a moment after it the view stays: the thumb is still on its way back from the weapon chosen.
+        constexpr float StickPauseAfterWheel = 0.2f;
+        m_stickLookPause = isWheelOpen ? StickPauseAfterWheel : std::max(m_stickLookPause - m_frameDeltaTime, 0.0f);
+        const glm::vec2 rightStick = m_stickLookPause > 0.0f ? glm::vec2(0.0f) : m_inputDevices.gamepad.GetRightStick();
+        const glm::vec2 stickTurn = Gameplay::UpdateStickLook(m_stickLook, rightStick, m_frameDeltaTime);
+
+        Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates, isWheelOpen ? glm::vec2(0.0f) : mouseMovement,
+                                   stickTurn);
+        Gameplay::UpdateFreeFlyCameraLook(m_gameplay, m_registry, m_actionStates, m_inputDevices.mouse, stickTurn);
 
         // The player shoots only while playing (and alive): a click on the debug overlay or in the console is not a shot.
         // The shot of a picture of the hints does not wait for the mouse.

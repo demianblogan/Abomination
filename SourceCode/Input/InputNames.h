@@ -25,6 +25,12 @@ namespace Abomination::Input
     // "Left mouse button", "Mouse button 4" (the back side button), ...
     [[nodiscard]] std::string_view GetMouseButtonName(MouseButton button);
 
+    // The name of a button of a gamepad as an Xbox controller calls it: "Gamepad A", "Gamepad LB".
+    [[nodiscard]] std::string_view GetGamepadButtonName(GamepadButton button);
+
+    // "Left stick up", ...
+    [[nodiscard]] std::string_view GetStickDirectionName(StickDirection direction);
+
     // A binding as text: "W", "Left Alt + Enter", "Right mouse button".
     [[nodiscard]] std::string FormatBinding(const InputBinding& binding);
 }

@@ -237,7 +237,7 @@ namespace Abomination::UI
         bindings = Input::InputBindings::CreateDefault();
         for (std::size_t action = 0; action < RebindableActions.size(); ++action)
         {
-            bindings.Unbind(RebindableActions[action]);
+            bindings.UnbindKeyboardAndMouse(RebindableActions[action]);
             for (const BoundInput& input : keys[action])
             {
                 if (const Input::Key* key = std::get_if<Input::Key>(&input))

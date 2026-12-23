@@ -33,9 +33,10 @@ namespace Abomination::Gameplay
 {
     // Once per frame, while the player is controlled: keeps the presses of this frame for the next tick (see
     // PlayerController::CollectFrameInput) and turns the view by mouseMovement (pixels). Whoever owns the window passes
-    // no movement while the mouse must not turn the view (the cursor is free for the debug overlay).
+    // no movement while the mouse must not turn the view (the cursor is free for the debug overlay). stickTurn: how far the
+    // stick of the gamepad turns it (radians, see UpdateStickLook).
     void UpdatePlayerLook(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
-                          glm::vec2 mouseMovement);
+                          glm::vec2 mouseMovement, glm::vec2 stickTurn);
 
     // Once per tick: the player moves through the level (see Physics::UpdateCharacter) and the eyes follow steps
     // smoothly. The world goes on while the free-fly camera looks, so the player keeps moving (falling) then, but takes

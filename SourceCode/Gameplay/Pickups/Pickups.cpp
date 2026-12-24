@@ -8,6 +8,7 @@
 #include "Gameplay/Pickups/PickupKinds.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Spin.h"
+#include "Gameplay/Weapons/WeaponWheel.h"
 #include "Physics/CharacterBody.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/ModelOutline.h"
@@ -61,6 +62,16 @@ namespace Abomination::Gameplay
             }
             case PickupEffect::Shells:
                 AddAmmo(registry.get<Ammo>(state.player), AmmoType::Shells, kind.amount);
+                break;
+            case PickupEffect::Shotgun:
+                AddAmmo(registry.get<Ammo>(state.player), AmmoType::Shells, kind.amount);
+                GiveWeapon(registry.get<WeaponSwitch>(state.player), WeaponSlot::Shotgun);
+                // Found while the wheel is open: it is chosen there too, or letting the wheel go would take the axe again.
+                if (WeaponWheel* wheel = registry.try_get<WeaponWheel>(state.player); wheel != nullptr && wheel->isOpen)
+                {
+                    wheel->chosen = FindSegmentOfWeapon(WeaponSlot::Shotgun);
+                    wheel->pointer = glm::vec2(0.0f);
+                }
                 break;
             case PickupEffect::Letter:
                 break;
@@ -177,7 +188,7 @@ namespace Abomination::Gameplay
             const PickupKind& kind = GetPickupKinds()[pickup.kind];
             if (!TouchesPickup(pickup.floor, playerCenter, playerHalfExtents) ||
                 !CanTakePickup(kind, registry.get<Health>(state.player), registry.get<Armor>(state.player),
-                               registry.get<Ammo>(state.player)))
+                               registry.get<Ammo>(state.player), registry.get<WeaponSwitch>(state.player)))
                 continue;
 
             GivePickup(kind, state, registry, audio);

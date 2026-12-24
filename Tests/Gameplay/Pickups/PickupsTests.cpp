@@ -46,30 +46,42 @@ namespace Abomination::Gameplay
     TEST(PickupKinds, HealthIsLeftAtFullHealth)
     {
         const PickupKind& kind = GetKind("pickup_health_small");
-        EXPECT_FALSE(CanTakePickup(kind, Health{.current = 100.0f}, Armor{}, Ammo{}));
-        EXPECT_TRUE(CanTakePickup(kind, Health{.current = 99.0f}, Armor{}, Ammo{}));
+        EXPECT_FALSE(CanTakePickup(kind, Health{.current = 100.0f}, Armor{}, Ammo{}, WeaponSwitch{}));
+        EXPECT_TRUE(CanTakePickup(kind, Health{.current = 99.0f}, Armor{}, Ammo{}, WeaponSwitch{}));
     }
 
     TEST(PickupKinds, ArmorIsLeftAtFullArmor)
     {
         const PickupKind& kind = GetKind("pickup_armor_large");
-        EXPECT_TRUE(CanTakePickup(kind, Health{}, Armor{.current = 60.0f}, Ammo{}));
-        EXPECT_FALSE(CanTakePickup(kind, Health{}, Armor{.current = 100.0f}, Ammo{}));
+        EXPECT_TRUE(CanTakePickup(kind, Health{}, Armor{.current = 60.0f}, Ammo{}, WeaponSwitch{}));
+        EXPECT_FALSE(CanTakePickup(kind, Health{}, Armor{.current = 100.0f}, Ammo{}, WeaponSwitch{}));
     }
 
     TEST(PickupKinds, ShellsAreLeftWhenNoMoreCanBeCarried)
     {
         const PickupKind& kind = GetKind("pickup_shells");
         Ammo ammo;
-        EXPECT_TRUE(CanTakePickup(kind, Health{}, Armor{}, ammo));
+        EXPECT_TRUE(CanTakePickup(kind, Health{}, Armor{}, ammo, WeaponSwitch{}));
         ammo.counts = ammo.maximums;
-        EXPECT_FALSE(CanTakePickup(kind, Health{}, Armor{}, ammo));
+        EXPECT_FALSE(CanTakePickup(kind, Health{}, Armor{}, ammo, WeaponSwitch{}));
+    }
+
+    // There is one shotgun in the game; laid out again by the developer, a second one stays where it lies.
+    TEST(PickupKinds, TheShotgunIsTakenOnce)
+    {
+        const PickupKind& kind = GetKind("pickup_shotgun");
+        Ammo ammo;
+        ammo.counts = ammo.maximums;
+        WeaponSwitch weapons;
+        EXPECT_TRUE(CanTakePickup(kind, Health{}, Armor{}, ammo, weapons)) << "full of shells, but without the weapon";
+        GiveWeapon(weapons, WeaponSlot::Shotgun);
+        EXPECT_FALSE(CanTakePickup(kind, Health{}, Armor{}, Ammo{}, weapons));
     }
 
     TEST(PickupKinds, TheDeadTakeNothing)
     {
         for (const PickupKind& kind : GetPickupKinds())
-            EXPECT_FALSE(CanTakePickup(kind, Health{.current = 0.0f}, Armor{}, Ammo{})) << kind.className;
+            EXPECT_FALSE(CanTakePickup(kind, Health{.current = 0.0f}, Armor{}, Ammo{}, WeaponSwitch{})) << kind.className;
     }
 
     TEST(Pickups, AreTakenByWalkingIntoThem)

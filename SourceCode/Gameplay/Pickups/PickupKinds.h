@@ -3,6 +3,7 @@
 #include "Gameplay/Characters/Armor.h"
 #include "Gameplay/Characters/Health.h"
 #include "Gameplay/Weapons/Ammo.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 
 #include <glm/vec3.hpp>
 
@@ -18,10 +19,11 @@ namespace Abomination::Gameplay
     // What a pickup gives to the player.
     enum class PickupEffect
     {
-        Health, // amount of health, up to the maximum.
-        Armor,  // amount of armor, up to the maximum.
-        Shells, // amount of shells for the shotgun, up to the maximum.
-        Letter, // A letter of the story: nothing to carry, something to read.
+        Health,  // amount of health, up to the maximum.
+        Armor,   // amount of armor, up to the maximum.
+        Shells,  // amount of shells for the shotgun, up to the maximum.
+        Shotgun, // The shotgun, with amount of shells in it.
+        Letter,  // A letter of the story: nothing to carry, something to read.
     };
 
     struct PickupKind
@@ -49,6 +51,7 @@ namespace Abomination::Gameplay
     [[nodiscard]] std::optional<std::size_t> FindPickupKind(std::string_view className);
 
     // Whether the player has any use for it: health at full health stays where it lies, as in Quake, so it is there when
-    // it is needed. A dead player takes nothing.
-    [[nodiscard]] bool CanTakePickup(const PickupKind& kind, const Health& health, const Armor& armor, const Ammo& ammo);
+    // it is needed. A weapon the player has stays too. A dead player takes nothing.
+    [[nodiscard]] bool CanTakePickup(const PickupKind& kind, const Health& health, const Armor& armor, const Ammo& ammo,
+                                     const WeaponSwitch& weapons);
 }

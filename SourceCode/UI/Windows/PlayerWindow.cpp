@@ -10,6 +10,7 @@
 #include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Physics/CharacterBody.h"
 #include "UI/UIScale.h"
@@ -87,6 +88,14 @@ namespace Abomination::UI
 
             if (ImGui::Button("Fill up"))
                 ammo.counts = ammo.maximums;
+            ImGui::SameLine();
+            if (ImGui::Button("Give shotgun"))
+            {
+                Gameplay::GiveWeapon(registry.get<Gameplay::WeaponSwitch>(gameplay.player), Gameplay::WeaponSlot::Shotgun);
+                ammo.counts = ammo.maximums;
+            }
+            ImGui::SetItemTooltip("The shotgun without looking for it, with all the ammunition that can be carried.\n"
+                                  "Gone when the level restarts.");
 
             ImGui::SeparatorText("Reaction to damage");
             DrawSlider("Punch", reaction.punchKick, 0.0f, 4.0f, "%.2f",

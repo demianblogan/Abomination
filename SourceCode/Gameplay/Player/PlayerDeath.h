@@ -94,7 +94,7 @@ namespace Abomination::Gameplay
     [[nodiscard]] bool IsGameOverShown(const PlayerDeath& death);
     [[nodiscard]] bool CanRestartAfterDeath(const PlayerDeath& death);
 
-    // The player starts again where the map puts them, as at the start of the game: full health, no armor, the shells of
-    // the start, looking along the start, alive.
+    // The player starts again where the map puts them, as at the start of the game: full health, no armor, the axe
+    // alone without ammunition, looking along the start, alive.
     void RespawnPlayer(GameplayState& state, entt::registry& registry, const World::PlayerStart& playerStart);
 }

@@ -37,8 +37,11 @@ namespace Abomination::Gameplay
     WeaponWheelSegmentState FindSegmentState(const entt::registry& registry, entt::entity player, int segment)
     {
         const std::optional<WeaponSlot> slot = FindWeaponOfSegment(segment);
-        if (!slot.has_value())
+        const auto* weaponSwitch = registry.try_get<WeaponSwitch>(player);
+        if (!slot.has_value() || weaponSwitch == nullptr || !weaponSwitch->known[static_cast<std::size_t>(*slot)])
             return WeaponWheelSegmentState::Locked;
+        if (!HasWeapon(*weaponSwitch, *slot))
+            return WeaponWheelSegmentState::Empty;
         const std::optional<AmmoType> ammoType = FindAmmoOfWeapon(*slot);
         const auto* ammo = registry.try_get<Ammo>(player);
         if (ammoType.has_value() && (ammo == nullptr || GetAmmo(*ammo, *ammoType) <= 0))

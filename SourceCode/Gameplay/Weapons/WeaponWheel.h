@@ -20,13 +20,15 @@ namespace Abomination::Gameplay
     // What a segment of the wheel holds.
     enum class WeaponWheelSegmentState
     {
-        // No weapon there (yet): a dark empty segment, nothing to choose.
+        // No weapon there (yet), or one the player has never found: both the same dark empty segment, so the wheel does not
+        // tell what is still to come.
         Locked,
 
         // A weapon that can be taken.
         Ready,
 
-        // A weapon with no ammunition: grey, it cannot be taken (the axe never runs out).
+        // A weapon with no ammunition (the axe never runs out), or one found before the level was restarted and not again
+        // yet: grey, it cannot be taken.
         Empty,
     };
 

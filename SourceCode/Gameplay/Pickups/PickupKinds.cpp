@@ -70,7 +70,7 @@ namespace Abomination::Gameplay
                        .name = "Shotgun",
                        .modelPath = "Models/Weapons/Shotgun.glb",
                        .size = 0.95f,
-                       .effect = PickupEffect::Shells,
+                       .effect = PickupEffect::Shotgun,
                        .amount = 8,
                        .outlineColor = WeaponOutline},
             PickupKind{.className = "pickup_letter",
@@ -95,7 +95,8 @@ namespace Abomination::Gameplay
         return std::nullopt;
     }
 
-    bool CanTakePickup(const PickupKind& kind, const Health& health, const Armor& armor, const Ammo& ammo)
+    bool CanTakePickup(const PickupKind& kind, const Health& health, const Armor& armor, const Ammo& ammo,
+                       const WeaponSwitch& weapons)
     {
         if (health.current <= 0.0f)
             return false;
@@ -111,6 +112,8 @@ namespace Abomination::Gameplay
             const auto shells = static_cast<std::size_t>(AmmoType::Shells);
             return ammo.counts[shells] < ammo.maximums[shells];
         }
+        case PickupEffect::Shotgun:
+            return !HasWeapon(weapons, WeaponSlot::Shotgun);
         case PickupEffect::Letter:
             return true;
         }

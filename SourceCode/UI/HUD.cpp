@@ -368,17 +368,18 @@ namespace Abomination::UI
             const glm::vec2 direction = Gameplay::CalculateSegmentDirection(segment);
             const Gameplay::WeaponWheelSegmentState state = Gameplay::FindSegmentState(registry, gameplay.player, segment);
 
-            // The icon of the weapon, grey without ammunition.
+            // The icon of the weapon, grey without ammunition, not there until it is found.
             if (Rml::Element* icon = m_wheelIcons[index]; icon != nullptr)
             {
                 const std::optional<Gameplay::WeaponSlot> slot = Gameplay::FindWeaponOfSegment(segment);
-                SetVisible(icon, slot.has_value());
-                if (slot.has_value())
+                const bool isShown = slot.has_value() && state != Gameplay::WeaponWheelSegmentState::Locked;
+                SetVisible(icon, isShown);
+                if (isShown)
                 {
-                    const bool isEmpty = state == Gameplay::WeaponWheelSegmentState::Empty;
+                    const bool isGrey = state == Gameplay::WeaponWheelSegmentState::Empty;
                     const std::string source = std::format("Icons/{}{}.png",
                                                            Gameplay::WeaponSlotNames[static_cast<std::size_t>(*slot)],
-                                                           isEmpty ? "Grey" : "");
+                                                           isGrey ? "Grey" : "");
                     if (icon->GetAttribute<Rml::String>("src", "") != source)
                         icon->SetAttribute("src", source);
                     const bool isFlashing = isTaken && segment == wheel->chosen;
@@ -402,10 +403,13 @@ namespace Abomination::UI
             }
         }
 
-        // The ammunition of the weapon chosen, in the middle; nothing for the axe or an empty segment.
+        // The ammunition of the weapon chosen, in the middle; nothing for the axe, an empty segment or a weapon never found.
         const std::optional<Gameplay::WeaponSlot> chosenSlot = Gameplay::FindWeaponOfSegment(wheel->chosen);
         const std::optional<Gameplay::AmmoType> ammoType =
-            chosenSlot.has_value() ? Gameplay::FindAmmoOfWeapon(*chosenSlot) : std::nullopt;
+            chosenSlot.has_value() && Gameplay::FindSegmentState(registry, gameplay.player, wheel->chosen) !=
+                                          Gameplay::WeaponWheelSegmentState::Locked
+                ? Gameplay::FindAmmoOfWeapon(*chosenSlot)
+                : std::nullopt;
         const auto* ammo = registry.try_get<Gameplay::Ammo>(gameplay.player);
         SetVisible(m_wheelAmmo, ammoType.has_value() && ammo != nullptr);
         if (ammoType.has_value() && ammo != nullptr && m_wheelAmmo != nullptr)

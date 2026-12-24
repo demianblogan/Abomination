@@ -1163,7 +1163,10 @@ namespace Abomination
         if (m_screenFlow.IsLeaving() || m_screenFlow.GetScreen() != GameScreen::MainMenu)
             return;
         if (choice == UI::MainMenuChoice::NewGame)
+        {
+            Gameplay::ForgetWeapons(m_registry.get<Gameplay::WeaponSwitch>(m_gameplay.player));
             m_screenFlow.GoTo(GameScreen::Loading);
+        }
         else if (choice == UI::MainMenuChoice::Quit)
             m_quitTime = 0.0f;
     }
@@ -3165,8 +3168,16 @@ namespace Abomination
         }
         m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw += glm::radians(command.turn);
         if (command.isSceneStart)
-            Gameplay::RequestWeapon(m_registry.get<Gameplay::WeaponSwitch>(m_gameplay.player),
-                                    scene.isShotgunHeld ? Gameplay::WeaponSlot::Shotgun : Gameplay::WeaponSlot::Axe);
+        {
+            // A player starts with the axe alone: the scenes with the shotgun are given it, loaded.
+            auto& weapons = m_registry.get<Gameplay::WeaponSwitch>(m_gameplay.player);
+            auto& ammo = m_registry.get<Gameplay::Ammo>(m_gameplay.player);
+            ammo.counts = ammo.maximums;
+            if (scene.isShotgunHeld)
+                Gameplay::GiveWeapon(weapons, Gameplay::WeaponSlot::Shotgun);
+            else
+                Gameplay::RequestWeapon(weapons, Gameplay::WeaponSlot::Axe);
+        }
         if (command.isShotDue)
             m_registry.get<Gameplay::Weapon>(m_gameplay.player).isFireRequested = true;
         if (command.isBlowDue)

@@ -24,7 +24,7 @@ namespace Abomination::Gameplay
     struct Ammo
     {
         std::array<int, 4> counts{};
-        std::array<int, 4> maximums{100, 200, 100, 100};
+        std::array<int, 4> maximums{40, 200, 100, 100};
     };
 
     [[nodiscard]] inline int GetAmmo(const Ammo& ammo, AmmoType type)
@@ -42,9 +42,6 @@ namespace Abomination::Gameplay
         count -= amount;
         return true;
     }
-
-    // The shells the player starts with (pickups add more).
-    inline constexpr int StartingShells = 100;
 
     // Adds amount of the kind, never above its maximum.
     inline void AddAmmo(Ammo& ammo, AmmoType type, int amount)

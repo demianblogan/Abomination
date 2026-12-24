@@ -526,7 +526,7 @@ the restart after death do not load the level again. The screen goes to black
 (`ScreenFlow::GoTo(Level)` while on `Level`), and at full black the monsters are
 destroyed and made anew at their starts, the effects, shells and gibs are
 cleared, every sound is stopped and the player is put at the start with full
-health and the shells of the start. It takes milliseconds instead of about 2 s
+health and the axe alone. It takes milliseconds instead of about 2 s
 of a still picture. **The rule:** anything that changes while the level is played (the pickups, later the
 doors, the triggers) must be put back in `ResetLevel`. A full load
 (`ReloadLevel`) is left to the developer's restart in the debug menu.
@@ -1543,8 +1543,8 @@ player entity                                free-fly camera entity
 - **Health, armor and ammunition of the player**: `Health` (100), `Armor`
   (starts at 0, takes two thirds of every hit while it lasts, see
   `ApplyDamage(Health&, Armor&, damage)`) and `Ammo` (four kinds, shells,
-  bullets, rockets and cells, shared by the weapons that use them; 100 shells
-  at the start). A weapon takes `ammoPerShot` of its `ammoType` per shot and
+  bullets, rockets and cells, shared by the weapons that use them; none at the
+  start, 40 shells at most). A weapon takes `ammoPerShot` of its `ammoType` per shot and
   does not fire without it; a new press of Fire then clicks (`emptySound`) and
   counts `emptyClickCount` for the HUD.
 - **The player feels damage and healing** (`Gameplay::DamageReaction`):
@@ -1579,7 +1579,10 @@ player entity                                free-fly camera entity
   (`TurnMouseWheel`, whole notches) or the weapon wheel. Asking for another
   weapon lowers the one in the hands out of sight; at the bottom the model is
   swapped and the new one comes up (eased, `CalculateWeaponSwitchDrop`); it
-  is used only when it is up (`IsWeaponReady`). Every weapon is held its own
+  is used only when it is up (`IsWeaponReady`). The game starts with the axe
+  alone: `owned` says which weapons were found, the others can be asked for by
+  no key, and a weapon picked up (`GiveWeapon`) comes into the hands as if it
+  was chosen. Every weapon is held its own
   way (`WeaponViewModel` slots: position, turn, field of view, tuned in the
   Player window with a Copy button). The HUD sinks and hides the ammunition
   with the axe.
@@ -1607,7 +1610,9 @@ player entity                                free-fly camera entity
   ring is pixel art made in a fragment shader over one quad
   (`Renderer::WeaponWheelRenderer`, `Shaders/WeaponWheel`): rusty iron in six
   steps of shade, the chosen segment slid out and glowing, a grey one for a
-  weapon without ammunition, a soft smooth shadow under it all. The HUD puts
+  weapon without ammunition, a dark empty one for a weapon never found (the
+  wheel does not tell what is to come; `known` outlives a restart, not NEW
+  GAME), a soft smooth shadow under it all. The HUD puts
   the icons (64×64 pixel art of `Tools/TextureGenerator`, grey copies for no
   ammunition), the numbers of the keys and the ammunition of the chosen
   weapon on it. The pointer coming to a segment knocks once, a note of a

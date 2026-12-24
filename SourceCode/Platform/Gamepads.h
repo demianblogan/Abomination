@@ -37,6 +37,10 @@ namespace Abomination::Platform
         // instead of followed by events, so nothing is missed after the window lost the focus.
         void ReadSticks(Input::InputDevices& input);
 
+        // How fast the two motors of the gamepad in use turn from now on (0..1). Asked for again in every frame: when the
+        // game hangs, the motors stop by themselves.
+        void SetVibration(float heavy, float light);
+
     private:
         void Close() noexcept;
 
@@ -46,5 +50,6 @@ namespace Abomination::Platform
         // Every connected gamepad is open: a closed one sends no input.
         std::vector<SDL_Gamepad*> m_gamepads;
         SDL_Gamepad* m_gamepadInUse = nullptr;
+        bool m_isVibrating = false;
     };
 }

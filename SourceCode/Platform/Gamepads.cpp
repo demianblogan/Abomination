@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <string_view>
 #include <utility>
 
@@ -49,6 +50,7 @@ namespace Abomination::Platform
     Gamepads::Gamepads(Gamepads&& other) noexcept
         : m_gamepads(std::exchange(other.m_gamepads, {}))
         , m_gamepadInUse(std::exchange(other.m_gamepadInUse, nullptr))
+        , m_isVibrating(std::exchange(other.m_isVibrating, false))
     {}
 
     Gamepads& Gamepads::operator=(Gamepads&& other) noexcept
@@ -58,6 +60,7 @@ namespace Abomination::Platform
             Close();
             m_gamepads = std::exchange(other.m_gamepads, {});
             m_gamepadInUse = std::exchange(other.m_gamepadInUse, nullptr);
+            m_isVibrating = std::exchange(other.m_isVibrating, false);
         }
         return *this;
     }
@@ -80,6 +83,7 @@ namespace Abomination::Platform
         if (gamepad == m_gamepadInUse)
             return;
         input.gamepad.ReleaseAll();
+        SetVibration(0.0f, 0.0f);
         m_gamepadInUse = gamepad;
     }
 
@@ -154,5 +158,25 @@ namespace Abomination::Platform
                                  ReadAxis(m_gamepadInUse, SDL_GAMEPAD_AXIS_RIGHTY)});
         input.gamepad.SetTriggers(ReadAxis(m_gamepadInUse, SDL_GAMEPAD_AXIS_LEFT_TRIGGER),
                                   ReadAxis(m_gamepadInUse, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+    }
+
+    void Gamepads::SetVibration(float heavy, float light)
+    {
+        // The motors turn this long after the last frame that asked for it (milliseconds).
+        constexpr Uint32 Duration = 250;
+        // The speed goes in steps: sending every tiny change to the gamepad takes time, and nobody feels it.
+        constexpr float StepCount = 32.0f;
+        const auto toSpeed = [](float level)
+        {
+            return static_cast<Uint16>(std::round(std::clamp(level, 0.0f, 1.0f) * StepCount) / StepCount * 65535.0f);
+        };
+
+        const Uint16 heavySpeed = toSpeed(heavy);
+        const Uint16 lightSpeed = toSpeed(light);
+        const bool isVibrating = heavySpeed > 0 || lightSpeed > 0;
+        // SDL sends the gamepad only what changes; standing motors are not told to stand again.
+        if (m_gamepadInUse != nullptr && (isVibrating || m_isVibrating))
+            SDL_RumbleGamepad(m_gamepadInUse, heavySpeed, lightSpeed, Duration);
+        m_isVibrating = isVibrating;
     }
 }

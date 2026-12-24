@@ -139,7 +139,10 @@ namespace Abomination::Gameplay
         {
             const float volume = CalculateLandingVolume(-sounds.previousVerticalSpeed);
             if (volume > 0.0f)
+            {
                 PlayLanding(state, audio, position, volume);
+                StartVibration(state.vibration, VibrationEvent::Landing, volume);
+            }
         }
 
         sounds.wasOnGround = body.isOnGround;

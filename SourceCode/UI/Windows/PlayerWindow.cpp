@@ -14,6 +14,7 @@
 #include "Physics/CharacterBody.h"
 #include "UI/UIScale.h"
 #include "UI/Widgets.h"
+#include "UI/Windows/GamepadTab.h"
 #include "UI/Windows/MovementTab.h"
 #include "UI/Windows/WeaponTabs.h"
 
@@ -120,6 +121,12 @@ namespace Abomination::UI
                 DrawMovementTab(gameplay.movementSettings, gameplay.physicsSettings,
                                 registry.get<Gameplay::LandingDip>(gameplay.player),
                                 registry.get<Physics::CharacterBody>(gameplay.player));
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem("Gamepad"))
+            {
+                DrawGamepadTab(gameplay.vibration, gameplay.stickLook.settings);
                 ImGui::EndTabItem();
             }
 

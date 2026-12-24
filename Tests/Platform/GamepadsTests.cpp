@@ -38,6 +38,14 @@ namespace Abomination::Platform
             description.type = SDL_JOYSTICK_TYPE_GAMEPAD;
             description.naxes = SDL_GAMEPAD_AXIS_COUNT;
             description.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+            description.userdata = this;
+            description.Rumble = [](void* userdata, Uint16 heavy, Uint16 light)
+            {
+                auto* test = static_cast<GamepadsTest*>(userdata);
+                test->m_heavySpeed = heavy;
+                test->m_lightSpeed = light;
+                return true;
+            };
             const SDL_JoystickID id = SDL_AttachVirtualJoystick(&description);
             EXPECT_NE(id, 0u) << SDL_GetError();
             m_attached.push_back(id);
@@ -75,6 +83,9 @@ namespace Abomination::Platform
         std::vector<SDL_JoystickID> m_attached;
         Input::InputDevices m_devices;
         Gamepads m_gamepads;
+        // How fast the motors of the virtual gamepads turn.
+        Uint16 m_heavySpeed = 0;
+        Uint16 m_lightSpeed = 0;
     };
 
     TEST_F(GamepadsTest, ButtonsSticksAndTriggersReachTheGame)
@@ -130,6 +141,18 @@ namespace Abomination::Platform
         Detach(id);
         RunFrame();
         EXPECT_FALSE(m_devices.hasLostGamepad);
+    }
+
+    TEST_F(GamepadsTest, MotorsTurnAndStop)
+    {
+        Attach();
+        RunFrame();
+        m_gamepads.SetVibration(1.0f, 0.5f);
+        EXPECT_EQ(m_heavySpeed, 65535);
+        EXPECT_NEAR(m_lightSpeed, 32767, 1);
+        m_gamepads.SetVibration(0.0f, 0.0f);
+        EXPECT_EQ(m_heavySpeed, 0);
+        EXPECT_EQ(m_lightSpeed, 0);
     }
 
     TEST_F(GamepadsTest, ButtonOfAnotherGamepadTakesOver)

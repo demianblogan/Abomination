@@ -69,6 +69,9 @@ namespace Abomination::Platform
         // it moved, without stopping at the edges of the screen. Used for looking around with the mouse.
         void SetRelativeMouseMode(bool isEnabled);
 
+        // Turns the motors of the gamepad in use (see Gamepads::SetVibration).
+        void SetGamepadVibration(float heavy, float light);
+
         // Shows or hides the cursor while the mouse is free (the menus with a gamepad need none). The game asks every frame;
         // only a change does something.
         void SetCursorVisible(bool isVisible);

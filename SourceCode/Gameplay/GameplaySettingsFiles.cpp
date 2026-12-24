@@ -51,6 +51,17 @@ namespace Abomination::Gameplay
         file.Bind("landing_dip.kick_per_fall_speed", landingDip.kickPerFallSpeed);
         file.Bind("landing_dip.spring_stiffness", landingDip.springStiffness);
 
+        // The gamepad.
+        for (std::size_t event = 0; event < VibrationEventCount; ++event)
+            file.Bind(std::format("vibration.{}", VibrationEventSettingsNames[event]), gameplay.vibration.strengths[event]);
+        StickLookSettings& stick = gameplay.stickLook.settings;
+        file.BindDegrees("stick.turn_speed", stick.yawSpeed);
+        file.BindDegrees("stick.pitch_speed", stick.pitchSpeed);
+        file.Bind("stick.curve", stick.exponent);
+        file.Bind("stick.boost", stick.boost);
+        file.Bind("stick.boost_delay", stick.boostDelay);
+        file.Bind("stick.boost_duration", stick.boostDuration);
+
         // How a blow shakes the player.
         DamageReaction& reaction = registry.get<DamageReaction>(gameplay.player);
         file.Bind("damage.punch_kick", reaction.punchKick);

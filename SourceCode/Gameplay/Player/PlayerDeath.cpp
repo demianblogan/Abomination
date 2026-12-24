@@ -138,6 +138,7 @@ namespace Abomination::Gameplay
     void RespawnPlayer(GameplayState& state, entt::registry& registry, const World::PlayerStart& playerStart)
     {
         const entt::entity player = state.player;
+        StopVibration(state.vibration);
 
         // Where the map puts them, standing still, looking along the start; the transform of the last tick too, so the
         // view does not glide from where they died.

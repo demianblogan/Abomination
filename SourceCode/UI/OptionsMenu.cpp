@@ -664,7 +664,12 @@ namespace Abomination::UI
         if (item.row >= 0)
             ChangeRow(item.page, item.row, step, false);
         else if (item.slot >= 0)
-            m_bindingColumn = step > 0 ? 1 : 0;
+        {
+            const int column = step > 0 ? 1 : 0;
+            if (column != m_bindingColumn)
+                QueueSound(MenuSound::Move);
+            m_bindingColumn = column;
+        }
         else if (item.action == ItemAction::Tabs)
             SwitchTab(item.page, GetTab(item.page) + step);
     }
@@ -996,7 +1001,11 @@ namespace Abomination::UI
             m_bindingScroll = entry;
         else if (entry >= m_bindingScroll + VisibleLineCount)
             m_bindingScroll = entry - VisibleLineCount + 1;
-        SelectSlot(entry - m_bindingScroll);
+        // At the edge of the window the list moves under the selection: the same slot, but another line, so a step too.
+        const int newSlot = entry - m_bindingScroll;
+        if (newSlot == slot)
+            QueueSound(MenuSound::Move);
+        SelectSlot(newSlot);
         return true;
     }
 

@@ -16,8 +16,9 @@ namespace Abomination::Gameplay
     // the game changes as it goes (health, ammunition, the position) and the debug switches (invulnerable, frozen dogs,
     // the pellet lines, the senses) are left out.
 
-    // Player.settings: how the player moves and lands, how a blow shakes them, and the shotgun in their hands: the shot,
-    // the pump, the crosshair and its hit markers, the recoil, where the weapon is held and how it moves.
+    // Player.settings: how the gamepad vibrates and turns the view, how the player moves and lands, how a blow
+    // shakes them, and the shotgun in their hands: the shot, the pump, the crosshair
+    // and its hit markers, the recoil, where the weapon is held and how it moves.
     // The components are those of gameplay.player, which must exist.
     void BindPlayerSettings(Core::SettingsFile& file, GameplayState& gameplay, entt::registry& registry);
 

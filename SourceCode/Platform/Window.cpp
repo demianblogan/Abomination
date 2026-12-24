@@ -315,6 +315,11 @@ namespace Abomination::Platform
         SDL_SetWindowRelativeMouseMode(m_window, isEnabled);
     }
 
+    void Window::SetGamepadVibration(float heavy, float light)
+    {
+        m_gamepads.SetVibration(heavy, light);
+    }
+
     void Window::SetCursorVisible(bool isVisible)
     {
         if (isVisible == m_isCursorVisible)

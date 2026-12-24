@@ -12,7 +12,6 @@
 #include "Core/Time/Clock.h"
 #include "Core/Time/FixedTimestep.h"
 #include "Core/Time/FrameLimiter.h"
-#include "Gameplay/Camera/StickLook.h"
 #include "Gameplay/GameplayState.h"
 #include "Input/ActionStates.h"
 #include "Input/InputBindings.h"
@@ -165,7 +164,8 @@ namespace Abomination
         // MenuAmbience). They play from the splash on and in the main menu, and fade out as the screen goes black towards
         // the loading of a level (or the end of the game); a level has none of them. Once per frame.
         void UpdateMenuBackground();
-        // Plays the sounds the menus asked for this frame (see UI::MenuSound).
+        // Plays the sounds the menus asked for this frame (see UI::MenuSound); a step through a menu and a press
+        // of A also tick in the gamepad.
         void PlayMenuSounds();
 
         // The levels of the episodes (see World::Episode):
@@ -255,6 +255,9 @@ namespace Abomination
         void LoadSettings();
         void ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const;
         void SaveRequestedSettings();
+
+        // Once per frame: the motors of the gamepad follow what happened to the player (see Gameplay::Vibration).
+        void UpdateGamepadVibration();
         void SaveSettingsFile(const Core::SettingsFile& file, const std::string& path) const;
         // Writes the text of a file (path relative to the assets folder) into every folder of GetSaveFolders.
         void SaveTextFile(const std::string& text, const std::string& path) const;
@@ -605,8 +608,7 @@ namespace Abomination
         // The movement of the mouse of the frame before, for the smoothing (see ShapeMouseMovement).
         glm::vec2 m_previousMouseMovement{0.0f};
 
-        // The right stick of the gamepad turning the view, and seconds until it does so again after the weapon wheel.
-        Gameplay::StickLook m_stickLook;
+        // Seconds until the right stick of the gamepad turns the view again after the weapon wheel.
         float m_stickLookPause = 0.0f;
         Input::ActionStates m_actionStates;
 

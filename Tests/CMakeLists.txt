@@ -66,6 +66,7 @@ set(TEST_SOURCES
     Gameplay/Player/PlayerDeathTests.cpp
     Gameplay/Player/PlayerSystemTests.cpp
     Gameplay/Player/PlayerTests.cpp
+    Gameplay/Player/VibrationTests.cpp
     Gameplay/Weapons/AmmoTests.cpp
     Gameplay/Weapons/AxeTests.cpp
     Gameplay/Weapons/CrosshairTests.cpp

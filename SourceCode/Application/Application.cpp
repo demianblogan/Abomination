@@ -880,6 +880,7 @@ namespace Abomination
 
             // What only moves the picture moves every frame, after the ticks of this frame, so it is as smooth as the view.
             UpdateVisuals(gameDeltaTime);
+            UpdateGamepadVibration();
 
             // A Debug build reads the shaders of the repository: a shader saved in the editor is used at once.
             if constexpr (Core::IsDebugBuild)
@@ -1309,9 +1310,13 @@ namespace Abomination
                 wasOpen;
 
             // The pointer came to another segment (not the choice made as the wheel opens): a sound of its own pitch.
+            // And a light tick in the hands.
             if (hasChoiceChanged)
+            {
                 m_audio.Play(weaponWheel->sounds.hover, std::nullopt, false, 1.0f,
                              Gameplay::CalculateWheelHoverPitch(weaponWheel->chosen));
+                Gameplay::StartVibration(m_gameplay.vibration, Gameplay::VibrationEvent::WheelSegment);
+            }
 
             // The world sounds slowed down and muffled while it is open, as it looks slowed down and blurred.
             m_audio.SetSlowMotion(GetGameTimeScale(), Gameplay::CalculateWeaponWheelMuffle(*weaponWheel));
@@ -1323,7 +1328,7 @@ namespace Abomination
         constexpr float StickPauseAfterWheel = 0.2f;
         m_stickLookPause = isWheelOpen ? StickPauseAfterWheel : std::max(m_stickLookPause - m_frameDeltaTime, 0.0f);
         const glm::vec2 rightStick = m_stickLookPause > 0.0f ? glm::vec2(0.0f) : m_inputDevices.gamepad.GetRightStick();
-        const glm::vec2 stickTurn = Gameplay::UpdateStickLook(m_stickLook, rightStick, m_frameDeltaTime);
+        const glm::vec2 stickTurn = Gameplay::UpdateStickLook(m_gameplay.stickLook, rightStick, m_frameDeltaTime);
 
         Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates, isWheelOpen ? glm::vec2(0.0f) : mouseMovement,
                                    stickTurn);
@@ -1596,6 +1601,13 @@ namespace Abomination
     {
         for (const UI::MenuSound sound : m_gameUI.TakeMenuSounds())
         {
+            // Felt in the hands too: whatever A did (BACK pressed with it as well), a little stronger, and every step up,
+            // down, left or right that did something. Going back with B is only heard.
+            if (m_inputDevices.gamepad.WasButtonPressed(Input::GamepadButton::South))
+                Gameplay::StartVibration(m_gameplay.vibration, Gameplay::VibrationEvent::MenuPress);
+            else if (sound != UI::MenuSound::Press && sound != UI::MenuSound::Back)
+                Gameplay::StartVibration(m_gameplay.vibration, Gameplay::VibrationEvent::MenuMove);
+
             switch (sound)
             {
                 case UI::MenuSound::Move:
@@ -2188,6 +2200,20 @@ namespace Abomination
             return;
         }
         m_audio.SetTuning(std::move(*tuning));
+    }
+
+    void Application::UpdateGamepadVibration()
+    {
+        // Only a gamepad in the hands vibrates, not one lying on the table while the mouse plays. In the menus only their own
+        // ticks are felt: what was going on in the game goes on after the pause. The Try buttons of the debug overlay are
+        // always felt.
+        Gameplay::Vibration& vibration = m_gameplay.vibration;
+        const bool isGamePaused = (!IsInLevel() || m_isPaused) && !vibration.isTried;
+        const bool isFelt = m_inputDevices.deviceInUse == Input::DeviceInUse::Gamepad || vibration.isTried;
+        Gameplay::VibrationLevels levels = Gameplay::UpdateVibration(vibration, m_frameDeltaTime, isGamePaused);
+        if (!isFelt)
+            levels = {};
+        m_window.SetGamepadVibration(levels.heavy, levels.light);
     }
 
     void Application::SaveRequestedSettings()

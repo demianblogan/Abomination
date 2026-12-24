@@ -178,6 +178,8 @@ set(LIBRARY_SOURCES
     Gameplay/Player/PlayerDeath.cpp
     Gameplay/Player/PlayerSystem.h
     Gameplay/Player/PlayerSystem.cpp
+    Gameplay/Player/Vibration.h
+    Gameplay/Player/Vibration.cpp
     Gameplay/Weapons/Ammo.h
     Gameplay/Weapons/Axe.h
     Gameplay/Weapons/Axe.cpp
@@ -468,6 +470,8 @@ set(LIBRARY_SOURCES
     UI/Windows/EnemiesWindow.cpp
     UI/Windows/GraphicsWindows.h
     UI/Windows/GraphicsWindows.cpp
+    UI/Windows/GamepadTab.h
+    UI/Windows/GamepadTab.cpp
     UI/Windows/MovementTab.h
     UI/Windows/MovementTab.cpp
     UI/Windows/PlayerWindow.h

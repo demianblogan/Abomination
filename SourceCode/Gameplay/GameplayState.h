@@ -2,6 +2,7 @@
 
 #include "Audio/SoundEvent.h"
 #include "Gameplay/Camera/FreeFlyCameraController.h"
+#include "Gameplay/Camera/StickLook.h"
 #include "Gameplay/Characters/DamageKind.h"
 #include "Gameplay/Effects/Crows.h"
 #include "Gameplay/Effects/Effects.h"
@@ -15,6 +16,7 @@
 #include "Gameplay/Player/PlayerController.h"
 #include "Gameplay/Player/Flashlight.h"
 #include "Gameplay/Player/PlayerDeath.h"
+#include "Gameplay/Player/Vibration.h"
 #include "Gameplay/Weapons/MuzzleLight.h"
 #include "Gameplay/Weapons/Shells.h"
 #include "Physics/CharacterMovement.h"
@@ -103,6 +105,10 @@ namespace Abomination::Gameplay
 
         PlayerController playerController;
         FreeFlyCameraController freeFlyCameraController;
+
+        // The gamepad: its right stick turning the view, and what makes it vibrate.
+        StickLook stickLook;
+        Vibration vibration;
 
         // Gravity and other settings of the physical world, and how the player walks (speed, acceleration, friction,
         // steps). Changed in the Movement tab of the Player window of the debug overlay (the gravity in the World window).

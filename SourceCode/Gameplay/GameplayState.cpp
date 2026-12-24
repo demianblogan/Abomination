@@ -256,7 +256,7 @@ namespace Abomination::Gameplay
         registry.emplace<DamageReaction>(state.player);
         registry.emplace<ViewRecoil>(state.player);
 
-        // The player starts with full health, no armor and 100 shells for the shotgun (pickups add more in 0.6).
+        // The player starts with full health, no armor and 100 shells for the shotgun (pickups add more).
         registry.emplace<Health>(state.player);
         registry.emplace<Armor>(state.player);
         Ammo& ammo = registry.emplace<Ammo>(state.player);

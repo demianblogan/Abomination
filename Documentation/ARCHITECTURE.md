@@ -527,7 +527,7 @@ the restart after death do not load the level again. The screen goes to black
 destroyed and made anew at their starts, the effects, shells and gibs are
 cleared, every sound is stopped and the player is put at the start with full
 health and the shells of the start. It takes milliseconds instead of about 2 s
-of a still picture. **The rule:** anything that changes while the level is played (later the pickups, the
+of a still picture. **The rule:** anything that changes while the level is played (the pickups, later the
 doors, the triggers) must be put back in `ResetLevel`. A full load
 (`ReloadLevel`) is left to the developer's restart in the debug menu.
 
@@ -2047,7 +2047,8 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   touches the floor counts as inside it) and angle are kept as `PlayerStart`
   (`World/PlayerStart.h`), and the player is created there. Every
   `monster_*` entity is kept as a `MonsterStart` (class name, place, yaw) for
-  `Gameplay::SpawnMonsters`. The level also keeps its collision brushes, its
+  `Gameplay::SpawnMonsters`, every `pickup_*` entity as a `PickupStart` for
+  `Gameplay::SpawnPickups` (section 12). The level also keeps its collision brushes, its
   navmesh (see section 13) and its statistics; its data is private.
 - **Lights and models of the map:** `point_light` and `spot_light` (named
   like the lights of Unity, `MapLights`) become entities with a `Light`; a
@@ -2229,6 +2230,19 @@ DogMind (decisions)     ─┘               jump, friction, accelerate,
 
 **Not yet:** fall damage, swimming, ladders and moving platforms.
 Characters stay boxes that never turn, like in Quake.
+
+**What can be picked up** (`Gameplay/Pickups`): `PickupKinds` is the table of
+every kind (the class in the map, the model and its size, what it gives and
+how much) with the rule of taking, plain functions for the unit tests;
+`Pickups` are the things in the level. A thing is an entity with a `Pickup`,
+a `Spin` and a model: it turns once in 4 seconds and bobs 6 cm up and down
+60 cm above the floor. `UpdatePickups` runs in the ticks after the player has
+moved and gives them what their box touches; the box it is taken from is a
+meter wide as in Quake, larger than the thing looks. What the player has no
+use for (health at full health) stays where it lies. Shots go through them,
+the baker and the reflection probes do not see them. `ResetLevel` creates
+them all again. *Lay out pickups* in the Player window puts one of each in
+front of the player.
 
 ## 13. Enemies and navigation
 

@@ -5,7 +5,7 @@
 namespace Abomination::Gameplay
 {
     // Component: armor that takes a part of the damage before the health does, until it is used up. The player starts
-    // without armor and picks it up (0.6); the HUD shows it only while there is some.
+    // without armor and picks it up; the HUD shows it only while there is some.
     struct Armor
     {
         float current = 0.0f;

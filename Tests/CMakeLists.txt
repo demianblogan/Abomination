@@ -42,6 +42,7 @@ set(TEST_SOURCES
 
     Gameplay/SpinTests.cpp
     Gameplay/GameplaySettingsFilesTests.cpp
+    Gameplay/Pickups/PickupsTests.cpp
     Gameplay/Animation/AnimatorTests.cpp
     Gameplay/Camera/FreeFlyCameraControllerTests.cpp
     Gameplay/Camera/AimAssistTests.cpp

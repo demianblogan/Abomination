@@ -1,0 +1,49 @@
+#pragma once
+
+#include "Gameplay/Characters/Armor.h"
+#include "Gameplay/Characters/Health.h"
+#include "Gameplay/Weapons/Ammo.h"
+
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <string_view>
+
+// What can be picked up in the game, and what each thing gives. Only numbers and rules: the things in the level are in
+// Pickups.h.
+namespace Abomination::Gameplay
+{
+    // What a pickup gives to the player.
+    enum class PickupEffect
+    {
+        Health, // amount of health, up to the maximum.
+        Armor,  // amount of armor, up to the maximum.
+        Shells, // amount of shells for the shotgun, up to the maximum.
+        Letter, // A letter of the story: nothing to carry, something to read.
+    };
+
+    struct PickupKind
+    {
+        // The class of the entity in the map, and the name in the registry.
+        std::string_view className;
+        std::string_view name;
+
+        // Its model, and how long the longest side of the model is in the game (meters): the model is drawn as much
+        // bigger or smaller as that takes.
+        std::string_view modelPath;
+        float size = 0.4f;
+
+        PickupEffect effect = PickupEffect::Health;
+        int amount = 0;
+    };
+
+    // Every kind there is, in the order they are laid out by PlacePickupsInFront.
+    [[nodiscard]] std::span<const PickupKind> GetPickupKinds();
+
+    // The number of the kind of a class of the map in GetPickupKinds; none if there is no such kind.
+    [[nodiscard]] std::optional<std::size_t> FindPickupKind(std::string_view className);
+
+    // Whether the player has any use for it: health at full health stays where it lies, as in Quake, so it is there when
+    // it is needed. A dead player takes nothing.
+    [[nodiscard]] bool CanTakePickup(const PickupKind& kind, const Health& health, const Armor& armor, const Ammo& ammo);
+}

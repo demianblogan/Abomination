@@ -76,6 +76,11 @@ namespace Abomination::UI
             ImGui::Checkbox("Invulnerable", &gameplay.isPlayerInvulnerable);
             ImGui::SetItemTooltip("Blows hit with every reaction, but take no health or armor.");
 
+            if (ImGui::Button("Lay out pickups"))
+                gameplay.arePickupsDue = true;
+            ImGui::SetItemTooltip("One of everything that can be picked up, in a row on the floor three meters in front\n"
+                                  "of the player. They are gone when the level restarts.");
+
             ImGui::SeparatorText("Ammunition");
             for (std::size_t index = 0; index < ammo.counts.size(); ++index)
                 DrawIntSlider(Gameplay::AmmoTypeNames[index].data(), ammo.counts[index], 0, ammo.maximums[index]);

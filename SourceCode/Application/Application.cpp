@@ -22,6 +22,7 @@
 #include "Gameplay/Enemies/Monsters.h"
 #include "Physics/CharacterBody.h"
 #include "Gameplay/GameplaySettingsFiles.h"
+#include "Gameplay/Pickups/Pickups.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/Player.h"
 #include "Gameplay/Player/PlayerSystem.h"
@@ -709,6 +710,7 @@ namespace Abomination
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
         if (!options.isSweep && !options.isRoute)
             m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
+        m_gameplay.pickups = Gameplay::SpawnPickups(m_registry, m_renderAssets, m_level.GetPickupStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
 
         // The episodes, for the Levels menu and the grade of the level.
@@ -1402,7 +1404,20 @@ namespace Abomination
                 m_gameplay.monsters.push_back(dog);
         }
         Gameplay::UpdateMonsters(m_gameplay, m_registry, brushes, shotBrushes, m_level.GetNavMesh(), m_audio, tickDuration);
+        // The pickups asked for in the Player window, in front of the player.
+        if (m_gameplay.arePickupsDue)
+        {
+            m_gameplay.arePickupsDue = false;
+            const glm::vec3 feet =
+                m_registry.get<Core::Transform>(m_gameplay.player).position -
+                glm::vec3(0.0f, static_cast<float>(World::PlayerHalfExtents.y), 0.0f);
+            const std::vector<World::PickupStart> starts =
+                Gameplay::PlacePickupsInFront(feet, m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw);
+            for (const entt::entity pickup : Gameplay::SpawnPickups(m_registry, m_renderAssets, starts))
+                m_gameplay.pickups.push_back(pickup);
+        }
         Gameplay::UpdateSpinningEntities(m_registry, tickDuration);
+        Gameplay::UpdatePickups(m_gameplay, m_registry, m_audio, tickDuration);
 
         // The benchmark ends after the same number of ticks in every run, however fast the frames are.
         if (m_benchmarkTicksLeft.has_value() && --*m_benchmarkTicksLeft <= 0)
@@ -1520,6 +1535,7 @@ namespace Abomination
 
         // The monsters first: their models belong to the level and are removed with it.
         Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
+        Gameplay::DestroyPickups(m_registry, m_gameplay.pickups);
         m_level.Unload(m_registry, m_renderAssets);
         Gameplay::ClearEffects(m_gameplay.effects);
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
@@ -1536,6 +1552,7 @@ namespace Abomination
                                        [&report](float fraction) { report(0.05f + 0.57f * fraction); });
         LoadLevelLightmap(std::move(levelFiles), [&report](float fraction) { report(0.62f + 0.36f * fraction); });
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
+        m_gameplay.pickups = Gameplay::SpawnPickups(m_registry, m_renderAssets, m_level.GetPickupStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
         report(1.0f);
         return true;
@@ -1545,6 +1562,8 @@ namespace Abomination
     {
         // The monsters first: their corpses and what they hold go with them.
         Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
+        // Taken or not, every pickup is created again below, where the map puts it.
+        Gameplay::DestroyPickups(m_registry, m_gameplay.pickups);
         Gameplay::ClearEffects(m_gameplay.effects);
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
@@ -1557,6 +1576,7 @@ namespace Abomination
         // interface is cut off either).
         m_audio.StopAll();
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
+        m_gameplay.pickups = Gameplay::SpawnPickups(m_registry, m_renderAssets, m_level.GetPickupStarts());
         Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} reset", m_levelPath);
     }

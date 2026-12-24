@@ -1057,7 +1057,44 @@ public static class TextureGen
         return Finish(icon, 313, 0.03);
     }
 
-    // Writes the icon of a letter of the story (and a grey one, for a letter not found yet) into iconsDirectory.
+    // The golden glow round an icon, for the selected one: a bright line one pixel wide along its shape, then thinning out
+    // over a few pixels. Nothing inside the shape, where the icon is. The glow is GlowMargin pixels larger
+    // than the icon on every side, so it is not cut off.
+    const int GlowMargin = 8;
+
+    static Bitmap GlowAround(Bitmap icon)
+    {
+        const int Reach = 6;
+        int iconSize = IconPixels, scale = icon.Width / iconSize, size = iconSize + 2 * GlowMargin;
+        double[] line = Hex("#FFD98A"), glow = Hex("#E0A040");
+        Color[,] pixels = new Color[size, size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                // The distance to the nearest pixel of the shape.
+                double nearest = Reach + 1;
+                for (int dy = -Reach; dy <= Reach; dy++)
+                    for (int dx = -Reach; dx <= Reach; dx++)
+                    {
+                        int nx = x + dx - GlowMargin, ny = y + dy - GlowMargin;
+                        bool isInside = nx >= 0 && ny >= 0 && nx < iconSize && ny < iconSize;
+                        if (isInside && icon.GetPixel(nx * scale, ny * scale).A > 128)
+                            nearest = Math.Min(nearest, Math.Sqrt(dx * dx + dy * dy));
+                    }
+                if (nearest == 0)
+                    pixels[x, y] = Color.Transparent;
+                else if (nearest <= 1)
+                    pixels[x, y] = ToColorAlpha(line, 1);
+                else if (nearest <= Reach)
+                    pixels[x, y] = ToColorAlpha(glow, 0.6 * (1 - (nearest - 1) / Reach));
+                else
+                    pixels[x, y] = Color.Transparent;
+            }
+        return Upscale(pixels, size, size, scale);
+    }
+
+    // Writes the icon of a letter of the story (a grey one too, for a letter not found yet, and the glow round the selected
+    // one) into iconsDirectory.
     public static void RunLetterIcon(string iconsDirectory)
     {
         int hudPixels = IconPixels;
@@ -1067,7 +1104,9 @@ public static class TextureGen
             Directory.CreateDirectory(iconsDirectory);
             using (Bitmap icon = LetterIcon())
             using (Bitmap grey = Greyed(icon))
+            using (Bitmap glow = GlowAround(icon))
             {
+                glow.Save(Path.Combine(iconsDirectory, "LetterGlow.png"), ImageFormat.Png);
                 icon.Save(Path.Combine(iconsDirectory, "Letter.png"), ImageFormat.Png);
                 grey.Save(Path.Combine(iconsDirectory, "LetterGrey.png"), ImageFormat.Png);
             }

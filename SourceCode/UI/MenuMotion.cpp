@@ -7,11 +7,12 @@
 
 namespace Abomination::UI
 {
-    void MenuMotion::Start(MenuPage firstPage, float firstDelay)
+    void MenuMotion::Start(MenuPage firstPage, float firstDelay, float stagger)
     {
         *this = MenuMotion();
         m_page = firstPage;
         m_pageDelay = firstDelay;
+        m_stagger = stagger;
     }
 
     void MenuMotion::Update(float deltaTime)
@@ -55,7 +56,7 @@ namespace Abomination::UI
     float MenuMotion::GetReveal(int item) const noexcept
     {
         // Item n begins n staggers after the first, and appears over RevealDuration.
-        const float start = m_pageDelay + static_cast<float>(item) * RevealStagger;
+        const float start = m_pageDelay + static_cast<float>(item) * m_stagger;
         const float reveal = std::clamp((m_pageTime - start) / RevealDuration, 0.0f, 1.0f);
         const float left = m_nextPage.has_value() ? 1.0f - std::min(m_leaveTime / LeaveDuration, 1.0f) : 1.0f;
         return reveal * left;

@@ -35,6 +35,8 @@ namespace Abomination::UI
         Language,
         // The pause menu: RESUME, RESTART LEVEL, SAVE, LOAD, OPTIONS, MAIN MENU.
         Pause,
+        // The journal of the letters of the story: sixteen of them, and BACK.
+        Letters,
         // A letter of the story, and BACK.
         Letter,
     };
@@ -57,8 +59,9 @@ namespace Abomination::UI
         static constexpr float PressDuration = 0.2f;
 
         // From the beginning: the first page, nothing shown yet, waiting firstDelay (the main menu) or less (the options,
-        // which appear as soon as the page under them has faded out).
-        void Start(MenuPage firstPage = MenuPage::Main, float firstDelay = FirstDelay);
+        // which appear as soon as the page under them has faded out). A page of many items has them appear quicker one after
+        // another (stagger).
+        void Start(MenuPage firstPage = MenuPage::Main, float firstDelay = FirstDelay, float stagger = RevealStagger);
 
         // Moves the time on by deltaTime seconds.
         void Update(float deltaTime);
@@ -93,6 +96,7 @@ namespace Abomination::UI
         // The seconds since the page began to appear (its items appear by them), less the wait before the first one.
         float m_pageTime = 0.0f;
         float m_pageDelay = FirstDelay;
+        float m_stagger = RevealStagger;
 
         // The page to change to, while this one fades out (for the seconds of m_leaveTime so far).
         std::optional<MenuPage> m_nextPage;

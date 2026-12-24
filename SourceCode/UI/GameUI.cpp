@@ -31,10 +31,11 @@ namespace Abomination::UI
         // Documentation/ASSETS.md), Alegreya for paragraphs (a variable font: RmlUi loads all its weights, regular
         // to black). Documents choose them by their family names, "Oswald", "Cormorant SC", "Alegreya SC Lining",
         // "Alegreya" and "Caveat" (the handwriting of the letters, variable too).
-        // All have every letter of the five languages of the game (a test checks it).
-        constexpr std::array<std::string_view, 5> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf",
+        // All have every letter of the five languages of the game (a test checks it). IM Fell English SC, for the names of the
+        // episodes in the journal of the letters ("IM FELL English SC"), has the Latin ones only.
+        constexpr std::array<std::string_view, 6> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf",
                                                                "Fonts/AlegreyaSCLiningBold.ttf", "Fonts/Alegreya.ttf",
-                                                               "Fonts/Caveat.ttf"};
+                                                               "Fonts/Caveat.ttf", "Fonts/IMFellEnglishSC.ttf"};
 
         // The documents, relative to the assets folder.
         constexpr std::string_view HUDDocumentPath = "UI/HUD.rml";
@@ -263,6 +264,16 @@ namespace Abomination::UI
         m_lettersMenu->ShowLetter(text, m_hud->GetLetterHintPlace());
     }
 
+    void GameUI::ShowLettersJournal(Journal journal)
+    {
+        m_lettersMenu->ShowJournal(std::move(journal));
+    }
+
+    bool GameUI::IsLettersJournalShown() const
+    {
+        return m_lettersMenu->IsJournalShown();
+    }
+
     bool GameUI::AreLettersShown() const
     {
         return m_lettersMenu->IsShown();
@@ -327,7 +338,7 @@ namespace Abomination::UI
     void GameUI::ResumeFromPauseMenu()
     {
         if (m_lettersMenu->IsShown())
-            m_lettersMenu->GoBack();
+            m_lettersMenu->Resume();
         else
             m_pauseMenu->Resume();
     }

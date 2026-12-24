@@ -79,9 +79,9 @@ namespace Abomination::UI
             m_document->PullToFront();
     }
 
-    void MenuScreen::Show(MenuPage firstPage, float firstDelay)
+    void MenuScreen::Show(MenuPage firstPage, float firstDelay, float stagger)
     {
-        m_motion.Start(firstPage, firstDelay);
+        m_motion.Start(firstPage, firstDelay, stagger);
         std::ranges::fill(m_hovers, 0.0f);
         std::ranges::fill(m_wereHovered, false);
         m_selected.reset();

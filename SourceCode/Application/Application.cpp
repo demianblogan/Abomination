@@ -1042,6 +1042,8 @@ namespace Abomination
             // The level restarted: reset at full black, before its sounds would go on with the pause ending.
             if (*begunScreen == GameScreen::Level && std::exchange(m_isLevelResetPending, false))
                 ResetLevel();
+            if (*begunScreen == GameScreen::Level)
+                Gameplay::ReachStoryLevel(m_gameplay.letters, FindStoryLevel(m_levelPath));
             // Back in the main menu from a level: its scene again in place of the level (about 1 s at full black). Every
             // sound of the level is stopped first, before the pause ending would let them go on.
             if (*begunScreen == GameScreen::MainMenu && m_levelPath != MenuMapPath)
@@ -1102,9 +1104,12 @@ namespace Abomination
                                  !m_screenFlow.IsLeaving();
         if (isMenuShown && m_gameUI.IsMenuWaitingForInput())
             TakeBindingInput();
-        // The button that opened a letter closes it too (the D-pad down of a gamepad, which would move the selection).
+        // The button that opened the letters closes them too; but in the journal the D-pad down of a gamepad moves the
+        // selection.
         else if (isMenuShown && m_gameUI.AreLettersShown() &&
-                 m_actionStates.WasActionStarted(Input::Action::OpenLetters))
+                 m_actionStates.WasActionStarted(Input::Action::OpenLetters) &&
+                 !(m_gameUI.IsLettersJournalShown() &&
+                   m_inputDevices.gamepad.WasButtonPressed(Input::GamepadButton::DPadDown)))
             m_gameUI.GoBackInMenu();
         // The keys of the menu: the arrows (the D-pad) move its selection, Enter (A) presses it, Esc (B) goes back a page,
         // Delete empties a key of KEY BINDINGS; the wheel scrolls its list. The Menu button of the gamepad, which paused the
@@ -1177,6 +1182,7 @@ namespace Abomination
         if (choice == UI::MainMenuChoice::NewGame)
         {
             Gameplay::ForgetWeapons(m_registry.get<Gameplay::WeaponSwitch>(m_gameplay.player));
+            Gameplay::ForgetLetters(m_gameplay.letters);
             m_screenFlow.GoTo(GameScreen::Loading);
         }
         else if (choice == UI::MainMenuChoice::Quit)
@@ -1200,29 +1206,85 @@ namespace Abomination
 
     void Application::OpenFoundLetter()
     {
-        // The letter of the level, by its place in the episode (see World::Episode::letterPaths).
         const World::Episode* episode = FindEpisode(m_levelPath);
         if (episode == nullptr)
             return;
         const auto level = static_cast<std::size_t>(
             std::ranges::find(episode->levelPaths, m_levelPath) - episode->levelPaths.begin());
-        if (level >= episode->letterPaths.size())
-        {
-            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "No letter is written for {}", m_levelPath);
-            return;
-        }
-        const std::expected<std::string, std::string> text =
-            Core::ReadTextFile(m_assetsDirectory / episode->letterPaths[level]);
+        const std::optional<std::string> text = ReadLetter(*episode, level);
         if (!text.has_value())
-        {
-            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "Letter not read: {}", text.error());
             return;
-        }
 
         StopGame(true);
         m_gameUI.ShowFoundLetter(*text);
         // Its hint has done its work: it does not come back when the letter is closed.
         Gameplay::HideLetterHint(m_gameplay.letters);
+    }
+
+    void Application::OpenLettersJournal()
+    {
+        // The episodes of the story in their order; one not made yet, and a level not reached, have no name to show.
+        UI::Journal journal;
+        std::size_t episodeIndex = 0;
+        for (const World::Episode& episode : m_episodes)
+        {
+            if (!episode.isInStory || episodeIndex >= journal.size())
+                continue;
+            UI::JournalEpisode& row = journal[episodeIndex];
+            for (std::size_t level = 0; level < row.letters.size() && level < episode.levelPaths.size(); ++level)
+            {
+                const Gameplay::LetterRecord& record = m_gameplay.letters.records[episodeIndex][level];
+                if (!record.isLevelReached)
+                    continue;
+                row.name = episode.name;
+                row.letters[level].levelName = World::GetLevelTitle(episode, level);
+                if (!record.isFound)
+                    continue;
+                if (std::optional<std::string> text = ReadLetter(episode, level))
+                {
+                    row.letters[level].isFound = true;
+                    row.letters[level].text = std::move(*text);
+                }
+            }
+            ++episodeIndex;
+        }
+
+        StopGame(true);
+        m_gameUI.ShowLettersJournal(std::move(journal));
+    }
+
+    std::optional<std::string> Application::ReadLetter(const World::Episode& episode, std::size_t level) const
+    {
+        if (level >= episode.letterPaths.size())
+        {
+            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "No letter is written for level {} of {}", level + 1,
+                             episode.name);
+            return std::nullopt;
+        }
+        std::expected<std::string, std::string> text = Core::ReadTextFile(m_assetsDirectory / episode.letterPaths[level]);
+        if (!text.has_value())
+        {
+            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "Letter not read: {}", text.error());
+            return std::nullopt;
+        }
+        return std::move(*text);
+    }
+
+    std::optional<Gameplay::StoryLevel> Application::FindStoryLevel(std::string_view levelPath) const
+    {
+        int episodeIndex = 0;
+        for (const World::Episode& episode : m_episodes)
+        {
+            if (!episode.isInStory)
+                continue;
+            const auto found = std::ranges::find(episode.levelPaths, levelPath);
+            const auto level = static_cast<int>(found - episode.levelPaths.begin());
+            if (found != episode.levelPaths.end() && episodeIndex < Gameplay::StoryEpisodeCount &&
+                level < Gameplay::LevelsPerEpisode)
+                return Gameplay::StoryLevel{.episode = episodeIndex, .level = level};
+            ++episodeIndex;
+        }
+        return std::nullopt;
     }
 
     void Application::StopGame(bool isStopped)
@@ -1281,10 +1343,14 @@ namespace Abomination
         if (canPause && (m_actionStates.WasActionStarted(Input::Action::Pause) || m_inputDevices.hasLostFocus ||
                          m_inputDevices.hasLostGamepad))
             SetPaused(true);
-        // The letter just found, while its hint is seen.
-        else if (canPause && m_actionStates.WasActionStarted(Input::Action::OpenLetters) &&
-                 Gameplay::CalculateLetterHintOpacity(m_gameplay.letters) > 0.0f)
-            OpenFoundLetter();
+        // The letter just found, while its hint is seen; else the journal of all of them.
+        else if (canPause && m_actionStates.WasActionStarted(Input::Action::OpenLetters))
+        {
+            if (Gameplay::CalculateLetterHintOpacity(m_gameplay.letters) > 0.0f)
+                OpenFoundLetter();
+            else
+                OpenLettersJournal();
+        }
 
         // Alt+Enter, like in most Windows games: windowed <-> borderless. Exclusive fullscreen is chosen only in the menu, so
         // from it the shortcut goes to windowed.
@@ -2107,6 +2173,9 @@ namespace Abomination
 
         Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
         LoadColorGrade();
+        // Another level chosen in the Levels menu while in one (else the player gets to it as its screen begins).
+        if (IsInLevel())
+            Gameplay::ReachStoryLevel(m_gameplay.letters, FindStoryLevel(m_levelPath));
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} loaded", m_levelPath);
     }
 
@@ -3112,8 +3181,7 @@ namespace Abomination
 
             const auto levelIndex = static_cast<std::size_t>(found - episode.levelPaths.begin());
             level.number = std::format("{}-{}", episodeIndex + 1, levelIndex + 1);
-            if (levelIndex < episode.levelNames.size() && !episode.levelNames[levelIndex].empty())
-                level.name = episode.levelNames[levelIndex];
+            level.name = World::GetLevelTitle(episode, levelIndex);
             level.barPath = episode.loadingBarPath;
             break;
         }

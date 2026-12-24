@@ -119,7 +119,7 @@ namespace Abomination::UI
 
         // Shows the menu from the beginning: firstPage, its items appearing after firstDelay (see MenuMotion::Start).
         // Hides it.
-        void Show(MenuPage firstPage, float firstDelay);
+        void Show(MenuPage firstPage, float firstDelay, float stagger = MenuMotion::RevealStagger);
         void Hide();
 
         // Once per frame while shown, with the real time of the frame: moves the items, acts on a press that is over,

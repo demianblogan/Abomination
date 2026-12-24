@@ -2114,7 +2114,7 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   with an error leaves the current level in place.
 - **Episodes** (`World/Episode`, `Assets/Episodes/*.episode`, settings files
   as in section 9): the name of an episode, its color grade and its levels in
-  order (`Episode1.episode`: Purgatory, `ColorGrades/Episode1.grade`,
+  order (`Episode1.episode`: City of the Dead, `ColorGrades/Episode1.grade`,
   `Maps/Chapel.map`; `Tests.episode`: the test rooms, no grade). The Levels
   menu lists them; another level is loaded with the grade of its episode,
   the player at its start. Level 1-1 is still loaded at startup.
@@ -2282,6 +2282,16 @@ button, a click on BACK, A and B close it, and the game goes on. The texts are
 plain UTF-8 files in `Assets/Letters`, an empty line between two paragraphs
 (`UI::FormatLetterText`); the file of an episode names the letters of its levels
 in their order (`letters`, see `World::Episode`).
+
+Without a hint the button opens the journal, the other page of the same menu:
+four letters for each of the four episodes. `Gameplay::Letters` remembers which
+levels the player has got to and which letters they have found, while the game
+runs: a restart keeps them, NEW GAME forgets them (saved in 0.7). A name is
+"..." until the player has got to its level; a letter not found is grey and
+cannot be opened. The arrows go from one letter found to the next
+(`UI::StepDownJournal`, `StepAcrossJournal`); a letter opened from the journal
+flies out of its picture there and goes back to the journal when closed. The
+test rooms (`story = false` in their episode) are no part of it.
 
 ## 13. Enemies and navigation
 

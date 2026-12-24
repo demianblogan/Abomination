@@ -93,10 +93,13 @@ namespace Abomination::UI
         [[nodiscard]] PauseMenuChoice TakePauseMenuChoice();
 
         // The letters of the story (see LettersMenu), shown over the stopped game as the pause menu is (GetPauseDarkening is
-        // theirs then): the letter just found opens out of the picture of its hint; whether they are shown; taken off the
-        // screen at once; moved on by the real time of the frame; whether the player closed them since the last call, once.
+        // theirs then): the letter just found opens out of the picture of its hint; the journal of all of them; whether they
+        // are shown, whether it is the journal; taken off the screen at once; moved on by the real time
+        // of the frame; whether the player closed them since the last call, once.
         void ShowFoundLetter(std::string_view text);
+        void ShowLettersJournal(Journal journal);
         [[nodiscard]] bool AreLettersShown() const;
+        [[nodiscard]] bool IsLettersJournalShown() const;
         void CloseLetters();
         void UpdateLetters(float deltaTime);
         [[nodiscard]] bool TakeLettersClosing();
@@ -113,7 +116,7 @@ namespace Abomination::UI
 
         // Once per frame while the player uses a gamepad in a menu: the hidden cursor no longer lies on any item, and
         // something is always selected (see MenuScreen::KeepSelection). The Menu button in the pause menu: see
-        // PauseMenu::Resume; over a letter it closes it.
+        // PauseMenu::Resume; over the letters it closes them.
         void UseGamepadInMenu();
         void ResumeFromPauseMenu();
 

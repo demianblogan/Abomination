@@ -19,7 +19,9 @@ namespace Abomination::Core
         protected:
             void SetUp() override
             {
-                m_directory = std::filesystem::temp_directory_path() / "AbominationFileWatcherTest";
+                // A folder for every test: they run at the same time, and one would delete the folder of another.
+                const std::string testName = ::testing::UnitTest::GetInstance()->current_test_info()->name();
+                m_directory = std::filesystem::temp_directory_path() / ("AbominationFileWatcherTest" + testName);
                 std::filesystem::remove_all(m_directory);
                 std::filesystem::create_directories(m_directory);
                 m_baseTime = std::filesystem::file_time_type::clock::now() - std::chrono::hours(1);

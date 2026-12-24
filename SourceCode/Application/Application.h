@@ -133,6 +133,12 @@ namespace Abomination
         // Opens the letter of this level over the stopped game (see UI::LettersMenu), as the hint of a letter found offers;
         // closing it goes on with the game (SetPaused(false)). Nothing, with a warning, if the level has no letter written.
         void OpenFoundLetter();
+        // Opens the journal of the letters found so far, the same way.
+        void OpenLettersJournal();
+        // The text of the letter of a level of an episode (from 0); empty, with a warning, if it is not written.
+        [[nodiscard]] std::optional<std::string> ReadLetter(const World::Episode& episode, std::size_t level) const;
+        // The place of a level in the story; empty for one that is not a part of it (the test rooms, the menu).
+        [[nodiscard]] std::optional<Gameplay::StoryLevel> FindStoryLevel(std::string_view levelPath) const;
         // The part of both: the game stands still or goes on, whatever is shown over it.
         void StopGame(bool isStopped);
 

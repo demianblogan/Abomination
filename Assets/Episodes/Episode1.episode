@@ -1,8 +1,8 @@
 # Episode 1: purgatory, the stone town where the story begins (see World::Episode). Its levels are played in this order,
 # all under its color grade. The loading screen names them and shows the bars of the episode.
-name = Purgatory
+name = City of the Dead
 color_grade = ColorGrades/Episode1.grade
 levels = Maps/Chapel.map
-level_names = Chapel
+level_names = Church Outskirts
 loading_bar = UI/Images/LoadingBarEpisode1.png
 letters = Letters/Episode1Level1.txt

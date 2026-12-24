@@ -280,6 +280,8 @@ set(LIBRARY_SOURCES
     Renderer/Material.h
     Renderer/MeshRenderer.h
     Renderer/ModelPose.h
+    Renderer/ModelOutline.h
+    Renderer/ModelOutline.cpp
     Renderer/ModelRenderer.h
     Renderer/RenderSettings.h
     Renderer/RenderSettingsFile.h

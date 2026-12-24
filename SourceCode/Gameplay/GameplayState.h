@@ -132,6 +132,9 @@ namespace Abomination::Gameplay
         // registry.
         std::vector<entt::entity> pickups;
 
+        // Whether a glowing line is drawn around them (an option of the player, see Renderer::ModelOutline).
+        bool arePickupOutlinesEnabled = true;
+
         // How every dog sees, hears, moves and bites (tuned in the Enemy window, see DogMind.h).
         DogSettings dogSettings;
 

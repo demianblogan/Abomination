@@ -2242,7 +2242,20 @@ meter wide as in Quake, larger than the thing looks. What the player has no
 use for (health at full health) stays where it lies. Shots go through them,
 the baker and the reflection probes do not see them. `ResetLevel` creates
 them all again. *Lay out pickups* in the Player window puts one of each in
-front of the player.
+front of the player. The things of the map are left out of the signature of
+the lightmap (`Baking::CalculateLightmapSignature`): they can be moved
+without another bake, as long as they come last in the file. A light over
+each and a dark spot under it indoors were tried and looked bad: only the
+real shadow in the sun stayed.
+
+A glowing line around each (`Renderer::ModelOutline`, `DrawModelOutlines`)
+tells from afar what it is: red health, green armor, orange ammunition,
+yellow weapons, a white letter. The model is drawn 8 times in a flat color,
+moved 2.5 pixels on the screen in every direction and pushed back in depth
+behind itself, so it covers all of the copies but their edges, and walls hide
+the line. It is as bright in a dark hall as in the sun (divided by the
+exposure, like the trail of the axe). The player can switch it off (ITEM
+OUTLINES on the GAMEPLAY page).
 
 ## 13. Enemies and navigation
 

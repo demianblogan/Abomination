@@ -383,6 +383,17 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t FogWispWindTimeUniform = 8;
     inline constexpr std::uint32_t FogWispBrightnessUniform = 9;
 
+    // --- ModelOutline (see DrawModelOutlines) ---
+
+    // Uniforms besides the model, the view and the projection: how far the copy is moved on the screen (vec2, the screen
+    // is 2 wide), how deep it lies (float, meters), its color (vec3, linear), and the exposure to divide by, as for the
+    // sprites (float, bool; read from EyeAdaptationStateStorageBinding).
+    inline constexpr std::uint32_t ModelOutlineShiftUniform = 3;
+    inline constexpr std::uint32_t ModelOutlineDepthUniform = 4;
+    inline constexpr std::uint32_t ModelOutlineColorUniform = 5;
+    inline constexpr std::uint32_t ModelOutlineExposureToCancelUniform = 6;
+    inline constexpr std::uint32_t ModelOutlineCancelsEyeAdaptationUniform = 7;
+
     // --- GameUI (see RmlUiRendererBackend) ---
 
     // Vertex inputs: the corner in window pixels, its color (4 bytes, alpha premultiplied) and texture coordinates.

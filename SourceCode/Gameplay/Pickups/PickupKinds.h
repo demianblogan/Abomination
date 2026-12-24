@@ -4,6 +4,8 @@
 #include "Gameplay/Characters/Health.h"
 #include "Gameplay/Weapons/Ammo.h"
 
+#include <glm/vec3.hpp>
+
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -35,6 +37,9 @@ namespace Abomination::Gameplay
 
         PickupEffect effect = PickupEffect::Health;
         int amount = 0;
+
+        // The color of the line around it (sRGB, see Renderer::ModelOutline): what it is, told from afar.
+        glm::vec3 outlineColor{1.0f};
     };
 
     // Every kind there is, in the order they are laid out by PlacePickupsInFront.

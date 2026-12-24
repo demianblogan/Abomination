@@ -10,6 +10,7 @@
 #include "Gameplay/Spin.h"
 #include "Physics/CharacterBody.h"
 #include "Renderer/Assets/RenderAssets.h"
+#include "Renderer/ModelOutline.h"
 #include "Renderer/ModelRenderer.h"
 
 #include <glm/gtc/quaternion.hpp>
@@ -121,6 +122,7 @@ namespace Abomination::Gameplay
                 .model = model,
                 .shaderProgram = assets.shaders.Load("Shaders/Lit"),
             });
+            registry.emplace<Renderer::ModelOutline>(entity, Renderer::ModelOutline{.color = kind.outlineColor});
             pickups.push_back(entity);
         }
         return pickups;

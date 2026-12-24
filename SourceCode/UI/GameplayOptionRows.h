@@ -19,9 +19,11 @@ namespace Abomination::UI
     inline constexpr int GameplayTabCount = 2;
 
     // The rows of a tab, from the top. VIEW: SCREEN SHAKE, WEAPON SWAY, LANDING DIP, PAIN EFFECTS; HUD: HUD, CROSSHAIR,
-    // CROSSHAIR COLOR (grey without the crosshair), HIT MARKERS. Like the rows of the other pages (see DisplayOptionRows):
-    // kept apart from RmlUi, so they can be tested.
-    inline constexpr int GameplayRowCount = 4;
+    // CROSSHAIR COLOR (grey without the crosshair), HIT MARKERS, ITEM OUTLINES. Like the rows of the other pages (see
+    // DisplayOptionRows): kept apart from RmlUi, so they can be tested.
+    inline constexpr int MaxGameplayRowCount = 5;
+
+    [[nodiscard]] int GetGameplayRowCount(GameplayTab tab);
 
     [[nodiscard]] std::string_view GetGameplayRowName(GameplayTab tab, int row);
     [[nodiscard]] OptionRowView DescribeGameplayRow(GameplayTab tab, int row, const GameplayOptions& options);

@@ -174,6 +174,21 @@ namespace Abomination::Baking
                   CalculateLightmapSignature(std::as_bytes(std::span(crlf)), Renderer::Sun{}));
     }
 
+    TEST(LightmapFile, SignatureIgnoresThingsToPickUp)
+    {
+        const auto sign = [](const std::string& map)
+        { return CalculateLightmapSignature(std::as_bytes(std::span(map)), Renderer::Sun{}); };
+        const std::string level = "// entity 0\n{\n\"classname\" \"worldspawn\"\n}\n";
+        const std::string shells = "// entity 1\n{\n\"classname\" \"pickup_shells\"\n\"origin\" \"1 2 3\"\n}\n";
+        const std::string letter = "{\r\n\"origin\" \"4 5 6\"\r\n\"classname\" \"pickup_letter\"\r\n}\r\n";
+        const std::string torch = "// entity 1\n{\n\"classname\" \"torch\"\n\"origin\" \"1 2 3\"\n}\n";
+
+        EXPECT_EQ(sign(level + shells), sign(level));
+        EXPECT_EQ(sign(level + shells + letter), sign(level));
+        EXPECT_EQ(sign(level + shells + torch), sign(level + torch));
+        EXPECT_NE(sign(level + torch), sign(level));
+    }
+
     TEST(LightmapFile, SignatureChangesWithTheSun)
     {
         const std::vector<std::byte> bytes(100, std::byte{7});

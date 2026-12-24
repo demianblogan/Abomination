@@ -10,12 +10,12 @@ namespace Abomination::UI
     {
         constexpr int CrosshairColorRow = 2;
 
-        constexpr std::array<std::array<std::string_view, GameplayRowCount>, GameplayTabCount> RowNames = {{
+        constexpr std::array<std::array<std::string_view, MaxGameplayRowCount>, GameplayTabCount> RowNames = {{
             {"SCREEN SHAKE", "WEAPON SWAY", "LANDING DIP", "PAIN EFFECTS"},
-            {"HUD", "CROSSHAIR", "CROSSHAIR COLOR", "HIT MARKERS"},
+            {"HUD", "CROSSHAIR", "CROSSHAIR COLOR", "HIT MARKERS", "ITEM OUTLINES"},
         }};
 
-        constexpr std::array<std::array<std::string_view, GameplayRowCount>, GameplayTabCount> Hints = {{
+        constexpr std::array<std::array<std::string_view, MaxGameplayRowCount>, GameplayTabCount> Hints = {{
             {"The view jerks at shots and blows.",
              "The weapon in the hands sways as the player walks and turns, and breathes while they stand.",
              "The view dips a little when the player lands after a jump or a fall.",
@@ -24,7 +24,9 @@ namespace Abomination::UI
             {"Health, armor and ammunition at the bottom of the screen. The crosshair has rows of its own.",
              "The circle and the dot in the middle of the screen; the circle is as wide as the spread of the weapon.",
              "The color of the crosshair, to see it well on any wall.",
-             "Short lines at the crosshair when a blow of the axe hits, red dots where the pellets of a shot hit."},
+             "Short lines at the crosshair when a blow of the axe hits, red dots where the pellets of a shot hit.",
+             "A glowing line around what can be picked up: red for health, green for armor, orange for ammunition, yellow "
+             "for weapons."},
         }};
 
         constexpr std::array<std::string_view, 4> ColorNames = {"WHITE", "YELLOW", "GREEN", "CYAN"};
@@ -34,14 +36,15 @@ namespace Abomination::UI
         {
             if (tab == GameplayTab::View)
             {
-                const std::array<bool*, GameplayRowCount> switches = {
+                const std::array<bool*, MaxGameplayRowCount> switches = {
                     &options.isScreenShakeEnabled, &options.isWeaponSwayEnabled, &options.isLandingDipEnabled,
                     &options.arePainEffectsEnabled};
-                return row >= 0 && row < GameplayRowCount ? switches[static_cast<std::size_t>(row)] : nullptr;
+                return row >= 0 && row < GetGameplayRowCount(tab) ? switches[static_cast<std::size_t>(row)] : nullptr;
             }
-            const std::array<bool*, GameplayRowCount> switches = {&options.isHUDShown, &options.isCrosshairShown, nullptr,
-                                                                  &options.areHitMarkersShown};
-            return row >= 0 && row < GameplayRowCount ? switches[static_cast<std::size_t>(row)] : nullptr;
+            const std::array<bool*, MaxGameplayRowCount> switches = {&options.isHUDShown, &options.isCrosshairShown, nullptr,
+                                                                     &options.areHitMarkersShown,
+                                                                     &options.arePickupOutlinesShown};
+            return row >= 0 && row < GetGameplayRowCount(tab) ? switches[static_cast<std::size_t>(row)] : nullptr;
         }
 
         int Step(int value, int step, int count, bool wraps)
@@ -52,9 +55,14 @@ namespace Abomination::UI
         }
     }
 
+    int GetGameplayRowCount(GameplayTab tab)
+    {
+        return tab == GameplayTab::HUD ? 5 : 4;
+    }
+
     std::string_view GetGameplayRowName(GameplayTab tab, int row)
     {
-        if (row < 0 || row >= GameplayRowCount)
+        if (row < 0 || row >= GetGameplayRowCount(tab))
             return {};
         return RowNames[static_cast<std::size_t>(tab)][static_cast<std::size_t>(row)];
     }
@@ -94,7 +102,7 @@ namespace Abomination::UI
 
     OptionHint GetGameplayRowHint(GameplayTab tab, int row)
     {
-        if (row < 0 || row >= GameplayRowCount)
+        if (row < 0 || row >= GetGameplayRowCount(tab))
             return {};
         const auto tabIndex = static_cast<std::size_t>(tab);
         const auto rowIndex = static_cast<std::size_t>(row);

@@ -194,6 +194,7 @@ namespace Abomination::UI
         bool isCrosshairShown = true;
         CrosshairColor crosshairColor = CrosshairColor::White;
         bool areHitMarkersShown = true;
+        bool arePickupOutlinesShown = true;
 
         bool operator==(const GameplayOptions&) const = default;
     };

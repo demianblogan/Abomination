@@ -646,6 +646,7 @@ namespace Abomination::Renderer
             .debugLines = shaders.Load("Shaders/DebugLines"),
             .sprites = shaders.Load("Shaders/Sprite"),
             .solidSprites = shaders.Load("Shaders/Sprite#SOLID"),
+            .modelOutline = shaders.Load("Shaders/ModelOutline"),
             .fogWisps = shaders.Load("Shaders/FogWisp"),
             .gameUI = shaders.Load("Shaders/GameUI"),
             .weaponWheel = shaders.Load("Shaders/WeaponWheel"),
@@ -777,7 +778,8 @@ namespace Abomination::Renderer
             const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
             modelEntities.each([&](entt::entity entity, const Core::Transform& transform, const ModelRenderer& modelRenderer)
             {
-                if (!selection.drawsMovingModels && registry.all_of<ModelPose>(entity))
+                // What moves has a pose (a dog) or a transform of the last tick (a thing to pick up).
+                if (!selection.drawsMovingModels && registry.any_of<ModelPose, Core::PreviousTransform>(entity))
                     return;
                 const float distance = glm::distance(view.position, transform.position);
                 if (modelRenderer.drawDistance > 0.0f && distance > modelRenderer.drawDistance)

@@ -43,6 +43,7 @@
 #include "Renderer/FogVolume.h"
 #include "Renderer/Fire.h"
 #include "Renderer/Light.h"
+#include "Renderer/ModelOutline.h"
 #include "Renderer/OpenGL/DebugOutput.h"
 #include "Renderer/OpenGL/GLDebugGroup.h"
 #include "Renderer/OpenGL/GPUProfileZone.h"
@@ -2098,6 +2099,7 @@ namespace Abomination
     {
         m_gameplay.isScreenShakeEnabled = options.isScreenShakeEnabled;
         m_gameplay.isLandingDipEnabled = options.isLandingDipEnabled;
+        m_gameplay.arePickupOutlinesEnabled = options.arePickupOutlinesShown;
         if (m_registry.valid(m_gameplay.player))
             if (auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player))
                 weaponViewModel->isSwayEnabled = options.isWeaponSwayEnabled;
@@ -2702,6 +2704,13 @@ namespace Abomination
             Renderer::GLDebugGroup group("Effects");
             DrawFogWisps(view, lighting);
             DrawEffects(view, lighting);
+
+            // The lines around the things to pick up, over the fog: they must be seen from afar.
+            if (m_gameplay.arePickupOutlinesEnabled)
+                m_renderStatistics.drawCallCount += Renderer::DrawModelOutlines(
+                    m_registry, view, interpolationFactor, m_renderAssets,
+                    m_renderAssets.shaders.Get(m_systemShaders.modelOutline),
+                    glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight)), BindScreenExposure());
         }
         // Where the water and the effects changed the scene. Before the sun shafts, which brighten the fog everywhere,
         // and before the weapon, whose pixels are opaque and have their motion.
@@ -3501,17 +3510,21 @@ namespace Abomination
             return;
         const glm::mat4 projection = Renderer::CalculateWeaponViewModelProjection(weaponViewModel->verticalFOV, aspectRatio);
 
-        // The exposure Present will use (see SceneFramebuffer::Present), to divide the trail by. The muzzle flash, light
-        // added to the scene, is not divided (Sprite.frag leaves additive sprites as they are).
-        const bool usesEyeAdaptation = m_eyeAdaptation.has_value() && m_renderSettings.eyeAdaptation.isEnabled;
-        if (usesEyeAdaptation)
-            m_eyeAdaptation->BindState();
-        const float exposureStops = m_renderSettings.exposureStops + m_renderSettings.brightnessStops;
-        const Renderer::ScreenExposure screenExposure{.multiplier = std::exp2(exposureStops),
-                                                      .usesEyeAdaptation = usesEyeAdaptation};
+        // The trail is divided by the exposure. The muzzle flash, light added to the scene, is not (Sprite.frag leaves
+        // additive sprites as they are).
+        const Renderer::ScreenExposure screenExposure = BindScreenExposure();
         m_renderStatistics.drawCallCount +=
             m_spriteRenderer.Draw(m_sprites, view.viewMatrix, projection, m_renderAssets.textures,
                                   m_renderAssets.shaders.Get(m_systemShaders.sprites), {}, 0.0f, nullptr, glm::vec2(0.0f),
                                   nullptr, glm::vec3(0.0f), screenExposure);
+    }
+
+    Renderer::ScreenExposure Application::BindScreenExposure()
+    {
+        const bool usesEyeAdaptation = m_eyeAdaptation.has_value() && m_renderSettings.eyeAdaptation.isEnabled;
+        if (usesEyeAdaptation)
+            m_eyeAdaptation->BindState();
+        const float exposureStops = m_renderSettings.exposureStops + m_renderSettings.brightnessStops;
+        return {.multiplier = std::exp2(exposureStops), .usesEyeAdaptation = usesEyeAdaptation};
     }
 }

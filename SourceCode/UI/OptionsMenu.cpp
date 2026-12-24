@@ -127,6 +127,7 @@ namespace Abomination::UI
             {"gameplay-row-1", MenuPage::Gameplay, ItemAction::Setting, 1},
             {"gameplay-row-2", MenuPage::Gameplay, ItemAction::Setting, 2},
             {"gameplay-row-3", MenuPage::Gameplay, ItemAction::Setting, 3},
+            {"gameplay-row-4", MenuPage::Gameplay, ItemAction::Setting, 4},
             {"gameplay-save", MenuPage::Gameplay, ItemAction::Save},
             {"gameplay-reset", MenuPage::Gameplay, ItemAction::Reset},
             {"gameplay-back", MenuPage::Gameplay, ItemAction::Back},
@@ -135,7 +136,7 @@ namespace Abomination::UI
             {"language-reset", MenuPage::Language, ItemAction::Reset},
             {"language-back", MenuPage::Language, ItemAction::Back},
         };
-        static_assert(std::size(MenuItems) == 67);
+        static_assert(std::size(MenuItems) == 68);
 
         // The items as every menu has them (see MenuScreen), in the same order.
         constexpr auto MenuItemInfos = [] {
@@ -153,7 +154,7 @@ namespace Abomination::UI
             {MenuPage::Gameplay, "gameplay-page"},   {MenuPage::Language, "language-page"},
         };
         static_assert(DisplayRowCount == 6 && MaxGraphicsRowCount == 5 && AudioRowCount == 7 && MouseRowCount == 4 &&
-                      GamepadRowCount == 6);
+                      GamepadRowCount == 6 && MaxGameplayRowCount == 5);
 
         // The pages of options, each with a page of its own in the document.
         constexpr MenuPage OptionsPages[] = {MenuPage::Display, MenuPage::Graphics, MenuPage::Audio, MenuPage::Controls,
@@ -494,7 +495,7 @@ namespace Abomination::UI
             {
                 const bool isUsed = row < (page == MenuPage::Graphics   ? GetGraphicsRowCount(m_tab)
                                            : page == MenuPage::Controls ? GetControlsRowCount(m_controlsTab)
-                                                                        : GameplayRowCount);
+                                                                        : GetGameplayRowCount(m_gameplayTab));
                 if (parts.name != nullptr)
                     SetProperty(parts.name->GetParentNode(), "display", isUsed ? "flex" : "none");
                 const std::string name(page == MenuPage::Graphics   ? GetGraphicsRowName(m_tab, row)
@@ -730,6 +731,8 @@ namespace Abomination::UI
             isRowUsed = item.row < GetControlsRowCount(m_controlsTab);
         else if (item.page == MenuPage::Controls && item.slot >= 0)
             isRowUsed = m_controlsTab == ControlsTab::KeyBindings && GetSlotLine(item.slot) >= 0;
+        else if (item.page == MenuPage::Gameplay && item.row >= 0)
+            isRowUsed = item.row < GetGameplayRowCount(m_gameplayTab);
         return item.action != ItemAction::None && isRowUsed && (item.action != ItemAction::Save || HasUnsavedOptions());
     }
 

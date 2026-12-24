@@ -420,6 +420,8 @@ set(LIBRARY_SOURCES
     UI/AudioOptionRows.cpp
     UI/ControlOptionRows.h
     UI/ControlOptionRows.cpp
+    UI/GamepadLetter.h
+    UI/GamepadLetter.cpp
     UI/DisplayOptionRows.h
     UI/DisplayOptionRows.cpp
     UI/LanguageOptionRows.h

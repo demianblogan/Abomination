@@ -107,6 +107,18 @@ namespace Abomination::Input
         EXPECT_FALSE(actions.IsActionActive(Action::Pause));
     }
 
+    TEST(Gamepad, SwappedSticksChangePlacesForTheWholeGame)
+    {
+        Gamepad gamepad;
+        gamepad.SetSticksSwapped(true);
+        gamepad.SetSticks({1.0f, 0.0f}, {0.0f, -1.0f});
+        EXPECT_FLOAT_EQ(gamepad.GetRightStick().x, 1.0f);
+        EXPECT_FLOAT_EQ(gamepad.GetLeftStick().y, -1.0f);
+        // The player walks with the right one.
+        EXPECT_FLOAT_EQ(gamepad.GetStrength(StickDirection::LeftStickUp), 1.0f);
+        EXPECT_FLOAT_EQ(gamepad.GetStrength(StickDirection::LeftStickRight), 0.0f);
+    }
+
     TEST(InputDevices, DeviceInUseIsTheOneTouchedLast)
     {
         InputDevices devices;

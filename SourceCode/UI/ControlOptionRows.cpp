@@ -31,6 +31,15 @@ namespace Abomination::UI
                       "buttons of the mouse are set in KEY BINDINGS."},
         }};
 
+        constexpr std::array<OptionHint, GamepadRowCount> GamepadHints = {{
+            {"SENSITIVITY", "How fast the view turns with the stick fully pushed."},
+            {"INVERT Y", "Pushing the stick up looks down."},
+            {"DEAD ZONE", "How far a stick moves before the game feels it. Raise it if the view drifts by itself."},
+            {"AIM ASSIST", "Near an enemy the view turns slower and goes a little with it."},
+            {"VIBRATION", "How strongly the gamepad shakes. With the bar empty it does not."},
+            {"SWAP STICKS", "The left stick looks around, the right one walks."},
+        }};
+
         struct LineText
         {
             std::string_view name;
@@ -92,6 +101,49 @@ namespace Abomination::UI
             return {.text = std::string(text), .canDecrease = index > 0, .canIncrease = index < count - 1};
         }
 
+        OptionRowView Switch(bool isOn)
+        {
+            return Carousel(isOn ? "ON" : "OFF", isOn ? 1 : 0, 2);
+        }
+
+        OptionRowView Bar(int steps, std::string text)
+        {
+            return {.text = std::move(text), .isBar = true, .filledSteps = steps, .canDecrease = steps > 0,
+                    .canIncrease = steps < OptionStepCount};
+        }
+
+        // The steps of a bar of the GAMEPAD tab; nullptr for a row without one.
+        int* FindGamepadSteps(int row, GamepadOptions& options)
+        {
+            switch (static_cast<GamepadRow>(row))
+            {
+                case GamepadRow::Sensitivity:
+                    return &options.sensitivity;
+                case GamepadRow::DeadZone:
+                    return &options.deadZone;
+                case GamepadRow::Vibration:
+                    return &options.vibration;
+                default:
+                    return nullptr;
+            }
+        }
+
+        // The switch of a row of the GAMEPAD tab; nullptr for a bar.
+        bool* FindGamepadSwitch(int row, GamepadOptions& options)
+        {
+            switch (static_cast<GamepadRow>(row))
+            {
+                case GamepadRow::InvertY:
+                    return &options.isYInverted;
+                case GamepadRow::AimAssist:
+                    return &options.isAimAssistEnabled;
+                case GamepadRow::SwapSticks:
+                    return &options.areSticksSwapped;
+                default:
+                    return nullptr;
+            }
+        }
+
         bool IsCell(int line, int column)
         {
             return line >= 0 && line < RebindableActionCount && (column == 0 || column == 1);
@@ -104,16 +156,15 @@ namespace Abomination::UI
         {
             case SensitivityRow:
             {
-                // The number is how many times the speed of the game the view turns (see GetMouseSensitivityScale):
+                // The number is how many times the speed of the game the view turns (see GetSensitivityScale):
                 // 1.0 in the middle, 0.3 to 4.0 at the ends.
                 const int steps = std::clamp(options.sensitivity, 0, OptionStepCount);
-                return {.text = std::format("{:.1f}", GetMouseSensitivityScale(steps)), .isBar = true,
-                        .filledSteps = steps, .canDecrease = steps > 0, .canIncrease = steps < OptionStepCount};
+                return Bar(steps, std::format("{:.1f}", GetSensitivityScale(steps)));
             }
             case InvertYRow:
-                return Carousel(options.isYInverted ? "ON" : "OFF", options.isYInverted ? 1 : 0, 2);
+                return Switch(options.isYInverted);
             case SmoothingRow:
-                return Carousel(options.isSmoothed ? "ON" : "OFF", options.isSmoothed ? 1 : 0, 2);
+                return Switch(options.isSmoothed);
             case WheelRow:
             {
                 const auto index = static_cast<int>(options.wheel);
@@ -158,6 +209,85 @@ namespace Abomination::UI
     OptionHint GetMouseRowHint(int row)
     {
         return row >= 0 && row < MouseRowCount ? MouseHints[static_cast<std::size_t>(row)] : OptionHint{};
+    }
+
+    OptionRowView DescribeGamepadRow(int row, const GamepadOptions& options)
+    {
+        // The same places as for changing them, only read here.
+        GamepadOptions copy = options;
+        if (const bool* isOn = FindGamepadSwitch(row, copy))
+            return Switch(*isOn);
+        const int* value = FindGamepadSteps(row, copy);
+        if (value == nullptr)
+            return {};
+        const int steps = std::clamp(*value, 0, OptionStepCount);
+        switch (static_cast<GamepadRow>(row))
+        {
+            case GamepadRow::Sensitivity:
+                return Bar(steps, std::format("{:.1f}", GetSensitivityScale(steps)));
+            case GamepadRow::DeadZone:
+                return Bar(steps, std::format("{:.0f}%", GetStickDeadZone(steps) * 100.0f));
+            default:
+                return Bar(steps, std::format("{:.0f}%", GetVibrationScale(steps) * 100.0f));
+        }
+    }
+
+    bool ChangeGamepadRow(int row, int step, bool wraps, GamepadOptions& options)
+    {
+        const GamepadOptions old = options;
+        if (int* steps = FindGamepadSteps(row, options))
+            *steps = Step(*steps, step, OptionStepCount + 1, false);
+        else if (bool* isOn = FindGamepadSwitch(row, options))
+            *isOn = Step(*isOn ? 1 : 0, step, 2, wraps) == 1;
+        return options != old;
+    }
+
+    bool SetGamepadRowSteps(int row, int steps, GamepadOptions& options)
+    {
+        int* value = FindGamepadSteps(row, options);
+        const int clamped = std::clamp(steps, 0, OptionStepCount);
+        return value != nullptr && std::exchange(*value, clamped) != clamped;
+    }
+
+    OptionHint GetGamepadRowHint(int row)
+    {
+        return row >= 0 && row < GamepadRowCount ? GamepadHints[static_cast<std::size_t>(row)] : OptionHint{};
+    }
+
+    int GetControlsRowCount(ControlsTab tab)
+    {
+        return tab == ControlsTab::Mouse ? MouseRowCount : tab == ControlsTab::Gamepad ? GamepadRowCount : 0;
+    }
+
+    OptionRowView DescribeControlsRow(ControlsTab tab, int row, const ControlsOptions& options)
+    {
+        if (row >= GetControlsRowCount(tab))
+            return {};
+        return tab == ControlsTab::Gamepad ? DescribeGamepadRow(row, options.gamepad)
+                                           : DescribeMouseRow(row, options.mouse);
+    }
+
+    bool ChangeControlsRow(ControlsTab tab, int row, int step, bool wraps, ControlsOptions& options)
+    {
+        if (row >= GetControlsRowCount(tab))
+            return false;
+        return tab == ControlsTab::Gamepad ? ChangeGamepadRow(row, step, wraps, options.gamepad)
+                                           : ChangeMouseRow(row, step, wraps, options.mouse);
+    }
+
+    bool SetControlsRowSteps(ControlsTab tab, int row, int steps, ControlsOptions& options)
+    {
+        if (row >= GetControlsRowCount(tab))
+            return false;
+        return tab == ControlsTab::Gamepad ? SetGamepadRowSteps(row, steps, options.gamepad)
+                                           : SetMouseRowSteps(row, steps, options.mouse);
+    }
+
+    OptionHint GetControlsRowHint(ControlsTab tab, int row)
+    {
+        if (row >= GetControlsRowCount(tab))
+            return {};
+        return tab == ControlsTab::Gamepad ? GetGamepadRowHint(row) : GetMouseRowHint(row);
     }
 
     bool IsBindingLineFixed(int line)
@@ -212,7 +342,17 @@ namespace Abomination::UI
         return std::exchange(cell, input) != input;
     }
 
-    float GetMouseSensitivityScale(int steps)
+    float GetStickDeadZone(int steps)
+    {
+        return static_cast<float>(std::clamp(steps, 0, OptionStepCount)) * 0.05f;
+    }
+
+    float GetVibrationScale(int steps)
+    {
+        return static_cast<float>(std::clamp(steps, 0, OptionStepCount)) / static_cast<float>(OptionStepCount);
+    }
+
+    float GetSensitivityScale(int steps)
     {
         // 2 to the power of (steps - 5) / 2.5. Example: step 7 -> 2^0.8 = 1.74 times the speed of the game.
         const int clamped = std::clamp(steps, 0, OptionStepCount);

@@ -134,6 +134,14 @@ namespace Abomination::UI
         file.Bind("mouse.smoothing", mouse.isSmoothed);
         file.Bind("mouse.wheel", mouse.wheel, WheelModeNames);
 
+        GamepadOptions& gamepad = options.controls.gamepad;
+        file.Bind("gamepad.sensitivity", gamepad.sensitivity);
+        file.Bind("gamepad.invert_y", gamepad.isYInverted);
+        file.Bind("gamepad.dead_zone", gamepad.deadZone);
+        file.Bind("gamepad.aim_assist", gamepad.isAimAssistEnabled);
+        file.Bind("gamepad.vibration", gamepad.vibration);
+        file.Bind("gamepad.swap_sticks", gamepad.areSticksSwapped);
+
         // Every action: its primary and its alternate input ("keys.jump = key 44", "keys.jump_alternate = none").
         for (std::size_t action = 0; action < RebindableActions.size(); ++action)
             for (std::size_t column = 0; column < 2; ++column)

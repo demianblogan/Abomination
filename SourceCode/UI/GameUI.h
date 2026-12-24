@@ -113,6 +113,8 @@ namespace Abomination::UI
         void ClearBindingInMenu();
         void ScrollMenu(float notches);
         void SetMenuMouseHeld(bool isHeld);
+        // The gamepad as it is now, for its picture in the options (see GamepadLetter).
+        void SetMenuGamepad(const Input::Gamepad& gamepad);
 
         // What the Gameplay options let the HUD show (see HUD::SetGameplayOptions).
         void SetGameplayOptions(const GameplayOptions& options);

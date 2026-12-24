@@ -31,11 +31,14 @@ namespace Abomination::Platform
             SDL_Quit();
         }
 
-        SDL_JoystickID Attach()
+        // vendor and product: the numbers a real gamepad has; SDL knows the kind by them.
+        SDL_JoystickID Attach(Uint16 vendor = 0, Uint16 product = 0)
         {
             SDL_VirtualJoystickDesc description;
             SDL_INIT_INTERFACE(&description);
             description.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+            description.vendor_id = vendor;
+            description.product_id = product;
             description.naxes = SDL_GAMEPAD_AXIS_COUNT;
             description.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
             description.userdata = this;
@@ -153,6 +156,17 @@ namespace Abomination::Platform
         m_gamepads.SetVibration(0.0f, 0.0f);
         EXPECT_EQ(m_heavySpeed, 0);
         EXPECT_EQ(m_lightSpeed, 0);
+    }
+
+    TEST_F(GamepadsTest, KindIsOfTheGamepadInUse)
+    {
+        Attach();
+        const SDL_JoystickID dualSense = Attach(0x054C, 0x0CE6);
+        RunFrame();
+        EXPECT_EQ(m_devices.gamepad.GetKind(), Input::GamepadKind::Xbox);
+        SetButton(dualSense, SDL_GAMEPAD_BUTTON_SOUTH, true);
+        RunFrame();
+        EXPECT_EQ(m_devices.gamepad.GetKind(), Input::GamepadKind::PlayStation);
     }
 
     TEST_F(GamepadsTest, ButtonOfAnotherGamepadTakesOver)

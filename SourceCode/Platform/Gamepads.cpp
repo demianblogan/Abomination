@@ -39,6 +39,20 @@ namespace Abomination::Platform
             return name != nullptr ? name : "unknown";
         }
 
+        // The kind of a gamepad by what SDL makes of it: the ones of PlayStation, everything else like an Xbox one.
+        Input::GamepadKind GetKind(SDL_Gamepad* gamepad)
+        {
+            switch (SDL_GetGamepadType(gamepad))
+            {
+                case SDL_GAMEPAD_TYPE_PS3:
+                case SDL_GAMEPAD_TYPE_PS4:
+                case SDL_GAMEPAD_TYPE_PS5:
+                    return Input::GamepadKind::PlayStation;
+                default:
+                    return Input::GamepadKind::Xbox;
+            }
+        }
+
         // A button of SDL as one of the game: the ones the game does not know (paddles, the touchpad) are none. The
         // triggers of the game come right after the D-pad, where SDL has other buttons.
         bool IsButtonOfGame(Uint8 button)
@@ -85,6 +99,8 @@ namespace Abomination::Platform
         input.gamepad.ReleaseAll();
         SetVibration(0.0f, 0.0f);
         m_gamepadInUse = gamepad;
+        if (gamepad != nullptr)
+            input.gamepad.SetKind(GetKind(gamepad));
     }
 
     void Gamepads::ProcessEvent(const SDL_Event& event, Input::InputDevices& input)

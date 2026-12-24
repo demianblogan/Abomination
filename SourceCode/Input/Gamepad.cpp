@@ -88,6 +88,26 @@ namespace Abomination::Input
         m_deadZone = deadZone;
     }
 
+    void Gamepad::SetSticksSwapped(bool areSwapped) noexcept
+    {
+        m_areSticksSwapped = areSwapped;
+    }
+
+    bool Gamepad::AreSticksSwapped() const noexcept
+    {
+        return m_areSticksSwapped;
+    }
+
+    void Gamepad::SetKind(GamepadKind kind) noexcept
+    {
+        m_kind = kind;
+    }
+
+    GamepadKind Gamepad::GetKind() const noexcept
+    {
+        return m_kind;
+    }
+
     bool Gamepad::IsButtonHeld(GamepadButton button) const noexcept
     {
         return IsKnownButton(button) && m_heldButtons[std::to_underlying(button)];
@@ -110,12 +130,12 @@ namespace Abomination::Input
 
     glm::vec2 Gamepad::GetLeftStick() const noexcept
     {
-        return ApplyStickDeadZone(m_leftStick, m_deadZone);
+        return ApplyStickDeadZone(m_areSticksSwapped ? m_rightStick : m_leftStick, m_deadZone);
     }
 
     glm::vec2 Gamepad::GetRightStick() const noexcept
     {
-        return ApplyStickDeadZone(m_rightStick, m_deadZone);
+        return ApplyStickDeadZone(m_areSticksSwapped ? m_leftStick : m_rightStick, m_deadZone);
     }
 
     float Gamepad::GetStrength(StickDirection direction) const noexcept

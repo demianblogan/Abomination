@@ -46,6 +46,15 @@ namespace Abomination::Input
         LeftStickRight,
     };
 
+    // Whose signs are on the gamepad: the pictures of it show the one in the hands (see UI::GamepadLetter). The game itself
+    // is played the same with every kind.
+    enum class GamepadKind : std::uint8_t
+    {
+        // Any other kind as well: most of them are made like it.
+        Xbox,
+        PlayStation,
+    };
+
     // How far a stick at rest may be off its middle by default, as a share of its whole way. No stick returns exactly to
     // the middle, an old one least of all: without a dead zone the view would creep by itself.
     inline constexpr float DefaultStickDeadZone = 0.18f;
@@ -59,7 +68,7 @@ namespace Abomination::Input
     [[nodiscard]] glm::vec2 ApplyStickDeadZone(glm::vec2 stick, float deadZone) noexcept;
 
     // State of the gamepad for the current frame. Like Keyboard and Mouse, it is filled by the platform layer
-    // (Platform::Gamepads) and only read by the game; it knows nothing about SDL or the kind of the gamepad.
+    // (Platform::Gamepads) and only read by the game; it knows nothing about SDL.
     //
     //   buttons  - held / pressed this frame / released this frame, the same states as keys;
     //   sticks   - where they are pushed now, the dead zone applied: +X is right, +Y is DOWN, as for the mouse;
@@ -82,6 +91,13 @@ namespace Abomination::Input
 
         // See DefaultStickDeadZone.
         void SetDeadZone(float deadZone) noexcept;
+
+        // The sticks change places for the whole game: the left one is read as the right one and the other way round.
+        void SetSticksSwapped(bool areSwapped) noexcept;
+        [[nodiscard]] bool AreSticksSwapped() const noexcept;
+
+        void SetKind(GamepadKind kind) noexcept;
+        [[nodiscard]] GamepadKind GetKind() const noexcept;
 
         [[nodiscard]] bool IsButtonHeld(GamepadButton button) const noexcept;
         [[nodiscard]] bool WasButtonPressed(GamepadButton button) const noexcept;
@@ -108,5 +124,7 @@ namespace Abomination::Input
         glm::vec2 m_leftStick{0.0f};
         glm::vec2 m_rightStick{0.0f};
         float m_deadZone = DefaultStickDeadZone;
+        bool m_areSticksSwapped = false;
+        GamepadKind m_kind = GamepadKind::Xbox;
     };
 }

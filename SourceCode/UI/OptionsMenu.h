@@ -5,6 +5,7 @@
 #include "UI/ControlOptionRows.h"
 #include "UI/DisplayOptionRows.h"
 #include "UI/GameOptions.h"
+#include "UI/GamepadLetter.h"
 #include "UI/GameplayOptionRows.h"
 #include "UI/GraphicsOptionRows.h"
 #include "UI/LanguageOptionRows.h"
@@ -30,7 +31,7 @@ namespace Abomination::UI
     // like to a row, left and right there choose the tab. KEY BINDINGS of the Controls page is a list of the actions in a
     // window of seven lines that scrolls, each with two keys: left and right choose one, Enter (or a click on it) waits for
     // a new key, which the application gives (BindInput); a key another action has is refused, its key shaking red, and the
-    // words under the list say whose it is.
+    // words under the list say whose it is. GAMEPAD has the gamepad drawn in its letter (see GamepadLetter).
     //
     // The menu keeps a copy of the options and of the ones saved; the application takes every change at once
     // (TakeChangedOptions), so the player sees it, and saves them when SAVE is pressed (TakeOptionsToSave). SAVE is grey
@@ -73,6 +74,8 @@ namespace Abomination::UI
         // Whether a button of the mouse is held now. A button of the mouse bound to an action is let go over the menu, a
         // click RmlUi reports: the menu takes no click until the buttons are free again.
         void SetMouseHeld(bool isHeld);
+        // The gamepad as it is now: its picture on the GAMEPAD tab lights what is held.
+        void SetGamepad(const Input::Gamepad& gamepad);
 
         // Whether the options were changed and not saved yet: leaving a page asks about them.
         [[nodiscard]] bool HasUnsavedOptions() const;
@@ -198,8 +201,7 @@ namespace Abomination::UI
         // Sets the slider of a row to the step nearest to mouseX (pixels from the left of the window) along its track.
         void SetRowStepsAt(MenuPage page, int row, float mouseX);
         void ResetOptions(MenuPage page);
-        // The tab of a page shown (Graphics, Controls or Gameplay), round past the ends; GAMEPAD cannot be chosen yet. The
-        // tabs of a page in its strip.
+        // The tab of a page shown (Graphics, Controls or Gameplay), round past the ends. The tabs of a page in its strip.
         void ChooseTab(MenuPage page, int tab);
         // Chooses a tab as the player does (the arrows, Enter, a click), with the sound of a carousel: lower to the left.
         void SwitchTab(MenuPage page, int tab);
@@ -230,14 +232,14 @@ namespace Abomination::UI
         // The tabs of the Graphics, Controls and Gameplay pages and the ones chosen.
         std::array<Rml::Element*, GraphicsTabCount> m_tabs{};
         GraphicsTab m_tab = GraphicsTab::View;
-        std::array<Rml::Element*, 3> m_controlsTabs{};
+        std::array<Rml::Element*, ControlsTabCount> m_controlsTabs{};
         ControlsTab m_controlsTab = ControlsTab::Mouse;
         std::array<Rml::Element*, GameplayTabCount> m_gameplayTabs{};
         GameplayTab m_gameplayTab = GameplayTab::View;
 
-        // The Controls page: the rows of the mouse and the list of the keys (one of them shown, by the tab), the lines of
-        // the list, its scroll (the first entry seen), the rail of the scroll, the words under the list.
-        Rml::Element* m_mouseRows = nullptr;
+        // The Controls page: the rows (of the mouse or of the gamepad) and the list of the keys, one of them shown, by the
+        // tab; the lines of the list, its scroll (the first entry seen), the rail of the scroll, the words under the list.
+        Rml::Element* m_controlsRows = nullptr;
         Rml::Element* m_keyList = nullptr;
         std::array<BindingLineElements, 7> m_bindingLines{};
         Rml::Element* m_scrollThumb = nullptr;
@@ -255,6 +257,10 @@ namespace Abomination::UI
         float m_takenShake = 0.0f;
         float m_noticeTime = 0.0f;
         bool m_isClickSwallowed = false;
+
+        // GAMEPAD: its letter, and the gamepad it shows.
+        GamepadLetter m_gamepadLetter;
+        Input::Gamepad m_gamepad;
 
         // The row whose slider the mouse drags (pressed on its track, not yet let go): it follows the mouse anywhere.
         struct DraggedSlider

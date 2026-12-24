@@ -1133,6 +1133,8 @@ namespace Abomination
         for (int button = 1; button <= 5; ++button)
             isMouseButtonHeld = isMouseButtonHeld || mouse.IsButtonHeld(static_cast<Input::MouseButton>(button));
         m_gameUI.SetMenuMouseHeld(isMouseButtonHeld);
+        // The gamepad drawn on the GAMEPAD tab lights the buttons held.
+        m_gameUI.SetMenuGamepad(m_inputDevices.gamepad);
 
         // A choice of the main menu, unless the menu is already on its way out (a second click). The menu moves by the
         // real time of the frame: the game itself stands still behind it.
@@ -1328,7 +1330,8 @@ namespace Abomination
         constexpr float StickPauseAfterWheel = 0.2f;
         m_stickLookPause = isWheelOpen ? StickPauseAfterWheel : std::max(m_stickLookPause - m_frameDeltaTime, 0.0f);
         const glm::vec2 rightStick = m_stickLookPause > 0.0f ? glm::vec2(0.0f) : m_inputDevices.gamepad.GetRightStick();
-        glm::vec2 stickTurn = Gameplay::UpdateStickLook(m_gameplay.stickLook, rightStick, m_frameDeltaTime);
+        glm::vec2 stickTurn =
+            ShapeStickTurn(Gameplay::UpdateStickLook(m_gameplay.stickLook, rightStick, m_frameDeltaTime));
 
         // Near an enemy the stick is helped to aim (see AimAssist); the mouse needs no help. The monsters are where the last
         // frame drew them: the ticks of this one come after the input.
@@ -2061,6 +2064,7 @@ namespace Abomination
         UI::ApplyGraphicsOptions(options.graphics, m_renderSettings);
         UI::ApplyAudioOptions(options.audio, m_audio);
         UI::ApplyKeyBindings(options.controls.keys, m_inputBindings);
+        ApplyGamepadOptions(options.controls.gamepad);
         ApplyGameplayOptions(options.gameplay);
         ApplyFieldOfView();
         if (!display.isFPSShown)
@@ -2078,6 +2082,15 @@ namespace Abomination
             if (auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player))
                 weaponViewModel->isSwayEnabled = options.isWeaponSwayEnabled;
         m_gameUI.SetGameplayOptions(options);
+    }
+
+    void Application::ApplyGamepadOptions(const UI::GamepadOptions& options)
+    {
+        // The sensitivity and INVERT Y shape every turn of the stick, the vibration every level of the motors (see
+        // ShapeStickTurn and UpdateGamepadVibration).
+        m_inputDevices.gamepad.SetDeadZone(UI::GetStickDeadZone(options.deadZone));
+        m_inputDevices.gamepad.SetSticksSwapped(options.areSticksSwapped);
+        m_gameplay.aimAssist.settings.isEnabled = options.isAimAssistEnabled;
     }
 
     void Application::TakeBindingInput()
@@ -2113,7 +2126,15 @@ namespace Abomination
         // Inverted: the mouse pushed forward (up the screen, -y) looks down.
         if (mouse.isYInverted)
             shaped.y = -shaped.y;
-        return shaped * UI::GetMouseSensitivityScale(mouse.sensitivity);
+        return shaped * UI::GetSensitivityScale(mouse.sensitivity);
+    }
+
+    glm::vec2 Application::ShapeStickTurn(glm::vec2 turn) const
+    {
+        const UI::GamepadOptions& gamepad = m_options.controls.gamepad;
+        if (gamepad.isYInverted)
+            turn.y = -turn.y;
+        return turn * UI::GetSensitivityScale(gamepad.sensitivity);
     }
 
     void Application::ApplyFieldOfView()
@@ -2229,7 +2250,8 @@ namespace Abomination
         Gameplay::VibrationLevels levels = Gameplay::UpdateVibration(vibration, m_frameDeltaTime, isGamePaused);
         if (!isFelt)
             levels = {};
-        m_window.SetGamepadVibration(levels.heavy, levels.light);
+        const float strength = UI::GetVibrationScale(m_options.controls.gamepad.vibration);
+        m_window.SetGamepadVibration(levels.heavy * strength, levels.light * strength);
     }
 
     void Application::SaveRequestedSettings()

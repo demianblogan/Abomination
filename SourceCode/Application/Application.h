@@ -240,6 +240,9 @@ namespace Abomination
 
         // The movement of the mouse of this frame as the options shape it: smoothed, inverted, faster or slower.
         [[nodiscard]] glm::vec2 ShapeMouseMovement(glm::vec2 movement);
+        // The turn of the view by the stick as the options shape it: inverted, faster or slower.
+        [[nodiscard]] glm::vec2 ShapeStickTurn(glm::vec2 turn) const;
+        void ApplyGamepadOptions(const UI::GamepadOptions& options);
         void SaveGameOptions() const;
         void UpdateOptions();
         void UpdateFPSCounter();

@@ -31,9 +31,9 @@ namespace Abomination::UI
         EXPECT_EQ(view.filledSteps, 5);
         // The number beside the slider: how many times the speed of the game.
         EXPECT_EQ(view.text, "1.0");
-        EXPECT_FLOAT_EQ(GetMouseSensitivityScale(5), 1.0f);
-        EXPECT_FLOAT_EQ(GetMouseSensitivityScale(0), 0.25f);
-        EXPECT_FLOAT_EQ(GetMouseSensitivityScale(10), 4.0f);
+        EXPECT_FLOAT_EQ(GetSensitivityScale(5), 1.0f);
+        EXPECT_FLOAT_EQ(GetSensitivityScale(0), 0.25f);
+        EXPECT_FLOAT_EQ(GetSensitivityScale(10), 4.0f);
     }
 
     TEST(ControlOptionRows, TheWheelGoesRound)
@@ -88,10 +88,48 @@ namespace Abomination::UI
                             Input::KeyCombination{Input::Key::LeftAlt, Input::Key::Enter}));
     }
 
+    TEST(ControlOptionRows, TheRowsOfTheGamepadHaveBarsAndSwitches)
+    {
+        GamepadOptions options;
+        const auto textOf = [&options](GamepadRow row) { return DescribeGamepadRow(static_cast<int>(row), options).text; };
+        EXPECT_EQ(textOf(GamepadRow::Sensitivity), "1.0");
+        EXPECT_EQ(textOf(GamepadRow::InvertY), "OFF");
+        EXPECT_EQ(textOf(GamepadRow::DeadZone), "20%");
+        EXPECT_EQ(textOf(GamepadRow::AimAssist), "ON");
+        EXPECT_EQ(textOf(GamepadRow::Vibration), "100%");
+        EXPECT_EQ(textOf(GamepadRow::SwapSticks), "OFF");
+        EXPECT_FLOAT_EQ(GetStickDeadZone(options.deadZone), 0.2f);
+        EXPECT_FLOAT_EQ(GetVibrationScale(0), 0.0f);
+
+        // A bar stops at its end, a switch goes round.
+        constexpr int VibrationRow = static_cast<int>(GamepadRow::Vibration);
+        EXPECT_FALSE(ChangeGamepadRow(VibrationRow, 1, true, options));
+        EXPECT_TRUE(SetGamepadRowSteps(VibrationRow, 3, options));
+        EXPECT_EQ(textOf(GamepadRow::Vibration), "30%");
+        constexpr int SwapRow = static_cast<int>(GamepadRow::SwapSticks);
+        EXPECT_TRUE(ChangeGamepadRow(SwapRow, 1, true, options));
+        EXPECT_TRUE(options.areSticksSwapped);
+        EXPECT_FALSE(SetGamepadRowSteps(SwapRow, 3, options));
+    }
+
+    TEST(ControlOptionRows, EveryTabHasItsRows)
+    {
+        ControlsOptions options;
+        EXPECT_EQ(GetControlsRowCount(ControlsTab::KeyBindings), 0);
+        EXPECT_FALSE(ChangeControlsRow(ControlsTab::KeyBindings, 1, 1, true, options));
+        EXPECT_TRUE(ChangeControlsRow(ControlsTab::Gamepad, 1, 1, true, options));
+        EXPECT_TRUE(options.gamepad.isYInverted);
+        EXPECT_FALSE(options.mouse.isYInverted);
+        EXPECT_EQ(GetControlsRowHint(ControlsTab::Gamepad, 2).title, "DEAD ZONE");
+        EXPECT_EQ(GetControlsRowHint(ControlsTab::Mouse, 2).title, "SMOOTHING");
+    }
+
     TEST(ControlOptionRows, AreWrittenAndReadBack)
     {
         GameOptions written;
         written.controls.mouse = {.sensitivity = 7, .isYInverted = true, .isSmoothed = true, .wheel = WheelMode::Off};
+        written.controls.gamepad = {.sensitivity = 8, .isYInverted = true, .deadZone = 2, .isAimAssistEnabled = false,
+                                    .vibration = 0, .areSticksSwapped = true};
         SetBoundInput(JumpLine, 1, Input::MouseButton::Forward, written.controls.keys);
         SetBoundInput(MoveForwardLine, 0, std::monostate(), written.controls.keys);
         Core::SettingsFile writer;

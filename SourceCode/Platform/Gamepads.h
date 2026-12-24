@@ -15,8 +15,8 @@ namespace Abomination::Platform
 {
     // The gamepads connected to the computer: they are found and lost while the game runs. The player plays with one of
     // them, the one touched last; its state fills Input::Gamepad. SDL knows the layout of every common kind (Xbox,
-    // DualSense, Switch), so nothing here depends on which one it is. Requires the gamepad subsystem of SDL, and must be
-    // destroyed before SDL shuts down. Move-only.
+    // DualSense, Switch), so the game plays the same with any; only its kind is passed on, for the pictures.
+    // Requires the gamepad subsystem of SDL, and must be destroyed before SDL shuts down. Move-only.
     class Gamepads
     {
     public:

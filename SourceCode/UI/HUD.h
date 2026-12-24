@@ -34,7 +34,9 @@ namespace Abomination::UI
     // right, the crosshair with its hit markers in the middle. It reacts to what happens to the player:
     //   - a blow: a red vignette (stronger for a bigger blow), a shake of the health and armor, and an arc around the
     //     crosshair pointing to where the blow came from, which keeps pointing there while the player turns;
-    //   - healing: a light green vignette;
+    //   - healing: a light green vignette, the stronger the more it gives;
+    //   - something picked up: the number it adds to jumps and flashes green; the ammunition comes up for a moment also with
+    //     the axe in the hands;
     //   - low health: the health (its icon and number) pulses with every beat of the heart;
     //   - a press of Fire without ammunition: the ammunition blinks twice.
     // Shown while the player is controlled and alive.
@@ -71,6 +73,13 @@ namespace Abomination::UI
             float age = 1000.0f;
         };
 
+        // An icon with its number that flashes when something picked up adds to it: the element, and how long ago.
+        struct Counter
+        {
+            Rml::Element* element = nullptr;
+            float secondsSinceGain = 1000.0f;
+        };
+
         // A dot of a pellet that hit: where it flew inside the circle (in parts of its radius, see
         // Gameplay::CalculatePelletSpreadOffset), so it stays there while the circle pulses, and how long ago.
         struct PelletDot
@@ -95,6 +104,12 @@ namespace Abomination::UI
         // The reactions to blows, healing, heartbeats and empty clicks.
         void UpdateReactions(const Gameplay::GameplayState& gameplay, const entt::registry& registry,
                              glm::vec2 viewportSize, float deltaTime);
+
+        // The flashes of the counters: started by what was picked up since the last frame, then dying away.
+        void UpdateGains(const Gameplay::GameplayState& gameplay, float deltaTime);
+
+        // Colors a counter by its flash (isLow: its number is red otherwise). Returns how much bigger it is now (0: not).
+        static float UpdateCounterFlash(const Counter& counter, bool isLow);
 
         // Turns every arc of the damage direction towards its blow, as seen from where the player looks now (yaw,
         // radians), at radius pixels from the middle of the screen.
@@ -141,8 +156,9 @@ namespace Abomination::UI
         Rml::Element* m_healVignette = nullptr;
         Rml::Element* m_leftCounters = nullptr;
         Rml::Element* m_rightCounters = nullptr;
-        Rml::Element* m_healthCounter = nullptr;
-        Rml::Element* m_ammoCounter = nullptr;
+        Counter m_healthCounter;
+        Counter m_armorCounter;
+        Counter m_ammoCounter;
         Rml::Element* m_crosshairCircle = nullptr;
         Rml::Element* m_crosshairDot = nullptr;
         std::array<Rml::Element*, 4> m_markers{};
@@ -174,6 +190,7 @@ namespace Abomination::UI
         int m_seenHitCount = 0;
         int m_seenKillCount = 0;
         int m_seenShotCount = 0;
+        int m_seenPickupCount = 0;
 
         // How strong the vignettes are now (0 to 1), how long ago the shake, the blinking and the last hit and kill
         // markers started, and how far through its beat the pulse is (1 at the beat, then down to 0).

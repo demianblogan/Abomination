@@ -92,6 +92,16 @@ namespace Abomination::Gameplay
         Audio::SoundEventHandle death;
     };
 
+    // The sounds of picking things up, one for each kind of thing whatever it gives. Health has none of its own: the player
+    // sighs with relief (PlayerSounds::relief).
+    struct PickupSounds
+    {
+        Audio::SoundEventHandle armor;
+        Audio::SoundEventHandle shells;
+        Audio::SoundEventHandle shotgun;
+        Audio::SoundEventHandle letter;
+    };
+
     // What the gameplay systems share between frames: the entities the input controls, the controllers that turn input
     // into what those entities do, and the settings of their movement. The components of the entities live in the
     // registry; this holds only the entity numbers. Application owns it and passes it to the systems (PlayerSystem.h,
@@ -131,6 +141,13 @@ namespace Abomination::Gameplay
         // What lies in the level to be picked up (see Pickups.h); the taken ones stay in the list but are gone from the
         // registry.
         std::vector<entt::entity> pickups;
+
+        // How many things the player has picked up so far, and the kinds of the last ones (numbers in GetPickupKinds): number
+        // n is at n % size. The HUD remembers how many it has seen and flashes the numbers
+        // the new ones add to.
+        int pickupCount = 0;
+        std::array<std::size_t, 4> lastPickups{};
+        PickupSounds pickupSounds;
 
         // Whether a glowing line is drawn around them (an option of the player, see Renderer::ModelOutline).
         bool arePickupOutlinesEnabled = true;

@@ -121,6 +121,10 @@ the license check before a commercial release.
 | `Sounds/Player/Steps/Stone1.ogg` – `8`, `Wood1` – `7` | Alone Bull | — | Own work | Single steps cut out of recordings of walking, brought to one loudness; OGG mono | Steps on stone and metal; on wood |
 | `Sounds/Player/Steps/Earth1.ogg` – `6` | Alone Bull | — | Own work | Single steps cut out of a recording of walking on the ground, faded out, louder; OGG mono | Steps on earth and grass |
 | `Sounds/Player/Steps/Water1.ogg` – `6` | Alone Bull | — | Own work | One step in water, its noise removed, in six pitches and tones; OGG mono | Steps in puddles |
+| `Sounds/Pickups/Armor1.ogg` | Alone Bull | — | Own work | Converted from MP3 to OGG mono, the silence at the end cut, 80 ms fade out | Any armor picked up |
+| `Sounds/Pickups/Shells1.ogg` | Kenney | [RPG Audio 1.0](https://kenney.nl/assets/rpg-audio) | CC0 | `handleCoins2.ogg`, played slower (a quarter lower) | Shells picked up |
+| `Sounds/Pickups/Shotgun1.ogg` | Kenney; Alone Bull | Same pack; own work | CC0; own work | `beltHandle1.ogg`, then `Sounds/Weapons/Shotgun/Pump1.ogg` | The shotgun found: the strap, then the pump |
+| `Sounds/Pickups/Letter1.ogg` | Kenney | Same pack | CC0 | `bookFlip3.ogg` and `bookFlip1.ogg` one after the other, a little slower | A letter unfolded |
 | `Sounds/Weapons/Hit1.ogg` – `Hit3.ogg` | Kenney | [Impact Sounds 1.0](https://kenney.nl/assets/impact-sounds) | CC0 | Renamed from `impactPunch_medium_000.ogg` – `002.ogg` | A shot hurt something (temporary) |
 | `Sounds/Weapons/Kill1.ogg` – `Kill3.ogg` | Kenney | Same pack | CC0 | Renamed from `impactPlate_heavy_000.ogg` – `002.ogg` | A shot killed something (temporary) |
 | `Sounds/Weapons/Axe/HitStone1.ogg` – `5`, `HitMetal1` – `5`, `HitWood1` – `5`, `HitEarth1` – `5`, `HitBody1` – `5`, `HitWater1` – `3` | Kenney | Same pack | CC0 | Renamed from `impactMining`, `impactMetal_heavy`, `impactWood_heavy`, `impactSoft_heavy`, `impactPunch_heavy` (`_000` – `_004`) and `impactSoft_medium` (`_000` – `_002`) | A blow of the axe by the surface it lands on (earth and cloth share one; the water a softer thud until a splash is found) |

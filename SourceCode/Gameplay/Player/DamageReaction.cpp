@@ -101,7 +101,10 @@ namespace Abomination::Gameplay
         audio.Play(state.playerSounds.relief);
 
         if (DamageReaction* reaction = registry.try_get<DamageReaction>(state.player); reaction != nullptr)
+        {
             ++reaction->healCount;
+            reaction->lastHeal = amount;
+        }
     }
 
     void UpdateDamageReaction(GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio, float deltaTime)

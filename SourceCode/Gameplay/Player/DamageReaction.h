@@ -80,6 +80,9 @@ namespace Abomination::Gameplay
         float lastDamage = 0.0f;
         std::optional<glm::vec3> lastDamageDirection;
 
+        // The last heal: how much it gives (also when less was missing): the green vignette is as strong as that.
+        float lastHeal = 0.0f;
+
         // Chooses the direction of the punch.
         Core::Random random;
     };

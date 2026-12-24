@@ -1,5 +1,6 @@
 #include "Gameplay/Pickups/Pickups.h"
 
+#include "Audio/AudioEngine.h"
 #include "Core/Logging/Log.h"
 #include "Core/Scene/Name.h"
 #include "Core/Scene/Transform.h"
@@ -58,14 +59,17 @@ namespace Abomination::Gameplay
             {
                 Armor& armor = registry.get<Armor>(state.player);
                 armor.current = std::min(armor.maximum, armor.current + amount);
+                audio.Play(state.pickupSounds.armor);
                 break;
             }
             case PickupEffect::Shells:
                 AddAmmo(registry.get<Ammo>(state.player), AmmoType::Shells, kind.amount);
+                audio.Play(state.pickupSounds.shells);
                 break;
             case PickupEffect::Shotgun:
                 AddAmmo(registry.get<Ammo>(state.player), AmmoType::Shells, kind.amount);
                 GiveWeapon(registry.get<WeaponSwitch>(state.player), WeaponSlot::Shotgun);
+                audio.Play(state.pickupSounds.shotgun);
                 // Found while the wheel is open: it is chosen there too, or letting the wheel go would take the axe again.
                 if (WeaponWheel* wheel = registry.try_get<WeaponWheel>(state.player); wheel != nullptr && wheel->isOpen)
                 {
@@ -74,6 +78,7 @@ namespace Abomination::Gameplay
                 }
                 break;
             case PickupEffect::Letter:
+                audio.Play(state.pickupSounds.letter);
                 break;
             }
         }
@@ -192,6 +197,9 @@ namespace Abomination::Gameplay
                 continue;
 
             GivePickup(kind, state, registry, audio);
+            state.lastPickups[static_cast<std::size_t>(state.pickupCount) % state.lastPickups.size()] = pickup.kind;
+            ++state.pickupCount;
+            StartVibration(state.vibration, VibrationEvent::Pickup);
             Core::Log::Write(LogCategory::World, LogLevel::Info, "Picked up: {}", kind.name);
 
             // EnTT allows destroying the entity the view is at now (only that one).

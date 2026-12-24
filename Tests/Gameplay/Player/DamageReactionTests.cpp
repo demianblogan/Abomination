@@ -96,6 +96,7 @@ namespace Abomination::Gameplay
         HealPlayer(player.state, player.registry, player.audio, 50.0f);
         EXPECT_FLOAT_EQ(player.GetHealth().current, 100.0f);
         EXPECT_EQ(player.GetReaction().healCount, 1);
+        EXPECT_FLOAT_EQ(player.GetReaction().lastHeal, 50.0f);
 
         // At full health nothing happens, not even the sigh.
         HealPlayer(player.state, player.registry, player.audio, 50.0f);

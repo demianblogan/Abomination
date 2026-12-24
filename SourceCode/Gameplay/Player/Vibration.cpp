@@ -26,6 +26,7 @@ namespace Abomination::Gameplay
             {.duration = 0.10f, .heavy = 0.3f, .light = 1.0f},
             {.duration = 0.10f, .heavy = 0.3f, .light = 1.0f},
             {.duration = 0.12f, .heavy = 0.5f, .light = 1.0f},
+            {.duration = 0.14f, .heavy = 0.5f, .light = 1.0f},
         }};
 
         // An event is felt fully for this share of its duration, then it dies away evenly.

@@ -6,6 +6,7 @@
 #include "Gameplay/Characters/Armor.h"
 #include "Gameplay/Characters/Health.h"
 #include "Gameplay/GameplayState.h"
+#include "Gameplay/Pickups/PickupKinds.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/PlayerDeath.h"
 #include "Gameplay/Weapons/Ammo.h"
@@ -25,6 +26,7 @@
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
+#include <glm/ext/vector_int3.hpp>
 #include <glm/vec4.hpp>
 
 #include <algorithm>
@@ -43,12 +45,13 @@ namespace Abomination::UI
         constexpr float ReferenceHeight = 1080.0f;
 
         // The red vignette of a blow: its strength for a blow of VignetteFullDamage or more, never weaker than
-        // VignetteMinimum, and how fast it fades (strength per second). The green one of healing starts at
-        // HealVignetteStrength and fades the same way.
+        // VignetteMinimum, and how fast it fades (strength per second). The green one of healing is full
+        // for a heal of HealVignetteFullAmount or more and hardly seen for a small one (from HealVignetteMinimum up).
         constexpr float VignetteFullDamage = 30.0f;
         constexpr float VignetteMinimum = 0.4f;
         constexpr float VignetteFadeRate = 1.6f;
-        constexpr float HealVignetteStrength = 1.0f;
+        constexpr float HealVignetteFullAmount = 100.0f;
+        constexpr float HealVignetteMinimum = 0.1f;
         constexpr float HealVignetteFadeRate = 2.0f;
 
         // The shake of the health and armor after a blow: how far (dp), how fast (back and forth per second) and how
@@ -63,6 +66,9 @@ namespace Abomination::UI
         constexpr int BlinkCount = 2;
         constexpr float BlinkOpacity = 0.15f;
 
+        // At this many or less the ammunition is red (as in HUD.rml).
+        constexpr int LowAmmo = 10;
+
         // How far the ammunition sinks while it hides with a weapon that has none (the axe), in dp at its bottom.
         constexpr float AmmoHideDrop = 40.0f;
 
@@ -70,6 +76,26 @@ namespace Abomination::UI
         // it shrinks back (pulse per second).
         constexpr float HeartPulseScale = 0.22f;
         constexpr float HeartPulseFadeRate = 6.0f;
+
+        // The flash of a number when something picked up adds to it: white-green at once, then green for GainHoldDuration,
+        // then back to its own color until GainDuration is over (seconds). It jumps to this much bigger and shrinks back in
+        // GainJumpDuration.
+        constexpr glm::vec3 GainFlashColor{0.86f, 1.0f, 0.78f};
+        constexpr glm::vec3 GainColor{0.36f, 0.86f, 0.28f};
+        constexpr float GainFlashDuration = 0.12f;
+        constexpr float GainHoldDuration = 0.7f;
+        constexpr float GainDuration = 1.2f;
+        constexpr float GainJumpScale = 0.3f;
+        constexpr float GainJumpDuration = 0.3f;
+
+        // The colors of the numbers without a flash, and when little is left (as in HUD.rcss).
+        constexpr glm::vec3 NumberColor{0.941f, 0.902f, 0.824f};
+        constexpr glm::vec3 LowNumberColor{0.910f, 0.220f, 0.165f};
+
+        // Shells picked up with the axe in the hands: the hidden ammunition comes up for this long (seconds), moving for
+        // AmmoPeekMoveDuration at both ends.
+        constexpr float AmmoPeekDuration = 2.0f;
+        constexpr float AmmoPeekMoveDuration = 0.2f;
 
         // The arcs of the damage direction: at this part of the window height from the middle, gone after
         // DamageArcDuration seconds (fading out all the time).
@@ -111,8 +137,9 @@ namespace Abomination::UI
         hud.m_healVignette = document.GetElementById("vignette-heal");
         hud.m_leftCounters = document.GetElementById("counters-left");
         hud.m_rightCounters = document.GetElementById("counters-right");
-        hud.m_healthCounter = document.GetElementById("health-counter");
-        hud.m_ammoCounter = document.GetElementById("ammo-counter");
+        hud.m_healthCounter.element = document.GetElementById("health-counter");
+        hud.m_armorCounter.element = document.GetElementById("armor-counter");
+        hud.m_ammoCounter.element = document.GetElementById("ammo-counter");
         hud.m_crosshairCircle = document.GetElementById("crosshair-circle");
         hud.m_crosshairDot = document.GetElementById("crosshair-dot");
         for (std::size_t index = 0; index < hud.m_markers.size(); ++index)
@@ -203,6 +230,61 @@ namespace Abomination::UI
         UpdateCrosshair(gameplay, registry, spreadRadius * (1.0f + m_pulse), false, true, pixelsPerDp, deltaTime);
     }
 
+    void HUD::UpdateGains(const Gameplay::GameplayState& gameplay, float deltaTime)
+    {
+        for (Counter* counter : {&m_healthCounter, &m_armorCounter, &m_ammoCounter})
+            counter->secondsSinceGain += deltaTime;
+
+        // Several things may be taken at once; of more than the game remembers only the last are known.
+        const int remembered = static_cast<int>(gameplay.lastPickups.size());
+        m_seenPickupCount = std::max(m_seenPickupCount, gameplay.pickupCount - remembered);
+        for (; m_seenPickupCount < gameplay.pickupCount; ++m_seenPickupCount)
+        {
+            const std::size_t kind = gameplay.lastPickups[static_cast<std::size_t>(m_seenPickupCount % remembered)];
+            switch (Gameplay::GetPickupKinds()[kind].effect)
+            {
+            case Gameplay::PickupEffect::Health:
+                m_healthCounter.secondsSinceGain = 0.0f;
+                break;
+            case Gameplay::PickupEffect::Armor:
+                m_armorCounter.secondsSinceGain = 0.0f;
+                break;
+            case Gameplay::PickupEffect::Shells:
+            case Gameplay::PickupEffect::Shotgun:
+                m_ammoCounter.secondsSinceGain = 0.0f;
+                break;
+            case Gameplay::PickupEffect::Letter:
+                break;
+            }
+        }
+    }
+
+    float HUD::UpdateCounterFlash(const Counter& counter, bool isLow)
+    {
+        if (counter.element == nullptr)
+            return 0.0f;
+
+        const float time = counter.secondsSinceGain;
+        if (time >= GainDuration)
+        {
+            // The style sheet colors it again (only when a flash has just ended: removing is a change for RmlUi).
+            if (counter.element->GetLocalProperty("color") != nullptr)
+                counter.element->RemoveProperty("color");
+            return 0.0f;
+        }
+
+        const float flash = std::max(1.0f - time / GainFlashDuration, 0.0f);
+        const float fade = std::clamp((time - GainHoldDuration) / (GainDuration - GainHoldDuration), 0.0f, 1.0f);
+        const glm::vec3 color =
+            glm::mix(glm::mix(GainColor, GainFlashColor, flash), isLow ? LowNumberColor : NumberColor, fade);
+        const glm::ivec3 bytes(color * 255.0f);
+        SetProperty(counter.element, "color", std::format("rgb({}, {}, {})", bytes.r, bytes.g, bytes.b));
+
+        // The jump: at once to its biggest, then back, slower and slower.
+        const float jump = std::max(1.0f - time / GainJumpDuration, 0.0f);
+        return GainJumpScale * jump * jump;
+    }
+
     void HUD::UpdateValues(const Gameplay::GameplayState& gameplay, const entt::registry& registry)
     {
         // The numbers, rounded up so that 0.5 health left still shows 1 (0 means dead).
@@ -250,8 +332,10 @@ namespace Abomination::UI
             m_seenHitCount = weapon.hitCount;
             m_seenKillCount = weapon.killCount;
             m_seenShotCount = weapon.shotCount;
+            m_seenPickupCount = gameplay.pickupCount;
             m_hasSeenCounts = true;
         }
+        UpdateGains(gameplay, deltaTime);
 
         // A blow: the vignette, the shake and an arc towards where it came from.
         if (reaction.damageCount != m_seenDamageCount)
@@ -273,7 +357,9 @@ namespace Abomination::UI
         if (reaction.healCount != m_seenHealCount)
         {
             m_seenHealCount = reaction.healCount;
-            m_healVignetteStrength = HealVignetteStrength;
+            const float share = std::min(1.0f, reaction.lastHeal / HealVignetteFullAmount);
+            m_healVignetteStrength =
+                std::max(m_healVignetteStrength, HealVignetteMinimum + (1.0f - HealVignetteMinimum) * share);
         }
 
         if (reaction.heartbeatCount != m_seenHeartbeatCount)
@@ -311,8 +397,11 @@ namespace Abomination::UI
 
         // The pulse of the health (its icon and number) with the heart: big at the beat, shrinking back.
         m_heartPulse = std::max(0.0f, m_heartPulse - HeartPulseFadeRate * deltaTime);
-        if (m_healthCounter != nullptr)
-            SetProperty(m_healthCounter, "transform", std::format("scale({:.3f})", 1.0f + HeartPulseScale * m_heartPulse));
+        const float healthJump = UpdateCounterFlash(m_healthCounter, m_health <= m_lowHealth);
+        SetProperty(m_healthCounter.element, "transform",
+                    std::format("scale({:.3f})", 1.0f + HeartPulseScale * m_heartPulse + healthJump));
+        SetProperty(m_armorCounter.element, "transform",
+                    std::format("scale({:.3f})", 1.0f + UpdateCounterFlash(m_armorCounter, false)));
 
         // The ammunition goes with the weapon that uses it: with the axe in the hands it is hidden. It sinks and fades as
         // the weapon goes down and comes back as the shotgun comes up (see WeaponSwitch::lowering), so it changes with
@@ -321,14 +410,21 @@ namespace Abomination::UI
         if (const auto* weaponSwitch = registry.try_get<Gameplay::WeaponSwitch>(gameplay.player); weaponSwitch != nullptr)
             ammoShown = weaponSwitch->held == Gameplay::WeaponSlot::Axe ? 0.0f : 1.0f - weaponSwitch->lowering;
 
+        // Shells found with the axe in the hands: the number comes up for a moment, or nobody would see it grow.
+        const float peekTime = m_ammoCounter.secondsSinceGain;
+        const float peek = std::clamp(std::min(peekTime, AmmoPeekDuration - peekTime) / AmmoPeekMoveDuration, 0.0f, 1.0f);
+        ammoShown = std::max(ammoShown, peek);
+
         // The blinking of the ammunition: nearly invisible in the first half of every blink period.
         m_secondsSinceEmptyClick += deltaTime;
-        if (m_ammoCounter != nullptr)
+        if (m_ammoCounter.element != nullptr)
         {
             const bool isBlinking = m_secondsSinceEmptyClick < BlinkPeriod * BlinkCount;
             const bool isDim = isBlinking && std::fmod(m_secondsSinceEmptyClick, BlinkPeriod) < BlinkPeriod * 0.5f;
-            SetOpacity(m_ammoCounter, (isDim ? BlinkOpacity : 1.0f) * ammoShown);
-            SetProperty(m_ammoCounter, "transform", std::format("translateY({:.1f}dp)", (1.0f - ammoShown) * AmmoHideDrop));
+            SetOpacity(m_ammoCounter.element, (isDim ? BlinkOpacity : 1.0f) * ammoShown);
+            const float jump = UpdateCounterFlash(m_ammoCounter, m_ammo <= LowAmmo);
+            SetProperty(m_ammoCounter.element, "transform",
+                        std::format("translateY({:.1f}dp) scale({:.3f})", (1.0f - ammoShown) * AmmoHideDrop, 1.0f + jump));
         }
 
         UpdateDamageArcs(registry.get<Gameplay::LookAngles>(gameplay.player).yaw, viewportSize.y * DamageArcRadius,

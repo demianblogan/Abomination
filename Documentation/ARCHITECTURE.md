@@ -2244,7 +2244,11 @@ a `Spin` and a model: it turns once in 4 seconds and bobs 6 cm up and down
 60 cm above the floor. `UpdatePickups` runs in the ticks after the player has
 moved and gives them what their box touches; the box it is taken from is a
 meter wide as in Quake, larger than the thing looks. What the player has no
-use for (health at full health) stays where it lies. Shots go through them,
+use for (health at full health) stays where it lies. Every kind has its sound
+(health the sigh of the player), a light knock of the gamepad and a green
+flash of the number it adds to on the HUD (the ammunition comes up for it also
+with the axe in the hands); the green vignette of healing is as strong as the
+heal. Shots go through them,
 the baker and the reflection probes do not see them. `ResetLevel` creates
 them all again. *Lay out pickups* in the Player window puts one of each in
 front of the player. The things of the map are left out of the signature of

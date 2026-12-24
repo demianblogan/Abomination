@@ -53,8 +53,9 @@ body
     margin: 0 8dp;
 }
 
-/* The health (its icon and number together) pulses from its middle with the heart. */
-#health-counter
+/* An icon and its number together pulse from their middle: the health with the heart, all of them when something for
+   them is picked up. */
+.counter
 {
     transform-origin: 50% 50%;
 }

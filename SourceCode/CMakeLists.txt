@@ -121,6 +121,8 @@ set(LIBRARY_SOURCES
     Gameplay/Camera/FreeFlyCameraSystem.cpp
     Gameplay/Camera/MouseLook.h
     Gameplay/Camera/MouseLook.cpp
+    Gameplay/Camera/AimAssist.h
+    Gameplay/Camera/AimAssist.cpp
     Gameplay/Camera/StickLook.h
     Gameplay/Camera/StickLook.cpp
     Gameplay/Camera/ViewSystem.h

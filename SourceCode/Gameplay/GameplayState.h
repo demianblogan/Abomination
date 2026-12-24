@@ -2,6 +2,7 @@
 
 #include "Audio/SoundEvent.h"
 #include "Gameplay/Camera/FreeFlyCameraController.h"
+#include "Gameplay/Camera/AimAssist.h"
 #include "Gameplay/Camera/StickLook.h"
 #include "Gameplay/Characters/DamageKind.h"
 #include "Gameplay/Effects/Crows.h"
@@ -106,8 +107,9 @@ namespace Abomination::Gameplay
         PlayerController playerController;
         FreeFlyCameraController freeFlyCameraController;
 
-        // The gamepad: its right stick turning the view, and what makes it vibrate.
+        // The gamepad: its right stick turning the view, the help near an enemy, and what makes it vibrate.
         StickLook stickLook;
+        AimAssist aimAssist;
         Vibration vibration;
 
         // Gravity and other settings of the physical world, and how the player walks (speed, acceleration, friction,

@@ -44,6 +44,7 @@ set(TEST_SOURCES
     Gameplay/GameplaySettingsFilesTests.cpp
     Gameplay/Animation/AnimatorTests.cpp
     Gameplay/Camera/FreeFlyCameraControllerTests.cpp
+    Gameplay/Camera/AimAssistTests.cpp
     Gameplay/Camera/StickLookTests.cpp
     Gameplay/Characters/ArmorTests.cpp
     Gameplay/Characters/CharacterCollisionTests.cpp

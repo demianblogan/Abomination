@@ -1,5 +1,6 @@
 #include "UI/Windows/GamepadTab.h"
 
+#include "Gameplay/Camera/AimAssist.h"
 #include "Gameplay/Camera/StickLook.h"
 #include "Gameplay/Player/Vibration.h"
 #include "UI/Widgets.h"
@@ -10,7 +11,8 @@
 
 namespace Abomination::UI
 {
-    void DrawGamepadTab(Gameplay::Vibration& vibration, Gameplay::StickLookSettings& stickLook)
+    void DrawGamepadTab(Gameplay::Vibration& vibration, Gameplay::StickLookSettings& stickLook,
+                        Gameplay::AimAssist& aimAssist)
     {
         ImGui::SeparatorText("Vibration");
         for (std::size_t index = 0; index < Gameplay::VibrationEventCount; ++index)
@@ -44,5 +46,23 @@ namespace Abomination::UI
         DrawSlider("Boost growth", stickLook.boostDuration, 0.0f, 1.0f, "%.2f s", "How long the boost takes to come fully.");
         if (ImGui::Button("Reset stick"))
             stickLook = Gameplay::StickLookSettings{};
+
+        ImGui::SeparatorText("Aim assist");
+        Gameplay::AimAssistSettings& aim = aimAssist.settings;
+        ImGui::Checkbox("Enabled", &aim.isEnabled);
+        ImGui::SetItemTooltip("Off: the stick alone, to feel the difference. Not saved.");
+        float slowdownPercent = aim.slowdown * 100.0f;
+        if (DrawSlider("Slowdown", slowdownPercent, 0.0f, 90.0f, "%.0f%%",
+                       "How much slower the stick turns the view on an enemy."))
+            aim.slowdown = slowdownPercent / 100.0f;
+        float followPercent = aim.follow * 100.0f;
+        if (DrawSlider("Follow", followPercent, 0.0f, 100.0f, "%.0f%%",
+                       "The share of the enemy's movement the view goes along with, while a stick is pushed."))
+            aim.follow = followPercent / 100.0f;
+        DrawDegreeSlider("Fastest follow", aim.maximumFollowSpeed, 0.0f, 360.0f, "%.0f deg/s");
+        DrawDegreeSlider("Margin", aim.margin, 0.5f, 15.0f, "%.1f deg", "How far beside an enemy the help begins.");
+        DrawSlider("Range", aim.range, 1.0f, 60.0f, "%.0f m", "Enemies farther than this get no help.");
+        if (ImGui::Button("Reset aim assist"))
+            aim = Gameplay::AimAssistSettings{};
     }
 }

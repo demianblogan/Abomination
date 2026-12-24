@@ -1328,7 +1328,23 @@ namespace Abomination
         constexpr float StickPauseAfterWheel = 0.2f;
         m_stickLookPause = isWheelOpen ? StickPauseAfterWheel : std::max(m_stickLookPause - m_frameDeltaTime, 0.0f);
         const glm::vec2 rightStick = m_stickLookPause > 0.0f ? glm::vec2(0.0f) : m_inputDevices.gamepad.GetRightStick();
-        const glm::vec2 stickTurn = Gameplay::UpdateStickLook(m_gameplay.stickLook, rightStick, m_frameDeltaTime);
+        glm::vec2 stickTurn = Gameplay::UpdateStickLook(m_gameplay.stickLook, rightStick, m_frameDeltaTime);
+
+        // Near an enemy the stick is helped to aim (see AimAssist); the mouse needs no help. The monsters are where the last
+        // frame drew them: the ticks of this one come after the input.
+        const bool isAimAssisted =
+            canUseWeapons && !isWheelOpen && m_inputDevices.deviceInUse == Input::DeviceInUse::Gamepad;
+        if (isAimAssisted)
+        {
+            const bool isSteering =
+                rightStick != glm::vec2(0.0f) || m_inputDevices.gamepad.GetLeftStick() != glm::vec2(0.0f);
+            stickTurn = Gameplay::UpdateAimAssist(m_gameplay, m_registry, stickTurn, isSteering,
+                                                  m_fixedTimestep.GetInterpolationFactor(), m_frameDeltaTime);
+        }
+        else
+        {
+            Gameplay::ResetAimAssist(m_gameplay.aimAssist);
+        }
 
         Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates, isWheelOpen ? glm::vec2(0.0f) : mouseMovement,
                                    stickTurn);

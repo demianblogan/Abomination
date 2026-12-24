@@ -61,6 +61,12 @@ namespace Abomination::Gameplay
         file.Bind("stick.boost", stick.boost);
         file.Bind("stick.boost_delay", stick.boostDelay);
         file.Bind("stick.boost_duration", stick.boostDuration);
+        AimAssistSettings& aim = gameplay.aimAssist.settings;
+        file.BindDegrees("aim_assist.margin", aim.margin);
+        file.Bind("aim_assist.range", aim.range);
+        file.Bind("aim_assist.slowdown", aim.slowdown);
+        file.Bind("aim_assist.follow", aim.follow);
+        file.BindDegrees("aim_assist.maximum_follow_speed", aim.maximumFollowSpeed);
 
         // How a blow shakes the player.
         DamageReaction& reaction = registry.get<DamageReaction>(gameplay.player);

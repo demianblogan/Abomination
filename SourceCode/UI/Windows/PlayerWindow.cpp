@@ -126,7 +126,7 @@ namespace Abomination::UI
 
             if (ImGui::BeginTabItem("Gamepad"))
             {
-                DrawGamepadTab(gameplay.vibration, gameplay.stickLook.settings);
+                DrawGamepadTab(gameplay.vibration, gameplay.stickLook.settings, gameplay.aimAssist);
                 ImGui::EndTabItem();
             }
 

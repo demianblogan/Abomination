@@ -8,7 +8,7 @@
 
 namespace Abomination::Input
 {
-    // Names of the controls for people: the Controls window of the debug overlay, and later the options menu (0.8).
+    // Names of the controls for people: the Controls window of the debug overlay.
 
     // What an action does and the group it is shown in: {"Move forward", "Movement"}.
     struct ActionDescription

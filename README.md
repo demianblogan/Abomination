@@ -62,6 +62,7 @@ is built to be read and learned from.
 ### 🕹️ Gameplay
 - **One complete level** — a chapel on an island, a town around a lake
 - **Quake-style movement** — fast, fluid, skill-based
+- **Mouse and keyboard or a gamepad** — with vibration and a little help to aim
 - **An axe and a shotgun** — each with its own model and feel, and a weapon wheel that slows time
 - **Dogs and villagers** — packs that hunt you on a navmesh
 - Health, armor and shells to pick up; a main menu and options

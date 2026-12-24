@@ -18,8 +18,8 @@ namespace Abomination::UI
 
     inline constexpr int GameplayTabCount = 2;
 
-    // The rows of a tab, from the top. VIEW: SCREEN SHAKE, WEAPON SWAY, LANDING DIP, PAIN EFFECTS; HUD: HUD, CROSSHAIR,
-    // CROSSHAIR COLOR (grey without the crosshair), HIT MARKERS, ITEM OUTLINES. Like the rows of the other pages (see
+    // The rows of a tab, from the top. VIEW: SCREEN SHAKE, WEAPON SWAY, LANDING DIP, PAIN EFFECTS, ITEM OUTLINES; HUD: HUD,
+    // CROSSHAIR, CROSSHAIR COLOR (grey without the crosshair), HIT MARKERS. Like the rows of the other pages (see
     // DisplayOptionRows): kept apart from RmlUi, so they can be tested.
     inline constexpr int MaxGameplayRowCount = 5;
 

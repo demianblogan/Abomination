@@ -13,6 +13,7 @@
 #include "Renderer/ModelOutline.h"
 #include "Renderer/ModelRenderer.h"
 
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
@@ -130,18 +131,28 @@ namespace Abomination::Gameplay
 
     std::vector<World::PickupStart> PlacePickupsInFront(const glm::vec3& playerFeet, float yaw)
     {
+        std::vector<std::string_view> classNames;
+        for (const PickupKind& kind : GetPickupKinds())
+            classNames.push_back(kind.className);
+        return PlacePickupsInFront(playerFeet, yaw, classNames, RowDistance, RowSpacing);
+    }
+
+    std::vector<World::PickupStart> PlacePickupsInFront(const glm::vec3& playerFeet, float yaw,
+                                                        std::span<const std::string_view> classNames, float distance,
+                                                        float spacing)
+    {
         // Forward and to the right along the floor for the yaw of the view (0: -Z, positive: to the left).
         const glm::vec3 forward(-std::sin(yaw), 0.0f, -std::cos(yaw));
         const glm::vec3 right(std::cos(yaw), 0.0f, -std::sin(yaw));
 
         std::vector<World::PickupStart> starts;
-        const std::span<const PickupKind> kinds = GetPickupKinds();
-        const float middle = static_cast<float>(kinds.size() - 1) * 0.5f;
-        for (std::size_t index = 0; index < kinds.size(); ++index)
-            starts.push_back({.className = std::string(kinds[index].className),
-                              .origin = playerFeet + forward * RowDistance +
-                                        right * ((static_cast<float>(index) - middle) * RowSpacing),
-                              .yaw = yaw});
+        const float middle = (static_cast<float>(classNames.size()) - 1.0f) * 0.5f;
+        for (std::size_t index = 0; index < classNames.size(); ++index)
+            starts.push_back({.className = std::string(classNames[index]),
+                              .origin = playerFeet + forward * distance +
+                                        right * ((static_cast<float>(index) - middle) * spacing),
+                              // Facing the player.
+                              .yaw = yaw + glm::pi<float>()});
         return starts;
     }
 

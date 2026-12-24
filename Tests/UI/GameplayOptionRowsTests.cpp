@@ -22,8 +22,8 @@ namespace Abomination::UI
                     EXPECT_EQ(DescribeGameplayRow(tab, row, options).text, "ON");
         EXPECT_EQ(DescribeGameplayRow(GameplayTab::HUD, CrosshairColorRow, options).text, "WHITE");
         EXPECT_EQ(GetGameplayRowName(GameplayTab::View, 3), "PAIN EFFECTS");
-        EXPECT_EQ(GetGameplayRowName(GameplayTab::HUD, 4), "ITEM OUTLINES");
-        EXPECT_TRUE(GetGameplayRowName(GameplayTab::View, 4).empty());
+        EXPECT_EQ(GetGameplayRowName(GameplayTab::View, 4), "ITEM OUTLINES");
+        EXPECT_TRUE(GetGameplayRowName(GameplayTab::HUD, 4).empty());
     }
 
     TEST(GameplayOptionRows, TheSwitchesGoRound)

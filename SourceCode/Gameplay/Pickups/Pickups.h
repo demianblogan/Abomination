@@ -60,6 +60,11 @@ namespace Abomination::Gameplay
     // One of every kind in a row on the floor in front of the player, to try them (see GameplayState::arePickupsDue).
     [[nodiscard]] std::vector<World::PickupStart> PlacePickupsInFront(const glm::vec3& playerFeet, float yaw);
 
+    // The same for these classes: so many meters away, spacing meters from each other.
+    [[nodiscard]] std::vector<World::PickupStart> PlacePickupsInFront(const glm::vec3& playerFeet, float yaw,
+                                                                      std::span<const std::string_view> classNames,
+                                                                      float distance, float spacing);
+
     // Destroys the pickups that are still there: before the level is replaced or put back to its start.
     void DestroyPickups(entt::registry& registry, std::span<const entt::entity> pickups);
 

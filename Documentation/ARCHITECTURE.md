@@ -2255,7 +2255,7 @@ moved 2.5 pixels on the screen in every direction and pushed back in depth
 behind itself, so it covers all of the copies but their edges, and walls hide
 the line. It is as bright in a dark hall as in the sun (divided by the
 exposure, like the trail of the axe). The player can switch it off (ITEM
-OUTLINES on the GAMEPLAY page).
+OUTLINES on the GAMEPLAY page, in VIEW: it is drawn in the world, not over it).
 
 ## 13. Enemies and navigation
 

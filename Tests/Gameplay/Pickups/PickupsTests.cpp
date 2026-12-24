@@ -33,6 +33,16 @@ namespace Abomination::Gameplay
         EXPECT_FALSE(FindPickupKind("pickup_nothing").has_value());
     }
 
+    TEST(PickupKinds, GiveMoreTheLargerTheyAre)
+    {
+        EXPECT_EQ(GetKind("pickup_health_small").amount, 25);
+        EXPECT_EQ(GetKind("pickup_health_medium").amount, 50);
+        EXPECT_EQ(GetKind("pickup_health_large").amount, 100);
+        EXPECT_EQ(GetKind("pickup_armor_small").amount, 25);
+        EXPECT_EQ(GetKind("pickup_armor_medium").amount, 50);
+        EXPECT_EQ(GetKind("pickup_armor_large").amount, 100);
+    }
+
     TEST(PickupKinds, HealthIsLeftAtFullHealth)
     {
         const PickupKind& kind = GetKind("pickup_health_small");

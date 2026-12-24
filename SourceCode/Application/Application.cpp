@@ -2704,14 +2704,23 @@ namespace Abomination
             Renderer::GLDebugGroup group("Effects");
             DrawFogWisps(view, lighting);
             DrawEffects(view, lighting);
-
-            // The lines around the things to pick up, over the fog: they must be seen from afar.
-            if (m_gameplay.arePickupOutlinesEnabled)
-                m_renderStatistics.drawCallCount += Renderer::DrawModelOutlines(
-                    m_registry, view, interpolationFactor, m_renderAssets,
-                    m_renderAssets.shaders.Get(m_systemShaders.modelOutline),
-                    glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight)), BindScreenExposure());
         }
+        // The lines around the things to pick up, over the fog: they must be seen from afar. With motion blur they are
+        // drawn after it, for it would smear a bright thin line into a wide band; without it here, so the reactive mask of
+        // FSR 3 knows them.
+        const bool drawsMotionBlur = m_motionBlur.has_value() && !stillScene.IsStill();
+        const auto drawPickupOutlines = [&]
+        {
+            if (!m_gameplay.arePickupOutlinesEnabled)
+                return;
+            Renderer::GLDebugGroup group("Pickup outlines");
+            m_renderStatistics.drawCallCount += Renderer::DrawModelOutlines(
+                m_registry, view, interpolationFactor, m_renderAssets,
+                m_renderAssets.shaders.Get(m_systemShaders.modelOutline),
+                glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight)), BindScreenExposure());
+        };
+        if (!drawsMotionBlur)
+            drawPickupOutlines();
         // Where the water and the effects changed the scene. Before the sun shafts, which brighten the fog everywhere,
         // and before the weapon, whose pixels are opaque and have their motion.
         if (usesFsr3)
@@ -2743,10 +2752,14 @@ namespace Abomination
 
         // The world smeared along the motion of the camera, before what moves with the eyes: the weapon in the hands.
         // Nothing to smear in a still scene.
-        if (m_motionBlur.has_value() && !stillScene.IsStill())
+        if (drawsMotionBlur)
         {
-            Renderer::GLDebugGroup group("Motion blur");
-            m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix, m_renderSettings.motionBlur);
+            {
+                Renderer::GLDebugGroup group("Motion blur");
+                m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix,
+                                    m_renderSettings.motionBlur);
+            }
+            drawPickupOutlines();
         }
 
         // Where the pixels of the world were a frame ago, before the weapon clears the depth of the world.
@@ -3134,6 +3147,14 @@ namespace Abomination
                     m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw, scene.dogDistance);
                 m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, std::span(&start, 1));
             }
+            // So are the things to pick up of the map: only those of the scene.
+            Gameplay::DestroyPickups(m_registry, m_gameplay.pickups);
+            const glm::vec3 feet = m_registry.get<Core::Transform>(m_gameplay.player).position -
+                                   glm::vec3(0.0f, static_cast<float>(World::PlayerHalfExtents.y), 0.0f);
+            m_gameplay.pickups = Gameplay::SpawnPickups(
+                m_registry, m_renderAssets,
+                Gameplay::PlacePickupsInFront(feet, m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw,
+                                              scene.pickups, scene.pickupDistance, 1.0f));
         }
         if (command.isPictureStart)
         {

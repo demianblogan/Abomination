@@ -46,22 +46,22 @@
 [
     angle(integer) : "Direction it faces before it starts to turn, in degrees around the vertical axis" : 0
 ]
-@PointClass base(Pickup) = pickup_health_large : "Health +50"
+@PointClass base(Pickup) = pickup_health_large : "Health +100"
 [
 ]
-@PointClass base(Pickup) = pickup_health_medium : "Health +25"
+@PointClass base(Pickup) = pickup_health_medium : "Health +50"
 [
 ]
-@PointClass base(Pickup) = pickup_health_small : "Health +10"
+@PointClass base(Pickup) = pickup_health_small : "Health +25"
 [
 ]
-@PointClass base(Pickup) = pickup_armor_large : "Armor +50"
+@PointClass base(Pickup) = pickup_armor_large : "Armor +100"
 [
 ]
-@PointClass base(Pickup) = pickup_armor_medium : "Armor +25"
+@PointClass base(Pickup) = pickup_armor_medium : "Armor +50"
 [
 ]
-@PointClass base(Pickup) = pickup_armor_small : "Armor +10"
+@PointClass base(Pickup) = pickup_armor_small : "Armor +25"
 [
 ]
 @PointClass base(Pickup) = pickup_shells : "Shells +10"

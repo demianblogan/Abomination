@@ -118,6 +118,15 @@ namespace Abomination
             {"PainEffectsOn", ChoosePainEffects<true>},
         }};
 
+        constexpr std::array<HintPicture, 2> ItemOutlines = {{
+            {"ItemOutlinesOff", [](GameOptions& options) { options.gameplay.arePickupOutlinesShown = false; }},
+            {"ItemOutlinesOn", [](GameOptions& options) { options.gameplay.arePickupOutlinesShown = true; }},
+        }};
+
+        // One of every color.
+        constexpr std::array<std::string_view, 4> ItemOutlinePickups = {"pickup_health_medium", "pickup_armor_large",
+                                                                        "pickup_shells", "pickup_shotgun"};
+
         constexpr std::array<HintPicture, 2> HUD = {{
             {"HUDOff", [](GameOptions& options) { options.gameplay.isHUDShown = false; }},
             {"HUDOn", [](GameOptions& options) { options.gameplay.isHUDShown = true; }},
@@ -172,7 +181,7 @@ namespace Abomination
         constexpr float TwigsWidth = 294.0f / 1920.0f;
         constexpr glm::vec2 TwigsMiddle{0.411f, 0.432f};
 
-        constexpr std::array<HintScene, 16> Scenes = {{
+        constexpr std::array<HintScene, 17> Scenes = {{
             // The tomb in the graveyard: its straight columns show the tear best.
             {.key = "v-sync",
              .place = {1104.0, 1050.0, 40.0, 82.0, 8.0},
@@ -248,13 +257,23 @@ namespace Abomination
              .moment = HintMoment::Blow,
              .dogDistance = 2.3f,
              .pictures = ChromaticAberration},
-            // GAMEPLAY is about the interface over the picture: the only scenes that show it.
+            // The rest of GAMEPLAY is about the interface over the picture: the only scenes that show it.
             {.key = "pain-effects",
              .place = {1104.0, 920.0, 40.0, 90.0, -8.0},
              .moment = HintMoment::Blow,
              .dogDistance = 2.3f,
              .isInterfaceShown = true,
              .pictures = PainEffects},
+            // On the flagstones of the square: in the grass the small things would be lost.
+            {.key = "item-outlines",
+             .place = {384.0, -2430.0, -22.0, 90.0, -10.0},
+             .pickups = ItemOutlinePickups,
+             .pickupDistance = 3.2f,
+             .width = 0.72f,
+             .middle = {0.5f, 0.42f},
+             .isWeaponShown = false,
+             .isWindSeen = false,
+             .pictures = ItemOutlines},
             {.key = "hud",
              .place = {1104.0, 920.0, 40.0, 90.0, 0.0},
              .isInterfaceShown = true,

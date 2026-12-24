@@ -64,6 +64,11 @@ namespace Abomination
         // A dog standing still in front of the player, so many meters away; 0 for none.
         float dogDistance = 0.0f;
 
+        // Things to pick up in a row in front of the player, by their classes in the map (see Gameplay::PickupKind), one
+        // meter apart; the middle one so many meters away.
+        std::span<const std::string_view> pickups;
+        float pickupDistance = 3.0f;
+
         // The part of the screen the picture shows: its width (1: the whole screen; the height goes with it) and its
         // middle, from the bottom left corner (0, 0) to the top right one (1, 1).
         float width = 1.0f;

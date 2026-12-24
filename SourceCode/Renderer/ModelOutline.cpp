@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace Abomination::Renderer
 {
@@ -79,8 +80,13 @@ namespace Abomination::Renderer
             if (width <= 0.0f || !IsSphereInFrustum(frustum, center, radius))
                 continue;
 
-            // How deep the back of the model is: every copy is flattened onto that depth.
-            const float backDepth = -(view.viewMatrix * glm::vec4(center, 1.0f)).z + radius;
+            // How deep the back of the model is: every copy is flattened onto that depth. From the box around the model,
+            // whose three sides reach away from the eyes each by a part of its length; a sphere would reach farther, and
+            // the floor under the model would hide the lower part of the line.
+            const glm::mat4 modelToView = view.viewMatrix * placement;
+            float backDepth = -modelToView[3].z + 0.01f;
+            for (int axis = 0; axis < 3; ++axis)
+                backDepth += std::abs(modelToView[axis].z) * model.size[axis] / 2.0f;
             program.SetUniform(ModelOutlineDepthUniform, backDepth);
             program.SetUniform(ModelOutlineColorUniform, ConvertSRGBToLinear(outline.color));
             for (const ModelPart& part : model.parts)

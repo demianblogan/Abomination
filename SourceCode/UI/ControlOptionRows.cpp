@@ -58,6 +58,7 @@ namespace Abomination::UI
             {"WEAPON WHEEL", "Held: the wheel of the weapons, the time slowed down. Released: the weapon under the mouse."},
             {"AXE", "The axe in the hands."},
             {"SHOTGUN", "The shotgun in the hands."},
+            {"LETTERS", "Reads the letter just found, or shows all the letters found."},
             {"PAUSE / BACK", "The pause in a level; a page back in the menus."},
             {"CONFIRM", "Presses the selected item of a menu."},
             {"MENU NAVIGATION", "Moves through the items of a menu."},

@@ -142,6 +142,7 @@ the license check before a commercial release.
 | `Textures/Effects/Fire.png` | Alone Bull | `Tools/TextureGenerator` (16 frames of 32×32 in a 128×128 sheet) | Own work | — | The torn flame of torches and braziers, played in a loop |
 | `Textures/Effects/CandleFire.png` | Alone Bull | `Tools/TextureGenerator` (16 frames of 32×32 in a 128×128 sheet) | Own work | — | The calm flame of candles: a drop that sways and breathes |
 | `UI/Icons/Axe.png`, `Shotgun.png`, `AxeGrey.png`, `ShotgunGrey.png` | Alone Bull | `Tools/TextureGenerator` (64×64, saved 256×256) | Own work | — | The weapons in the weapon wheel |
+| `UI/Icons/Letter.png`, `LetterGrey.png` | Alone Bull | `Tools/TextureGenerator` (64×64, saved 256×256) | Own work | — | A letter of the story: in the hint when it is found, in the list of letters (grey: not found yet) |
 | `Textures/Effects/WoodChip.png`, `EarthClod.png`, `WaterDrop.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | Bits a blow or a pellet throws off wood, earth and water |
 | `Textures/Effects/AxeCut.png`, `BloodyCut.png` | Alone Bull | `Tools/TextureGenerator` (32×32) | Own work | — | The cut of the axe in wood and in a body (decals) |
 | `Textures/Effects/BloodyHole.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | The hole of a pellet in a body (decal) |

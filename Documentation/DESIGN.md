@@ -56,13 +56,21 @@ monsters and the places are allusions to memories of his life.
 The four episodes are allusions to real places of his past where he committed
 crimes and which are tied to his wife.
 
-### The letters of his wife
+### The letters
 
-Letters from his wife are hidden in the levels. In them she writes about the
-terrible things he did, why she still sees a good part of his soul and why she
-wants to bring it back. The one who finds them all understands what kind of
-man he was and what kind of man he has to become. The last letter lies just
-before the final boss of episode 4.
+One letter is hidden in every level, 16 in all. They are written by people who
+knew the hero, and tell what they think of him. The letters never say that
+they are about him: the player puts the pieces together and understands it
+with time. He had a cruel childhood, became a terrible man himself, and that
+is why he is in a world of atonement where everything is an allusion to his
+life.
+
+**Episode 1: his father.** The four letters are from him, a religious and
+violent man, and the level around them answers:
+
+| Level | The letter | Its allusions in the level |
+|-------|------------|----------------------------|
+| 1-1 | He made his son learn the prayers, shot his dog and left it to rot in the boy's room | The dead, rotting dogs: this is how the hero remembers his own; the church: the faith of his father |
 
 ### Two endings
 
@@ -255,6 +263,8 @@ now.
 - The bad ending is harsh: a letter missed in episode 2 is found out only
   hours later. The number of letters found could be shown at the end of every
   level, like the secrets of Quake.
+- Who writes the letters of episodes 2 to 4, and whether his wife writes any
+  of them.
 - Enemy children may affect the age rating and the rules of some stores.
 - The enemies of the later levels: a half-zombie skeleton and a bloated flesh
   monster with a chain are in concept.

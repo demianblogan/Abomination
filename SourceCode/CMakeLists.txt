@@ -113,6 +113,8 @@ set(LIBRARY_SOURCES
     Gameplay/GameplaySettingsFiles.cpp
     Gameplay/Spin.h
     Gameplay/Spin.cpp
+    Gameplay/Letters/Letters.h
+    Gameplay/Letters/Letters.cpp
     Gameplay/Pickups/PickupKinds.h
     Gameplay/Pickups/PickupKinds.cpp
     Gameplay/Pickups/Pickups.h

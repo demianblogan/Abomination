@@ -34,7 +34,8 @@ namespace Abomination::Input
         // The default controls: WASD to move, Space to jump, Q/E down/up, Shift faster, the right mouse button to look
         // around, F1 for the debug overlay, F2 for the free-fly camera, ` for the console, Escape to quit, Alt+Enter to
         // switch between windowed and borderless. On a gamepad: the left stick to move, A to jump, RT to fire, Y for the next
-        // weapon, LB for the weapon wheel, the D-pad up for the flashlight, the Menu button for the pause.
+        // weapon, LB for the weapon wheel, the D-pad up for the flashlight and down for the letters, the Menu button for the
+        // pause.
         [[nodiscard]] static InputBindings CreateDefault();
 
         // Adds one more input for the action; the existing bindings of the action stay.

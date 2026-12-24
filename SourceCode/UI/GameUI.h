@@ -44,6 +44,7 @@ namespace Abomination::Renderer
 namespace Abomination::UI
 {
     class HUD;
+    struct ButtonPrompt;
 
     // The game interface (the HUD, the death screen, later the menus), built with RmlUi: documents written like web pages
     // (.rml, like HTML) with style sheets (.rcss, like CSS) in Assets/UI. RmlUi lays them out, handles the mouse and the
@@ -118,6 +119,9 @@ namespace Abomination::UI
 
         // What the Gameplay options let the HUD show (see HUD::SetGameplayOptions).
         void SetGameplayOptions(const GameplayOptions& options);
+
+        // The button the hint of a letter found names (see HUD::SetLetterPrompt).
+        void SetLetterPrompt(const ButtonPrompt& prompt);
 
         // The options (see OptionsMenu): the options now and the resolutions of the monitor; the options
         // after each change, once; whether to save them, once; how much of the title of the menu is seen.

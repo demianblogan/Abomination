@@ -195,6 +195,7 @@ movement, an axe and a shotgun, against dogs that hunt you down; when you die, a
 | <kbd>1</kbd> <kbd>2</kbd>, mouse wheel | Take the axe, the shotgun; the next or the previous weapon |
 | <kbd>Q</kbd> (hold) | The weapon wheel: the game slows down, move the mouse towards a weapon, let go to take it |
 | <kbd>F</kbd> | Flashlight on / off |
+| <kbd>L</kbd> | Letters |
 | Mouse | Look around (while the debug overlay is open: hold the **right mouse button**) |
 | <kbd>F2</kbd> | Switch to the free-fly camera and back (fly through walls: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, <kbd>E</kbd> / <kbd>Q</kbd> up / down, <kbd>Shift</kbd> faster, right mouse button to look) |
 | <kbd>F1</kbd> | Show / hide the debug overlay |

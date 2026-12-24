@@ -131,6 +131,9 @@ namespace Abomination
         // game stand still, the mouse is free, the pause menu over the level standing still (see Renderer::PauseBackdrop).
         void SetPaused(bool isPaused);
 
+        // The button of an action on the device in use, for a hint on the screen.
+        [[nodiscard]] UI::ButtonPrompt DescribePrompt(Input::Action action) const;
+
         // Once per frame after the ticks: what only moves the picture (the view, the weapon in the hands, the animated
         // models, the shells and gibs), so it is as smooth as the view. deltaTime: the length of the frame (seconds).
         void UpdateVisuals(float deltaTime);

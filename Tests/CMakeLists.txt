@@ -42,6 +42,7 @@ set(TEST_SOURCES
 
     Gameplay/SpinTests.cpp
     Gameplay/GameplaySettingsFilesTests.cpp
+    Gameplay/Letters/LettersTests.cpp
     Gameplay/Pickups/PickupsTests.cpp
     Renderer/ModelOutlineTests.cpp
     Gameplay/Animation/AnimatorTests.cpp

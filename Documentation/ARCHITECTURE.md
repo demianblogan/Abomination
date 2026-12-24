@@ -2266,6 +2266,14 @@ the line. It is as bright in a dark hall as in the sun (divided by the
 exposure, like the trail of the axe). The player can switch it off (ITEM
 OUTLINES on the GAMEPLAY page, in VIEW: it is drawn in the world, not over it).
 
+**The letters of the story** (`Gameplay/Letters`): picking one up begins a hint
+at the top right (`HUD::UpdateLetterHint`): its picture, LETTER FOUND and the
+button of the action `OpenLetters`, <kbd>L</kbd> or the D-pad down. The button
+is the one of the device in use (`UI::ButtonPrompt`): the key the player has
+bound, or the drawn D-pad of the gamepad in the hands. The hint fades in, stays
+3 seconds and fades out in real time; it stands still in the pause and is gone
+after a restart.
+
 ## 13. Enemies and navigation
 
 The monsters of a level come from the `monster_*` entities of the map

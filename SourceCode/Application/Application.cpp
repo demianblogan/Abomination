@@ -34,6 +34,7 @@
 #include "Gameplay/Weapons/WeaponSystem.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Gameplay/Weapons/WeaponWheel.h"
+#include "Input/InputNames.h"
 #include "Platform/SystemServices.h"
 #include "Renderer/Camera/CameraLens.h"
 #include "Renderer/Camera/View.h"
@@ -58,6 +59,7 @@
 #include "UI/AudioOptionRows.h"
 #include "UI/ControlOptionRows.h"
 #include "UI/GraphicsOptionRows.h"
+#include "UI/HUD.h"
 #include "World/CollisionTrace.h"
 #include "World/Episode.h"
 #include "World/Level.h"
@@ -1302,6 +1304,8 @@ namespace Abomination
             return;
         }
 
+        Gameplay::UpdateLetterHint(m_gameplay.letters, m_frameDeltaTime);
+
         // The weapon wheel, open while Q is held: then the mouse points at a weapon instead of turning the view, and the
         // player does not shoot. It counts real time: the game slows down while it is open (see GetGameTimeScale).
         const bool canUseWeapons = isPlaying && !Gameplay::IsPlayerDead(m_gameplay);
@@ -1366,6 +1370,18 @@ namespace Abomination
         Gameplay::CollectWeaponInput(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot,
                                      m_inputDevices.mouse.GetWheelMovement() *
                                          UI::GetWheelDirection(m_options.controls.mouse.wheel));
+    }
+
+    UI::ButtonPrompt Application::DescribePrompt(Input::Action action) const
+    {
+        if (m_inputDevices.deviceInUse == Input::DeviceInUse::Gamepad)
+            return {.key = {}, .gamepad = m_inputDevices.gamepad.GetKind()};
+
+        // The first key or button of the mouse bound to it.
+        for (const Input::InputBinding& binding : m_inputBindings.GetBindings(action))
+            if (std::holds_alternative<Input::Key>(binding) || std::holds_alternative<Input::MouseButton>(binding))
+                return {.key = Input::FormatBinding(binding), .gamepad = std::nullopt};
+        return {};
     }
 
     void Application::FixedUpdate(float tickDuration)
@@ -2942,6 +2958,8 @@ namespace Abomination
             const bool isHUDStopped = m_hintPictures.has_value() && m_hintPictures->GetCommand().isStopped;
             const bool isInPicture =
                 !m_hintPictures.has_value() || m_hintPictures->IsDone() || m_hintPictures->GetScene().isInterfaceShown;
+            if (Gameplay::CalculateLetterHintOpacity(m_gameplay.letters) > 0.0f)
+                m_gameUI.SetLetterPrompt(DescribePrompt(Input::Action::OpenLetters));
             m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, isHUDStopped ? 0.0f : deltaTime,
                                IsInLevel() && !m_isPaused && isInPicture);
             // The black between screens, or of quitting (smoothstep over QuitFadeDuration, like the fades of ScreenFlow).

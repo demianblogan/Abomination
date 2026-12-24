@@ -336,6 +336,12 @@ namespace Abomination::UI
             m_hud->SetGameplayOptions(options);
     }
 
+    void GameUI::SetLetterPrompt(const ButtonPrompt& prompt)
+    {
+        if (m_hud != nullptr)
+            m_hud->SetLetterPrompt(prompt);
+    }
+
     void GameUI::SetMenuOptions(const GameOptions& options)
     {
         m_optionsMenu->SetOptions(options);

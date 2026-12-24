@@ -581,6 +581,11 @@
                         style="left: -4.0dp; top: 177.0dp; width: 263.0dp; height: 24.0dp;"/>
                     <div class="caption" style="left: 1.8dp; top: 167.3dp;">FLASHLIGHT</div>
                 </div>
+                <div class="call dpad-down">
+                    <img src="Images/Gamepad/Xbox/DpadDownCallout.png"
+                        style="left: -4.0dp; top: 217.0dp; width: 266.0dp; height: 28.0dp;"/>
+                    <div class="caption" style="left: 1.8dp; top: 211.9dp;">LETTERS</div>
+                </div>
                 <div class="call start">
                     <img src="Images/Gamepad/Xbox/StartCallout.png"
                         style="left: 335.0dp; top: 19.0dp; width: 73.0dp; height: 121.0dp;"/>
@@ -656,10 +661,15 @@
                         style="left: -4.0dp; top: 115.0dp; width: 194.0dp; height: 21.0dp;"/>
                     <div class="caption" style="left: 1.8dp; top: 92.9dp;">FLASHLIGHT</div>
                 </div>
+                <div class="call dpad-down">
+                    <img src="Images/Gamepad/PlayStation/DpadDownCallout.png"
+                        style="left: -4.0dp; top: 159.0dp; width: 196.0dp; height: 20.0dp;"/>
+                    <div class="caption" style="left: 1.8dp; top: 145.3dp;">LETTERS</div>
+                </div>
                 <div class="call left-stick">
                     <img src="Images/Gamepad/PlayStation/LeftStickCallout.png"
-                        style="left: -4.0dp; top: 190.0dp; width: 241.0dp; height: 18.0dp;"/>
-                    <div class="caption" style="left: 1.8dp; top: 167.3dp;">MOVE</div>
+                        style="left: -4.0dp; top: 204.0dp; width: 241.0dp; height: 19.0dp;"/>
+                    <div class="caption" style="left: 1.8dp; top: 189.3dp;">MOVE</div>
                 </div>
                 <div class="call start">
                     <img src="Images/Gamepad/PlayStation/StartCallout.png"

@@ -301,7 +301,8 @@ $xboxButtons = 'left-stick:376,347,376,470 right-stick:915,547,915,670 dpad-up:5
     'back:630,390 left-trigger:370,80 right-trigger:1090,80 left-shoulder:440,122 right-shoulder:1020,122'
 $xboxCallouts = @(
     'left-shoulder|WEAPON WHEEL|262,152 200,90 -400,90', 'left-stick|MOVE|291,395 205,350 -400,350',
-    'dpad-up|FLASHLIGHT|513,553 430,600 -400,600', 'start|PAUSE|831,380 831,-20 1055,-20',
+    'dpad-up|FLASHLIGHT|513,553 430,600 -400,600', 'dpad-down|LETTERS|525,697 440,762 -400,762',
+    'start|PAUSE|831,380 831,-20 1055,-20',
     'right-trigger|FIRE|1150,75 1205,20 1853,20', 'north|NEXT WEAPON|1136,300 1205,240 1853,240',
     'south|JUMP|1132,508 1205,545 1853,545', 'right-stick|LOOK|997,650 1070,710 1853,710')
 
@@ -310,7 +311,8 @@ $playStationButtons = 'left-stick:521,562,521,680 right-stick:938,562,938,680 dp
     'back:410,312 left-trigger:350,85 right-trigger:1108,85 left-shoulder:300,170 right-shoulder:1158,170'
 $playStationCallouts = @(
     'left-shoulder|WEAPON WHEEL|208,180 140,90 -400,90', 'dpad-up|FLASHLIGHT|264,365 205,330 -400,330',
-    'left-stick|MOVE|434,625 380,600 -400,600', 'start|PAUSE|1031,288 1000,235 1000,-20 1224,-20',
+    'dpad-down|LETTERS|272,490 240,520 -400,520', 'left-stick|MOVE|434,650 380,680 -400,680',
+    'start|PAUSE|1031,288 1000,235 1000,-20 1224,-20',
     'right-trigger|FIRE|1205,105 1265,20 1853,20', 'north|NEXT WEAPON|1200,335 1275,240 1853,240',
     'south|JUMP|1198,545 1270,580 1853,580', 'right-stick|LOOK|1022,650 1090,710 1853,710')
 

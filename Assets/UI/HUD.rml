@@ -58,7 +58,7 @@
     </div>
 
     <div class="counters left" id="counters-left">
-        <div class="counter" data-if="armor > 0"><img src="Icons/Armor.png"/><span>{{armor}}</span></div>
+        <div class="counter" id="armor-counter" data-if="armor > 0"><img src="Icons/Armor.png"/><span>{{armor}}</span></div>
         <div class="counter" id="health-counter" data-class-low="health <= lowHealth">
             <img src="Icons/Health.png"/><span>{{health}}</span>
         </div>

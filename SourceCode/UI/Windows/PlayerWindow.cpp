@@ -10,6 +10,7 @@
 #include "Gameplay/Weapons/Axe.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Physics/CharacterBody.h"
 #include "UI/UIScale.h"
@@ -76,12 +77,25 @@ namespace Abomination::UI
             ImGui::Checkbox("Invulnerable", &gameplay.isPlayerInvulnerable);
             ImGui::SetItemTooltip("Blows hit with every reaction, but take no health or armor.");
 
+            if (ImGui::Button("Lay out pickups"))
+                gameplay.arePickupsDue = true;
+            ImGui::SetItemTooltip("One of everything that can be picked up, in a row on the floor three meters in front\n"
+                                  "of the player. They are gone when the level restarts.");
+
             ImGui::SeparatorText("Ammunition");
             for (std::size_t index = 0; index < ammo.counts.size(); ++index)
                 DrawIntSlider(Gameplay::AmmoTypeNames[index].data(), ammo.counts[index], 0, ammo.maximums[index]);
 
             if (ImGui::Button("Fill up"))
                 ammo.counts = ammo.maximums;
+            ImGui::SameLine();
+            if (ImGui::Button("Give shotgun"))
+            {
+                Gameplay::GiveWeapon(registry.get<Gameplay::WeaponSwitch>(gameplay.player), Gameplay::WeaponSlot::Shotgun);
+                ammo.counts = ammo.maximums;
+            }
+            ImGui::SetItemTooltip("The shotgun without looking for it, with all the ammunition that can be carried.\n"
+                                  "Gone when the level restarts.");
 
             ImGui::SeparatorText("Reaction to damage");
             DrawSlider("Punch", reaction.punchKick, 0.0f, 4.0f, "%.2f",

@@ -19,6 +19,7 @@ namespace Abomination::Gameplay
         WheelSegment, // Another segment of the weapon wheel pointed at: a light tick.
         MenuMove,     // A step in a menu: another item, another tab, a value changed. The lightest tick.
         MenuPress,    // An item of a menu chosen with A: a little stronger than a step.
+        Pickup,       // Something picked up: a short light knock.
 
         // Not an event: their number. Must stay the last value.
         Count,
@@ -28,9 +29,11 @@ namespace Abomination::Gameplay
 
     // The names of the events for the sliders of the debug overlay and for the settings file, in their order.
     inline constexpr std::array<std::string_view, VibrationEventCount> VibrationEventNames = {
-        "Shotgun shot", "Axe hit", "Damage", "Landing", "Death", "Weapon wheel", "Menu move", "Menu press"};
+        "Shotgun shot", "Axe hit", "Damage", "Landing", "Death", "Weapon wheel", "Menu move", "Menu press",
+        "Pickup"};
     inline constexpr std::array<std::string_view, VibrationEventCount> VibrationEventSettingsNames = {
-        "shotgun_shot", "axe_hit", "damage", "landing", "death", "weapon_wheel", "menu_move", "menu_press"};
+        "shotgun_shot", "axe_hit", "damage", "landing", "death", "weapon_wheel", "menu_move", "menu_press",
+        "pickup"};
 
     // How fast the two motors of a gamepad turn now, 0..1: the heavy one shakes it slowly and deeply, the light one buzzes.
     // They differ in the feeling, not in the side: both are always used together.
@@ -44,7 +47,7 @@ namespace Abomination::Gameplay
     {
         // How strong each event is (0 none, 1 as strong as the motors can), tuned in the Gamepad tab of the Player window.
         // How long each lasts is set in Vibration.cpp.
-        std::array<float, VibrationEventCount> strengths = {0.8f, 0.45f, 0.6f, 0.35f, 1.0f, 0.35f, 0.25f, 0.45f};
+        std::array<float, VibrationEventCount> strengths = {0.8f, 0.45f, 0.6f, 0.35f, 1.0f, 0.35f, 0.25f, 0.45f, 0.4f};
 
         // The vibration of an event going on: seconds since it started (negative: none), and how strong this one is
         // against the usual one.

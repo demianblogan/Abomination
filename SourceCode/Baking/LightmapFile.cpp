@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <string_view>
 
 #include <glm/vector_relational.hpp>
 
@@ -195,6 +196,40 @@ namespace Abomination::Baking
         return PackAtlas(atlas, faceFires, [](const glm::vec4& light) { return PackFireLight(light); });
     }
 
+    namespace
+    {
+        struct TextRange
+        {
+            std::size_t begin = 0;
+            std::size_t end = 0;
+        };
+
+        // The first entity of a map from start on that is something to pick up, from its opening brace (with the comment
+        // over it, "// entity 1367") through the line of its closing one; an empty range at the end if there is none.
+        // Such an entity is a point: it has no brushes, so the next closing brace at the start of a line is its own.
+        TextRange FindPickupEntity(std::string_view text, std::size_t start)
+        {
+            const TextRange none{.begin = text.size(), .end = text.size()};
+            const std::size_t className = text.find("\"classname\" \"pickup_", start);
+            if (className == std::string_view::npos)
+                return none;
+            const std::size_t brace = text.rfind("\n{", className);
+            const std::size_t close = text.find("\n}", className);
+            if (brace == std::string_view::npos || brace + 1 < start || close == std::string_view::npos)
+                return none;
+
+            // The line before the brace: from after the line end before it. A comment belongs to the entity.
+            std::size_t begin = brace + 1;
+            const std::size_t lineBefore = brace == 0 ? std::string_view::npos : text.rfind('\n', brace - 1);
+            const std::size_t line = lineBefore == std::string_view::npos ? 0 : lineBefore + 1;
+            if (line >= start && text.substr(line).starts_with("//"))
+                begin = line;
+
+            const std::size_t lineEnd = text.find('\n', close + 1);
+            return {.begin = begin, .end = lineEnd == std::string_view::npos ? text.size() : lineEnd + 1};
+        }
+    }
+
     std::uint64_t CalculateLightmapSignature(std::span<const std::byte> mapFileBytes, const Renderer::Sun& sun)
     {
         // FNV-1a: for every byte, mix it in and multiply by a large prime; any changed byte changes the result.
@@ -206,9 +241,15 @@ namespace Abomination::Baking
         };
         // Without the '\r' of CRLF line ends: a checkout of another branch wrote the map with CRLF instead of the LF it
         // was baked with, the lightmap no longer matched, and the level was drawn without it (every lamp lit in real time).
-        for (const std::byte byte : mapFileBytes)
-            if (byte != std::byte{'\r'})
-                mix(static_cast<std::uint8_t>(byte));
+        const std::string_view text(reinterpret_cast<const char*>(mapFileBytes.data()), mapFileBytes.size());
+        for (std::size_t start = 0; start < text.size();)
+        {
+            const TextRange pickup = FindPickupEntity(text, start);
+            for (const char character : text.substr(start, pickup.begin - start))
+                if (character != '\r')
+                    mix(static_cast<std::uint8_t>(character));
+            start = pickup.end;
+        }
         const float sunValues[11] = {sun.towardsSun.x, sun.towardsSun.y, sun.towardsSun.z, sun.color.r,
                                      sun.color.g,      sun.color.b,      sun.intensity,    sun.skyColor.r,
                                      sun.skyColor.g,   sun.skyColor.b,   sun.skyIntensity};

@@ -68,12 +68,13 @@ namespace Abomination::UI
             options.graphics.isBloomEnabled = isOn;
             options.graphics.isMotionBlurEnabled = isOn;
             options.gameplay.arePainEffectsEnabled = isOn;
+            options.gameplay.arePickupOutlinesShown = isOn;
             options.gameplay.isHUDShown = isOn;
             options.gameplay.isCrosshairShown = isOn;
             options.gameplay.areHitMarkersShown = isOn;
             for (const std::string_view row : {"CHROMATIC ABERRATION", "LIGHT SHAFTS", "AMBIENT OCCLUSION",
                                                "WATER REFLECTIONS", "SURFACE REFLECTIONS", "BLOOM", "MOTION BLUR",
-                                               "PAIN EFFECTS", "HUD", "CROSSHAIR", "HIT MARKERS"})
+                                               "PAIN EFFECTS", "ITEM OUTLINES", "HUD", "CROSSHAIR", "HIT MARKERS"})
                 show(row, options);
         }
         for (const GraphicsQuality quality : {GraphicsQuality::Low, GraphicsQuality::Medium, GraphicsQuality::High})

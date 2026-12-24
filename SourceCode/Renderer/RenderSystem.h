@@ -176,6 +176,9 @@ namespace Abomination::Renderer
         // The same for solid sprites, which also write their motion: leaves in the wind (see SpriteBlend::Solid).
         ShaderHandle solidSprites;
 
+        // Draws the glowing lines around the things to pick up (see DrawModelOutlines).
+        ShaderHandle modelOutline;
+
         // Draws the wisps of fog creeping over the ground (see FogWispRenderer).
         ShaderHandle fogWisps;
 

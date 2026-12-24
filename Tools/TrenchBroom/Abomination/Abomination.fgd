@@ -40,6 +40,40 @@
     angle(integer) : "Direction the dog faces, in degrees around the vertical axis" : 0
 ]
 
+// What the player picks up by walking into it. The origin is on the floor: the thing turns and bobs half a meter above
+// it. Left lying while the player has no use for it (full health, full armor, all the shells they can carry).
+@BaseClass size(-16 -16 0, 16 16 38) color(80 220 120) = Pickup
+[
+    angle(integer) : "Direction it faces before it starts to turn, in degrees around the vertical axis" : 0
+]
+@PointClass base(Pickup) = pickup_health_large : "Health +100"
+[
+]
+@PointClass base(Pickup) = pickup_health_medium : "Health +50"
+[
+]
+@PointClass base(Pickup) = pickup_health_small : "Health +25"
+[
+]
+@PointClass base(Pickup) = pickup_armor_large : "Armor +100"
+[
+]
+@PointClass base(Pickup) = pickup_armor_medium : "Armor +50"
+[
+]
+@PointClass base(Pickup) = pickup_armor_small : "Armor +25"
+[
+]
+@PointClass base(Pickup) = pickup_shells : "Shells +10"
+[
+]
+@PointClass base(Pickup) = pickup_shotgun : "Shotgun with 8 shells"
+[
+]
+@PointClass base(Pickup) = pickup_letter : "Letter of the story"
+[
+]
+
 // A light shining into every direction: a torch, a candle, a brazier (named like the lights of Unity). The editor shows
 // it as a small crystal; the game shows it as a star with circles of its range when Lights is checked in the Renderer
 // window (see World/MapLights.h).

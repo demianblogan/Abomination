@@ -6,11 +6,12 @@ namespace Abomination::Gameplay
 {
     namespace
     {
-        // A player with the axe in the hands, the weapon switch, the wheel and shells.
+        // A player with the axe in the hands, the shotgun found, the wheel and shells.
         entt::entity MakePlayer(entt::registry& registry, int shells)
         {
             const entt::entity player = registry.create();
-            registry.emplace<WeaponSwitch>(player);
+            GiveWeapon(registry.emplace<WeaponSwitch>(player), WeaponSlot::Shotgun);
+            RequestWeapon(registry.get<WeaponSwitch>(player), WeaponSlot::Axe);
             registry.emplace<WeaponWheel>(player);
             Ammo& ammo = registry.emplace<Ammo>(player);
             AddAmmo(ammo, AmmoType::Shells, shells);
@@ -67,6 +68,31 @@ namespace Abomination::Gameplay
         UpdateWeaponWheel(wheel, registry, player, true, {0.0f, 50.0f}, 0.016f);
         UpdateWeaponWheel(wheel, registry, player, false, {0.0f, 0.0f}, 0.016f);
         EXPECT_EQ(registry.get<WeaponSwitch>(player).wanted, WeaponSlot::Axe) << "no weapon down there";
+    }
+
+    // A weapon not found yet is not taken, whatever ammunition there is for it.
+    TEST(WeaponWheel, AWeaponNotFoundIsLocked)
+    {
+        entt::registry registry;
+        const entt::entity player = MakePlayer(registry, 10);
+        WeaponSwitch& weaponSwitch = registry.get<WeaponSwitch>(player);
+        weaponSwitch = WeaponSwitch{};
+        WeaponWheel& wheel = registry.get<WeaponWheel>(player);
+        EXPECT_EQ(FindSegmentState(registry, player, FindSegmentOfWeapon(WeaponSlot::Shotgun)),
+                  WeaponWheelSegmentState::Locked);
+
+        UpdateWeaponWheel(wheel, registry, player, true, {40.0f, -40.0f}, 0.016f);
+        UpdateWeaponWheel(wheel, registry, player, false, {0.0f, 0.0f}, 0.016f);
+        EXPECT_EQ(weaponSwitch.wanted, WeaponSlot::Axe);
+
+        // Found once, it is grey after a restart, whatever ammunition there is, and unknown again in a new campaign.
+        GiveWeapon(weaponSwitch, WeaponSlot::Shotgun);
+        const int segment = FindSegmentOfWeapon(WeaponSlot::Shotgun);
+        EXPECT_EQ(FindSegmentState(registry, player, segment), WeaponWheelSegmentState::Ready);
+        ResetWeapons(weaponSwitch);
+        EXPECT_EQ(FindSegmentState(registry, player, segment), WeaponWheelSegmentState::Empty);
+        ForgetWeapons(weaponSwitch);
+        EXPECT_EQ(FindSegmentState(registry, player, segment), WeaponWheelSegmentState::Locked);
     }
 
     // The pointer goes no farther than its reach, so moving the mouse back answers at once.

@@ -300,6 +300,10 @@ namespace Abomination
                             const glm::mat4* previousViewProjection);
         void DrawFogWisps(const Renderer::View& view, const Renderer::SceneLighting& lighting);
         void DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting);
+
+        // The exposure Present will use (see SceneFramebuffer::Present), for what is divided by it to look the same on the
+        // screen however bright the frame is; binds the buffer of eye adaptation it is read from.
+        [[nodiscard]] Renderer::ScreenExposure BindScreenExposure();
         void AddDebugLines(float interpolationFactor);
         void DrawWeaponViewModel(float aspectRatio, const Renderer::View& view, float interpolationFactor,
                                  const Renderer::SceneLighting& lighting, bool drawsDepthOnly = false,

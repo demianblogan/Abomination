@@ -113,6 +113,10 @@ set(LIBRARY_SOURCES
     Gameplay/GameplaySettingsFiles.cpp
     Gameplay/Spin.h
     Gameplay/Spin.cpp
+    Gameplay/Pickups/PickupKinds.h
+    Gameplay/Pickups/PickupKinds.cpp
+    Gameplay/Pickups/Pickups.h
+    Gameplay/Pickups/Pickups.cpp
     Gameplay/Animation/Animator.h
     Gameplay/Animation/Animator.cpp
     Gameplay/Camera/FreeFlyCameraController.h
@@ -276,6 +280,8 @@ set(LIBRARY_SOURCES
     Renderer/Material.h
     Renderer/MeshRenderer.h
     Renderer/ModelPose.h
+    Renderer/ModelOutline.h
+    Renderer/ModelOutline.cpp
     Renderer/ModelRenderer.h
     Renderer/RenderSettings.h
     Renderer/RenderSettingsFile.h
@@ -526,6 +532,7 @@ set(LIBRARY_SOURCES
     World/MapParser.h
     World/MapParser.cpp
     World/MonsterStart.h
+    World/PickupStart.h
     World/NavMeshGeometry.h
     World/NavMeshGeometry.cpp
     World/PlayerStart.h

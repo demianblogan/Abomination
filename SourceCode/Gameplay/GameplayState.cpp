@@ -131,6 +131,23 @@ namespace Abomination::Gameplay
             return sounds;
         }
 
+        // The sounds of picking things up. The recordings are not equally loud (paper rustles, plates bang): the volumes
+        // bring them together.
+        PickupSounds LoadPickupSounds(Audio::AudioEngine& audio)
+        {
+            const auto load = [&audio](const std::string& name, float volume)
+            {
+                const Audio::SoundEventHandle event =
+                    LoadGameSound(audio, "Sounds/Pickups/" + name, 1, Audio::SoundGroup::Effects, 2);
+                audio.GetSoundEvent(event)->volume = volume;
+                return event;
+            };
+            return {.armor = load("Armor", 0.55f),
+                    .shells = load("Shells", 1.4f),
+                    .shotgun = load("Shotgun", 1.2f),
+                    .letter = load("Letter", 1.8f)};
+        }
+
         // The sounds of the dogs: every one at most twice at once (two dogs barking together are enough of a pack).
         DogSounds LoadDogSounds(Audio::AudioEngine& audio)
         {
@@ -239,6 +256,7 @@ namespace Abomination::Gameplay
         state.playerSounds = LoadPlayerSounds(audio);
         state.footsteps = LoadFootsteps(audio);
         state.worldSounds = LoadWorldSounds(audio);
+        state.pickupSounds = LoadPickupSounds(audio);
         state.dogSounds = LoadDogSounds(audio);
         state.effects.textures = LoadEffectTextures(renderAssets.textures);
         state.windLitter.texture =
@@ -256,11 +274,10 @@ namespace Abomination::Gameplay
         registry.emplace<DamageReaction>(state.player);
         registry.emplace<ViewRecoil>(state.player);
 
-        // The player starts with full health, no armor and 100 shells for the shotgun (pickups add more in 0.6).
+        // The player starts with full health, no armor, the axe alone and no ammunition (pickups give the rest).
         registry.emplace<Health>(state.player);
         registry.emplace<Armor>(state.player);
-        Ammo& ammo = registry.emplace<Ammo>(state.player);
-        AddAmmo(ammo, AmmoType::Shells, StartingShells);
+        registry.emplace<Ammo>(state.player);
         GiveWeapons(registry, state.player, audio, renderAssets);
 
         return state;

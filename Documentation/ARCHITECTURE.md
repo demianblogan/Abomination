@@ -526,8 +526,8 @@ the restart after death do not load the level again. The screen goes to black
 (`ScreenFlow::GoTo(Level)` while on `Level`), and at full black the monsters are
 destroyed and made anew at their starts, the effects, shells and gibs are
 cleared, every sound is stopped and the player is put at the start with full
-health and the shells of the start. It takes milliseconds instead of about 2 s
-of a still picture. **The rule:** anything that changes while the level is played (later the pickups, the
+health and the axe alone. It takes milliseconds instead of about 2 s
+of a still picture. **The rule:** anything that changes while the level is played (the pickups, later the
 doors, the triggers) must be put back in `ResetLevel`. A full load
 (`ReloadLevel`) is left to the developer's restart in the debug menu.
 
@@ -1543,8 +1543,8 @@ player entity                                free-fly camera entity
 - **Health, armor and ammunition of the player**: `Health` (100), `Armor`
   (starts at 0, takes two thirds of every hit while it lasts, see
   `ApplyDamage(Health&, Armor&, damage)`) and `Ammo` (four kinds, shells,
-  bullets, rockets and cells, shared by the weapons that use them; 100 shells
-  at the start). A weapon takes `ammoPerShot` of its `ammoType` per shot and
+  bullets, rockets and cells, shared by the weapons that use them; none at the
+  start, 40 shells at most). A weapon takes `ammoPerShot` of its `ammoType` per shot and
   does not fire without it; a new press of Fire then clicks (`emptySound`) and
   counts `emptyClickCount` for the HUD.
 - **The player feels damage and healing** (`Gameplay::DamageReaction`):
@@ -1579,7 +1579,10 @@ player entity                                free-fly camera entity
   (`TurnMouseWheel`, whole notches) or the weapon wheel. Asking for another
   weapon lowers the one in the hands out of sight; at the bottom the model is
   swapped and the new one comes up (eased, `CalculateWeaponSwitchDrop`); it
-  is used only when it is up (`IsWeaponReady`). Every weapon is held its own
+  is used only when it is up (`IsWeaponReady`). The game starts with the axe
+  alone: `owned` says which weapons were found, the others can be asked for by
+  no key, and a weapon picked up (`GiveWeapon`) comes into the hands as if it
+  was chosen. Every weapon is held its own
   way (`WeaponViewModel` slots: position, turn, field of view, tuned in the
   Player window with a Copy button). The HUD sinks and hides the ammunition
   with the axe.
@@ -1607,7 +1610,9 @@ player entity                                free-fly camera entity
   ring is pixel art made in a fragment shader over one quad
   (`Renderer::WeaponWheelRenderer`, `Shaders/WeaponWheel`): rusty iron in six
   steps of shade, the chosen segment slid out and glowing, a grey one for a
-  weapon without ammunition, a soft smooth shadow under it all. The HUD puts
+  weapon without ammunition, a dark empty one for a weapon never found (the
+  wheel does not tell what is to come; `known` outlives a restart, not NEW
+  GAME), a soft smooth shadow under it all. The HUD puts
   the icons (64×64 pixel art of `Tools/TextureGenerator`, grey copies for no
   ammunition), the numbers of the keys and the ammunition of the chosen
   weapon on it. The pointer coming to a segment knocks once, a note of a
@@ -2047,7 +2052,8 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   touches the floor counts as inside it) and angle are kept as `PlayerStart`
   (`World/PlayerStart.h`), and the player is created there. Every
   `monster_*` entity is kept as a `MonsterStart` (class name, place, yaw) for
-  `Gameplay::SpawnMonsters`. The level also keeps its collision brushes, its
+  `Gameplay::SpawnMonsters`, every `pickup_*` entity as a `PickupStart` for
+  `Gameplay::SpawnPickups` (section 12). The level also keeps its collision brushes, its
   navmesh (see section 13) and its statistics; its data is private.
 - **Lights and models of the map:** `point_light` and `spot_light` (named
   like the lights of Unity, `MapLights`) become entities with a `Light`; a
@@ -2229,6 +2235,36 @@ DogMind (decisions)     ─┘               jump, friction, accelerate,
 
 **Not yet:** fall damage, swimming, ladders and moving platforms.
 Characters stay boxes that never turn, like in Quake.
+
+**What can be picked up** (`Gameplay/Pickups`): `PickupKinds` is the table of
+every kind (the class in the map, the model and its size, what it gives and
+how much) with the rule of taking, plain functions for the unit tests;
+`Pickups` are the things in the level. A thing is an entity with a `Pickup`,
+a `Spin` and a model: it turns once in 4 seconds and bobs 6 cm up and down
+60 cm above the floor. `UpdatePickups` runs in the ticks after the player has
+moved and gives them what their box touches; the box it is taken from is a
+meter wide as in Quake, larger than the thing looks. What the player has no
+use for (health at full health) stays where it lies. Every kind has its sound
+(health the sigh of the player), a light knock of the gamepad and a green
+flash of the number it adds to on the HUD (the ammunition comes up for it also
+with the axe in the hands); the green vignette of healing is as strong as the
+heal. Shots go through them,
+the baker and the reflection probes do not see them. `ResetLevel` creates
+them all again. *Lay out pickups* in the Player window puts one of each in
+front of the player. The things of the map are left out of the signature of
+the lightmap (`Baking::CalculateLightmapSignature`): they can be moved
+without another bake, as long as they come last in the file. A light over
+each and a dark spot under it indoors were tried and looked bad: only the
+real shadow in the sun stayed.
+
+A glowing line around each (`Renderer::ModelOutline`, `DrawModelOutlines`)
+tells from afar what it is: red health, green armor, orange ammunition,
+yellow weapons, a white letter. The model is drawn 8 times in a flat color,
+moved 2.5 pixels on the screen in every direction and pushed back in depth
+behind itself, so it covers all of the copies but their edges, and walls hide
+the line. It is as bright in a dark hall as in the sun (divided by the
+exposure, like the trail of the axe). The player can switch it off (ITEM
+OUTLINES on the GAMEPLAY page, in VIEW: it is drawn in the world, not over it).
 
 ## 13. Enemies and navigation
 

@@ -11,6 +11,7 @@
 #include "World/LevelMesh.h"
 #include "World/MapData.h"
 #include "World/MonsterStart.h"
+#include "World/PickupStart.h"
 #include "World/PlayerStart.h"
 #include "World/ShotTargets.h"
 
@@ -42,7 +43,8 @@ namespace Abomination::World
         //   - the models (misc_model): one entity each, with the model file of the "model" property at the origin of the
         //     map entity, turned by its angle; the model goes to the Level lifetime group;
         //   - the player start (info_player_start): not an entity, its position and angle are kept;
-        //   - the monsters (monster_dog, ...): not entities either, only their places are kept for the Gameplay module.
+        //   - the monsters (monster_dog, ...): not entities either, only their places are kept for the Gameplay module;
+        //   - what can be picked up (pickup_shells, ...): like the monsters, only the places.
         // Problems (no world, no player start) are logged; the level is then partly or fully empty.
         // reportProgress, if given, is called after every step with how much is done (0..1), so the loading screen can be
         // drawn between the steps (OpenGL works only on this thread: the level cannot load on another one).
@@ -62,6 +64,9 @@ namespace Abomination::World
 
         // Where the monsters of the map stand (see MonsterStart).
         [[nodiscard]] const std::vector<MonsterStart>& GetMonsterStarts() const noexcept;
+
+        // Where the things to pick up lie (see PickupStart).
+        [[nodiscard]] const std::vector<PickupStart>& GetPickupStarts() const noexcept;
 
         // The solid brushes of the world that characters collide with, clip included (see CollisionBrush, IsClipBrush),
         // with their grid (see BrushGrid). Valid as long as the level is.
@@ -164,6 +169,7 @@ namespace Abomination::World
 
         PlayerStart m_playerStart;
         std::vector<MonsterStart> m_monsterStarts;
+        std::vector<PickupStart> m_pickupStarts;
         LevelMeshStatistics m_statistics;
         Renderer::Sun m_sun;
         Renderer::Fog m_fog;

@@ -2,20 +2,52 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace Abomination::Gameplay
 {
-    WeaponSlot StepWeaponSlot(WeaponSlot slot, int steps) noexcept
+    bool HasWeapon(const WeaponSwitch& weaponSwitch, WeaponSlot slot) noexcept
     {
+        return weaponSwitch.owned[static_cast<std::size_t>(slot)];
+    }
+
+    void GiveWeapon(WeaponSwitch& weaponSwitch, WeaponSlot slot) noexcept
+    {
+        weaponSwitch.owned[static_cast<std::size_t>(slot)] = true;
+        weaponSwitch.known[static_cast<std::size_t>(slot)] = true;
+        RequestWeapon(weaponSwitch, slot);
+    }
+
+    void ResetWeapons(WeaponSwitch& weaponSwitch) noexcept
+    {
+        weaponSwitch = WeaponSwitch{.settings = weaponSwitch.settings, .known = weaponSwitch.known};
+    }
+
+    void ForgetWeapons(WeaponSwitch& weaponSwitch) noexcept
+    {
+        weaponSwitch.known = WeaponSwitch{}.known;
+    }
+
+    WeaponSlot StepWeapon(const WeaponSwitch& weaponSwitch, int steps) noexcept
+    {
+        // One slot at a time in the direction of the steps; a slot without a weapon is walked past and does not count. The
+        // axe is always there, so every step ends.
         constexpr int Count = static_cast<int>(WeaponSlotCount);
-        // ((a % n) + n) % n: the remainder kept 0..n-1 for negative steps too.
-        const int index = ((static_cast<int>(slot) + steps) % Count + Count) % Count;
+        const int direction = steps < 0 ? -1 : 1;
+        int index = static_cast<int>(weaponSwitch.wanted);
+        for (int left = std::abs(steps); left > 0; --left)
+        {
+            do
+                index = (index + direction + Count) % Count;
+            while (!HasWeapon(weaponSwitch, static_cast<WeaponSlot>(index)));
+        }
         return static_cast<WeaponSlot>(index);
     }
 
     void RequestWeapon(WeaponSwitch& weaponSwitch, WeaponSlot slot) noexcept
     {
-        weaponSwitch.wanted = slot;
+        if (HasWeapon(weaponSwitch, slot))
+            weaponSwitch.wanted = slot;
     }
 
     void TurnMouseWheel(WeaponSwitch& weaponSwitch, float notches) noexcept
@@ -26,7 +58,7 @@ namespace Abomination::Gameplay
         if (whole == 0.0f)
             return;
         weaponSwitch.wheelLeft -= whole;
-        RequestWeapon(weaponSwitch, StepWeaponSlot(weaponSwitch.wanted, static_cast<int>(whole)));
+        RequestWeapon(weaponSwitch, StepWeapon(weaponSwitch, static_cast<int>(whole)));
     }
 
     bool UpdateWeaponSwitch(WeaponSwitch& weaponSwitch, float deltaTime) noexcept

@@ -22,6 +22,7 @@
 #include "Gameplay/Enemies/Monsters.h"
 #include "Physics/CharacterBody.h"
 #include "Gameplay/GameplaySettingsFiles.h"
+#include "Gameplay/Pickups/Pickups.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/Player.h"
 #include "Gameplay/Player/PlayerSystem.h"
@@ -42,6 +43,7 @@
 #include "Renderer/FogVolume.h"
 #include "Renderer/Fire.h"
 #include "Renderer/Light.h"
+#include "Renderer/ModelOutline.h"
 #include "Renderer/OpenGL/DebugOutput.h"
 #include "Renderer/OpenGL/GLDebugGroup.h"
 #include "Renderer/OpenGL/GPUProfileZone.h"
@@ -709,6 +711,7 @@ namespace Abomination
         m_gameplay = Gameplay::CreateGameplayState(m_registry, m_level.GetPlayerStart(), m_audio, m_renderAssets);
         if (!options.isSweep && !options.isRoute)
             m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
+        m_gameplay.pickups = Gameplay::SpawnPickups(m_registry, m_renderAssets, m_level.GetPickupStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
 
         // The episodes, for the Levels menu and the grade of the level.
@@ -1160,7 +1163,10 @@ namespace Abomination
         if (m_screenFlow.IsLeaving() || m_screenFlow.GetScreen() != GameScreen::MainMenu)
             return;
         if (choice == UI::MainMenuChoice::NewGame)
+        {
+            Gameplay::ForgetWeapons(m_registry.get<Gameplay::WeaponSwitch>(m_gameplay.player));
             m_screenFlow.GoTo(GameScreen::Loading);
+        }
         else if (choice == UI::MainMenuChoice::Quit)
             m_quitTime = 0.0f;
     }
@@ -1402,7 +1408,20 @@ namespace Abomination
                 m_gameplay.monsters.push_back(dog);
         }
         Gameplay::UpdateMonsters(m_gameplay, m_registry, brushes, shotBrushes, m_level.GetNavMesh(), m_audio, tickDuration);
+        // The pickups asked for in the Player window, in front of the player.
+        if (m_gameplay.arePickupsDue)
+        {
+            m_gameplay.arePickupsDue = false;
+            const glm::vec3 feet =
+                m_registry.get<Core::Transform>(m_gameplay.player).position -
+                glm::vec3(0.0f, static_cast<float>(World::PlayerHalfExtents.y), 0.0f);
+            const std::vector<World::PickupStart> starts =
+                Gameplay::PlacePickupsInFront(feet, m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw);
+            for (const entt::entity pickup : Gameplay::SpawnPickups(m_registry, m_renderAssets, starts))
+                m_gameplay.pickups.push_back(pickup);
+        }
         Gameplay::UpdateSpinningEntities(m_registry, tickDuration);
+        Gameplay::UpdatePickups(m_gameplay, m_registry, m_audio, tickDuration);
 
         // The benchmark ends after the same number of ticks in every run, however fast the frames are.
         if (m_benchmarkTicksLeft.has_value() && --*m_benchmarkTicksLeft <= 0)
@@ -1520,6 +1539,7 @@ namespace Abomination
 
         // The monsters first: their models belong to the level and are removed with it.
         Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
+        Gameplay::DestroyPickups(m_registry, m_gameplay.pickups);
         m_level.Unload(m_registry, m_renderAssets);
         Gameplay::ClearEffects(m_gameplay.effects);
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
@@ -1536,6 +1556,7 @@ namespace Abomination
                                        [&report](float fraction) { report(0.05f + 0.57f * fraction); });
         LoadLevelLightmap(std::move(levelFiles), [&report](float fraction) { report(0.62f + 0.36f * fraction); });
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
+        m_gameplay.pickups = Gameplay::SpawnPickups(m_registry, m_renderAssets, m_level.GetPickupStarts());
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
         report(1.0f);
         return true;
@@ -1545,6 +1566,8 @@ namespace Abomination
     {
         // The monsters first: their corpses and what they hold go with them.
         Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
+        // Taken or not, every pickup is created again below, where the map puts it.
+        Gameplay::DestroyPickups(m_registry, m_gameplay.pickups);
         Gameplay::ClearEffects(m_gameplay.effects);
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
         Gameplay::ClearGibs(m_gameplay.gibs, m_registry);
@@ -1557,6 +1580,7 @@ namespace Abomination
         // interface is cut off either).
         m_audio.StopAll();
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
+        m_gameplay.pickups = Gameplay::SpawnPickups(m_registry, m_renderAssets, m_level.GetPickupStarts());
         Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} reset", m_levelPath);
     }
@@ -2078,6 +2102,7 @@ namespace Abomination
     {
         m_gameplay.isScreenShakeEnabled = options.isScreenShakeEnabled;
         m_gameplay.isLandingDipEnabled = options.isLandingDipEnabled;
+        m_gameplay.arePickupOutlinesEnabled = options.arePickupOutlinesShown;
         if (m_registry.valid(m_gameplay.player))
             if (auto* weaponViewModel = m_registry.try_get<Gameplay::WeaponViewModel>(m_gameplay.player))
                 weaponViewModel->isSwayEnabled = options.isWeaponSwayEnabled;
@@ -2683,6 +2708,22 @@ namespace Abomination
             DrawFogWisps(view, lighting);
             DrawEffects(view, lighting);
         }
+        // The lines around the things to pick up, over the fog: they must be seen from afar. With motion blur they are
+        // drawn after it, for it would smear a bright thin line into a wide band; without it here, so the reactive mask of
+        // FSR 3 knows them.
+        const bool drawsMotionBlur = m_motionBlur.has_value() && !stillScene.IsStill();
+        const auto drawPickupOutlines = [&]
+        {
+            if (!m_gameplay.arePickupOutlinesEnabled)
+                return;
+            Renderer::GLDebugGroup group("Pickup outlines");
+            m_renderStatistics.drawCallCount += Renderer::DrawModelOutlines(
+                m_registry, view, interpolationFactor, m_renderAssets,
+                m_renderAssets.shaders.Get(m_systemShaders.modelOutline),
+                glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight)), BindScreenExposure());
+        };
+        if (!drawsMotionBlur)
+            drawPickupOutlines();
         // Where the water and the effects changed the scene. Before the sun shafts, which brighten the fog everywhere,
         // and before the weapon, whose pixels are opaque and have their motion.
         if (usesFsr3)
@@ -2714,10 +2755,14 @@ namespace Abomination
 
         // The world smeared along the motion of the camera, before what moves with the eyes: the weapon in the hands.
         // Nothing to smear in a still scene.
-        if (m_motionBlur.has_value() && !stillScene.IsStill())
+        if (drawsMotionBlur)
         {
-            Renderer::GLDebugGroup group("Motion blur");
-            m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix, m_renderSettings.motionBlur);
+            {
+                Renderer::GLDebugGroup group("Motion blur");
+                m_motionBlur->Apply(m_sceneFramebuffer, view.projectionMatrix * view.viewMatrix,
+                                    m_renderSettings.motionBlur);
+            }
+            drawPickupOutlines();
         }
 
         // Where the pixels of the world were a frame ago, before the weapon clears the depth of the world.
@@ -3105,6 +3150,14 @@ namespace Abomination
                     m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw, scene.dogDistance);
                 m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, std::span(&start, 1));
             }
+            // So are the things to pick up of the map: only those of the scene.
+            Gameplay::DestroyPickups(m_registry, m_gameplay.pickups);
+            const glm::vec3 feet = m_registry.get<Core::Transform>(m_gameplay.player).position -
+                                   glm::vec3(0.0f, static_cast<float>(World::PlayerHalfExtents.y), 0.0f);
+            m_gameplay.pickups = Gameplay::SpawnPickups(
+                m_registry, m_renderAssets,
+                Gameplay::PlacePickupsInFront(feet, m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw,
+                                              scene.pickups, scene.pickupDistance, 1.0f));
         }
         if (command.isPictureStart)
         {
@@ -3115,8 +3168,16 @@ namespace Abomination
         }
         m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw += glm::radians(command.turn);
         if (command.isSceneStart)
-            Gameplay::RequestWeapon(m_registry.get<Gameplay::WeaponSwitch>(m_gameplay.player),
-                                    scene.isShotgunHeld ? Gameplay::WeaponSlot::Shotgun : Gameplay::WeaponSlot::Axe);
+        {
+            // A player starts with the axe alone: the scenes with the shotgun are given it, loaded.
+            auto& weapons = m_registry.get<Gameplay::WeaponSwitch>(m_gameplay.player);
+            auto& ammo = m_registry.get<Gameplay::Ammo>(m_gameplay.player);
+            ammo.counts = ammo.maximums;
+            if (scene.isShotgunHeld)
+                Gameplay::GiveWeapon(weapons, Gameplay::WeaponSlot::Shotgun);
+            else
+                Gameplay::RequestWeapon(weapons, Gameplay::WeaponSlot::Axe);
+        }
         if (command.isShotDue)
             m_registry.get<Gameplay::Weapon>(m_gameplay.player).isFireRequested = true;
         if (command.isBlowDue)
@@ -3481,17 +3542,21 @@ namespace Abomination
             return;
         const glm::mat4 projection = Renderer::CalculateWeaponViewModelProjection(weaponViewModel->verticalFOV, aspectRatio);
 
-        // The exposure Present will use (see SceneFramebuffer::Present), to divide the trail by. The muzzle flash, light
-        // added to the scene, is not divided (Sprite.frag leaves additive sprites as they are).
-        const bool usesEyeAdaptation = m_eyeAdaptation.has_value() && m_renderSettings.eyeAdaptation.isEnabled;
-        if (usesEyeAdaptation)
-            m_eyeAdaptation->BindState();
-        const float exposureStops = m_renderSettings.exposureStops + m_renderSettings.brightnessStops;
-        const Renderer::ScreenExposure screenExposure{.multiplier = std::exp2(exposureStops),
-                                                      .usesEyeAdaptation = usesEyeAdaptation};
+        // The trail is divided by the exposure. The muzzle flash, light added to the scene, is not (Sprite.frag leaves
+        // additive sprites as they are).
+        const Renderer::ScreenExposure screenExposure = BindScreenExposure();
         m_renderStatistics.drawCallCount +=
             m_spriteRenderer.Draw(m_sprites, view.viewMatrix, projection, m_renderAssets.textures,
                                   m_renderAssets.shaders.Get(m_systemShaders.sprites), {}, 0.0f, nullptr, glm::vec2(0.0f),
                                   nullptr, glm::vec3(0.0f), screenExposure);
+    }
+
+    Renderer::ScreenExposure Application::BindScreenExposure()
+    {
+        const bool usesEyeAdaptation = m_eyeAdaptation.has_value() && m_renderSettings.eyeAdaptation.isEnabled;
+        if (usesEyeAdaptation)
+            m_eyeAdaptation->BindState();
+        const float exposureStops = m_renderSettings.exposureStops + m_renderSettings.brightnessStops;
+        return {.multiplier = std::exp2(exposureStops), .usesEyeAdaptation = usesEyeAdaptation};
     }
 }

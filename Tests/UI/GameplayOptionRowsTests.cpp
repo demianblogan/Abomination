@@ -17,11 +17,13 @@ namespace Abomination::UI
     {
         const GameplayOptions options;
         for (const GameplayTab tab : {GameplayTab::View, GameplayTab::HUD})
-            for (int row = 0; row < GameplayRowCount; ++row)
+            for (int row = 0; row < GetGameplayRowCount(tab); ++row)
                 if (tab != GameplayTab::HUD || row != CrosshairColorRow)
                     EXPECT_EQ(DescribeGameplayRow(tab, row, options).text, "ON");
         EXPECT_EQ(DescribeGameplayRow(GameplayTab::HUD, CrosshairColorRow, options).text, "WHITE");
         EXPECT_EQ(GetGameplayRowName(GameplayTab::View, 3), "PAIN EFFECTS");
+        EXPECT_EQ(GetGameplayRowName(GameplayTab::View, 4), "ITEM OUTLINES");
+        EXPECT_TRUE(GetGameplayRowName(GameplayTab::HUD, 4).empty());
     }
 
     TEST(GameplayOptionRows, TheSwitchesGoRound)
@@ -46,6 +48,7 @@ namespace Abomination::UI
     {
         GameOptions written;
         written.gameplay.arePainEffectsEnabled = false;
+        written.gameplay.arePickupOutlinesShown = false;
         written.gameplay.crosshairColor = CrosshairColor::Cyan;
         Core::SettingsFile writer;
         BindGameOptions(writer, written);

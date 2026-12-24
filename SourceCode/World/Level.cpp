@@ -467,6 +467,15 @@ namespace Abomination::World
                         start.origin = ConvertMapPosition(*position);
                 level.m_monsterStarts.push_back(std::move(start));
             }
+            else if (className->starts_with("pickup_"))
+            {
+                // Only the place, like a monster.
+                PickupStart start{.className = *className, .yaw = ReadEntityYaw(mapEntity)};
+                if (const std::string* origin = FindProperty(mapEntity, "origin"); origin != nullptr)
+                    if (const std::optional<glm::dvec3> position = ParseVectorProperty(*origin); position.has_value())
+                        start.origin = ConvertMapPosition(*position);
+                level.m_pickupStarts.push_back(std::move(start));
+            }
         }
 
         loadSteps.Finish("models, lights and monsters");
@@ -525,6 +534,11 @@ namespace Abomination::World
     const std::vector<MonsterStart>& Level::GetMonsterStarts() const noexcept
     {
         return m_monsterStarts;
+    }
+
+    const std::vector<PickupStart>& Level::GetPickupStarts() const noexcept
+    {
+        return m_pickupStarts;
     }
 
     const LevelMeshStatistics& Level::GetStatistics() const noexcept

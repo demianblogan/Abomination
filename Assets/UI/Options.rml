@@ -755,6 +755,14 @@
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
             </div>
+            <div class="item row" id="gameplay-row-4">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
         </div>
         <div class="hint" id="gameplay-hint">
             <img class="hint-picture" id="gameplay-hint-picture"/>

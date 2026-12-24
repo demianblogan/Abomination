@@ -127,6 +127,7 @@ namespace Abomination::UI
         file.Bind("gameplay.crosshair", gameplay.isCrosshairShown);
         file.Bind("gameplay.crosshair_color", gameplay.crosshairColor, CrosshairColorNames);
         file.Bind("gameplay.hit_markers", gameplay.areHitMarkersShown);
+        file.Bind("gameplay.pickup_outlines", gameplay.arePickupOutlinesShown);
 
         MouseOptions& mouse = options.controls.mouse;
         file.Bind("mouse.sensitivity", mouse.sensitivity);

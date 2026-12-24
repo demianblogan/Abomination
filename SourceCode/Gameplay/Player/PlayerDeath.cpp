@@ -13,6 +13,8 @@
 #include "Gameplay/Weapons/Ammo.h"
 #include "Gameplay/Weapons/ViewRecoil.h"
 #include "Gameplay/Weapons/Weapon.h"
+#include "Gameplay/Weapons/WeaponSwitch.h"
+#include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Physics/CharacterBody.h"
 #include "World/PlayerStart.h"
 
@@ -150,13 +152,15 @@ namespace Abomination::Gameplay
         registry.replace<StepSmoothing>(player);
         registry.replace<LandingDip>(player);
 
-        // Full health, no armor, the shells of the start.
+        // Full health, no armor, no ammunition.
         Health& health = registry.get<Health>(player);
         health = Health{.current = health.maximum, .maximum = health.maximum};
         registry.replace<Armor>(player);
-        Ammo& ammo = registry.get<Ammo>(player);
-        ammo.counts.fill(0);
-        AddAmmo(ammo, AmmoType::Shells, StartingShells);
+        registry.get<Ammo>(player).counts.fill(0);
+
+        // The axe alone: what was found lies in the level again.
+        ResetWeapons(registry.get<WeaponSwitch>(player));
+        SwapWeaponViewModel(registry.get<WeaponViewModel>(player), WeaponSlot::Axe);
 
         // What was moving in the view stops; the tuned values and the counters the HUD follows are kept.
         DamageReaction& reaction = registry.get<DamageReaction>(player);

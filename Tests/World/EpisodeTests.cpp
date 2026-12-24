@@ -27,6 +27,14 @@ namespace Abomination::World
         EXPECT_EQ(episode->loadingBarPath, "UI/Images/LoadingBarEpisode1.png");
     }
 
+    TEST(Episode, ReadsTheLettersOfTheLevels)
+    {
+        const auto episode = ParseEpisode("name = Purgatory\nlevels = Maps/Chapel.map, Maps/Crypt.map\n"
+                                          "letters = Letters/Episode1Level1.txt\n");
+        ASSERT_TRUE(episode.has_value()) << episode.error();
+        EXPECT_EQ(episode->letterPaths, std::vector<std::string>{"Letters/Episode1Level1.txt"});
+    }
+
     TEST(Episode, NeedsANameAndLevels)
     {
         EXPECT_TRUE(ParseEpisode("name = Tests\nlevels = Maps/Test.map\n").has_value());

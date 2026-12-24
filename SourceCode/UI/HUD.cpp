@@ -163,6 +163,7 @@ namespace Abomination::UI
         for (std::size_t index = 0; index < hud.m_pelletDots.size(); ++index)
             hud.m_pelletDots[index].element = document.GetElementById(std::format("pellet-{}", index));
         hud.m_letterHint = document.GetElementById("letter-hint");
+        hud.m_letterHintIcon = document.GetElementById("letter-hint-icon");
         hud.m_letterHintPress = document.GetElementById("letter-hint-press");
         hud.m_letterHintKey = document.GetElementById("letter-hint-key");
         hud.m_letterHintPads = {document.GetElementById("letter-hint-xbox"),
@@ -255,6 +256,15 @@ namespace Abomination::UI
             m_letterHintKey->SetInnerRML(prompt.key);
             m_shownLetterKey = prompt.key;
         }
+    }
+
+    glm::vec2 HUD::GetLetterHintPlace() const
+    {
+        if (m_letterHintIcon == nullptr)
+            return glm::vec2(0.0f);
+        const Rml::Vector2f corner = m_letterHintIcon->GetAbsoluteOffset(Rml::BoxArea::Border);
+        const Rml::Vector2f size = m_letterHintIcon->GetBox().GetSize(Rml::BoxArea::Border);
+        return {corner.x + size.x * 0.5f, corner.y + size.y * 0.5f};
     }
 
     void HUD::UpdateLetterHint(const Gameplay::GameplayState& gameplay)

@@ -74,6 +74,8 @@ namespace Abomination::UI
 
         // The button the hint of a letter found names (see UpdateLetterHint).
         void SetLetterPrompt(const ButtonPrompt& prompt);
+        // The middle of the picture of the hint, in pixels of the screen: the letter opened flies out of it.
+        [[nodiscard]] glm::vec2 GetLetterHintPlace() const;
 
         // Hides the HUD outside the level (in the menu), instead of Update.
         void Hide();
@@ -184,6 +186,7 @@ namespace Abomination::UI
 
         // The hint of a letter found; its line with the button, the name of a key or the drawn D-pads (Xbox, PlayStation).
         Rml::Element* m_letterHint = nullptr;
+        Rml::Element* m_letterHintIcon = nullptr;
         Rml::Element* m_letterHintPress = nullptr;
         Rml::Element* m_letterHintKey = nullptr;
         std::array<Rml::Element*, 2> m_letterHintPads{};

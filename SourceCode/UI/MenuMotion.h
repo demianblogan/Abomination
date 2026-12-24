@@ -35,6 +35,8 @@ namespace Abomination::UI
         Language,
         // The pause menu: RESUME, RESTART LEVEL, SAVE, LOAD, OPTIONS, MAIN MENU.
         Pause,
+        // A letter of the story, and BACK.
+        Letter,
     };
 
     // The timing of the items of the main menu, apart from RmlUi (so it can be tested): when each item of the page has

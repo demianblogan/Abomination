@@ -16,6 +16,7 @@ namespace Abomination::World
     //     levels = Maps/Chapel.map, Maps/Crypt.map
     //     level_names = Chapel, Crypt
     //     loading_bar = UI/Images/LoadingBarEpisode1.png
+    //     letters = Letters/Episode1Level1.txt, Letters/Episode1Level2.txt
     struct Episode
     {
         // As the Levels menu shows it.
@@ -35,6 +36,10 @@ namespace Abomination::World
         // The picture of the bars at the top and the bottom of the loading screen, relative to the assets: every episode
         // has its own (see Tools/Blender/MakeLoadingBars.py). Empty for none.
         std::string loadingBarPath;
+
+        // The texts of the letters of the story, relative to the assets, in the order of levelPaths: one lies in every level.
+        // A level past the end of the list has none.
+        std::vector<std::string> letterPaths;
     };
 
     // Reads an episode from the text of its file. An episode without a name or without levels is an error.

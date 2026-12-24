@@ -1,0 +1,22 @@
+<rml>
+<head>
+    <title>Letters</title>
+    <link type="text/rcss" href="Base.rcss"/>
+    <link type="text/rcss" href="Menu.rcss"/>
+    <link type="text/rcss" href="Letters.rcss"/>
+</head>
+<!-- The letters of the story (see UI::LettersMenu): the page of one letter. The level stands still behind it, blurred and
+     dark (drawn by Renderer::PauseBackdrop). -->
+<body>
+    <div class="page" id="letter-page">
+        <!-- The sheet: its flight and its opacity are set by the menu, its text comes from Assets/Letters. -->
+        <div id="letter-sheet">
+            <div id="letter-text"></div>
+        </div>
+        <!-- BACK as under the letter of the Credits. -->
+        <div id="letter-items">
+            <div class="item" id="letter-back">BACK</div>
+        </div>
+    </div>
+</body>
+</rml>

@@ -42,6 +42,7 @@ namespace Abomination::UI
         Back,     // Back a page (BACK, Esc): the press, lower.
         Increase, // A value a step on: a carousel or a slider to the right, the next tab.
         Decrease, // A value a step back, to the left: the same, lower.
+        Paper,    // A letter of the story unfolded.
     };
 
     // An item of a menu as every menu has it: its id in the document, the page it is on, and whether it can be pressed

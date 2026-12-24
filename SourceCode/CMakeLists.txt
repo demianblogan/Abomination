@@ -452,6 +452,10 @@ set(LIBRARY_SOURCES
     UI/MenuScreen.cpp
     UI/OptionsMenu.h
     UI/OptionsMenu.cpp
+    UI/LetterText.h
+    UI/LetterText.cpp
+    UI/LettersMenu.h
+    UI/LettersMenu.cpp
     UI/PauseMenu.h
     UI/PauseMenu.cpp
     UI/DebugOverlay.h

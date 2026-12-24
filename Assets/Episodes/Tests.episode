@@ -1,3 +1,5 @@
 # The test rooms: not a part of the game, for trying things out. No color grade.
 name = Test rooms
 levels = Maps/Test.map
+# The first letter of the game, to try the page of a letter.
+letters = Letters/Episode1Level1.txt

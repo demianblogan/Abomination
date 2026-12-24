@@ -2274,6 +2274,15 @@ bound, or the drawn D-pad of the gamepad in the hands. The hint fades in, stays
 3 seconds and fades out in real time; it stands still in the pause and is gone
 after a restart.
 
+The same button while the hint is seen opens the letter (`UI::LettersMenu`,
+`Assets/UI/Letters.rml`): the game stops as in the pause (`Application::StopGame`),
+with the same dark blurred frame behind, and the sheet flies out of the picture of
+the hint and grows into the middle, its text after it. Esc, Enter, the same
+button, a click on BACK, A and B close it, and the game goes on. The texts are
+plain UTF-8 files in `Assets/Letters`, an empty line between two paragraphs
+(`UI::FormatLetterText`); the file of an episode names the letters of its levels
+in their order (`letters`, see `World::Episode`).
+
 ## 13. Enemies and navigation
 
 The monsters of a level come from the `monster_*` entities of the map

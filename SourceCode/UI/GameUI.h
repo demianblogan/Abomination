@@ -4,6 +4,7 @@
 #include "UI/LoadingScreen.h"
 #include "UI/MainMenu.h"
 #include "UI/OptionsMenu.h"
+#include "UI/LettersMenu.h"
 #include "UI/PauseMenu.h"
 
 #include <entt/entt.hpp>
@@ -90,7 +91,17 @@ namespace Abomination::UI
         void UpdatePauseMenu(float deltaTime);
         [[nodiscard]] float GetPauseDarkening() const;
         [[nodiscard]] PauseMenuChoice TakePauseMenuChoice();
-        // The sounds of the main menu, the pause menu and the options since the last call, once (see MenuSound).
+
+        // The letters of the story (see LettersMenu), shown over the stopped game as the pause menu is (GetPauseDarkening is
+        // theirs then): the letter just found opens out of the picture of its hint; whether they are shown; taken off the
+        // screen at once; moved on by the real time of the frame; whether the player closed them since the last call, once.
+        void ShowFoundLetter(std::string_view text);
+        [[nodiscard]] bool AreLettersShown() const;
+        void CloseLetters();
+        void UpdateLetters(float deltaTime);
+        [[nodiscard]] bool TakeLettersClosing();
+
+        // The sounds of the main menu, the pause menu, the letters and the options since the last call, once (see MenuSound).
         [[nodiscard]] std::vector<MenuSound> TakeMenuSounds();
 
         // The keys of the menu shown in front (the options over the main menu or the pause menu, else that menu): its
@@ -102,7 +113,7 @@ namespace Abomination::UI
 
         // Once per frame while the player uses a gamepad in a menu: the hidden cursor no longer lies on any item, and
         // something is always selected (see MenuScreen::KeepSelection). The Menu button in the pause menu: see
-        // PauseMenu::Resume.
+        // PauseMenu::Resume; over a letter it closes it.
         void UseGamepadInMenu();
         void ResumeFromPauseMenu();
 
@@ -191,6 +202,7 @@ namespace Abomination::UI
         std::unique_ptr<OptionsMenu> m_optionsMenu;
         std::unique_ptr<MainMenu> m_mainMenu;
         std::unique_ptr<PauseMenu> m_pauseMenu;
+        std::unique_ptr<LettersMenu> m_lettersMenu;
 
         // Owned by the context: the splash screen.
         Rml::ElementDocument* m_splashDocument = nullptr;

@@ -130,6 +130,11 @@ namespace Abomination
         // Pauses the game in the level (Esc, the window losing the focus) or goes on with it: no ticks, the sounds of the
         // game stand still, the mouse is free, the pause menu over the level standing still (see Renderer::PauseBackdrop).
         void SetPaused(bool isPaused);
+        // Opens the letter of this level over the stopped game (see UI::LettersMenu), as the hint of a letter found offers;
+        // closing it goes on with the game (SetPaused(false)). Nothing, with a warning, if the level has no letter written.
+        void OpenFoundLetter();
+        // The part of both: the game stands still or goes on, whatever is shown over it.
+        void StopGame(bool isStopped);
 
         // The button of an action on the device in use, for a hint on the screen.
         [[nodiscard]] UI::ButtonPrompt DescribePrompt(Input::Action action) const;
@@ -371,6 +376,7 @@ namespace Abomination
             Audio::SoundEventHandle move;
             Audio::SoundEventHandle press;
             Audio::SoundEventHandle change;
+            Audio::SoundEventHandle paper;
             // The sounds of the place behind the main menu, over the wind (see MenuAmbience).
             Audio::SoundEventHandle fly;
             Audio::SoundEventHandle crow;

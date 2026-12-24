@@ -582,6 +582,7 @@ namespace Abomination
         m_menuSounds.move = loadMenuSound("Sounds/UI/MenuItemSwitch", 0.3f);
         m_menuSounds.press = loadMenuSound("Sounds/UI/MenuItemPress", 1.0f);
         m_menuSounds.change = loadMenuSound("Sounds/UI/CarouselMove", 1.0f);
+        m_menuSounds.paper = loadMenuSound("Sounds/UI/LetterOpen", 1.2f);
 
         // The fly and the crow of the main menu: the sounds of the place, placed around the ears; the pitch of each call is
         // chosen by MenuAmbience.
@@ -1101,6 +1102,10 @@ namespace Abomination
                                  !m_screenFlow.IsLeaving();
         if (isMenuShown && m_gameUI.IsMenuWaitingForInput())
             TakeBindingInput();
+        // The button that opened a letter closes it too (the D-pad down of a gamepad, which would move the selection).
+        else if (isMenuShown && m_gameUI.AreLettersShown() &&
+                 m_actionStates.WasActionStarted(Input::Action::OpenLetters))
+            m_gameUI.GoBackInMenu();
         // The keys of the menu: the arrows (the D-pad) move its selection, Enter (A) presses it, Esc (B) goes back a page,
         // Delete empties a key of KEY BINDINGS; the wheel scrolls its list. The Menu button of the gamepad, which paused the
         // game, lets it go on from any page of the pause menu.
@@ -1145,6 +1150,7 @@ namespace Abomination
         // real time of the frame: the game itself stands still behind it.
         m_gameUI.UpdateMainMenu(m_frameDeltaTime);
         m_gameUI.UpdatePauseMenu(m_frameDeltaTime);
+        m_gameUI.UpdateLetters(m_frameDeltaTime);
         UpdateOptions();
         PlayMenuSounds();
 
@@ -1160,6 +1166,10 @@ namespace Abomination
             else if (pauseChoice == UI::PauseMenuChoice::MainMenu)
                 m_screenFlow.GoTo(GameScreen::MainMenu);
         }
+
+        // A letter closed: on with the game.
+        if (m_gameUI.TakeLettersClosing())
+            SetPaused(false);
 
         const UI::MainMenuChoice choice = m_gameUI.TakeMainMenuChoice();
         if (m_screenFlow.IsLeaving() || m_screenFlow.GetScreen() != GameScreen::MainMenu)
@@ -1182,16 +1192,50 @@ namespace Abomination
     {
         if (isPaused == m_isPaused)
             return;
-        m_isPaused = isPaused;
-        m_audio.SetGamePaused(isPaused);
+        StopGame(isPaused);
         m_gameUI.ShowPauseMenu(isPaused);
+        if (!isPaused)
+            m_gameUI.CloseLetters();
+    }
+
+    void Application::OpenFoundLetter()
+    {
+        // The letter of the level, by its place in the episode (see World::Episode::letterPaths).
+        const World::Episode* episode = FindEpisode(m_levelPath);
+        if (episode == nullptr)
+            return;
+        const auto level = static_cast<std::size_t>(
+            std::ranges::find(episode->levelPaths, m_levelPath) - episode->levelPaths.begin());
+        if (level >= episode->letterPaths.size())
+        {
+            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "No letter is written for {}", m_levelPath);
+            return;
+        }
+        const std::expected<std::string, std::string> text =
+            Core::ReadTextFile(m_assetsDirectory / episode->letterPaths[level]);
+        if (!text.has_value())
+        {
+            Core::Log::Write(LogCategory::UI, LogLevel::Warning, "Letter not read: {}", text.error());
+            return;
+        }
+
+        StopGame(true);
+        m_gameUI.ShowFoundLetter(*text);
+        // Its hint has done its work: it does not come back when the letter is closed.
+        Gameplay::HideLetterHint(m_gameplay.letters);
+    }
+
+    void Application::StopGame(bool isStopped)
+    {
+        m_isPaused = isStopped;
+        m_audio.SetGamePaused(isStopped);
         // Every pause keeps the frame of its own moment.
         m_pauseBackdrop.Forget();
         // The FPS counter starts its second again: the frames of the pause (hundreds a second, nothing drawn but its
         // frozen frame) would make the first number after it far too high, and the other way round.
         m_countedFrames = 0;
         m_countedTime = 0.0f;
-        Core::Log::Write(LogCategory::Core, LogLevel::Info, "{}", isPaused ? "Game paused" : "Game goes on");
+        Core::Log::Write(LogCategory::Core, LogLevel::Info, "{}", isStopped ? "Game paused" : "Game goes on");
     }
 
     void Application::Update()
@@ -1237,6 +1281,10 @@ namespace Abomination
         if (canPause && (m_actionStates.WasActionStarted(Input::Action::Pause) || m_inputDevices.hasLostFocus ||
                          m_inputDevices.hasLostGamepad))
             SetPaused(true);
+        // The letter just found, while its hint is seen.
+        else if (canPause && m_actionStates.WasActionStarted(Input::Action::OpenLetters) &&
+                 Gameplay::CalculateLetterHintOpacity(m_gameplay.letters) > 0.0f)
+            OpenFoundLetter();
 
         // Alt+Enter, like in most Windows games: windowed <-> borderless. Exclusive fullscreen is chosen only in the menu, so
         // from it the shortcut goes to windowed.
@@ -1664,7 +1712,7 @@ namespace Abomination
             // down, left or right that did something. Going back with B is only heard.
             if (m_inputDevices.gamepad.WasButtonPressed(Input::GamepadButton::South))
                 Gameplay::StartVibration(m_gameplay.vibration, Gameplay::VibrationEvent::MenuPress);
-            else if (sound != UI::MenuSound::Press && sound != UI::MenuSound::Back)
+            else if (sound != UI::MenuSound::Press && sound != UI::MenuSound::Back && sound != UI::MenuSound::Paper)
                 Gameplay::StartVibration(m_gameplay.vibration, Gameplay::VibrationEvent::MenuMove);
 
             switch (sound)
@@ -1683,6 +1731,9 @@ namespace Abomination
                     break;
                 case UI::MenuSound::Decrease:
                     PlayQuickMenuSound(m_lastChangeSound, m_menuSounds.change, MenuDecreasePitch);
+                    break;
+                case UI::MenuSound::Paper:
+                    m_audio.Play(m_menuSounds.paper);
                     break;
             }
         }

@@ -164,7 +164,9 @@ namespace Abomination::Platform
         , m_widthInPixels(other.m_widthInPixels)
         , m_heightInPixels(other.m_heightInPixels)
         , m_displayScale(other.m_displayScale)
+        , m_isCursorVisible(other.m_isCursorVisible)
         , m_rmlUiBackend(std::exchange(other.m_rmlUiBackend, nullptr))
+        , m_gamepads(std::move(other.m_gamepads))
     {}
 
     Window& Window::operator=(Window&& other) noexcept
@@ -180,7 +182,9 @@ namespace Abomination::Platform
             m_widthInPixels = other.m_widthInPixels;
             m_heightInPixels = other.m_heightInPixels;
             m_displayScale = other.m_displayScale;
+            m_isCursorVisible = other.m_isCursorVisible;
             m_rmlUiBackend = std::exchange(other.m_rmlUiBackend, nullptr);
+            m_gamepads = std::move(other.m_gamepads);
         }
 
         return *this;
@@ -196,7 +200,9 @@ namespace Abomination::Platform
         // What was pressed, released or moved during the previous frame is forgotten; this frame's events fill it again.
         input.keyboard.StartFrame();
         input.mouse.StartFrame();
+        input.gamepad.StartFrame();
         input.hasLostFocus = false;
+        input.hasLostGamepad = false;
 
         SDL_Event event;
         while (SDL_PollEvent(&event))
@@ -217,6 +223,9 @@ namespace Abomination::Platform
                 if (isPress)
                     continue;
             }
+
+            // Neither ImGui nor the interface uses gamepads: the game always gets them.
+            m_gamepads.ProcessEvent(event, input);
 
             switch (event.type)
             {
@@ -286,10 +295,14 @@ namespace Abomination::Platform
                 case SDL_EVENT_WINDOW_FOCUS_LOST:
                     input.keyboard.ReleaseAllKeys();
                     input.mouse.ReleaseAllButtons();
+                    input.gamepad.ReleaseAll();
                     input.hasLostFocus = true;
                     break;
             }
         }
+
+        m_gamepads.ReadSticks(input);
+        Input::UpdateDeviceInUse(input);
     }
 
     void Window::SwapBuffers()
@@ -300,6 +313,32 @@ namespace Abomination::Platform
     void Window::SetRelativeMouseMode(bool isEnabled)
     {
         SDL_SetWindowRelativeMouseMode(m_window, isEnabled);
+    }
+
+    void Window::SetGamepadVibration(float heavy, float light)
+    {
+        m_gamepads.SetVibration(heavy, light);
+    }
+
+    void Window::SetCursorVisible(bool isVisible)
+    {
+        if (isVisible == m_isCursorVisible)
+            return;
+        m_isCursorVisible = isVisible;
+
+        // ImGui shows the cursor again in every frame, unless it is told to leave it alone.
+        if (ImGui::GetCurrentContext() != nullptr)
+        {
+            ImGuiIO& io = ImGui::GetIO();
+            if (isVisible)
+                io.ConfigFlags &= ~ImGuiConfigFlags_NoMouseCursorChange;
+            else
+                io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+        }
+        if (isVisible)
+            SDL_ShowCursor();
+        else
+            SDL_HideCursor();
     }
 
     void Window::SetVSyncMode(VSyncMode mode)

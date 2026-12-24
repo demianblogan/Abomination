@@ -82,6 +82,21 @@ namespace Abomination::Gameplay
         EXPECT_EQ(wheel.chosen, 6) << "left, at once";
     }
 
+    // The stick of the gamepad points at a segment directly; let go, it leaves the choice as it is.
+    TEST(WeaponWheel, TheStickPointsAtASegment)
+    {
+        entt::registry registry;
+        const entt::entity player = MakePlayer(registry, 10);
+        WeaponWheel& wheel = registry.get<WeaponWheel>(player);
+
+        UpdateWeaponWheel(wheel, registry, player, true, {}, 0.016f, {0.7f, -0.7f});
+        EXPECT_EQ(wheel.chosen, 1) << "right and up: the shotgun";
+        UpdateWeaponWheel(wheel, registry, player, true, {}, 0.016f, {-0.3f, 0.3f});
+        EXPECT_EQ(wheel.chosen, 1) << "springing back past the middle";
+        UpdateWeaponWheel(wheel, registry, player, false, {}, 0.016f);
+        EXPECT_EQ(registry.get<WeaponSwitch>(player).wanted, WeaponSlot::Shotgun);
+    }
+
     // The game slows down as the wheel opens and comes back to its speed as it closes.
     TEST(WeaponWheel, SlowsTheGameWhileOpen)
     {

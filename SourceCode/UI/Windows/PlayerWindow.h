@@ -18,6 +18,7 @@ namespace Abomination::UI
     //   Character - the health, armor and ammunition, with buttons to hurt (a blow from a random side), heal and fill
     //               them up, and the values of the reaction to damage (the punch of the view, the muffle, the heartbeat);
     //   Movement  - the speedometer and the movement settings (see DrawMovementTab);
+    //   Gamepad   - how strongly it vibrates at every event and how its stick turns the view (see DrawGamepadTab);
     //   Shot, Crosshair, Recoil, In hands - the shotgun (see DrawWeaponTabs).
     //
     // "Save player" under the tabs sets isSaveRequested: the tuning goes into Assets/Settings/Player.settings.

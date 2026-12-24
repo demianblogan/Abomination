@@ -121,6 +121,10 @@ set(LIBRARY_SOURCES
     Gameplay/Camera/FreeFlyCameraSystem.cpp
     Gameplay/Camera/MouseLook.h
     Gameplay/Camera/MouseLook.cpp
+    Gameplay/Camera/AimAssist.h
+    Gameplay/Camera/AimAssist.cpp
+    Gameplay/Camera/StickLook.h
+    Gameplay/Camera/StickLook.cpp
     Gameplay/Camera/ViewSystem.h
     Gameplay/Camera/ViewSystem.cpp
     Gameplay/Characters/Armor.h
@@ -176,6 +180,8 @@ set(LIBRARY_SOURCES
     Gameplay/Player/PlayerDeath.cpp
     Gameplay/Player/PlayerSystem.h
     Gameplay/Player/PlayerSystem.cpp
+    Gameplay/Player/Vibration.h
+    Gameplay/Player/Vibration.cpp
     Gameplay/Weapons/Ammo.h
     Gameplay/Weapons/Axe.h
     Gameplay/Weapons/Axe.cpp
@@ -207,9 +213,12 @@ set(LIBRARY_SOURCES
     Input/Action.h
     Input/ActionStates.h
     Input/ActionStates.cpp
+    Input/Gamepad.h
+    Input/Gamepad.cpp
     Input/InputBindings.h
     Input/InputBindings.cpp
     Input/InputDevices.h
+    Input/InputDevices.cpp
     Input/InputNames.h
     Input/InputNames.cpp
     Input/Keyboard.h
@@ -222,6 +231,8 @@ set(LIBRARY_SOURCES
     Physics/CharacterBody.h
     Physics/CharacterMovement.h
     Physics/CharacterMovement.cpp
+    Platform/Gamepads.h
+    Platform/Gamepads.cpp
     Platform/ImGuiPlatformBackend.h
     Platform/ImGuiPlatformBackend.cpp
     Platform/KeyLabels.h
@@ -409,6 +420,8 @@ set(LIBRARY_SOURCES
     UI/AudioOptionRows.cpp
     UI/ControlOptionRows.h
     UI/ControlOptionRows.cpp
+    UI/GamepadLetter.h
+    UI/GamepadLetter.cpp
     UI/DisplayOptionRows.h
     UI/DisplayOptionRows.cpp
     UI/LanguageOptionRows.h
@@ -461,6 +474,8 @@ set(LIBRARY_SOURCES
     UI/Windows/EnemiesWindow.cpp
     UI/Windows/GraphicsWindows.h
     UI/Windows/GraphicsWindows.cpp
+    UI/Windows/GamepadTab.h
+    UI/Windows/GamepadTab.cpp
     UI/Windows/MovementTab.h
     UI/Windows/MovementTab.cpp
     UI/Windows/PlayerWindow.h

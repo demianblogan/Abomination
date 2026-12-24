@@ -36,7 +36,7 @@ Abomination/
 ├── Documentation/      Project documentation
 ├── SourceCode/         Game source code, one folder per module
 ├── Tests/              GoogleTest unit tests, mirrors SourceCode/
-├── Tools/              Helper tools: TrenchBroom game configuration, texture generator, sound generator, material maps, level builder, the scene of the main menu (MenuScene), Blender scripts, profiling scripts
+├── Tools/              Helper tools: TrenchBroom game configuration, texture generator, sound generator, material maps, level builder, the scene of the main menu (MenuScene), the pictures of the gamepads (GamepadPictures), Blender scripts, profiling scripts
 ├── ThirdParty/         Third-party code not available in vcpkg or newer than there (GLAD, EnTT, Tracy, the pattern of FSR 3.1)
 ├── CMakeLists.txt
 ├── CMakePresets.json
@@ -532,8 +532,8 @@ doors, the triggers) must be put back in `ResetLevel`. A full load
 (`ReloadLevel`) is left to the developer's restart in the debug menu.
 
 **The options** (`UI/GameOptions.h`) are what the player sets in the menu:
-display, graphics, audio, controls (the mouse and the keys), gameplay and the
-language. They are kept in `Options.settings` in the folder of the player
+display, graphics, audio, controls (the mouse, the keys and the gamepad),
+gameplay and the language. They are kept in `Options.settings` in the folder of the player
 (`SDL_GetPrefPath`, `%APPDATA%/Alone Bull/Abomination`), apart from the
 settings of the developer in `Assets/Settings`. A change is applied at once
 (`Application::ApplyGameOptions`) and kept only by SAVE; leaving a page with
@@ -1367,6 +1367,7 @@ OS → [Platform] SDL events
      [Input] InputDevices: state of the devices for this frame
           Keyboard: "W held", "F1 pressed this frame"
           Mouse: movement, wheel, buttons
+          Gamepad: buttons by their places, sticks, triggers
           ▼
      [Input] ActionStates: actions calculated through InputBindings
           MoveForward ← W, LookAroundMode ← right mouse button, ToggleDebugOverlay ← F1,
@@ -1388,17 +1389,18 @@ OS → [Platform] SDL events
   **active**, **started**, **stopped**, found by comparing with the previous
   frame, so a second binding of an active action does not start it again and
   a tap shorter than a frame is not lost.
-- A binding is a key, a mouse button or a **key combination**
-  (`KeyCombination`: a modifier that must be held plus a key, like Alt+Enter);
-  `InputBinding` is a `std::variant` of the three.
+- A binding is a key, a mouse button, a **key combination**
+  (`KeyCombination`: a modifier that must be held plus a key, like Alt+Enter),
+  a button of the gamepad or a way its left stick is pushed;
+  `InputBinding` is a `std::variant` of them.
 - The code **polls** the state once per frame instead of reacting to
   callbacks, so input is handled at one predictable point of the frame.
 - Key repeats from the OS are ignored; all keys and buttons are released when
   the window loses focus, so nothing stays stuck after Alt+Tab.
 - The code knows **actions**, not keys. This is what makes key rebinding and
   gamepad support possible without changing gameplay code.
-- Mouse movement is not an action: it is an amount per frame, read directly
-  (it will become an analog "look" input together with the gamepad sticks).
+- Mouse movement is not an action: it is an amount per frame, read directly;
+  so is the stick that looks.
 - **Application actions** (overlay, console, pause, screen mode, free-fly
   camera; later screenshots) are handled by `Application`. Quitting (QUIT GAME
   in the main menu) asks the window to close (`Window::RequestClose`, the same
@@ -1421,7 +1423,44 @@ operation, so `Application` switches it when `LookAroundMode` starts/stops.
 | Keyboard and mouse state, actions and bindings| 0.1 — done   |
 | Input contexts (menu / game)                  | 0.6 — done   |
 | Rebinding the keys in the options             | 0.6 — done   |
-| Gamepad                                       | later        |
+| Gamepad                                       | 0.6 — done   |
+| The triggers and the light bar of the DualSense | later      |
+
+**The gamepad** (0.6). `Platform::Gamepads` opens every gamepad connected, while
+the game runs too; the one whose button was pressed last is in use and fills
+`Input::Gamepad`. The buttons are named by their places (`South`, not A or the
+cross), so the same bindings suit an Xbox controller and a DualSense; only the
+kind is passed on, for the picture in the options. A gamepad lost while the
+player plays with it pauses the game.
+
+- **The device in use** (`InputDevices::deviceInUse`) is the one touched last:
+  with the gamepad the cursor is hidden and something is always selected in a
+  menu; the mouse has to move a little to take over, not only tremble.
+- **Walking:** a direction of the left stick is an action with a strength from 0
+  to 1 (`ActionStates::GetAxis`), so the player walks as fast as the stick is
+  pushed, with footsteps to match. The **dead zone** is round and the rest of the
+  way grows evenly from 0 at its edge.
+- **Looking** (`Gameplay/Camera/StickLook`): a curve that is fine near the middle,
+  and a speed-up at the edge of the stick. After the weapon wheel, which the same
+  stick points in, the view waits 0.2 s for the thumb to come back.
+- **Aim assist** (`Gameplay/Camera/AimAssist`): near a living enemy in sight the
+  stick turns the view slower, and the view goes a part of the way with the
+  enemy. It never pulls the view onto anybody and does nothing with both sticks
+  at rest, nor for the mouse.
+- **Vibration** (`Gameplay/Player/Vibration`): the game starts an event (a shot,
+  the axe, damage, a landing, death, a segment of the wheel, a step or a press in
+  a menu); every event has a course of its own in code and a strength tuned in
+  the Player window. The strongest one is felt. The speeds of the motors are
+  asked for in every frame, so they stop by themselves if the game hangs.
+- **Menus:** the D-pad, A and B only; the Menu button pauses the level and goes on
+  with it from any page of the pause.
+- **The options** (the GAMEPAD tab of CONTROLS): the sensitivity, INVERT Y, the
+  dead zone, the aim assist, the vibration and SWAP STICKS, done inside
+  `Input::Gamepad`, so the whole game sees the sticks swapped. The letter beside
+  the rows (`UI::GamepadLetter`) shows the gamepad in the hands, Xbox or
+  PlayStation, with lines from the buttons to what they do; the part the selected
+  row is about is red, and what is held is lit. Its pictures and the places of
+  the parts in `Options.rml` are made by `Tools/GamepadPictures`.
 
 ## 8. Camera and player
 
@@ -1940,7 +1979,7 @@ is `Abomination::Core::Clock`. These modules are split already:
 |--------|------|---------------|
 | `Core` | `BuildConfiguration`, `Version` | `Time/` (clock, frame timer, fixed timestep, FPS limit, statistics), `Logging/`, `Profiling/` (starting the profiler, zone macros), `Files/` (files, file watcher, images), `Math/` (units, planes, polygons, bounding boxes and rays, random numbers, springs), `Assets/` (handles, cache, lifetimes), `Scene/` (`Name`, `Transform`, interpolation) |
 | `Renderer` | `RenderSystem`, `RenderSettings`, `MeshRenderer`, `ModelRenderer`, `ModelPose`, `SkinningBuffer`, `DrawOffset`, `ImGuiRendererBackend`, `RmlUiRendererBackend` | `OpenGL/` (wrappers of OpenGL objects, loader, debug output, shader interface, GPU profiling), `Assets/` (meshes, models, glTF loading, part splits and the stores), `Animation/` (joint poses, sampling and blending clips), `Camera/` (`CameraLens`, `View`), `Debug/` (debug lines), `Sprites/` (sprite batch and renderer) |
-| `Gameplay` | `GameplayState`, `Spin` | `Player/` (player, controller, its system, landing dip, damage reaction, death), `Camera/` (free-fly camera, mouse look, the view), `Weapons/` (weapon, its system, the weapon in the hands, its motion and hands, pump action, recoil, crosshair, shells, the axe, switching, the weapon wheel), `Effects/` (effects, particles, tumbling, gibs), `Characters/` (health, armor, collisions between characters), `Animation/` (the animator), `Enemies/` (monsters, the mind of the dog, ground fit, bodies, debug lines) |
+| `Gameplay` | `GameplayState`, `Spin` | `Player/` (player, controller, its system, landing dip, damage reaction, death, the vibration of the gamepad), `Camera/` (free-fly camera, mouse look, stick look, aim assist, the view), `Weapons/` (weapon, its system, the weapon in the hands, its motion and hands, pump action, recoil, crosshair, shells, the axe, switching, the weapon wheel), `Effects/` (effects, particles, tumbling, gibs), `Characters/` (health, armor, collisions between characters), `Animation/` (the animator), `Enemies/` (monsters, the mind of the dog, ground fit, bodies, debug lines) |
 | `UI` | `DebugOverlay`, `ImGuiLibrary`, `UIScale`, `Widgets`, `GameUI`, `HUD`, `DeathScreen`, `StyleValues` | `Windows/` (one file per debug window) |
 
 A module is split when its folder no longer shows its parts at a glance

@@ -99,6 +99,12 @@ namespace Abomination::UI
         void GoBackInMenu();
         void ChangeInMenu(int step);
 
+        // Once per frame while the player uses a gamepad in a menu: the hidden cursor no longer lies on any item, and
+        // something is always selected (see MenuScreen::KeepSelection). The Menu button in the pause menu: see
+        // PauseMenu::Resume.
+        void UseGamepadInMenu();
+        void ResumeFromPauseMenu();
+
         // KEY BINDINGS of the options (see OptionsMenu::BindInput): whether a key waits; the key or button pressed for it;
         // Esc for it; Delete; the wheel of the mouse (notches); whether a button of the mouse is held.
         [[nodiscard]] bool IsMenuWaitingForInput() const;
@@ -107,6 +113,8 @@ namespace Abomination::UI
         void ClearBindingInMenu();
         void ScrollMenu(float notches);
         void SetMenuMouseHeld(bool isHeld);
+        // The gamepad as it is now, for its picture in the options (see GamepadLetter).
+        void SetMenuGamepad(const Input::Gamepad& gamepad);
 
         // What the Gameplay options let the HUD show (see HUD::SetGameplayOptions).
         void SetGameplayOptions(const GameplayOptions& options);

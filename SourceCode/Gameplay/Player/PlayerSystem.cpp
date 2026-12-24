@@ -4,6 +4,7 @@
 #include "Core/Profiling/ProfileZone.h"
 #include "Core/Scene/Transform.h"
 #include "Core/Scene/TransformInterpolation.h"
+#include "Gameplay/Camera/MouseLook.h"
 #include "Gameplay/Characters/CharacterCollision.h"
 #include "Gameplay/Player/Footsteps.h"
 #include "Gameplay/Player/Player.h"
@@ -69,14 +70,16 @@ namespace Abomination::Gameplay
     }
 
     void UpdatePlayerLook(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
-                          glm::vec2 mouseMovement)
+                          glm::vec2 mouseMovement, glm::vec2 stickTurn)
     {
         // The dead do not look around (see PlayerDeath).
         if (state.controlMode != ControlMode::Player || IsPlayerDead(state))
             return;
 
         state.playerController.CollectFrameInput(actions);
-        state.playerController.UpdateRotation(registry.get<LookAngles>(state.player), mouseMovement);
+        LookAngles& look = registry.get<LookAngles>(state.player);
+        state.playerController.UpdateRotation(look, mouseMovement);
+        TurnByMouse(look, stickTurn, 1.0f);
     }
 
     void UpdatePlayer(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
@@ -136,7 +139,10 @@ namespace Abomination::Gameplay
         {
             const float volume = CalculateLandingVolume(-sounds.previousVerticalSpeed);
             if (volume > 0.0f)
+            {
                 PlayLanding(state, audio, position, volume);
+                StartVibration(state.vibration, VibrationEvent::Landing, volume);
+            }
         }
 
         sounds.wasOnGround = body.isOnGround;

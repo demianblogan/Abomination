@@ -122,13 +122,29 @@ namespace Abomination::UI
     // The options of the MOUSE tab of the Controls page (see ControlOptionRows).
     struct MouseOptions
     {
-        // Steps of OptionStepCount; the middle (5) is the turning speed of the game (see GetMouseSensitivityScale).
+        // Steps of OptionStepCount; the middle (5) is the turning speed of the game (see GetSensitivityScale).
         int sensitivity = OptionStepCount / 2;
         bool isYInverted = false;
         bool isSmoothed = false;
         WheelMode wheel = WheelMode::NextPrevious;
 
         bool operator==(const MouseOptions&) const = default;
+    };
+
+    // The options of the GAMEPAD tab of the Controls page (see ControlOptionRows).
+    struct GamepadOptions
+    {
+        // Steps of OptionStepCount; the middle (5) is the turning speed of the game, as for the mouse.
+        int sensitivity = OptionStepCount / 2;
+        bool isYInverted = false;
+        // Steps of 5% of the way of a stick (see GetStickDeadZone).
+        int deadZone = 4;
+        bool isAimAssistEnabled = true;
+        // Steps of a tenth of the full strength; 0 is off.
+        int vibration = OptionStepCount;
+        bool areSticksSwapped = false;
+
+        bool operator==(const GamepadOptions&) const = default;
     };
 
     // A key or a button of the mouse bound to an action, or nothing (monostate). A key is its place on the keyboard (the
@@ -153,6 +169,7 @@ namespace Abomination::UI
     {
         MouseOptions mouse;
         KeyBindings keys = GetDefaultKeyBindings();
+        GamepadOptions gamepad;
 
         bool operator==(const ControlsOptions&) const = default;
     };

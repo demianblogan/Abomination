@@ -23,9 +23,10 @@ namespace Abomination::World
 namespace Abomination::Gameplay
 {
     // Once per frame: turns the camera with the mouse while LookAroundMode is active (see
-    // FreeFlyCameraController::UpdateRotation).
+    // FreeFlyCameraController::UpdateRotation), and at any time with the stick of the gamepad: stickTurn (radians, see
+    // UpdateStickLook).
     void UpdateFreeFlyCameraLook(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
-                                 const Input::Mouse& mouse);
+                                 const Input::Mouse& mouse, glm::vec2 stickTurn);
 
     // Once per tick: flies the camera. With doesCollide it slides along walls instead of flying through them.
     void UpdateFreeFlyCamera(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,

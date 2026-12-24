@@ -880,6 +880,7 @@ namespace Abomination
 
             // What only moves the picture moves every frame, after the ticks of this frame, so it is as smooth as the view.
             UpdateVisuals(gameDeltaTime);
+            UpdateGamepadVibration();
 
             // A Debug build reads the shaders of the repository: a shader saved in the editor is used at once.
             if constexpr (Core::IsDebugBuild)
@@ -1056,9 +1057,7 @@ namespace Abomination
         // The splash goes on to the menu after its time, or at once at a key or a button (seen it a hundred times).
         if (m_screenFlow.GetScreen() == GameScreen::Splash)
         {
-            const bool isSkipped =
-                m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
-            if (isSkipped || m_screenFlow.GetTimeShown() >= SplashDuration)
+            if (Input::WasAnyInputPressed(m_inputDevices) || m_screenFlow.GetTimeShown() >= SplashDuration)
                 m_screenFlow.GoTo(GameScreen::MainMenu);
             return;
         }
@@ -1074,8 +1073,7 @@ namespace Abomination
                 m_isLevelLoaded = true;
                 m_gameUI.SetLevelLoaded();
             }
-            else if (m_isLevelLoaded && !m_screenFlow.IsLeaving() &&
-                     (m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed()))
+            else if (m_isLevelLoaded && !m_screenFlow.IsLeaving() && Input::WasAnyInputPressed(m_inputDevices))
             {
                 m_screenFlow.GoTo(GameScreen::Level);
             }
@@ -1098,31 +1096,45 @@ namespace Abomination
                                  !m_screenFlow.IsLeaving();
         if (isMenuShown && m_gameUI.IsMenuWaitingForInput())
             TakeBindingInput();
-        // The keys of the menu: the arrows move its selection, Enter presses it, Esc goes back a page, Delete empties a
-        // key of KEY BINDINGS; the wheel scrolls its list.
+        // The keys of the menu: the arrows (the D-pad) move its selection, Enter (A) presses it, Esc (B) goes back a page,
+        // Delete empties a key of KEY BINDINGS; the wheel scrolls its list. The Menu button of the gamepad, which paused the
+        // game, lets it go on from any page of the pause menu.
         else if (isMenuShown)
         {
             const Input::Keyboard& keyboard = m_inputDevices.keyboard;
+            const Input::Gamepad& gamepad = m_inputDevices.gamepad;
             if (keyboard.WasKeyPressed(Input::Key::Delete))
                 m_gameUI.ClearBindingInMenu();
             m_gameUI.ScrollMenu(mouse.GetWheelMovement());
-            if (keyboard.WasKeyPressed(Input::Key::Up))
+            if (keyboard.WasKeyPressed(Input::Key::Up) || gamepad.WasButtonPressed(Input::GamepadButton::DPadUp))
                 m_gameUI.MoveInMenu(-1);
-            if (keyboard.WasKeyPressed(Input::Key::Down))
+            if (keyboard.WasKeyPressed(Input::Key::Down) || gamepad.WasButtonPressed(Input::GamepadButton::DPadDown))
                 m_gameUI.MoveInMenu(1);
-            if (keyboard.WasKeyPressed(Input::Key::Left))
+            if (keyboard.WasKeyPressed(Input::Key::Left) || gamepad.WasButtonPressed(Input::GamepadButton::DPadLeft))
                 m_gameUI.ChangeInMenu(-1);
-            if (keyboard.WasKeyPressed(Input::Key::Right))
+            if (keyboard.WasKeyPressed(Input::Key::Right) || gamepad.WasButtonPressed(Input::GamepadButton::DPadRight))
                 m_gameUI.ChangeInMenu(1);
-            if (keyboard.WasKeyPressed(Input::Key::Enter) || keyboard.WasKeyPressed(Input::Key::KeypadEnter))
+            if (keyboard.WasKeyPressed(Input::Key::Enter) || keyboard.WasKeyPressed(Input::Key::KeypadEnter) ||
+                gamepad.WasButtonPressed(Input::GamepadButton::South))
                 m_gameUI.PressInMenu();
-            if (m_actionStates.WasActionStarted(Input::Action::Pause))
+            if (keyboard.WasKeyPressed(Input::Key::Escape) || gamepad.WasButtonPressed(Input::GamepadButton::East))
                 m_gameUI.GoBackInMenu();
+            if (m_isPaused && gamepad.WasButtonPressed(Input::GamepadButton::Start))
+                m_gameUI.ResumeFromPauseMenu();
         }
+
+        // With a gamepad in the hands the cursor is in the way: it is hidden until the mouse moves, unless a debug window
+        // needs it. After the presses above: the first press of the D-pad selects the first item, not the second.
+        const bool isGamepadInUse = m_inputDevices.deviceInUse == Input::DeviceInUse::Gamepad;
+        m_window.SetCursorVisible(!isGamepadInUse || m_debugOverlay.IsVisible() || m_debugOverlay.IsConsoleOpen());
+        if (isMenuShown && isGamepadInUse)
+            m_gameUI.UseGamepadInMenu();
         bool isMouseButtonHeld = false;
         for (int button = 1; button <= 5; ++button)
             isMouseButtonHeld = isMouseButtonHeld || mouse.IsButtonHeld(static_cast<Input::MouseButton>(button));
         m_gameUI.SetMenuMouseHeld(isMouseButtonHeld);
+        // The gamepad drawn on the GAMEPAD tab lights the buttons held.
+        m_gameUI.SetMenuGamepad(m_inputDevices.gamepad);
 
         // A choice of the main menu, unless the menu is already on its way out (a second click). The menu moves by the
         // real time of the frame: the game itself stands still behind it.
@@ -1199,23 +1211,23 @@ namespace Abomination
         UpdateLightmapBake();
         SaveRequestedSettings();
 
-        // Dead, with GAME OVER on the screen: any key or mouse button starts the level again (see PlayerDeath). Not
+        // Dead, with GAME OVER on the screen: any key or button starts the level again (see PlayerDeath). Not
         // through the debug overlay or the console, which take the keys for themselves.
-        const bool isAnyInputPressed =
-            m_inputDevices.keyboard.WasAnyKeyPressed() || m_inputDevices.mouse.WasAnyButtonPressed();
         if (IsInLevel() && !m_isPaused && !m_screenFlow.IsLeaving() &&
-            Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && isAnyInputPressed && !m_debugOverlay.IsVisible() &&
-            !m_debugOverlay.IsConsoleOpen())
+            Gameplay::CanRestartAfterDeath(m_gameplay.playerDeath) && Input::WasAnyInputPressed(m_inputDevices) &&
+            !m_debugOverlay.IsVisible() && !m_debugOverlay.IsConsoleOpen())
             RestartLevel();
 
         // Actions of the application itself (not of the game), so they are handled here.
         // Esc in the level pauses the game (the pause menu goes on with it, see UpdateScreens); the window losing the focus
-        // (Alt+Tab) pauses it too, so nothing happens to the player meanwhile. Not while dead (GAME OVER waits for any
+        // (Alt+Tab) pauses it too, and so does the gamepad in use getting disconnected, so nothing happens to the player
+        // meanwhile. Not while dead (GAME OVER waits for any
         // key), nor while the console takes the keys, nor while the screen leaves the level. On the splash Esc skips it,
         // like any key; in the menus it goes back a page.
         const bool canPause = IsInLevel() && !wasPaused && !m_screenFlow.IsLeaving() &&
                               !Gameplay::IsPlayerDead(m_gameplay) && !m_debugOverlay.IsConsoleOpen();
-        if (canPause && (m_actionStates.WasActionStarted(Input::Action::Pause) || m_inputDevices.hasLostFocus))
+        if (canPause && (m_actionStates.WasActionStarted(Input::Action::Pause) || m_inputDevices.hasLostFocus ||
+                         m_inputDevices.hasLostGamepad))
             SetPaused(true);
 
         // Alt+Enter, like in most Windows games: windowed <-> borderless. Exclusive fullscreen is chosen only in the menu, so
@@ -1296,21 +1308,50 @@ namespace Abomination
             const bool hasChoiceChanged =
                 Gameplay::UpdateWeaponWheel(*weaponWheel, m_registry, m_gameplay.player,
                                             canUseWeapons && m_actionStates.IsActionActive(Input::Action::OpenWeaponWheel),
-                                            mouseMovement, m_frameDeltaTime) &&
+                                            mouseMovement, m_frameDeltaTime, m_inputDevices.gamepad.GetRightStick()) &&
                 wasOpen;
 
             // The pointer came to another segment (not the choice made as the wheel opens): a sound of its own pitch.
+            // And a light tick in the hands.
             if (hasChoiceChanged)
+            {
                 m_audio.Play(weaponWheel->sounds.hover, std::nullopt, false, 1.0f,
                              Gameplay::CalculateWheelHoverPitch(weaponWheel->chosen));
+                Gameplay::StartVibration(m_gameplay.vibration, Gameplay::VibrationEvent::WheelSegment);
+            }
 
             // The world sounds slowed down and muffled while it is open, as it looks slowed down and blurred.
             m_audio.SetSlowMotion(GetGameTimeScale(), Gameplay::CalculateWeaponWheelMuffle(*weaponWheel));
         }
         const bool isWheelOpen = weaponWheel != nullptr && weaponWheel->isOpen;
 
-        Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates, isWheelOpen ? glm::vec2(0.0f) : mouseMovement);
-        Gameplay::UpdateFreeFlyCameraLook(m_gameplay, m_registry, m_actionStates, m_inputDevices.mouse);
+        // The right stick turns the view by its push over the time of the frame. In the wheel it points at a weapon, and
+        // for a moment after it the view stays: the thumb is still on its way back from the weapon chosen.
+        constexpr float StickPauseAfterWheel = 0.2f;
+        m_stickLookPause = isWheelOpen ? StickPauseAfterWheel : std::max(m_stickLookPause - m_frameDeltaTime, 0.0f);
+        const glm::vec2 rightStick = m_stickLookPause > 0.0f ? glm::vec2(0.0f) : m_inputDevices.gamepad.GetRightStick();
+        glm::vec2 stickTurn =
+            ShapeStickTurn(Gameplay::UpdateStickLook(m_gameplay.stickLook, rightStick, m_frameDeltaTime));
+
+        // Near an enemy the stick is helped to aim (see AimAssist); the mouse needs no help. The monsters are where the last
+        // frame drew them: the ticks of this one come after the input.
+        const bool isAimAssisted =
+            canUseWeapons && !isWheelOpen && m_inputDevices.deviceInUse == Input::DeviceInUse::Gamepad;
+        if (isAimAssisted)
+        {
+            const bool isSteering =
+                rightStick != glm::vec2(0.0f) || m_inputDevices.gamepad.GetLeftStick() != glm::vec2(0.0f);
+            stickTurn = Gameplay::UpdateAimAssist(m_gameplay, m_registry, stickTurn, isSteering,
+                                                  m_fixedTimestep.GetInterpolationFactor(), m_frameDeltaTime);
+        }
+        else
+        {
+            Gameplay::ResetAimAssist(m_gameplay.aimAssist);
+        }
+
+        Gameplay::UpdatePlayerLook(m_gameplay, m_registry, m_actionStates, isWheelOpen ? glm::vec2(0.0f) : mouseMovement,
+                                   stickTurn);
+        Gameplay::UpdateFreeFlyCameraLook(m_gameplay, m_registry, m_actionStates, m_inputDevices.mouse, stickTurn);
 
         // The player shoots only while playing (and alive): a click on the debug overlay or in the console is not a shot.
         // The shot of a picture of the hints does not wait for the mouse.
@@ -1579,6 +1620,13 @@ namespace Abomination
     {
         for (const UI::MenuSound sound : m_gameUI.TakeMenuSounds())
         {
+            // Felt in the hands too: whatever A did (BACK pressed with it as well), a little stronger, and every step up,
+            // down, left or right that did something. Going back with B is only heard.
+            if (m_inputDevices.gamepad.WasButtonPressed(Input::GamepadButton::South))
+                Gameplay::StartVibration(m_gameplay.vibration, Gameplay::VibrationEvent::MenuPress);
+            else if (sound != UI::MenuSound::Press && sound != UI::MenuSound::Back)
+                Gameplay::StartVibration(m_gameplay.vibration, Gameplay::VibrationEvent::MenuMove);
+
             switch (sound)
             {
                 case UI::MenuSound::Move:
@@ -2016,6 +2064,7 @@ namespace Abomination
         UI::ApplyGraphicsOptions(options.graphics, m_renderSettings);
         UI::ApplyAudioOptions(options.audio, m_audio);
         UI::ApplyKeyBindings(options.controls.keys, m_inputBindings);
+        ApplyGamepadOptions(options.controls.gamepad);
         ApplyGameplayOptions(options.gameplay);
         ApplyFieldOfView();
         if (!display.isFPSShown)
@@ -2035,10 +2084,20 @@ namespace Abomination
         m_gameUI.SetGameplayOptions(options);
     }
 
+    void Application::ApplyGamepadOptions(const UI::GamepadOptions& options)
+    {
+        // The sensitivity and INVERT Y shape every turn of the stick, the vibration every level of the motors (see
+        // ShapeStickTurn and UpdateGamepadVibration).
+        m_inputDevices.gamepad.SetDeadZone(UI::GetStickDeadZone(options.deadZone));
+        m_inputDevices.gamepad.SetSticksSwapped(options.areSticksSwapped);
+        m_gameplay.aimAssist.settings.isEnabled = options.isAimAssistEnabled;
+    }
+
     void Application::TakeBindingInput()
     {
         const Input::Keyboard& keyboard = m_inputDevices.keyboard;
-        if (keyboard.WasKeyPressed(Input::Key::Escape))
+        if (keyboard.WasKeyPressed(Input::Key::Escape) ||
+            m_inputDevices.gamepad.WasButtonPressed(Input::GamepadButton::East))
         {
             m_gameUI.CancelBindingInMenu();
             return;
@@ -2067,7 +2126,15 @@ namespace Abomination
         // Inverted: the mouse pushed forward (up the screen, -y) looks down.
         if (mouse.isYInverted)
             shaped.y = -shaped.y;
-        return shaped * UI::GetMouseSensitivityScale(mouse.sensitivity);
+        return shaped * UI::GetSensitivityScale(mouse.sensitivity);
+    }
+
+    glm::vec2 Application::ShapeStickTurn(glm::vec2 turn) const
+    {
+        const UI::GamepadOptions& gamepad = m_options.controls.gamepad;
+        if (gamepad.isYInverted)
+            turn.y = -turn.y;
+        return turn * UI::GetSensitivityScale(gamepad.sensitivity);
     }
 
     void Application::ApplyFieldOfView()
@@ -2170,6 +2237,21 @@ namespace Abomination
             return;
         }
         m_audio.SetTuning(std::move(*tuning));
+    }
+
+    void Application::UpdateGamepadVibration()
+    {
+        // Only a gamepad in the hands vibrates, not one lying on the table while the mouse plays. In the menus only their own
+        // ticks are felt: what was going on in the game goes on after the pause. The Try buttons of the debug overlay are
+        // always felt.
+        Gameplay::Vibration& vibration = m_gameplay.vibration;
+        const bool isGamePaused = (!IsInLevel() || m_isPaused) && !vibration.isTried;
+        const bool isFelt = m_inputDevices.deviceInUse == Input::DeviceInUse::Gamepad || vibration.isTried;
+        Gameplay::VibrationLevels levels = Gameplay::UpdateVibration(vibration, m_frameDeltaTime, isGamePaused);
+        if (!isFelt)
+            levels = {};
+        const float strength = UI::GetVibrationScale(m_options.controls.gamepad.vibration);
+        m_window.SetGamepadVibration(levels.heavy * strength, levels.light * strength);
     }
 
     void Application::SaveRequestedSettings()

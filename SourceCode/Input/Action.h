@@ -8,7 +8,7 @@ namespace Abomination::Input
 {
     // Something the player or the developer wants to do, independent of which key or button does it.
     // Game code asks for actions, never for keys; InputBindings decides which inputs trigger each action,
-    // so keys can be rebound (milestone 0.8) and a gamepad added (0.7) without changing game code.
+    // so the keys can be rebound and a gamepad plays the game without changing game code.
     // New actions are added here when the game needs them.
     enum class Action : std::uint8_t
     {
@@ -34,6 +34,9 @@ namespace Abomination::Input
         // Takes the weapon of a slot into the hands (see Gameplay::WeaponSwitch); the mouse wheel steps through them too.
         SelectWeapon1,
         SelectWeapon2,
+
+        // Takes the next weapon, like a notch of the mouse wheel (a button of the gamepad).
+        SelectNextWeapon,
 
         // While held, the weapon wheel is open (see Gameplay::WeaponWheel): the mouse chooses a weapon, letting go takes it.
         OpenWeaponWheel,

@@ -296794,7 +296794,7 @@
 // entity 81
 {
 "classname" "misc_model"
-"origin" "1040 13 4.3"
+"origin" "13 1040 4.3"
 "model" "Models/Props/BodySack.glb"
 "angle" "0"
 "_tb_layer" "6"
@@ -296802,7 +296802,7 @@
 // entity 82
 {
 "classname" "misc_model"
-"origin" "1048 33 4.3"
+"origin" "33 1048 4.3"
 "model" "Models/Props/BodySack.glb"
 "angle" "180"
 "_tb_layer" "6"

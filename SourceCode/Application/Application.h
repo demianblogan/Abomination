@@ -164,7 +164,8 @@ namespace Abomination
         // MenuAmbience). They play from the splash on and in the main menu, and fade out as the screen goes black towards
         // the loading of a level (or the end of the game); a level has none of them. Once per frame.
         void UpdateMenuBackground();
-        // Plays the sounds the menus asked for this frame (see UI::MenuSound).
+        // Plays the sounds the menus asked for this frame (see UI::MenuSound); a step through a menu and a press
+        // of A also tick in the gamepad.
         void PlayMenuSounds();
 
         // The levels of the episodes (see World::Episode):
@@ -239,6 +240,9 @@ namespace Abomination
 
         // The movement of the mouse of this frame as the options shape it: smoothed, inverted, faster or slower.
         [[nodiscard]] glm::vec2 ShapeMouseMovement(glm::vec2 movement);
+        // The turn of the view by the stick as the options shape it: inverted, faster or slower.
+        [[nodiscard]] glm::vec2 ShapeStickTurn(glm::vec2 turn) const;
+        void ApplyGamepadOptions(const UI::GamepadOptions& options);
         void SaveGameOptions() const;
         void UpdateOptions();
         void UpdateFPSCounter();
@@ -254,6 +258,9 @@ namespace Abomination
         void LoadSettings();
         void ReadSettingsFile(const Core::SettingsFile& file, const std::string& path, bool isRequired) const;
         void SaveRequestedSettings();
+
+        // Once per frame: the motors of the gamepad follow what happened to the player (see Gameplay::Vibration).
+        void UpdateGamepadVibration();
         void SaveSettingsFile(const Core::SettingsFile& file, const std::string& path) const;
         // Writes the text of a file (path relative to the assets folder) into every folder of GetSaveFolders.
         void SaveTextFile(const std::string& text, const std::string& path) const;
@@ -596,13 +603,16 @@ namespace Abomination
         // window, so it is destroyed first, while the OpenGL context still exists.
         UI::GameUI m_gameUI;
 
-        // State of the keyboard and the mouse for the current frame: the window fills it, the game reads it.
+        // State of the keyboard, the mouse and the gamepad for the current frame: the window fills it, the game reads it.
         Input::InputDevices m_inputDevices;
 
         // Which keys and buttons trigger which actions, and the state of every action for the current frame.
         Input::InputBindings m_inputBindings = Input::InputBindings::CreateDefault();
         // The movement of the mouse of the frame before, for the smoothing (see ShapeMouseMovement).
         glm::vec2 m_previousMouseMovement{0.0f};
+
+        // Seconds until the right stick of the gamepad turns the view again after the weapon wheel.
+        float m_stickLookPause = 0.0f;
         Input::ActionStates m_actionStates;
 
         // Keeps the frame rate at or below the limit chosen in the debug overlay (no limit by default).

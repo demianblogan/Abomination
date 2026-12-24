@@ -25,6 +25,7 @@ namespace Abomination::Input
             {"Flashlight on / off", "Player"},
             {"Axe", "Weapons"},
             {"Shotgun", "Weapons"},
+            {"Next weapon", "Weapons"},
             {"Weapon wheel (hold)", "Weapons"},
             {"Pause, back in a menu", "Game"},
             {"Windowed / borderless", "Game"},
@@ -107,6 +108,64 @@ namespace Abomination::Input
         return "?";
     }
 
+    std::string_view GetGamepadButtonName(GamepadButton button)
+    {
+        switch (button)
+        {
+        case GamepadButton::South:
+            return "Gamepad A";
+        case GamepadButton::East:
+            return "Gamepad B";
+        case GamepadButton::West:
+            return "Gamepad X";
+        case GamepadButton::North:
+            return "Gamepad Y";
+        case GamepadButton::Back:
+            return "Gamepad View";
+        case GamepadButton::Guide:
+            return "Gamepad Guide";
+        case GamepadButton::Start:
+            return "Gamepad Menu";
+        case GamepadButton::LeftStick:
+            return "Left stick pressed";
+        case GamepadButton::RightStick:
+            return "Right stick pressed";
+        case GamepadButton::LeftShoulder:
+            return "Gamepad LB";
+        case GamepadButton::RightShoulder:
+            return "Gamepad RB";
+        case GamepadButton::DPadUp:
+            return "D-pad up";
+        case GamepadButton::DPadDown:
+            return "D-pad down";
+        case GamepadButton::DPadLeft:
+            return "D-pad left";
+        case GamepadButton::DPadRight:
+            return "D-pad right";
+        case GamepadButton::LeftTrigger:
+            return "Gamepad LT";
+        case GamepadButton::RightTrigger:
+            return "Gamepad RT";
+        }
+        return "?";
+    }
+
+    std::string_view GetStickDirectionName(StickDirection direction)
+    {
+        switch (direction)
+        {
+        case StickDirection::LeftStickUp:
+            return "Left stick up";
+        case StickDirection::LeftStickDown:
+            return "Left stick down";
+        case StickDirection::LeftStickLeft:
+            return "Left stick left";
+        case StickDirection::LeftStickRight:
+            return "Left stick right";
+        }
+        return "?";
+    }
+
     std::string FormatBinding(const InputBinding& binding)
     {
         // std::visit calls the lambda with whatever the variant holds; "if constexpr" picks the branch for its type
@@ -119,8 +178,12 @@ namespace Abomination::Input
                     return std::string(GetKeyName(input));
                 else if constexpr (std::is_same_v<Input, KeyCombination>)
                     return std::format("{} + {}", GetKeyName(input.modifier), GetKeyName(input.key));
-                else
+                else if constexpr (std::is_same_v<Input, MouseButton>)
                     return std::string(GetMouseButtonName(input));
+                else if constexpr (std::is_same_v<Input, GamepadButton>)
+                    return std::string(GetGamepadButtonName(input));
+                else
+                    return std::string(GetStickDirectionName(input));
             },
             binding);
     }

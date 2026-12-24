@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Platform/Gamepads.h"
 #include "Platform/ScreenMode.h"
 #include "Platform/VSyncMode.h"
 #include "Platform/WindowSizing.h"
@@ -54,7 +55,7 @@ namespace Abomination::Platform
         ~Window();
 
         // Handles all events the operating system has sent since the last call: closing and resizing the window,
-        // keys, the mouse. Starts a new input frame of every device and fills it with the input of this frame.
+        // keys, the mouse, the gamepads. Starts a new input frame of every device and fills it with the input of this frame.
         void ProcessEvents(Input::InputDevices& input);
 
         // The game interface that gets the keyboard and mouse events after ImGui (nullptr: none). Events the interface uses
@@ -67,6 +68,13 @@ namespace Abomination::Platform
         // Relative mouse mode: the cursor is hidden and locked inside the window, and the mouse reports only how far
         // it moved, without stopping at the edges of the screen. Used for looking around with the mouse.
         void SetRelativeMouseMode(bool isEnabled);
+
+        // Turns the motors of the gamepad in use (see Gamepads::SetVibration).
+        void SetGamepadVibration(float heavy, float light);
+
+        // Shows or hides the cursor while the mouse is free (the menus with a gamepad need none). The game asks every frame;
+        // only a change does something.
+        void SetCursorVisible(bool isVisible);
 
         // Turns V-Sync off, on or adaptive (see VSyncMode). Takes effect from the next SwapBuffers(), the window does not
         // have to be created again. When the driver refuses adaptive V-Sync, the window falls back to On. The graphics
@@ -123,7 +131,11 @@ namespace Abomination::Platform
         int m_widthInPixels = 0;
         int m_heightInPixels = 0;
         float m_displayScale = 1.0f;
+        bool m_isCursorVisible = true;
         RmlUiPlatformBackend* m_rmlUiBackend = nullptr;
+
+        // Their input comes with the events of the window.
+        Gamepads m_gamepads;
     };
 
     // A pointer to a function without parameters and return value. OpenGL functions have different signatures,

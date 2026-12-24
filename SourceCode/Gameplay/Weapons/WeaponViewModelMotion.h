@@ -17,7 +17,7 @@ namespace Abomination::Gameplay
     struct WeaponViewModelMotionSettings
     {
         // Bob: how far the weapon swings to each side and up and down at full speed (meters), and how far the player
-        // walks during one whole figure eight (two steps, meters).
+        // walks at full speed during one whole figure eight (two steps, meters); walking slower the stride is shorter.
         float bobAmount = 0.016f;
         float bobStrideLength = 5.0f;
 

@@ -142,8 +142,10 @@ namespace Abomination::Gameplay
     // Once per frame (deltaTime: real seconds, not slowed): opens the wheel while isHeld (Q, and the player may use
     // weapons), moves its pointer by the movement of the mouse and chooses the segment it points at; when Q is let go
     // the weapon chosen is asked for (see RequestWeapon), if it is ready. Returns true in a frame the choice changed.
+    // stick: where the right stick of the gamepad is pushed (x to the right, y down, length 0..1): it points at a segment
+    // directly; let go, it leaves the choice as it is.
     bool UpdateWeaponWheel(WeaponWheel& wheel, entt::registry& registry, entt::entity player, bool isHeld,
-                           glm::vec2 mouseMovement, float deltaTime);
+                           glm::vec2 mouseMovement, float deltaTime, glm::vec2 stick = glm::vec2(0.0f));
 
     // How fast the game runs now (1 as usual, WeaponWheelSettings::slowTimeScale with the wheel open), eased with the
     // opening.

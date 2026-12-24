@@ -397,4 +397,19 @@ namespace Abomination::Physics
         EXPECT_GT(moved.y, 2.0f);
         EXPECT_NEAR(moved.z / moved.x, 0.2f, 0.01f);
     }
+
+    // The slowest walk of a stick (a quarter of the full speed, see PlayerController) is really reached: any slower the
+    // friction takes away more than the acceleration gives.
+    TEST(CharacterMovement, SlowWalkReachesItsSpeed)
+    {
+        const MovementSettings settings;
+        const float wishSpeed = settings.maxSpeed * 0.25f;
+        glm::vec3 velocity(0.0f);
+        for (int tick = 0; tick < 60; ++tick)
+        {
+            ApplyFriction(velocity, settings, TickDuration);
+            Accelerate(velocity, glm::vec3(1.0f, 0.0f, 0.0f), wishSpeed, settings.groundAcceleration, TickDuration);
+        }
+        EXPECT_NEAR(velocity.x, wishSpeed, 0.05f);
+    }
 }

@@ -61,8 +61,12 @@ namespace Abomination::Gameplay
     }
 
     bool UpdateWeaponWheel(WeaponWheel& wheel, entt::registry& registry, entt::entity player, bool isHeld,
-                           glm::vec2 mouseMovement, float deltaTime)
+                           glm::vec2 mouseMovement, float deltaTime, glm::vec2 stick)
     {
+        // How far the stick must be pushed to point at a segment: springing back to the middle it passes the small pushes,
+        // and must not choose anything on the way.
+        constexpr float PointingPush = 0.6f;
+
         const WeaponWheelSettings& settings = wheel.settings;
         WeaponSwitch* weaponSwitch = registry.try_get<WeaponSwitch>(player);
         wheel.secondsSinceChoice += deltaTime;
@@ -88,6 +92,10 @@ namespace Abomination::Gameplay
             const float length = glm::length(wheel.pointer);
             if (length > settings.pointerReach)
                 wheel.pointer *= settings.pointerReach / length;
+
+            // The stick is a pointer already: where it is pushed, there the pointer is.
+            if (glm::length(stick) >= PointingPush)
+                wheel.pointer = stick * settings.pointerReach;
 
             if (const std::optional<int> pointed = FindPointedSegment(wheel.pointer, settings.pointerDeadZone);
                 pointed.has_value() && *pointed != wheel.chosen)

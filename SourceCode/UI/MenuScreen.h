@@ -86,6 +86,11 @@ namespace Abomination::UI
         virtual void GoBack() = 0;
         virtual void ChangeSelected(int step);
 
+        // Once per frame while the player uses a gamepad: something is always selected, so the player sees where they are
+        // on every page. The item the mouse had selected stays selected (the mouse no longer lets go of it), or else it is
+        // the first of the page.
+        void KeepSelection();
+
         // The fogs behind the items under the mouse now and those it has just left.
         [[nodiscard]] std::vector<MenuFog> GetFogs() const;
 

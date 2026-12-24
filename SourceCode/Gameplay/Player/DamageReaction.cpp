@@ -49,6 +49,13 @@ namespace Abomination::Gameplay
         audio.Play(sounds.hits[static_cast<std::size_t>(damage.kind)]);
         audio.Play(isKilled ? sounds.death : sounds.hurt);
 
+        // Felt in the hands, a bigger blow more, like the punch of the view below.
+        const float strength = glm::clamp(damage.amount / ReferencePunchDamage, WeakestPunch, StrongestPunch);
+        if (isKilled)
+            StartVibration(state.vibration, VibrationEvent::Death);
+        else
+            StartVibration(state.vibration, VibrationEvent::Damage, strength);
+
         DamageReaction* reaction = registry.try_get<DamageReaction>(state.player);
         if (reaction == nullptr)
             return isKilled;
@@ -68,7 +75,6 @@ namespace Abomination::Gameplay
 
         // The punch: a kick in a random direction, stronger for a bigger blow. Every axis gets its own random share, so
         // no two blows look the same.
-        const float strength = glm::clamp(damage.amount / ReferencePunchDamage, WeakestPunch, StrongestPunch);
         const float kick = reaction->punchKick * strength;
         Core::Random& random = reaction->random;
         reaction->punchPitchVelocity += kick * random.GetFloat(-1.0f, 1.0f);

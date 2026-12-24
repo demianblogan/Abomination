@@ -298,7 +298,8 @@
 
     <!-- The controls: MOUSE (rows like the other pages), KEY BINDINGS (a list of the actions in a window of seven lines
          that scrolls, a key or a button of the mouse in two columns; the keys that cannot be changed grey at its end, under
-         a rule) and GAMEPAD (grey until the game takes a gamepad), on tabs like those of the Graphics page. -->
+         a rule) and GAMEPAD (rows again, with the gamepad drawn in the letter beside them), on tabs like those of the
+         Graphics page. -->
     <div class="page" id="controls-page">
         <div class="options-title" id="controls-title">
             <img class="ornament" src="Images/OptionsOrnament.png"/><span>CONTROLS</span><img class="ornament right"
@@ -314,18 +315,19 @@
                 <div class="line"></div>
                 <div class="mark left"></div><div class="mark right"></div>KEY BINDINGS
             </div>
-            <div class="tab grey" id="controls-tab-2">
+            <div class="tab" id="controls-tab-2">
                 <div class="line"></div>
                 <div class="mark left"></div><div class="mark right"></div>GAMEPAD
             </div>
             <div class="knot first"><div class="knot-top"></div></div>
             <div class="knot second"><div class="knot-top"></div></div>
         </div>
-        <div class="rows" id="controls-mouse">
+        <div class="rows" id="controls-rows">
             <div class="item row" id="controls-row-0">
-                <div class="name">SENSITIVITY</div>
+                <div class="name"></div>
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
                     <div class="bar">
                         <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
                         <div class="number"></div>
@@ -334,26 +336,62 @@
                 </div>
             </div>
             <div class="item row" id="controls-row-1">
-                <div class="name">INVERT Y</div>
+                <div class="name"></div>
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="text"></div>
+                    <div class="bar">
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
+                    </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
             </div>
             <div class="item row" id="controls-row-2">
-                <div class="name">SMOOTHING</div>
+                <div class="name"></div>
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="text"></div>
+                    <div class="bar">
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
+                    </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
             </div>
             <div class="item row" id="controls-row-3">
-                <div class="name">WHEEL</div>
+                <div class="name"></div>
                 <div class="value">
                     <img class="arrow decrease" src="Images/OptionsArrow.png"/>
                     <div class="text"></div>
+                    <div class="bar">
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="controls-row-4">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <div class="bar">
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
+                    </div>
+                    <img class="arrow increase" src="Images/OptionsArrow.png"/>
+                </div>
+            </div>
+            <div class="item row" id="controls-row-5">
+                <div class="name"></div>
+                <div class="value">
+                    <img class="arrow decrease" src="Images/OptionsArrow.png"/>
+                    <div class="text"></div>
+                    <div class="bar">
+                        <div class="track"><div class="groove"></div><div class="fill"></div><div class="knob"></div></div>
+                        <div class="number"></div>
+                    </div>
                     <img class="arrow increase" src="Images/OptionsArrow.png"/>
                 </div>
             </div>
@@ -488,6 +526,175 @@
         <div class="hint" id="controls-hint">
             <div class="hint-title" id="controls-hint-title"></div>
             <div id="controls-hint-text"></div>
+        </div>
+        <!-- The letter of GAMEPAD: the gamepad in the hands drawn in ink, a line from every button of the game to its words
+             (UI::GamepadLetter shows one of the two and colors its parts). The two gamepads are made with their pictures by
+             Tools/GamepadPictures. -->
+        <div id="gamepad-letter">
+            <div class="gamepad" id="gamepad-xbox">
+                <img class="wash" src="Images/Gamepad/Xbox/Wash.png"/>
+                <img class="lines" src="Images/Gamepad/Xbox/Lines.png"/>
+                <img class="part left-stick" src="Images/Gamepad/Xbox/LeftStick.png"
+                    style="left: 190.8dp; top: 120.1dp; width: 49.3dp; height: 53.2dp;"/>
+                <img class="part right-stick" src="Images/Gamepad/Xbox/RightStick.png"
+                    style="left: 339.3dp; top: 175.2dp; width: 49.3dp; height: 53.2dp;"/>
+                <img class="part dpad-up" src="Images/Gamepad/Xbox/DpadUp.png"
+                    style="left: 251.9dp; top: 172.1dp; width: 23.4dp; height: 20.7dp;"/>
+                <img class="part dpad-down" src="Images/Gamepad/Xbox/DpadDown.png"
+                    style="left: 251.9dp; top: 208.0dp; width: 23.7dp; height: 18.7dp;"/>
+                <img class="part dpad-left" src="Images/Gamepad/Xbox/DpadLeft.png"
+                    style="left: 233.8dp; top: 189.0dp; width: 22.0dp; height: 24.0dp;"/>
+                <img class="part dpad-right" src="Images/Gamepad/Xbox/DpadRight.png"
+                    style="left: 271.2dp; top: 188.7dp; width: 22.3dp; height: 24.2dp;"/>
+                <img class="part north" src="Images/Gamepad/Xbox/North.png"
+                    style="left: 399.3dp; top: 103.8dp; width: 27.5dp; height: 27.8dp;"/>
+                <img class="part south" src="Images/Gamepad/Xbox/South.png"
+                    style="left: 398.0dp; top: 152.0dp; width: 27.8dp; height: 27.8dp;"/>
+                <img class="part west" src="Images/Gamepad/Xbox/West.png"
+                    style="left: 372.3dp; top: 128.9dp; width: 27.8dp; height: 27.8dp;"/>
+                <img class="part east" src="Images/Gamepad/Xbox/East.png"
+                    style="left: 424.9dp; top: 127.0dp; width: 27.8dp; height: 27.8dp;"/>
+                <img class="part start" src="Images/Gamepad/Xbox/Start.png"
+                    style="left: 331.6dp; top: 133.6dp; width: 19.0dp; height: 19.3dp;"/>
+                <img class="part back" src="Images/Gamepad/Xbox/Back.png"
+                    style="left: 275.9dp; top: 133.6dp; width: 19.3dp; height: 19.3dp;"/>
+                <img class="part left-trigger" src="Images/Gamepad/Xbox/LeftTrigger.png"
+                    style="left: 188.6dp; top: 36.6dp; width: 38.6dp; height: 33.3dp;"/>
+                <img class="part right-trigger" src="Images/Gamepad/Xbox/RightTrigger.png"
+                    style="left: 399.1dp; top: 36.6dp; width: 38.8dp; height: 33.3dp;"/>
+                <img class="part left-shoulder" src="Images/Gamepad/Xbox/LeftShoulder.png"
+                    style="left: 179.5dp; top: 58.1dp; width: 82.4dp; height: 20.1dp;"/>
+                <img class="part right-shoulder" src="Images/Gamepad/Xbox/RightShoulder.png"
+                    style="left: 364.6dp; top: 58.1dp; width: 82.6dp; height: 20.1dp;"/>
+                <div class="call left-shoulder">
+                    <img src="Images/Gamepad/Xbox/LeftShoulderCallout.png"
+                        style="left: -4.0dp; top: 49.0dp; width: 194.0dp; height: 28.0dp;"/>
+                    <div class="caption" style="left: 1.8dp; top: 26.8dp;">WEAPON WHEEL</div>
+                </div>
+                <div class="call left-stick">
+                    <img src="Images/Gamepad/Xbox/LeftStickCallout.png"
+                        style="left: -4.0dp; top: 121.0dp; width: 202.0dp; height: 23.0dp;"/>
+                    <div class="caption" style="left: 1.8dp; top: 98.4dp;">MOVE</div>
+                </div>
+                <div class="call dpad-up">
+                    <img src="Images/Gamepad/Xbox/DpadUpCallout.png"
+                        style="left: -4.0dp; top: 177.0dp; width: 263.0dp; height: 24.0dp;"/>
+                    <div class="caption" style="left: 1.8dp; top: 167.3dp;">FLASHLIGHT</div>
+                </div>
+                <div class="call start">
+                    <img src="Images/Gamepad/Xbox/StartCallout.png"
+                        style="left: 335.0dp; top: 19.0dp; width: 73.0dp; height: 121.0dp;"/>
+                    <div class="caption right" style="left: 202.6dp; top: -3.5dp;">PAUSE</div>
+                </div>
+                <div class="call right-trigger">
+                    <img src="Images/Gamepad/Xbox/RightTriggerCallout.png"
+                        style="left: 423.0dp; top: 30.0dp; width: 205.0dp; height: 26.0dp;"/>
+                    <div class="caption right" style="left: 422.5dp; top: 7.5dp;">FIRE</div>
+                </div>
+                <div class="call north">
+                    <img src="Images/Gamepad/Xbox/NorthCallout.png"
+                        style="left: 419.0dp; top: 91.0dp; width: 209.0dp; height: 27.0dp;"/>
+                    <div class="caption right" style="left: 422.5dp; top: 68.1dp;">NEXT WEAPON</div>
+                </div>
+                <div class="call south">
+                    <img src="Images/Gamepad/Xbox/SouthCallout.png"
+                        style="left: 418.0dp; top: 164.0dp; width: 210.0dp; height: 22.0dp;"/>
+                    <div class="caption right" style="left: 422.5dp; top: 152.1dp;">JUMP</div>
+                </div>
+                <div class="call right-stick">
+                    <img src="Images/Gamepad/Xbox/RightStickCallout.png"
+                        style="left: 381.0dp; top: 204.0dp; width: 247.0dp; height: 27.0dp;"/>
+                    <div class="caption right" style="left: 422.5dp; top: 197.6dp;">LOOK</div>
+                </div>
+                <div class="stick" style="left: 215.6dp; top: 147.1dp;"><img class="dead-zone"
+                    src="Images/Gamepad/DeadZone.png"/></div>
+                <div class="stick" style="left: 364.1dp; top: 202.2dp;"><img class="dead-zone"
+                    src="Images/Gamepad/DeadZone.png"/></div>
+            </div>
+            <div class="gamepad" id="gamepad-playstation">
+                <img class="wash" src="Images/Gamepad/PlayStation/Wash.png"/>
+                <img class="lines" src="Images/Gamepad/PlayStation/Lines.png"/>
+                <img class="part left-stick" src="Images/Gamepad/PlayStation/LeftStick.png"
+                    style="left: 230.7dp; top: 179.0dp; width: 49.3dp; height: 53.2dp;"/>
+                <img class="part right-stick" src="Images/Gamepad/PlayStation/RightStick.png"
+                    style="left: 345.9dp; top: 179.0dp; width: 49.3dp; height: 53.2dp;"/>
+                <img class="part dpad-up" src="Images/Gamepad/PlayStation/DpadUp.png"
+                    style="left: 183.6dp; top: 122.0dp; width: 24.2dp; height: 28.9dp;"/>
+                <img class="part dpad-down" src="Images/Gamepad/PlayStation/DpadDown.png"
+                    style="left: 185.6dp; top: 155.1dp; width: 24.5dp; height: 28.9dp;"/>
+                <img class="part dpad-left" src="Images/Gamepad/PlayStation/DpadLeft.png"
+                    style="left: 164.3dp; top: 140.7dp; width: 30.6dp; height: 24.5dp;"/>
+                <img class="part dpad-right" src="Images/Gamepad/PlayStation/DpadRight.png"
+                    style="left: 198.8dp; top: 140.7dp; width: 30.3dp; height: 24.5dp;"/>
+                <img class="part north" src="Images/Gamepad/PlayStation/North.png"
+                    style="left: 416.1dp; top: 115.1dp; width: 28.9dp; height: 26.7dp;"/>
+                <img class="part south" src="Images/Gamepad/PlayStation/South.png"
+                    style="left: 415.6dp; top: 163.1dp; width: 28.7dp; height: 26.7dp;"/>
+                <img class="part west" src="Images/Gamepad/PlayStation/West.png"
+                    style="left: 387.5dp; top: 140.2dp; width: 28.7dp; height: 26.7dp;"/>
+                <img class="part east" src="Images/Gamepad/PlayStation/East.png"
+                    style="left: 443.7dp; top: 139.4dp; width: 28.7dp; height: 26.4dp;"/>
+                <img class="part start" src="Images/Gamepad/PlayStation/Start.png"
+                    style="left: 393.5dp; top: 106.3dp; width: 13.8dp; height: 19.8dp;"/>
+                <img class="part back" src="Images/Gamepad/PlayStation/Back.png"
+                    style="left: 218.1dp; top: 106.3dp; width: 14.0dp; height: 19.8dp;"/>
+                <img class="part left-trigger" src="Images/Gamepad/PlayStation/LeftTrigger.png"
+                    style="left: 173.2dp; top: 44.3dp; width: 53.4dp; height: 32.0dp;"/>
+                <img class="part right-trigger" src="Images/Gamepad/PlayStation/RightTrigger.png"
+                    style="left: 399.1dp; top: 44.3dp; width: 53.4dp; height: 32.0dp;"/>
+                <img class="part left-shoulder" src="Images/Gamepad/PlayStation/LeftShoulder.png"
+                    style="left: 167.1dp; top: 65.0dp; width: 59.2dp; height: 31.7dp;"/>
+                <img class="part right-shoulder" src="Images/Gamepad/PlayStation/RightShoulder.png"
+                    style="left: 399.6dp; top: 65.0dp; width: 59.2dp; height: 31.7dp;"/>
+                <div class="call left-shoulder">
+                    <img src="Images/Gamepad/PlayStation/LeftShoulderCallout.png"
+                        style="left: -4.0dp; top: 49.0dp; width: 179.0dp; height: 36.0dp;"/>
+                    <div class="caption" style="left: 1.8dp; top: 26.8dp;">WEAPON WHEEL</div>
+                </div>
+                <div class="call dpad-up">
+                    <img src="Images/Gamepad/PlayStation/DpadUpCallout.png"
+                        style="left: -4.0dp; top: 115.0dp; width: 194.0dp; height: 21.0dp;"/>
+                    <div class="caption" style="left: 1.8dp; top: 92.9dp;">FLASHLIGHT</div>
+                </div>
+                <div class="call left-stick">
+                    <img src="Images/Gamepad/PlayStation/LeftStickCallout.png"
+                        style="left: -4.0dp; top: 190.0dp; width: 241.0dp; height: 18.0dp;"/>
+                    <div class="caption" style="left: 1.8dp; top: 167.3dp;">MOVE</div>
+                </div>
+                <div class="call start">
+                    <img src="Images/Gamepad/PlayStation/StartCallout.png"
+                        style="left: 382.0dp; top: 19.0dp; width: 73.0dp; height: 96.0dp;"/>
+                    <div class="caption right" style="left: 249.2dp; top: -3.5dp;">PAUSE</div>
+                </div>
+                <div class="call right-trigger">
+                    <img src="Images/Gamepad/PlayStation/RightTriggerCallout.png"
+                        style="left: 438.0dp; top: 30.0dp; width: 190.0dp; height: 34.0dp;"/>
+                    <div class="caption right" style="left: 422.5dp; top: 7.5dp;">FIRE</div>
+                </div>
+                <div class="call north">
+                    <img src="Images/Gamepad/PlayStation/NorthCallout.png"
+                        style="left: 437.0dp; top: 91.0dp; width: 191.0dp; height: 37.0dp;"/>
+                    <div class="caption right" style="left: 422.5dp; top: 68.1dp;">NEXT WEAPON</div>
+                </div>
+                <div class="call south">
+                    <img src="Images/Gamepad/PlayStation/SouthCallout.png"
+                        style="left: 437.0dp; top: 175.0dp; width: 191.0dp; height: 20.0dp;"/>
+                    <div class="caption right" style="left: 422.5dp; top: 161.8dp;">JUMP</div>
+                </div>
+                <div class="call right-stick">
+                    <img src="Images/Gamepad/PlayStation/RightStickCallout.png"
+                        style="left: 388.0dp; top: 204.0dp; width: 240.0dp; height: 27.0dp;"/>
+                    <div class="caption right" style="left: 422.5dp; top: 197.6dp;">LOOK</div>
+                </div>
+                <div class="stick" style="left: 255.5dp; top: 205.5dp;"><img class="dead-zone"
+                    src="Images/Gamepad/DeadZone.png"/></div>
+                <div class="stick" style="left: 370.4dp; top: 205.5dp;"><img class="dead-zone"
+                    src="Images/Gamepad/DeadZone.png"/></div>
+            </div>
+            <div class="waves" id="gamepad-waves-left"><img src="Images/Gamepad/Waves.png"/></div>
+            <div class="waves" id="gamepad-waves-right"><img src="Images/Gamepad/Waves.png"/></div>
+            <div class="hint-title" id="gamepad-letter-title"></div>
+            <div id="gamepad-letter-text"></div>
         </div>
         <div class="options-buttons">
             <div class="item" id="controls-save">SAVE</div>

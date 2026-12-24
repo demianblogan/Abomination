@@ -44,6 +44,8 @@ set(TEST_SOURCES
     Gameplay/GameplaySettingsFilesTests.cpp
     Gameplay/Animation/AnimatorTests.cpp
     Gameplay/Camera/FreeFlyCameraControllerTests.cpp
+    Gameplay/Camera/AimAssistTests.cpp
+    Gameplay/Camera/StickLookTests.cpp
     Gameplay/Characters/ArmorTests.cpp
     Gameplay/Characters/CharacterCollisionTests.cpp
     Gameplay/Characters/HealthTests.cpp
@@ -65,6 +67,7 @@ set(TEST_SOURCES
     Gameplay/Player/PlayerDeathTests.cpp
     Gameplay/Player/PlayerSystemTests.cpp
     Gameplay/Player/PlayerTests.cpp
+    Gameplay/Player/VibrationTests.cpp
     Gameplay/Weapons/AmmoTests.cpp
     Gameplay/Weapons/AxeTests.cpp
     Gameplay/Weapons/CrosshairTests.cpp
@@ -77,6 +80,7 @@ set(TEST_SOURCES
     Gameplay/Weapons/WeaponViewModelTests.cpp
 
     Input/ActionStatesTests.cpp
+    Input/GamepadTests.cpp
     Input/InputBindingsTests.cpp
     Input/InputNamesTests.cpp
     Input/KeyboardTests.cpp
@@ -86,6 +90,7 @@ set(TEST_SOURCES
     Physics/CharacterMovementMapTests.cpp
     Physics/CharacterMovementTests.cpp
 
+    Platform/GamepadsTests.cpp
     Platform/RmlUiFileInterfaceTests.cpp
     Platform/VSyncModeTests.cpp
     Platform/WindowSizingTests.cpp
@@ -129,6 +134,7 @@ set(TEST_SOURCES
 
     UI/AudioOptionRowsTests.cpp
     UI/ControlOptionRowsTests.cpp
+    UI/GamepadLetterTests.cpp
     UI/GameplayOptionRowsTests.cpp
     UI/LanguageOptionRowsTests.cpp
     UI/OptionPicturesTests.cpp

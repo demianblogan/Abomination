@@ -3,6 +3,7 @@
 #include "Gameplay/Camera/MouseLook.h"
 #include "Input/ActionStates.h"
 
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <glm/vec3.hpp>
@@ -12,6 +13,13 @@
 namespace Abomination::Gameplay
 {
     using Input::Action;
+
+    namespace
+    {
+        // The slowest walk, as a share of the full speed: a stick pushed just out of its dead zone. Any slower the friction
+        // of the ground takes away more speed than the feet give, and the player would hardly creep.
+        constexpr float SlowestWalk = 0.25f;
+    }
 
     PlayerController::PlayerController(const PlayerControllerSettings& settings) noexcept
         : m_settings(settings)
@@ -40,9 +48,11 @@ namespace Abomination::Gameplay
 
         glm::vec3 direction = forward * forwardInput + right * rightInput;
 
-        // W + D together must not be faster than W alone: the length is made 1 in every direction.
-        if (direction != glm::vec3(0.0f))
-            direction = glm::normalize(direction);
+        // W + D together must not be faster than W alone: the length is at most 1 in every direction. A stick pushed less
+        // gives a shorter one, down to the slowest walk: the player goes as fast as the stick is pushed.
+        const float push = glm::min(glm::length(direction), 1.0f);
+        if (push > 0.0f)
+            direction = glm::normalize(direction) * glm::mix(SlowestWalk, 1.0f, push);
 
         // The jump press goes to this command only: holding the key does not jump again on landing, it has to be pressed
         // again, like in Quake.

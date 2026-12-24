@@ -14,9 +14,13 @@ namespace Abomination::Platform
 
     std::expected<SDLLibrary, std::string> SDLLibrary::Initialize()
     {
-        // The video subsystem is enough for now: it creates windows and OpenGL contexts and also starts the events subsystem.
+        // The video subsystem creates windows and OpenGL contexts and also starts the events subsystem.
         if (!SDL_Init(SDL_INIT_VIDEO))
             return std::unexpected(std::format("Failed to initialize SDL: {}", SDL_GetError()));
+
+        // Gamepads are a subsystem of their own. The game is played without them just as well, so it goes on if they fail.
+        if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
+            Core::Log::Write(LogCategory::Platform, LogLevel::Warning, "Gamepads not available: {}", SDL_GetError());
 
         const int version = SDL_GetVersion();
         Core::Log::Write(LogCategory::Platform, LogLevel::Info, "SDL {}.{}.{} initialized", SDL_VERSIONNUM_MAJOR(version),

@@ -155,6 +155,7 @@ namespace Abomination::Gameplay
                               const Core::Transform& eyes, const ShotResult& result)
         {
             audio.Play(weapon.fireSound);
+            StartVibration(state.vibration, VibrationEvent::ShotgunShot);
             ++weapon.shotCount;
 
             // One confirmation per shot, however many pellets hit: a kill sounds different from a hit.
@@ -213,6 +214,8 @@ namespace Abomination::Gameplay
             RequestWeapon(*weaponSwitch, WeaponSlot::Axe);
         if (actions.WasActionStarted(Input::Action::SelectWeapon2))
             RequestWeapon(*weaponSwitch, WeaponSlot::Shotgun);
+        if (actions.WasActionStarted(Input::Action::SelectNextWeapon))
+            RequestWeapon(*weaponSwitch, StepWeaponSlot(weaponSwitch->wanted, 1));
         TurnMouseWheel(*weaponSwitch, wheelNotches);
     }
 
@@ -258,7 +261,10 @@ namespace Abomination::Gameplay
                 if (result.hasStartedSwing)
                     audio.Play(axe->sounds.swing);
                 if (result.hasHurt || result.hasHitWall)
+                {
                     audio.Play(axe->sounds.hits[static_cast<std::size_t>(result.hitSurface)], result.hitPoint);
+                    StartVibration(state.vibration, VibrationEvent::AxeHit);
+                }
                 // The hit markers and their sounds count every weapon's hits (see Weapon::hitCount).
                 if (result.hasKilled)
                 {

@@ -94,8 +94,8 @@ namespace Abomination::UI
         ImGui::SeparatorText("Other");
         if (BeginControlsTable("Other", actionColumnWidth))
         {
-            DrawRow("Look around", "Mouse");
-            DrawRow("Start again after GAME OVER", "Any key or mouse button");
+            DrawRow("Look around", "Mouse, right stick");
+            DrawRow("Start again after GAME OVER", "Any key or button");
             DrawRow("Restart the level", "Levels > Restart level");
             ImGui::EndTable();
         }

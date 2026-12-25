@@ -64,6 +64,39 @@
         </div>
     </div>
 
+    <!-- A letter found, at the top right: what it is, the button that opens it (the key, or the D-pad of the gamepad in the
+         hands with its lower arm lit) and its picture, on a strip that thins out to the left. -->
+    <div id="letter-hint">
+        <div id="letter-hint-words">
+            <div id="letter-hint-title">LETTER FOUND</div>
+            <div id="letter-hint-press">
+                <span>Press</span>
+                <div id="letter-hint-key">L</div>
+                <div class="pad" id="letter-hint-xbox">
+                    <img src="Images/Gamepad/Xbox/DpadUp.png" style="left: 13.6dp; top: 0; width: 17.6dp; height: 15.5dp;"/>
+                    <img src="Images/Gamepad/Xbox/DpadLeft.png"
+                        style="left: 0; top: 12.7dp; width: 16.5dp; height: 18.0dp;"/>
+                    <img src="Images/Gamepad/Xbox/DpadRight.png"
+                        style="left: 28.0dp; top: 12.4dp; width: 16.7dp; height: 18.2dp;"/>
+                    <img class="lit" src="Images/Gamepad/Xbox/DpadDown.png"
+                        style="left: 13.6dp; top: 26.9dp; width: 17.8dp; height: 14.0dp;"/>
+                </div>
+                <div class="pad" id="letter-hint-playstation">
+                    <img src="Images/Gamepad/PlayStation/DpadUp.png"
+                        style="left: 13.1dp; top: 0; width: 16.5dp; height: 19.7dp;"/>
+                    <img src="Images/Gamepad/PlayStation/DpadLeft.png"
+                        style="left: 0; top: 12.7dp; width: 20.8dp; height: 16.7dp;"/>
+                    <img src="Images/Gamepad/PlayStation/DpadRight.png"
+                        style="left: 23.5dp; top: 12.7dp; width: 20.6dp; height: 16.7dp;"/>
+                    <img class="lit" src="Images/Gamepad/PlayStation/DpadDown.png"
+                        style="left: 14.5dp; top: 22.5dp; width: 16.7dp; height: 19.7dp;"/>
+                </div>
+                <span>to read it</span>
+            </div>
+        </div>
+        <img id="letter-hint-icon" src="Icons/Letter.png"/>
+    </div>
+
     <!-- The weapon wheel, over its ring (drawn by the game): the icons and the numbers of the keys of the segments, in
          their order round the wheel, and the ammunition of the chosen weapon in the middle. Placed by code. -->
     <div id="wheel">

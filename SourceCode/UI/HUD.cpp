@@ -97,6 +97,9 @@ namespace Abomination::UI
         constexpr float AmmoPeekDuration = 2.0f;
         constexpr float AmmoPeekMoveDuration = 0.2f;
 
+        // How far to the right the hint of a letter found begins and ends (dp).
+        constexpr float LetterHintSlide = 40.0f;
+
         // The arcs of the damage direction: at this part of the window height from the middle, gone after
         // DamageArcDuration seconds (fading out all the time).
         constexpr float DamageArcRadius = 0.25f;
@@ -159,6 +162,12 @@ namespace Abomination::UI
         }
         for (std::size_t index = 0; index < hud.m_pelletDots.size(); ++index)
             hud.m_pelletDots[index].element = document.GetElementById(std::format("pellet-{}", index));
+        hud.m_letterHint = document.GetElementById("letter-hint");
+        hud.m_letterHintIcon = document.GetElementById("letter-hint-icon");
+        hud.m_letterHintPress = document.GetElementById("letter-hint-press");
+        hud.m_letterHintKey = document.GetElementById("letter-hint-key");
+        hud.m_letterHintPads = {document.GetElementById("letter-hint-xbox"),
+                                document.GetElementById("letter-hint-playstation")};
         hud.m_wheel = document.GetElementById("wheel");
         for (std::size_t index = 0; index < hud.m_wheelIcons.size(); ++index)
         {
@@ -210,6 +219,7 @@ namespace Abomination::UI
 
         UpdateReactions(gameplay, registry, viewportSize, deltaTime);
         UpdateWeaponWheel(gameplay, registry, viewportSize);
+        UpdateLetterHint(gameplay);
 
         // With the shotgun the circle is exactly as wide as the spread on the screen (it shows where the pellets land),
         // widened by the pulse of a shot. With the axe it is a small ring, shown only while something is within reach.
@@ -228,6 +238,46 @@ namespace Abomination::UI
         const float spreadRadius =
             Gameplay::CalculateSpreadRadiusOnScreen(weapon.settings.spreadAngle, verticalFOV, viewportSize.y);
         UpdateCrosshair(gameplay, registry, spreadRadius * (1.0f + m_pulse), false, true, pixelsPerDp, deltaTime);
+    }
+
+    void HUD::SetLetterPrompt(const ButtonPrompt& prompt)
+    {
+        // Nothing bound: only the news, without a button.
+        const bool isGamepad = prompt.gamepad.has_value();
+        SetProperty(m_letterHintPress, "display", isGamepad || !prompt.key.empty() ? "flex" : "none");
+        SetProperty(m_letterHintKey, "display", isGamepad ? "none" : "block");
+        for (std::size_t kind = 0; kind < m_letterHintPads.size(); ++kind)
+        {
+            const bool isInHands = isGamepad && kind == static_cast<std::size_t>(*prompt.gamepad);
+            SetProperty(m_letterHintPads[kind], "display", isInHands ? "block" : "none");
+        }
+        if (m_letterHintKey != nullptr && !isGamepad && prompt.key != m_shownLetterKey)
+        {
+            m_letterHintKey->SetInnerRML(prompt.key);
+            m_shownLetterKey = prompt.key;
+        }
+    }
+
+    glm::vec2 HUD::GetLetterHintPlace() const
+    {
+        if (m_letterHintIcon == nullptr)
+            return glm::vec2(0.0f);
+        const Rml::Vector2f corner = m_letterHintIcon->GetAbsoluteOffset(Rml::BoxArea::Border);
+        const Rml::Vector2f size = m_letterHintIcon->GetBox().GetSize(Rml::BoxArea::Border);
+        return {corner.x + size.x * 0.5f, corner.y + size.y * 0.5f};
+    }
+
+    void HUD::UpdateLetterHint(const Gameplay::GameplayState& gameplay)
+    {
+        const float opacity = Gameplay::CalculateLetterHintOpacity(gameplay.letters);
+        SetVisible(m_letterHint, opacity > 0.0f);
+        if (opacity <= 0.0f)
+            return;
+        SetOpacity(m_letterHint, opacity);
+
+        // Slower and slower towards its place (the square of what is left of the way).
+        const float left = (1.0f - opacity) * (1.0f - opacity);
+        SetProperty(m_letterHint, "transform", std::format("translateX({:.1f}dp)", LetterHintSlide * left));
     }
 
     void HUD::UpdateGains(const Gameplay::GameplayState& gameplay, float deltaTime)

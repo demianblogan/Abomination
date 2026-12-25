@@ -78,6 +78,7 @@ namespace Abomination::Gameplay
                 }
                 break;
             case PickupEffect::Letter:
+                FindLetter(state.letters);
                 audio.Play(state.pickupSounds.letter);
                 break;
             }

@@ -4,6 +4,7 @@
 #include "UI/LoadingScreen.h"
 #include "UI/MainMenu.h"
 #include "UI/OptionsMenu.h"
+#include "UI/LettersMenu.h"
 #include "UI/PauseMenu.h"
 
 #include <entt/entt.hpp>
@@ -44,6 +45,7 @@ namespace Abomination::Renderer
 namespace Abomination::UI
 {
     class HUD;
+    struct ButtonPrompt;
 
     // The game interface (the HUD, the death screen, later the menus), built with RmlUi: documents written like web pages
     // (.rml, like HTML) with style sheets (.rcss, like CSS) in Assets/UI. RmlUi lays them out, handles the mouse and the
@@ -89,7 +91,20 @@ namespace Abomination::UI
         void UpdatePauseMenu(float deltaTime);
         [[nodiscard]] float GetPauseDarkening() const;
         [[nodiscard]] PauseMenuChoice TakePauseMenuChoice();
-        // The sounds of the main menu, the pause menu and the options since the last call, once (see MenuSound).
+
+        // The letters of the story (see LettersMenu), shown over the stopped game as the pause menu is (GetPauseDarkening is
+        // theirs then): the letter just found opens out of the picture of its hint; the journal of all of them; whether they
+        // are shown, whether it is the journal; taken off the screen at once; moved on by the real time
+        // of the frame; whether the player closed them since the last call, once.
+        void ShowFoundLetter(std::string_view text);
+        void ShowLettersJournal(Journal journal);
+        [[nodiscard]] bool AreLettersShown() const;
+        [[nodiscard]] bool IsLettersJournalShown() const;
+        void CloseLetters();
+        void UpdateLetters(float deltaTime);
+        [[nodiscard]] bool TakeLettersClosing();
+
+        // The sounds of the main menu, the pause menu, the letters and the options since the last call, once (see MenuSound).
         [[nodiscard]] std::vector<MenuSound> TakeMenuSounds();
 
         // The keys of the menu shown in front (the options over the main menu or the pause menu, else that menu): its
@@ -101,7 +116,7 @@ namespace Abomination::UI
 
         // Once per frame while the player uses a gamepad in a menu: the hidden cursor no longer lies on any item, and
         // something is always selected (see MenuScreen::KeepSelection). The Menu button in the pause menu: see
-        // PauseMenu::Resume.
+        // PauseMenu::Resume; over the letters it closes them.
         void UseGamepadInMenu();
         void ResumeFromPauseMenu();
 
@@ -118,6 +133,9 @@ namespace Abomination::UI
 
         // What the Gameplay options let the HUD show (see HUD::SetGameplayOptions).
         void SetGameplayOptions(const GameplayOptions& options);
+
+        // The button the hint of a letter found names (see HUD::SetLetterPrompt).
+        void SetLetterPrompt(const ButtonPrompt& prompt);
 
         // The options (see OptionsMenu): the options now and the resolutions of the monitor; the options
         // after each change, once; whether to save them, once; how much of the title of the menu is seen.
@@ -187,6 +205,7 @@ namespace Abomination::UI
         std::unique_ptr<OptionsMenu> m_optionsMenu;
         std::unique_ptr<MainMenu> m_mainMenu;
         std::unique_ptr<PauseMenu> m_pauseMenu;
+        std::unique_ptr<LettersMenu> m_lettersMenu;
 
         // Owned by the context: the splash screen.
         Rml::ElementDocument* m_splashDocument = nullptr;

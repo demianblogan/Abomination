@@ -13,6 +13,7 @@
 #include "Gameplay/Effects/WindLitter.h"
 #include "Gameplay/Effects/WorldSounds.h"
 #include "Gameplay/Enemies/DogMind.h"
+#include "Gameplay/Letters/Letters.h"
 #include "Gameplay/Player/Footsteps.h"
 #include "Gameplay/Player/PlayerController.h"
 #include "Gameplay/Player/Flashlight.h"
@@ -143,11 +144,13 @@ namespace Abomination::Gameplay
         std::vector<entt::entity> pickups;
 
         // How many things the player has picked up so far, and the kinds of the last ones (numbers in GetPickupKinds): number
-        // n is at n % size. The HUD remembers how many it has seen and flashes the numbers
-        // the new ones add to.
+        // n is at n % size. The HUD remembers how many it has seen and flashes the numbers the new ones add to.
         int pickupCount = 0;
         std::array<std::size_t, 4> lastPickups{};
         PickupSounds pickupSounds;
+
+        // The letters of the story (see Letters.h).
+        Letters letters;
 
         // Whether a glowing line is drawn around them (an option of the player, see Renderer::ModelOutline).
         bool arePickupOutlinesEnabled = true;

@@ -1,0 +1,155 @@
+<rml>
+<head>
+    <title>Letters</title>
+    <link type="text/rcss" href="Base.rcss"/>
+    <link type="text/rcss" href="Menu.rcss"/>
+    <link type="text/rcss" href="Letters.rcss"/>
+</head>
+<!-- The letters of the story (see UI::LettersMenu): the journal of all of them and the page of one. The level stands still
+     behind them, blurred and dark (drawn by Renderer::PauseBackdrop). -->
+<body>
+    <!-- The journal: a row for every episode, its four letters. The names are set by the menu ("..." until the player has got
+         there); a letter found has the class "found". -->
+    <div class="page" id="letters-page">
+        <div id="letters-title">LETTERS<div id="letters-line"><div class="half"></div><div class="half right"></div></div></div>
+        <div class="row" id="episode-1">
+            <div class="episode">EPISODE 1<div class="episode-name" id="episode-1-name">...</div></div>
+            <div class="item letter" id="letter-11">
+                <div class="icon" id="letter-11-icon">
+                    <img class="glow" id="letter-11-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-11-name">...</div>
+            </div>
+            <div class="item letter" id="letter-12">
+                <div class="icon" id="letter-12-icon">
+                    <img class="glow" id="letter-12-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-12-name">...</div>
+            </div>
+            <div class="item letter" id="letter-13">
+                <div class="icon" id="letter-13-icon">
+                    <img class="glow" id="letter-13-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-13-name">...</div>
+            </div>
+            <div class="item letter" id="letter-14">
+                <div class="icon" id="letter-14-icon">
+                    <img class="glow" id="letter-14-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-14-name">...</div>
+            </div>
+        </div>
+        <div class="row" id="episode-2">
+            <div class="episode">EPISODE 2<div class="episode-name" id="episode-2-name">...</div></div>
+            <div class="item letter" id="letter-21">
+                <div class="icon" id="letter-21-icon">
+                    <img class="glow" id="letter-21-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-21-name">...</div>
+            </div>
+            <div class="item letter" id="letter-22">
+                <div class="icon" id="letter-22-icon">
+                    <img class="glow" id="letter-22-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-22-name">...</div>
+            </div>
+            <div class="item letter" id="letter-23">
+                <div class="icon" id="letter-23-icon">
+                    <img class="glow" id="letter-23-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-23-name">...</div>
+            </div>
+            <div class="item letter" id="letter-24">
+                <div class="icon" id="letter-24-icon">
+                    <img class="glow" id="letter-24-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-24-name">...</div>
+            </div>
+        </div>
+        <div class="row" id="episode-3">
+            <div class="episode">EPISODE 3<div class="episode-name" id="episode-3-name">...</div></div>
+            <div class="item letter" id="letter-31">
+                <div class="icon" id="letter-31-icon">
+                    <img class="glow" id="letter-31-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-31-name">...</div>
+            </div>
+            <div class="item letter" id="letter-32">
+                <div class="icon" id="letter-32-icon">
+                    <img class="glow" id="letter-32-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-32-name">...</div>
+            </div>
+            <div class="item letter" id="letter-33">
+                <div class="icon" id="letter-33-icon">
+                    <img class="glow" id="letter-33-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-33-name">...</div>
+            </div>
+            <div class="item letter" id="letter-34">
+                <div class="icon" id="letter-34-icon">
+                    <img class="glow" id="letter-34-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-34-name">...</div>
+            </div>
+        </div>
+        <div class="row" id="episode-4">
+            <div class="episode">EPISODE 4<div class="episode-name" id="episode-4-name">...</div></div>
+            <div class="item letter" id="letter-41">
+                <div class="icon" id="letter-41-icon">
+                    <img class="glow" id="letter-41-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-41-name">...</div>
+            </div>
+            <div class="item letter" id="letter-42">
+                <div class="icon" id="letter-42-icon">
+                    <img class="glow" id="letter-42-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-42-name">...</div>
+            </div>
+            <div class="item letter" id="letter-43">
+                <div class="icon" id="letter-43-icon">
+                    <img class="glow" id="letter-43-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-43-name">...</div>
+            </div>
+            <div class="item letter" id="letter-44">
+                <div class="icon" id="letter-44-icon">
+                    <img class="glow" id="letter-44-glow" src="Icons/LetterGlow.png"/><img class="grey-letter"
+                        src="Icons/LetterGrey.png"/><img class="found-letter" src="Icons/Letter.png"/>
+                </div>
+                <div class="level-name" id="letter-44-name">...</div>
+            </div>
+        </div>
+        <div class="letters-back">
+            <div class="item" id="letters-back">BACK</div>
+        </div>
+    </div>
+
+    <div class="page" id="letter-page">
+        <!-- The sheet: its flight and its opacity are set by the menu, its text comes from Assets/Letters. -->
+        <div id="letter-sheet">
+            <div id="letter-text"></div>
+        </div>
+        <!-- BACK as under the letter of the Credits. -->
+        <div class="letters-back">
+            <div class="item" id="letter-back">BACK</div>
+        </div>
+    </div>
+</body>
+</rml>

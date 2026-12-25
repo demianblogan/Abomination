@@ -14,10 +14,12 @@ namespace Abomination::World
         Episode episode;
         Core::SettingsFile file;
         file.Bind("name", episode.name);
+        file.Bind("story", episode.isInStory);
         file.Bind("color_grade", episode.colorGradePath);
         file.Bind("levels", episode.levelPaths);
         file.Bind("level_names", episode.levelNames);
         file.Bind("loading_bar", episode.loadingBarPath);
+        file.Bind("letters", episode.letterPaths);
         if (const std::expected<void, std::string> read = file.Read(text); !read.has_value())
             return std::unexpected(read.error());
 
@@ -64,5 +66,12 @@ namespace Abomination::World
     std::string GetLevelName(std::string_view levelPath)
     {
         return Core::ToUTF8String(std::filesystem::path(levelPath).stem());
+    }
+
+    std::string GetLevelTitle(const Episode& episode, std::size_t level)
+    {
+        if (level < episode.levelNames.size() && !episode.levelNames[level].empty())
+            return episode.levelNames[level];
+        return GetLevelName(episode.levelPaths[level]);
     }
 }

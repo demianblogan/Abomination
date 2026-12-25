@@ -90,6 +90,11 @@ namespace Abomination::UI
         ExpectEveryGameCharacter("AlegreyaSCLiningBold.ttf");
     }
 
+    TEST(GameFonts, HandwritingFontHasEveryLetterOfTheGame)
+    {
+        ExpectEveryGameCharacter("Caveat.ttf");
+    }
+
     TEST(GameFonts, ParagraphFontHasEveryLetterOfTheGame)
     {
         ExpectEveryGameCharacter("Alegreya.ttf");

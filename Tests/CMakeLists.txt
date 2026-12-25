@@ -42,6 +42,7 @@ set(TEST_SOURCES
 
     Gameplay/SpinTests.cpp
     Gameplay/GameplaySettingsFilesTests.cpp
+    Gameplay/Letters/LettersTests.cpp
     Gameplay/Pickups/PickupsTests.cpp
     Renderer/ModelOutlineTests.cpp
     Gameplay/Animation/AnimatorTests.cpp
@@ -144,6 +145,8 @@ set(TEST_SOURCES
     UI/GameFontsTests.cpp
     UI/GameOptionsTests.cpp
     UI/GraphicsOptionRowsTests.cpp
+    UI/LettersJournalTests.cpp
+    UI/LetterTextTests.cpp
     UI/MenuMotionTests.cpp
     UI/StyleValuesTests.cpp
 

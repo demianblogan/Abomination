@@ -41,6 +41,9 @@ namespace Abomination::Input
         // While held, the weapon wheel is open (see Gameplay::WeaponWheel): the mouse chooses a weapon, letting go takes it.
         OpenWeaponWheel,
 
+        // The letters of the story (see Gameplay::Letters): the one just found, or all of them.
+        OpenLetters,
+
         // Application
         // Escape: in the level pauses the game (and goes on with it), in a menu goes back a page.
         Pause,

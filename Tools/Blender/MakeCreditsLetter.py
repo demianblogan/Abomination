@@ -6,6 +6,8 @@
 #   blender -b --python Tools/Blender/MakeCreditsLetter.py -- [<output.png>]
 # Writes Assets/UI/Images/CreditsLetter.png by default: 1590 x 974, 1.5 times the size of the letter on a 1080p screen
 # (1060 x 649 dp, see MainMenu.rcss), so it stays sharp on larger screens.
+# Writes the sheet of the letters of the story too, beside it (LetterSheet.png, see Letters.rcss): the same paper turned
+# upright, a little lighter, 1200 x 1470 (800 x 980 dp).
 
 import os
 import sys
@@ -18,6 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUTPUT = ARGUMENTS[0] if ARGUMENTS else os.path.join(ROOT, "Assets", "UI", "Images", "CreditsLetter.png")
 
 WIDTH, HEIGHT = 1590, 974
+SHEET_SIZE = (1200, 1470)
+SHEET_BRIGHTNESS = 1.12
 # Every measure below is in pixels of a picture 2288 wide (where the look was chosen) and scaled to this one.
 SCALE = WIDTH / 2288.0
 
@@ -100,6 +104,17 @@ def main():
     picture.file_format = "PNG"
     picture.save()
     print("LETTER", OUTPUT)
+
+    # The sheet of the letters of the story: a quarter turn clockwise (counterclockwise here, the rows being upside down).
+    sheet = numpy.rot90(pixels, 1).copy()
+    sheet[..., :3] = numpy.clip(sheet[..., :3] * SHEET_BRIGHTNESS, 0, 1)
+    upright = bpy.data.images.new("LetterSheet", HEIGHT, WIDTH, alpha=True)
+    upright.pixels = sheet.astype(numpy.float32).ravel()
+    upright.scale(*SHEET_SIZE)
+    upright.filepath_raw = os.path.join(os.path.dirname(OUTPUT), "LetterSheet.png")
+    upright.file_format = "PNG"
+    upright.save()
+    print("SHEET", upright.filepath_raw)
 
 
 main()

@@ -42,6 +42,7 @@ namespace Abomination::UI
         Back,     // Back a page (BACK, Esc): the press, lower.
         Increase, // A value a step on: a carousel or a slider to the right, the next tab.
         Decrease, // A value a step back, to the left: the same, lower.
+        Paper,    // A letter of the story unfolded.
     };
 
     // An item of a menu as every menu has it: its id in the document, the page it is on, and whether it can be pressed
@@ -118,7 +119,7 @@ namespace Abomination::UI
 
         // Shows the menu from the beginning: firstPage, its items appearing after firstDelay (see MenuMotion::Start).
         // Hides it.
-        void Show(MenuPage firstPage, float firstDelay);
+        void Show(MenuPage firstPage, float firstDelay, float stagger = MenuMotion::RevealStagger);
         void Hide();
 
         // Once per frame while shown, with the real time of the frame: moves the items, acts on a press that is over,

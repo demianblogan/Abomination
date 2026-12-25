@@ -19,6 +19,7 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
                        (Join-Path $repositoryRoot "Build\TexturePreviews\HUDIcons.png"))
 [TextureGen]::RunWeaponIcons((Join-Path $repositoryRoot "Assets\UI\Icons"),
                              (Join-Path $repositoryRoot "Build\TexturePreviews\WeaponIcons.png"))
+[TextureGen]::RunLetterIcon((Join-Path $repositoryRoot "Assets\UI\Icons"))
 [TextureGen]::RunHUDEffects((Join-Path $repositoryRoot "Assets\UI\Images"),
                             (Join-Path $repositoryRoot "Assets\Textures\Episode1\Wall_MossyBrick.png"),
                             (Join-Path $repositoryRoot "Build\TexturePreviews\HUDEffects.png"))

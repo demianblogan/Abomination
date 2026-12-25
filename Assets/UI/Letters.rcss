@@ -1,0 +1,194 @@
+/* The letters of the story (see UI::LettersMenu); what every menu has is in Menu.rcss. */
+
+#letter-page, #letters-page
+{
+    top: 0;
+    height: 100%;
+}
+
+/* The sheet of old paper (Tools/Blender/MakeCreditsLetter.py), its shadow in the picture. Its transform and opacity are
+   set by the menu. */
+#letter-sheet
+{
+    position: absolute;
+    left: 50%;
+    top: 16dp;
+    width: 800dp;
+    height: 980dp;
+    margin-left: -400dp;
+    decorator: image(Images/LetterSheet.png);
+    transform-origin: center;
+    opacity: 0;
+}
+
+/* Written by hand, in ink. */
+#letter-text
+{
+    position: absolute;
+    left: 112dp;
+    top: 100dp;
+    width: 576dp;
+    height: 790dp;
+    text-align: left;
+    font-family: Caveat;
+    font-weight: 500;
+    font-size: 35dp;
+    line-height: 1.24;
+    color: #24150a;
+    opacity: 0;
+}
+
+#letter-text p
+{
+    margin-bottom: 26dp;
+}
+
+/* The title of the journal, a thin golden line under it that fades at its ends (two gradients: the interface draws them of
+   two colors only). */
+#letters-title
+{
+    position: absolute;
+    top: 18dp;
+    width: 100%;
+    font-size: 76dp;
+    color: #c9a45e;
+    font-effect: outline(2dp #000000c0);
+}
+
+#letters-line
+{
+    position: relative;
+    width: 760dp;
+    height: 2dp;
+    margin: 4dp auto 0;
+}
+
+#letters-line .half
+{
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 380dp;
+    height: 2dp;
+    decorator: horizontal-gradient(#c9a45e00 #c9a45e);
+}
+
+#letters-line .half.right
+{
+    left: 380dp;
+    decorator: horizontal-gradient(#c9a45e #c9a45e00);
+}
+
+/* A row: the episode at the left, its four letters. Their tops are set below; between two rows a dim line. */
+.row
+{
+    position: absolute;
+    left: 50%;
+    width: 1650dp;
+    height: 208dp;
+    margin-left: -825dp;
+    border-bottom: 1dp #c9a45e33;
+}
+
+#episode-1 { top: 138dp; }
+#episode-2 { top: 350dp; }
+#episode-3 { top: 562dp; }
+#episode-4 { top: 774dp; border-bottom: 0; }
+
+.episode
+{
+    position: absolute;
+    left: 0;
+    top: 64dp;
+    width: 440dp;
+    text-align: left;
+    font-family: Oswald;
+    font-size: 24dp;
+    color: #a59b84;
+    font-effect: outline(2dp #000000c0);
+}
+
+.episode-name
+{
+    margin-top: 2dp;
+    font-family: IM FELL English SC;
+    font-weight: normal;
+    font-size: 44dp;
+    color: #d8c9a0;
+}
+
+/* A letter: its picture and under it the name of its level. Four pixels of the picture for two of the screen at 1080. */
+.item.letter
+{
+    position: absolute;
+    top: 8dp;
+    width: 300dp;
+    height: 192dp;
+    margin: 0;
+    font-family: Alegreya;
+    font-size: 27dp;
+}
+
+#letter-11, #letter-21, #letter-31, #letter-41 { left: 450dp; }
+#letter-12, #letter-22, #letter-32, #letter-42 { left: 750dp; }
+#letter-13, #letter-23, #letter-33, #letter-43 { left: 1050dp; }
+#letter-14, #letter-24, #letter-34, #letter-44 { left: 1350dp; }
+
+.letter .icon
+{
+    position: relative;
+    width: 128dp;
+    height: 128dp;
+    margin: 0 auto 8dp;
+    transform-origin: center;
+}
+
+.letter .icon img
+{
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 128dp;
+    height: 128dp;
+    z-index: 1;
+}
+
+/* Not found yet: only a shadow of a letter. */
+.letter .icon .grey-letter
+{
+    opacity: 0.4;
+}
+
+/* Round the picture of the selected letter, 8 of its pixels larger on every side; its opacity is set by the menu. */
+.letter .icon .glow
+{
+    left: -16dp;
+    top: -16dp;
+    width: 160dp;
+    height: 160dp;
+    z-index: 0;
+    opacity: 0;
+}
+
+.letter .icon .found-letter
+{
+    display: none;
+}
+
+.letter.found .icon .found-letter
+{
+    display: block;
+}
+
+.letter.found .icon .grey-letter
+{
+    display: none;
+}
+
+/* BACK under the journal and under a sheet, as under the letter of the Credits. */
+.letters-back
+{
+    position: absolute;
+    top: 992dp;
+    width: 100%;
+}

@@ -152,15 +152,16 @@ namespace Abomination::UI
     using BoundInput = std::variant<std::monostate, Input::Key, Input::MouseButton>;
 
     // The actions the player can bind, in the order of the KEY BINDINGS tab; each has a primary and an alternate input.
-    inline constexpr std::array<Input::Action, 10> RebindableActions = {
+    inline constexpr std::array<Input::Action, 11> RebindableActions = {
         Input::Action::MoveForward,     Input::Action::MoveBackward,  Input::Action::MoveLeft, Input::Action::MoveRight,
         Input::Action::Jump,            Input::Action::Fire,          Input::Action::ToggleFlashlight,
-        Input::Action::OpenWeaponWheel, Input::Action::SelectWeapon1, Input::Action::SelectWeapon2};
+        Input::Action::OpenWeaponWheel, Input::Action::SelectWeapon1, Input::Action::SelectWeapon2,
+        Input::Action::OpenLetters};
     inline constexpr int RebindableActionCount = static_cast<int>(RebindableActions.size());
 
     using KeyBindings = std::array<std::array<BoundInput, 2>, RebindableActions.size()>;
 
-    // The keys the game comes with (see Input::InputBindings::CreateDefault): WASD, Space, the left button, F, Q, 1, 2;
+    // The keys the game comes with (see Input::InputBindings::CreateDefault): WASD, Space, the left button, F, Q, 1, 2, L;
     // no alternates.
     [[nodiscard]] KeyBindings GetDefaultKeyBindings();
 

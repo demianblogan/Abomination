@@ -27,6 +27,20 @@ namespace Abomination::World
         EXPECT_EQ(episode->loadingBarPath, "UI/Images/LoadingBarEpisode1.png");
     }
 
+    TEST(Episode, IsInTheStoryUnlessItSaysOtherwise)
+    {
+        EXPECT_TRUE(ParseEpisode("name = Purgatory\nlevels = Maps/Chapel.map\n")->isInStory);
+        EXPECT_FALSE(ParseEpisode("name = Tests\nstory = false\nlevels = Maps/Test.map\n")->isInStory);
+    }
+
+    TEST(Episode, ReadsTheLettersOfTheLevels)
+    {
+        const auto episode = ParseEpisode("name = Purgatory\nlevels = Maps/Chapel.map, Maps/Crypt.map\n"
+                                          "letters = Letters/Episode1Level1.txt\n");
+        ASSERT_TRUE(episode.has_value()) << episode.error();
+        EXPECT_EQ(episode->letterPaths, std::vector<std::string>{"Letters/Episode1Level1.txt"});
+    }
+
     TEST(Episode, NeedsANameAndLevels)
     {
         EXPECT_TRUE(ParseEpisode("name = Tests\nlevels = Maps/Test.map\n").has_value());
@@ -38,5 +52,9 @@ namespace Abomination::World
     TEST(Episode, LevelNameIsTheNameOfTheMap)
     {
         EXPECT_EQ(GetLevelName("Maps/Chapel.map"), "Chapel");
+        // The one the episode gives it goes first.
+        const Episode episode{.levelPaths = {"Maps/Chapel.map", "Maps/Crypt.map"}, .levelNames = {"Church Outskirts"}};
+        EXPECT_EQ(GetLevelTitle(episode, 0), "Church Outskirts");
+        EXPECT_EQ(GetLevelTitle(episode, 1), "Crypt");
     }
 }

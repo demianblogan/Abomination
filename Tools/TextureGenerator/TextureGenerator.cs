@@ -1002,6 +1002,121 @@ public static class TextureGen
         }
     }
 
+    // ---------- The letter ----------
+    static readonly Material IconPaper = new Material("#E4D3A2", "#8A7448", "#6A4A26", 0.12, 0.0, 0.30);
+
+    // Lines of writing turned by angle (degrees) around the middle of the icon: words of uneven length, their letters
+    // reaching up and down.
+    static void Writing(Color[,] icon, int left, int right, int top, int step, int lines, int seed, float angle)
+    {
+        Random random = new Random(seed);
+        Darken(icon, Mask(g => {
+            g.TranslateTransform(32, 32); g.RotateTransform(angle); g.TranslateTransform(-32, -32);
+            for (int l = 0; l < lines; l++)
+            {
+                int y = top + l * step, x = left, end = l == lines - 1 ? (left + right) / 2 : right - random.Next(4);
+                while (x < end)
+                {
+                    int w = Math.Min(3 + random.Next(6), end - x);
+                    g.FillRectangle(White, x, y, w, 1);
+                    for (int i = 0; i < w; i += 2) if (random.Next(3) > 0) g.FillRectangle(White, x + i, y - 1, 1, 1);
+                    if (random.Next(2) == 0) g.FillRectangle(White, x + random.Next(w), y + 1, 1, 1);
+                    x += w + 2;
+                }
+            }
+        }), 0.72);
+    }
+
+    // A letter of the story: an old sheet lying askew, creased where it was folded.
+    static Bitmap LetterIcon()
+    {
+        Color[,] icon = NewIconPixels();
+        Action<Graphics> tilt = g =>
+        {
+            g.TranslateTransform(32, 32);
+            g.RotateTransform(12);
+            g.TranslateTransform(-32, -32);
+        };
+        Paint(icon, Mask(g => { tilt(g); g.FillPolygon(White, new Point[] {
+            new Point(14, 7), new Point(24, 6), new Point(34, 8), new Point(50, 6), new Point(51, 22), new Point(49, 24),
+            new Point(51, 40), new Point(49, 42), new Point(50, 57), new Point(38, 56), new Point(28, 58), new Point(14, 56),
+            new Point(13, 42), new Point(15, 40), new Point(13, 24), new Point(15, 22) }); }), IconPaper, 311);
+        Darken(icon, Mask(g => {
+            tilt(g);
+            g.FillRectangle(White, 13, 23, 40, 2);
+            g.FillRectangle(White, 13, 41, 40, 2);
+        }), 0.35);
+        Darken(icon, Mask(g => {
+            tilt(g);
+            g.FillRectangle(White, 13, 25, 40, 5);
+            g.FillRectangle(White, 13, 43, 40, 5);
+        }), 0.12);
+        Writing(icon, 18, 46, 13, 5, 2, 7, 12);
+        Writing(icon, 18, 46, 28, 5, 3, 8, 12);
+        Writing(icon, 18, 46, 46, 5, 2, 11, 12);
+        return Finish(icon, 313, 0.03);
+    }
+
+    // The golden glow round an icon, for the selected one: a bright line one pixel wide along its shape, then thinning out
+    // over a few pixels. Nothing inside the shape, where the icon is. The glow is GlowMargin pixels larger
+    // than the icon on every side, so it is not cut off.
+    const int GlowMargin = 8;
+
+    static Bitmap GlowAround(Bitmap icon)
+    {
+        const int Reach = 6;
+        int iconSize = IconPixels, scale = icon.Width / iconSize, size = iconSize + 2 * GlowMargin;
+        double[] line = Hex("#FFD98A"), glow = Hex("#E0A040");
+        Color[,] pixels = new Color[size, size];
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                // The distance to the nearest pixel of the shape.
+                double nearest = Reach + 1;
+                for (int dy = -Reach; dy <= Reach; dy++)
+                    for (int dx = -Reach; dx <= Reach; dx++)
+                    {
+                        int nx = x + dx - GlowMargin, ny = y + dy - GlowMargin;
+                        bool isInside = nx >= 0 && ny >= 0 && nx < iconSize && ny < iconSize;
+                        if (isInside && icon.GetPixel(nx * scale, ny * scale).A > 128)
+                            nearest = Math.Min(nearest, Math.Sqrt(dx * dx + dy * dy));
+                    }
+                if (nearest == 0)
+                    pixels[x, y] = Color.Transparent;
+                else if (nearest <= 1)
+                    pixels[x, y] = ToColorAlpha(line, 1);
+                else if (nearest <= Reach)
+                    pixels[x, y] = ToColorAlpha(glow, 0.6 * (1 - (nearest - 1) / Reach));
+                else
+                    pixels[x, y] = Color.Transparent;
+            }
+        return Upscale(pixels, size, size, scale);
+    }
+
+    // Writes the icon of a letter of the story (a grey one too, for a letter not found yet, and the glow round the selected
+    // one) into iconsDirectory.
+    public static void RunLetterIcon(string iconsDirectory)
+    {
+        int hudPixels = IconPixels;
+        IconPixels = WeaponIconPixels;
+        try
+        {
+            Directory.CreateDirectory(iconsDirectory);
+            using (Bitmap icon = LetterIcon())
+            using (Bitmap grey = Greyed(icon))
+            using (Bitmap glow = GlowAround(icon))
+            {
+                glow.Save(Path.Combine(iconsDirectory, "LetterGlow.png"), ImageFormat.Png);
+                icon.Save(Path.Combine(iconsDirectory, "Letter.png"), ImageFormat.Png);
+                grey.Save(Path.Combine(iconsDirectory, "LetterGrey.png"), ImageFormat.Png);
+            }
+        }
+        finally
+        {
+            IconPixels = hudPixels;
+        }
+    }
+
     // ---------- HUD effects ----------
     // Full-screen and overlay pictures of the HUD: the vignettes of a blow (red) and of healing (green), and the arc that
     // shows where a blow came from. Pixelated like the icons: drawn small, posterized, with ragged edges from noise, and

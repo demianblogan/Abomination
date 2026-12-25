@@ -130,6 +130,20 @@ namespace Abomination
         // Pauses the game in the level (Esc, the window losing the focus) or goes on with it: no ticks, the sounds of the
         // game stand still, the mouse is free, the pause menu over the level standing still (see Renderer::PauseBackdrop).
         void SetPaused(bool isPaused);
+        // Opens the letter of this level over the stopped game (see UI::LettersMenu), as the hint of a letter found offers;
+        // closing it goes on with the game (SetPaused(false)). Nothing, with a warning, if the level has no letter written.
+        void OpenFoundLetter();
+        // Opens the journal of the letters found so far, the same way.
+        void OpenLettersJournal();
+        // The text of the letter of a level of an episode (from 0); empty, with a warning, if it is not written.
+        [[nodiscard]] std::optional<std::string> ReadLetter(const World::Episode& episode, std::size_t level) const;
+        // The place of a level in the story; empty for one that is not a part of it (the test rooms, the menu).
+        [[nodiscard]] std::optional<Gameplay::StoryLevel> FindStoryLevel(std::string_view levelPath) const;
+        // The part of both: the game stands still or goes on, whatever is shown over it.
+        void StopGame(bool isStopped);
+
+        // The button of an action on the device in use, for a hint on the screen.
+        [[nodiscard]] UI::ButtonPrompt DescribePrompt(Input::Action action) const;
 
         // Once per frame after the ticks: what only moves the picture (the view, the weapon in the hands, the animated
         // models, the shells and gibs), so it is as smooth as the view. deltaTime: the length of the frame (seconds).
@@ -368,6 +382,7 @@ namespace Abomination
             Audio::SoundEventHandle move;
             Audio::SoundEventHandle press;
             Audio::SoundEventHandle change;
+            Audio::SoundEventHandle paper;
             // The sounds of the place behind the main menu, over the wind (see MenuAmbience).
             Audio::SoundEventHandle fly;
             Audio::SoundEventHandle crow;

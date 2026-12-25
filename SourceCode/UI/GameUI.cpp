@@ -29,10 +29,13 @@ namespace Abomination::UI
         // The fonts of the game (relative to the assets folder): Oswald for the HUD and every ordinary text, Cormorant SC
         // for titles, Alegreya SC Lining for the items of the menus (Alegreya SC with digits as tall as its capitals, see
         // Documentation/ASSETS.md), Alegreya for paragraphs (a variable font: RmlUi loads all its weights, regular
-        // to black). Documents choose them by their family names, "Oswald", "Cormorant SC", "Alegreya SC Lining" and
-        // "Alegreya". All have every letter of the five languages of the game (a test checks it).
-        constexpr std::array<std::string_view, 4> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf",
-                                                               "Fonts/AlegreyaSCLiningBold.ttf", "Fonts/Alegreya.ttf"};
+        // to black). Documents choose them by their family names, "Oswald", "Cormorant SC", "Alegreya SC Lining",
+        // "Alegreya" and "Caveat" (the handwriting of the letters, variable too).
+        // All have every letter of the five languages of the game (a test checks it). IM Fell English SC, for the names of the
+        // episodes in the journal of the letters ("IM FELL English SC"), has the Latin ones only.
+        constexpr std::array<std::string_view, 6> FontPaths = {"Fonts/OswaldBold.ttf", "Fonts/CormorantSCBold.ttf",
+                                                               "Fonts/AlegreyaSCLiningBold.ttf", "Fonts/Alegreya.ttf",
+                                                               "Fonts/Caveat.ttf", "Fonts/IMFellEnglishSC.ttf"};
 
         // The documents, relative to the assets folder.
         constexpr std::string_view HUDDocumentPath = "UI/HUD.rml";
@@ -40,6 +43,7 @@ namespace Abomination::UI
         constexpr std::string_view MainMenuDocumentPath = "UI/MainMenu.rml";
         constexpr std::string_view OptionsDocumentPath = "UI/Options.rml";
         constexpr std::string_view PauseMenuDocumentPath = "UI/PauseMenu.rml";
+        constexpr std::string_view LettersDocumentPath = "UI/Letters.rml";
         constexpr std::string_view FadeDocumentPath = "UI/Fade.rml";
         constexpr std::string_view LoadingScreenDocumentPath = "UI/LoadingScreen.rml";
         constexpr std::string_view FPSCounterDocumentPath = "UI/FPSCounter.rml";
@@ -94,6 +98,8 @@ namespace Abomination::UI
         gameUI.m_pauseMenu = PauseMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / PauseMenuDocumentPath),
                                              *gameUI.m_optionsMenu);
         gameUI.m_optionsMenu->PullToFront();
+        gameUI.m_lettersMenu =
+            LettersMenu::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / LettersDocumentPath));
         gameUI.m_loadingScreen =
             LoadingScreen::Load(*gameUI.m_context, Core::ToUTF8String(assetsDirectory / LoadingScreenDocumentPath));
         gameUI.m_splashDocument = gameUI.m_context->LoadDocument(Core::ToUTF8String(assetsDirectory / SplashDocumentPath));
@@ -126,6 +132,7 @@ namespace Abomination::UI
         , m_optionsMenu(std::move(other.m_optionsMenu))
         , m_mainMenu(std::move(other.m_mainMenu))
         , m_pauseMenu(std::move(other.m_pauseMenu))
+        , m_lettersMenu(std::move(other.m_lettersMenu))
         , m_splashDocument(std::exchange(other.m_splashDocument, nullptr))
         , m_fadeDocument(std::exchange(other.m_fadeDocument, nullptr))
         , m_fpsDocument(std::exchange(other.m_fpsDocument, nullptr))
@@ -222,6 +229,8 @@ namespace Abomination::UI
             return *m_optionsMenu;
         if (m_pauseMenu->IsShown())
             return *m_pauseMenu;
+        if (m_lettersMenu->IsShown())
+            return *m_lettersMenu;
         return *m_mainMenu;
     }
 
@@ -247,7 +256,42 @@ namespace Abomination::UI
 
     float GameUI::GetPauseDarkening() const
     {
-        return m_pauseMenu->GetDarkening();
+        return m_lettersMenu->IsShown() ? m_lettersMenu->GetDarkening() : m_pauseMenu->GetDarkening();
+    }
+
+    void GameUI::ShowFoundLetter(std::string_view text)
+    {
+        m_lettersMenu->ShowLetter(text, m_hud->GetLetterHintPlace());
+    }
+
+    void GameUI::ShowLettersJournal(Journal journal)
+    {
+        m_lettersMenu->ShowJournal(std::move(journal));
+    }
+
+    bool GameUI::IsLettersJournalShown() const
+    {
+        return m_lettersMenu->IsJournalShown();
+    }
+
+    bool GameUI::AreLettersShown() const
+    {
+        return m_lettersMenu->IsShown();
+    }
+
+    void GameUI::CloseLetters()
+    {
+        m_lettersMenu->Close();
+    }
+
+    void GameUI::UpdateLetters(float deltaTime)
+    {
+        m_lettersMenu->Update(deltaTime);
+    }
+
+    bool GameUI::TakeLettersClosing()
+    {
+        return m_lettersMenu->TakeClosing();
     }
 
     PauseMenuChoice GameUI::TakePauseMenuChoice()
@@ -260,6 +304,7 @@ namespace Abomination::UI
         std::vector<MenuSound> sounds = m_mainMenu->TakeSounds();
         std::ranges::copy(m_pauseMenu->TakeSounds(), std::back_inserter(sounds));
         std::ranges::copy(m_optionsMenu->TakeSounds(), std::back_inserter(sounds));
+        std::ranges::copy(m_lettersMenu->TakeSounds(), std::back_inserter(sounds));
         return sounds;
     }
 
@@ -292,7 +337,10 @@ namespace Abomination::UI
 
     void GameUI::ResumeFromPauseMenu()
     {
-        m_pauseMenu->Resume();
+        if (m_lettersMenu->IsShown())
+            m_lettersMenu->Resume();
+        else
+            m_pauseMenu->Resume();
     }
 
     bool GameUI::IsMenuWaitingForInput() const
@@ -334,6 +382,12 @@ namespace Abomination::UI
     {
         if (m_hud != nullptr)
             m_hud->SetGameplayOptions(options);
+    }
+
+    void GameUI::SetLetterPrompt(const ButtonPrompt& prompt)
+    {
+        if (m_hud != nullptr)
+            m_hud->SetLetterPrompt(prompt);
     }
 
     void GameUI::SetMenuOptions(const GameOptions& options)
@@ -387,6 +441,7 @@ namespace Abomination::UI
         std::vector<MenuFog> fogs = m_mainMenu->GetFogs();
         std::ranges::copy(m_pauseMenu->GetFogs(), std::back_inserter(fogs));
         std::ranges::copy(m_optionsMenu->GetFogs(), std::back_inserter(fogs));
+        std::ranges::copy(m_lettersMenu->GetFogs(), std::back_inserter(fogs));
         return fogs;
     }
 

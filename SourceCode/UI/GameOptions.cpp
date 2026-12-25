@@ -30,7 +30,8 @@ namespace Abomination::UI
         // The names of the rebindable actions in the file, in the order of RebindableActions.
         constexpr std::array<std::string_view, RebindableActions.size()> ActionNames = {
             "move_forward", "move_backward", "move_left", "move_right", "jump",
-            "attack",       "flashlight",    "weapon_wheel", "axe",      "shotgun"};
+            "attack",       "flashlight",    "weapon_wheel", "axe",      "shotgun",
+            "letters"};
 
         // A bound input as the file keeps it: "none", "key 26" (the scancode: W) or "mouse 1" (the left button).
         std::string WriteInput(const BoundInput& input)
@@ -159,7 +160,8 @@ namespace Abomination::UI
         using Input::Key;
         KeyBindings keys{};
         const std::array<BoundInput, RebindableActions.size()> primary = {
-            Key::W, Key::S, Key::A, Key::D, Key::Space, Input::MouseButton::Left, Key::F, Key::Q, Key::Digit1, Key::Digit2};
+            Key::W, Key::S, Key::A, Key::D, Key::Space, Input::MouseButton::Left, Key::F, Key::Q, Key::Digit1, Key::Digit2,
+            Key::L};
         for (std::size_t action = 0; action < keys.size(); ++action)
             keys[action][0] = primary[action];
         return keys;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Input/Gamepad.h"
 #include "UI/GameOptions.h"
 
 #include <RmlUi/Core/DataModelHandle.h>
@@ -12,6 +13,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace Rml
@@ -30,6 +32,14 @@ namespace Abomination::Gameplay
 
 namespace Abomination::UI
 {
+    // A button to press, for the device in use: the name of a key or of a button of the mouse (empty: none is bound), or the
+    // kind of the gamepad, whose button is drawn.
+    struct ButtonPrompt
+    {
+        std::string key;
+        std::optional<Input::GamepadKind> gamepad;
+    };
+
     // The HUD (Assets/UI/HUD.rml): health and armor in the bottom left corner, the ammunition of the weapon in the bottom
     // right, the crosshair with its hit markers in the middle. It reacts to what happens to the player:
     //   - a blow: a red vignette (stronger for a bigger blow), a shake of the health and armor, and an arc around the
@@ -38,7 +48,8 @@ namespace Abomination::UI
     //   - something picked up: the number it adds to jumps and flashes green; the ammunition comes up for a moment also with
     //     the axe in the hands;
     //   - low health: the health (its icon and number) pulses with every beat of the heart;
-    //   - a press of Fire without ammunition: the ammunition blinks twice.
+    //   - a press of Fire without ammunition: the ammunition blinks twice;
+    //   - a letter found: its picture and the button that opens it in the top right corner for a few seconds.
     // Shown while the player is controlled and alive.
     //
     // The numbers reach the document through a data model of RmlUi ("hud"): the document writes {{health}}, and the HUD
@@ -60,6 +71,11 @@ namespace Abomination::UI
         // What the Gameplay options let the HUD show: the counters, the crosshair and its color, the hit markers, the red
         // vignette of a blow (a pain effect).
         void SetGameplayOptions(const GameplayOptions& options);
+
+        // The button the hint of a letter found names (see UpdateLetterHint).
+        void SetLetterPrompt(const ButtonPrompt& prompt);
+        // The middle of the picture of the hint, in pixels of the screen: the letter opened flies out of it.
+        [[nodiscard]] glm::vec2 GetLetterHintPlace() const;
 
         // Hides the HUD outside the level (in the menu), instead of Update.
         void Hide();
@@ -138,6 +154,9 @@ namespace Abomination::UI
         void UpdateWeaponWheel(const Gameplay::GameplayState& gameplay, const entt::registry& registry,
                                glm::vec2 viewportSize);
 
+        // The hint of a letter found: it slides in from the right as it fades in.
+        void UpdateLetterHint(const Gameplay::GameplayState& gameplay);
+
         // Places the four lines of a marker secondsSinceStart after it began, or hides them (settings nullptr).
         void UpdateMarker(const Gameplay::HitMarkerSettings* settings, float secondsSinceStart, float circleRadius,
                           float pixelsPerDp);
@@ -164,6 +183,14 @@ namespace Abomination::UI
         std::array<Rml::Element*, 4> m_markers{};
         std::array<DamageArc, 4> m_damageArcs{};
         Rml::Element* m_crosshair = nullptr;
+
+        // The hint of a letter found; its line with the button, the name of a key or the drawn D-pads (Xbox, PlayStation).
+        Rml::Element* m_letterHint = nullptr;
+        Rml::Element* m_letterHintIcon = nullptr;
+        Rml::Element* m_letterHintPress = nullptr;
+        Rml::Element* m_letterHintKey = nullptr;
+        std::array<Rml::Element*, 2> m_letterHintPads{};
+        std::string m_shownLetterKey;
 
         // The Gameplay options (see SetGameplayOptions).
         GameplayOptions m_gameplayOptions;

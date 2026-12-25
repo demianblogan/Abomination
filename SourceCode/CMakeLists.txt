@@ -113,6 +113,8 @@ set(LIBRARY_SOURCES
     Gameplay/GameplaySettingsFiles.cpp
     Gameplay/Spin.h
     Gameplay/Spin.cpp
+    Gameplay/Letters/Letters.h
+    Gameplay/Letters/Letters.cpp
     Gameplay/Pickups/PickupKinds.h
     Gameplay/Pickups/PickupKinds.cpp
     Gameplay/Pickups/Pickups.h
@@ -450,6 +452,12 @@ set(LIBRARY_SOURCES
     UI/MenuScreen.cpp
     UI/OptionsMenu.h
     UI/OptionsMenu.cpp
+    UI/LetterText.h
+    UI/LetterText.cpp
+    UI/LettersJournal.h
+    UI/LettersJournal.cpp
+    UI/LettersMenu.h
+    UI/LettersMenu.cpp
     UI/PauseMenu.h
     UI/PauseMenu.cpp
     UI/DebugOverlay.h

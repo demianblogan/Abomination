@@ -23,6 +23,7 @@ namespace Abomination::Input
         bindings.Bind(Action::SelectWeapon2, Key::Digit2);
         // Q also moves the free-fly camera down: the player does not use MoveDown, the free-fly camera has no weapons.
         bindings.Bind(Action::OpenWeaponWheel, Key::Q);
+        bindings.Bind(Action::OpenLetters, Key::L);
         bindings.Bind(Action::Pause, Key::Escape);
         bindings.Bind(Action::ToggleScreenMode, KeyCombination{.modifier = Key::LeftAlt, .key = Key::Enter});
         bindings.Bind(Action::ToggleScreenMode, KeyCombination{.modifier = Key::RightAlt, .key = Key::Enter});
@@ -41,6 +42,7 @@ namespace Abomination::Input
         bindings.Bind(Action::SelectNextWeapon, GamepadButton::North);
         bindings.Bind(Action::OpenWeaponWheel, GamepadButton::LeftShoulder);
         bindings.Bind(Action::ToggleFlashlight, GamepadButton::DPadUp);
+        bindings.Bind(Action::OpenLetters, GamepadButton::DPadDown);
         bindings.Bind(Action::Pause, GamepadButton::Start);
 
         return bindings;

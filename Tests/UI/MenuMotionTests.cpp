@@ -28,6 +28,14 @@ namespace Abomination::UI
         EXPECT_FLOAT_EQ(motion.GetReveal(4), 0.0f);
     }
 
+    TEST(MenuMotion, ItemsOfALongPageAppearQuicker)
+    {
+        MenuMotion motion;
+        motion.Start(MenuPage::Letters, 0.0f, 0.01f);
+        motion.Update(MenuMotion::RevealDuration + 0.16f + 0.001f);
+        EXPECT_FLOAT_EQ(motion.GetReveal(16), 1.0f);
+    }
+
     TEST(MenuMotion, PressCountsAfterItsPulse)
     {
         MenuMotion motion;

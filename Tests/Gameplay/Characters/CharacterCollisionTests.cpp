@@ -39,6 +39,21 @@ namespace Abomination::Gameplay
         EXPECT_DOUBLE_EQ(boxes[0].bounds.maximum.y, 2.0);
     }
 
+    TEST(CharacterCollision, SlidesOffTheBackOfAnother)
+    {
+        entt::registry registry;
+        const entt::entity mover = CreateCharacter(registry, {0.3f, 2.0f, 0.0f});
+        CreateCharacter(registry, {0.0f, 0.0f, 0.0f});
+        Physics::CharacterBody& body = registry.get<Physics::CharacterBody>(mover);
+        body.isOnGround = true;
+
+        // No level at all: whatever it stands on is the other character.
+        SlideOffCharacters(registry, mover, World::BrushSet{});
+
+        EXPECT_FALSE(body.isOnGround);
+        EXPECT_GT(body.velocity.x, 1.0f) << "to the side it hangs over";
+    }
+
     TEST(CharacterCollision, MemoryIsReusedAndNeverShrinks)
     {
         entt::registry registry;

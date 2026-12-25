@@ -34,12 +34,12 @@ namespace Abomination
 
     namespace
     {
-        // The whole seconds of --record, at most LongestRecording; 0 if the text is not a number.
-        int ParseSeconds(std::string_view text)
+        // The whole number text is, at most maximum; 0 if it is not a number.
+        int ParseCount(std::string_view text, int maximum)
         {
-            int seconds = 0;
-            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), seconds);
-            return error == std::errc{} && end == text.data() + text.size() ? std::clamp(seconds, 0, LongestRecording) : 0;
+            int count = 0;
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), count);
+            return error == std::errc{} && end == text.data() + text.size() ? std::clamp(count, 0, maximum) : 0;
         }
     }
 
@@ -72,8 +72,12 @@ namespace Abomination
             else if (argument == "--screenshot")
                 options.isScreenshot = true;
             else if (constexpr std::string_view Record = "--record="; argument.starts_with(Record) &&
-                                                                       ParseSeconds(argument.substr(Record.size())) > 0)
-                options.recordedSeconds = ParseSeconds(argument.substr(Record.size()));
+                                                                       ParseCount(argument.substr(Record.size()),
+                                                                                  LongestRecording) > 0)
+                options.recordedSeconds = ParseCount(argument.substr(Record.size()), LongestRecording);
+            else if (constexpr std::string_view Dogs = "--dogs="; argument.starts_with(Dogs) &&
+                                                                   ParseCount(argument.substr(Dogs.size()), LargestPack) > 0)
+                options.packSize = ParseCount(argument.substr(Dogs.size()), LargestPack);
             else if (argument == "--flashlight")
                 options.isFlashlightOn = true;
             else if (argument == "--sweep")
@@ -104,7 +108,7 @@ namespace Abomination
 
     bool StartsInLevel(const LaunchOptions& options)
     {
-        return options.isBenchmark || options.isRoute || options.isSweep || options.isBake ||
+        return options.isBenchmark || options.packSize > 0 || options.isRoute || options.isSweep || options.isBake ||
                options.isHintPictures || options.startPlace.has_value() || !options.mapPath.empty();
     }
 }

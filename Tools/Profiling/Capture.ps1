@@ -34,6 +34,9 @@ param(
     # Measure with the flashlight of the player on (see --flashlight in Application/LaunchOptions.h).
     [switch]$Flashlight,
 
+    # A pack of so many dogs around the player (see --dogs in Application/LaunchOptions.h): what a fight costs.
+    [int]$Dogs = 0,
+
     # Walk the benchmark route instead of standing at one place (see --route in Application/LaunchOptions.h); -Start
     # does not apply to it.
     [switch]$Route,
@@ -103,6 +106,7 @@ else
     $gameArguments = @("--benchmark")
     if ($Start -ne "") { $gameArguments += "--start=$Start" }
 }
+if ($Dogs -gt 0) { $gameArguments += "--dogs=$Dogs" }
 if ($Flashlight) { $gameArguments += "--flashlight" }
 $benchmark = Start-Process -FilePath $game -ArgumentList $gameArguments -WorkingDirectory (Split-Path $game) -PassThru -Wait
 if ($benchmark.ExitCode -ne 0) { throw "The game exited with code $($benchmark.ExitCode); see Abomination.log next to it." }

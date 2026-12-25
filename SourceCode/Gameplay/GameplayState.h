@@ -184,6 +184,10 @@ namespace Abomination::Gameplay
         // still), placed by the application at the next tick.
         int dogsToPlace = 0;
 
+        // Debug (the Enemies window, --dogs): how many dogs of a pack asked to be placed around the front of the player (see
+        // PlaceDogPack).
+        int packToPlace = 0;
+
         // Debug (the Player window): one of every pickup asked to be laid out in front of the player, at the next tick.
         bool arePickupsDue = false;
 

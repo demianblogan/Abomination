@@ -155,6 +155,9 @@ namespace Abomination::Gameplay
         // closer, and waits there, facing them, instead of running into the wall.
         bool cannotGetCloser = false;
 
+        // No other dog stands between it and the player: it leaps only then, or it would land on the back of that dog.
+        bool isLeapWayClear = true;
+
         // How much higher the feet of the player are than its own (meters; negative: lower).
         float playerFeetAbove = 0.0f;
     };

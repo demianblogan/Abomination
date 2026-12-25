@@ -176,6 +176,7 @@ set(LIBRARY_SOURCES
     Gameplay/Enemies/MonsterDebug.cpp
     Gameplay/Enemies/Monsters.h
     Gameplay/Enemies/Monsters.cpp
+    Gameplay/Enemies/PackSteering.cpp
     Gameplay/Player/DamageReaction.h
     Gameplay/Player/DamageReaction.cpp
     Gameplay/Player/Flashlight.h

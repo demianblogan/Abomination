@@ -11,6 +11,7 @@
 #include "Gameplay/Enemies/Corpses.h"
 #include "Gameplay/Enemies/GroundFit.h"
 #include "Gameplay/Enemies/LimpBody.h"
+#include "Gameplay/Enemies/PackSteering.h"
 #include "Gameplay/GameplayState.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/Footsteps.h"
@@ -206,6 +207,12 @@ namespace Abomination::Gameplay
                 dog.path.erase(dog.path.begin());
             return dog.path[1];
         }
+
+        // How long a dog with other dogs in its way stands before it looks for a way past them again (seconds).
+        constexpr float PackWaitTime = 0.15f;
+
+        // With nobody in its way for so long (seconds) it is past them: around the next ones it goes on either side again.
+        constexpr float PackClearTime = 0.4f;
 
         // What the player is, for every dog this tick: where, whether they live, their eyes, and their weapon (shots).
         struct PlayerView
@@ -407,6 +414,68 @@ namespace Abomination::Gameplay
                     shift = dog.random.GetFloat(-PawTimeSpread, PawTimeSpread);
         }
 
+        // The other living dogs: where they are and how they move.
+        std::vector<PackMember> GatherPack(const entt::registry& registry, entt::entity mover)
+        {
+            std::vector<PackMember> pack;
+            for (const auto [entity, dog, transform, body] :
+                 registry.view<const Dog, const Core::Transform, const Physics::CharacterBody>().each())
+                if (entity != mover)
+                    pack.push_back({.position = transform.position, .velocity = body.velocity});
+            return pack;
+        }
+
+        // Whether no other dog stands on the way of a leap at the player: up to where the teeth reach them, not to their
+        // middle, or the dogs already around them would close every way.
+        bool IsLeapWayClear(const glm::vec3& position, const glm::vec3& player, std::span<const PackMember> pack,
+                            const DogSettings& settings)
+        {
+            const glm::vec3 toPlayer(player.x - position.x, 0.0f, player.z - position.z);
+            const float distance = glm::length(toPlayer);
+            const float leap = distance - settings.biteReach;
+            return leap <= 0.0f || IsWayClear(position, toPlayer * (leap / distance), pack, glm::vec3(DogHalfExtents));
+        }
+
+        // A chasing dog runs around the others instead of into them, not into a wall and not over a drop. With no way past
+        // them it stands facing where it wants to go, instead of running on the spot, and looks again after PackWaitTime
+        // (not at once: it would twitch between running and standing).
+        void RunAroundPack(Dog& dog, const glm::vec3& position, std::span<const PackMember> pack, World::BrushSet brushes,
+                           float stepHeight, float tickDuration, DogDecision& decision)
+        {
+            dog.packWait = glm::max(dog.packWait - tickDuration, 0.0f);
+            if (dog.mind.state != DogState::Chase || decision.speed <= 0.0f || pack.empty())
+                return;
+
+            const auto isFree = [&](const glm::vec3& way)
+            {
+                // Lifted by a step: what it can walk up is no wall.
+                const glm::dvec3 start = glm::dvec3(position) + glm::dvec3(0.0, stepHeight, 0.0);
+                const World::TraceResult trace = World::TraceBox(brushes, start, start + glm::dvec3(way), DogHalfExtents);
+                return trace.fraction >= 1.0 && !trace.startsInSolid &&
+                       CountCornersOverDrop(brushes, position + way, stepHeight) == 0;
+            };
+            std::optional<glm::vec3> direction;
+            if (dog.packWait <= 0.0f)
+            {
+                direction = SteerAroundPack(position, decision.faceDirection, decision.speed, pack,
+                                            glm::vec3(DogHalfExtents), dog.packSide, isFree);
+                if (!direction.has_value())
+                    dog.packWait = PackWaitTime;
+            }
+            if (direction.has_value())
+            {
+                const bool isStraight = glm::dot(*direction, decision.faceDirection) > 0.99f;
+                dog.packClearTime = isStraight ? dog.packClearTime + tickDuration : 0.0f;
+                if (dog.packClearTime >= PackClearTime)
+                    dog.packSide = 0.0f;
+                decision.faceDirection = *direction;
+                return;
+            }
+            decision.speed = 0.0f;
+            decision.animation = "Idle";
+            decision.animationSpeed = 1.0f;
+        }
+
         // It turns to where it goes or looks, no faster than its turn speed.
         void TurnDog(Core::Transform& transform, const DogDecision& decision, float tickDuration)
         {
@@ -466,6 +535,7 @@ namespace Abomination::Gameplay
             const bool isMovingOnGround = body.isOnGround;
             Physics::UpdateCharacter(body, transform, World::CollisionWorld(brushes, characters), state.physicsSettings,
                                      movement, command, tickDuration);
+            SlideOffCharacters(registry, entity, brushes);
 
             // It throws itself off the ground. The bite is heard alone: next to the player it comes in the very moment of
             // the push, and a leap that bit ends without the slap of the landing, which came right after the teeth and
@@ -568,6 +638,35 @@ namespace Abomination::Gameplay
         return {.className = "monster_dog", .origin = origin, .yaw = yaw + std::numbers::pi_v<float>};
     }
 
+    std::vector<World::MonsterStart> PlaceDogPack(const Core::Transform& player, float yaw, int count,
+                                                  World::BrushSet brushes)
+    {
+        // Two meters from dog to dog along the arc, seven in a row.
+        constexpr int RowSize = 7;
+        constexpr float FirstRow = 9.0f;
+        constexpr float Spacing = 2.0f;
+        std::vector<World::MonsterStart> starts;
+        for (int index = 0; index < count; ++index)
+        {
+            const int row = index / RowSize;
+            const int rowSize = std::min(RowSize, count - row * RowSize);
+            const float distance = FirstRow + static_cast<float>(row) * Spacing;
+            const float place = static_cast<float>(index % RowSize) - static_cast<float>(rowSize - 1) * 0.5f;
+            const float angle = yaw + place * Spacing / distance;
+
+            // From the player straight there, then down onto the ground.
+            const glm::dvec3 way(-std::sin(angle) * distance, 0.0, -std::cos(angle) * distance);
+            const glm::dvec3 from(player.position);
+            const glm::dvec3 there = World::TraceBox(brushes, from, from + way, DogHalfExtents).endPosition;
+            const glm::dvec3 ground =
+                World::TraceBox(brushes, there, there - glm::dvec3(0.0, 10.0, 0.0), DogHalfExtents).endPosition;
+            starts.push_back({.className = "monster_dog",
+                              .origin = glm::vec3(ground - glm::dvec3(0.0, DogHalfExtents.y, 0.0)),
+                              .yaw = angle + std::numbers::pi_v<float>});
+        }
+        return starts;
+    }
+
     void DestroyMonsters(entt::registry& registry, std::span<const entt::entity> monsters)
     {
         for (const entt::entity entity : monsters)
@@ -606,13 +705,17 @@ namespace Abomination::Gameplay
                                                       sightBrushes, state.physicsSettings.gravity);
             const glm::vec3 dogFeet = transform.position - glm::vec3(0.0f, static_cast<float>(DogHalfExtents.y), 0.0f);
             FindDogWay(dog, dogFeet, player, navMesh, tickDuration, perception);
+            const std::vector<PackMember> pack = GatherPack(registry, entity);
+            perception.isLeapWayClear =
+                IsLeapWayClear(transform.position, player.transform.position, pack, state.dogSettings);
 
             // A frozen dog (the Enemies window) stands where it is, decides nothing and leaves its animation alone, so
             // any clip can be picked, paused and scrubbed in the Animation window.
             const DogState stateBefore = dog.mind.state;
-            const DogDecision decision = state.areMonstersFrozen
-                                             ? DogDecision{}
-                                             : UpdateDogMind(dog.mind, perception, state.dogSettings, tickDuration, dog.random);
+            DogDecision decision = state.areMonstersFrozen
+                                       ? DogDecision{}
+                                       : UpdateDogMind(dog.mind, perception, state.dogSettings, tickDuration, dog.random);
+            RunAroundPack(dog, transform.position, pack, brushes, state.movementSettings.stepHeight, tickDuration, decision);
             if (dog.mind.state != stateBefore)
                 OnDogStateChanged(dog, entity, stateBefore, perception, state.dogSettings, navMesh);
 

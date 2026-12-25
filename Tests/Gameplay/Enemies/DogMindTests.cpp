@@ -164,6 +164,23 @@ namespace Abomination::Gameplay
         EXPECT_LT(playerDistance + 7.0f * mind.leapFlightTime - landing, settings.biteReach);
     }
 
+    TEST(DogMind, DoesNotLeapOverAnotherDog)
+    {
+        DogMind mind{.state = DogState::Chase};
+        Core::Random random(4);
+        const DogSettings settings;
+        DogPerception perception = PlayerInFront(3.0f);
+        perception.isLeapWayClear = false;
+
+        const DogDecision run = Step(mind, perception, settings, random);
+        EXPECT_EQ(mind.state, DogState::Chase);
+        EXPECT_GT(run.speed, 0.0f);
+
+        perception.isLeapWayClear = true;
+        static_cast<void>(Step(mind, perception, settings, random));
+        EXPECT_EQ(mind.state, DogState::Leap);
+    }
+
     TEST(DogMind, LeapsAlsoAtPlayerNextToIt)
     {
         DogMind mind{.state = DogState::Chase};

@@ -34,6 +34,10 @@ namespace Abomination::UI
                 ++gameplay.dogsToPlace;
             ImGui::SetItemTooltip("A dog on the floor two meters in front of the player, facing them: a target to tune the\n"
                                   "weapons on. With Freeze it stands still. It is gone when the level restarts.");
+            ImGui::SameLine();
+            if (ImGui::Button("Place five dogs"))
+                gameplay.packToPlace = 5;
+            ImGui::SetItemTooltip("A pack in an arc nine meters in front of the player, to see how the dogs fight together.");
             ImGui::SetNextItemWidth(ScaleToUI(120.0f));
             ImGui::SliderInt("Bodies kept", &gameplay.maximumCorpses, 0, 64);
             ImGui::SetItemTooltip("At most this many bodies of dead monsters stay in the level;\n"

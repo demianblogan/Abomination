@@ -56,6 +56,7 @@ set(TEST_SOURCES
     Gameplay/Enemies/DogMindTests.cpp
     Gameplay/Enemies/GroundFitTests.cpp
     Gameplay/Enemies/LimpBodyTests.cpp
+    Gameplay/Enemies/PackSteeringTests.cpp
     Gameplay/Effects/BloodTests.cpp
     Gameplay/Effects/GibsTests.cpp
     Gameplay/Effects/EffectsTests.cpp

@@ -30,43 +30,6 @@ namespace Abomination::Gameplay
 
         // The boxes of the other characters: cyan, apart from the orange of the brushes.
         constexpr glm::vec3 CharacterBoxColor{0.2f, 0.85f, 1.0f};
-
-        // How fast the player slides off the head of a character (meters per second, along the floor).
-        constexpr float SlideOffSpeed = 4.0f;
-
-        // The player may not stand on another character: on the back of a dog the dog could not reach them, and ran on
-        // the spot under them. Standing on something that is not the level, they are pushed off it, away from the middle
-        // of the character below, and fall.
-        void SlideOffCharacters(GameplayState& state, entt::registry& registry,
-                                World::BrushSet brushes, Physics::CharacterBody& body,
-                                const Core::Transform& transform)
-        {
-            if (!body.isOnGround || Physics::IsOnGround(brushes, glm::dvec3(transform.position), body.halfExtents))
-                return;
-
-            const auto characters = registry.view<const Physics::CharacterBody, const Core::Transform>();
-            for (const auto [entity, other, otherTransform] : characters.each())
-            {
-                if (entity == state.player)
-                    continue;
-
-                // The character under the player: their boxes overlap seen from above.
-                const glm::vec3 offset = transform.position - otherTransform.position;
-                const bool isBelow = std::abs(offset.x) < static_cast<float>(body.halfExtents.x + other.halfExtents.x) &&
-                                     std::abs(offset.z) < static_cast<float>(body.halfExtents.z + other.halfExtents.z) &&
-                                     offset.y > 0.0f;
-                if (!isBelow)
-                    continue;
-
-                glm::vec3 away(offset.x, 0.0f, offset.z);
-                const float length = glm::length(away);
-                away = length > 1e-3f ? away / length : glm::vec3(1.0f, 0.0f, 0.0f);
-                body.velocity.x = away.x * SlideOffSpeed;
-                body.velocity.z = away.z * SlideOffSpeed;
-                body.isOnGround = false;
-                return;
-            }
-        }
     }
 
     void UpdatePlayerLook(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions,
@@ -99,7 +62,7 @@ namespace Abomination::Gameplay
         Core::Transform& transform = registry.get<Core::Transform>(state.player);
         Physics::UpdateCharacter(body, transform, World::CollisionWorld(brushes, characters), state.physicsSettings,
                                  state.movementSettings, command, tickDuration);
-        SlideOffCharacters(state, registry, brushes, body, transform);
+        SlideOffCharacters(registry, state.player, brushes);
         UpdateStepSmoothing(registry.get<StepSmoothing>(state.player), body.steppedUpHeight, tickDuration);
     }
 

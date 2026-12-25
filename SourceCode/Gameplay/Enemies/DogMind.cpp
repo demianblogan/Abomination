@@ -152,6 +152,7 @@ namespace Abomination::Gameplay
         // How far the player will be when a leap started now pushes off: one who runs away is let come closer first.
         const float takeoffDistance = HorizontalDistance(
             perception.playerPosition + perception.playerVelocity * settings.leapTakeoffTime, perception.position);
+        const bool isInLeapRange = perception.isLeapWayClear && takeoffDistance <= settings.leapRange;
 
         // A hit makes it flinch, whatever it does, except in the middle of a leap.
         if (perception.wasHurt && perception.isPlayerAlive && mind.state != DogState::Leap)
@@ -185,9 +186,10 @@ namespace Abomination::Gameplay
                 EnterIdle(mind, settings, random);
             // The player is up on something it cannot walk onto, but not too high (the altar): it jumps up to them.
             else if (perception.playerFeetAbove > ClimbHeight && perception.playerFeetAbove <= settings.jumpUpHeight &&
-                     playerDistance <= settings.leapRange && mind.timeSinceLeap >= JumpUpCooldown)
+                     perception.isLeapWayClear && playerDistance <= settings.leapRange &&
+                     mind.timeSinceLeap >= JumpUpCooldown)
                 EnterLeap(mind, settings, random, perception.playerFeetAbove);
-            else if (isOnSameLevel && takeoffDistance <= settings.leapRange && mind.timeSinceLeap >= mind.leapInterval &&
+            else if (isOnSameLevel && isInLeapRange && mind.timeSinceLeap >= mind.leapInterval &&
                      CanSeePlayer(perception, settings))
                 EnterLeap(mind, settings, random, 0.0f);
             break;

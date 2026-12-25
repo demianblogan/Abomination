@@ -806,6 +806,8 @@ namespace Abomination
         Core::Log::Write(LogCategory::Core, LogLevel::Info, "Game set up in {:.0f} ms: {}", steps.GetTotalMilliseconds(),
                          steps.GetText());
 
+        m_gameplay.packToPlace = options.packSize;
+
         // The benchmark: the dogs attack a player who never dies, until the game closes itself (see FixedUpdate).
         if (options.isBenchmark)
         {
@@ -1547,6 +1549,15 @@ namespace Abomination
                 m_registry.get<Physics::CharacterBody>(m_gameplay.player).halfExtents,
                 m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw, 2.0f);
             for (const entt::entity dog : Gameplay::SpawnMonsters(m_registry, m_renderAssets, std::span(&start, 1)))
+                m_gameplay.monsters.push_back(dog);
+        }
+        // A pack of them, farther away.
+        if (m_gameplay.packToPlace > 0)
+        {
+            const std::vector<World::MonsterStart> starts = Gameplay::PlaceDogPack(
+                m_registry.get<Core::Transform>(m_gameplay.player),
+                m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw, std::exchange(m_gameplay.packToPlace, 0), brushes);
+            for (const entt::entity dog : Gameplay::SpawnMonsters(m_registry, m_renderAssets, starts))
                 m_gameplay.monsters.push_back(dog);
         }
         Gameplay::UpdateMonsters(m_gameplay, m_registry, brushes, shotBrushes, m_level.GetNavMesh(),

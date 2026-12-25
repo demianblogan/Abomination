@@ -80,6 +80,12 @@ namespace Abomination::Gameplay
         float blockedTime = 0.0f;
         bool isBlocked = false;
 
+        // On which side it runs around the other dogs (see SteerAroundPack), how long nobody has been in its way (it forgets
+        // the side then), and how much longer it waits for a way past them.
+        float packSide = 0.0f;
+        float packClearTime = 0.0f;
+        float packWait = 0.0f;
+
         // The sound of its leap, which its bite cuts short.
         Audio::VoiceId leapVoice;
 
@@ -103,12 +109,17 @@ namespace Abomination::Gameplay
     [[nodiscard]] std::vector<entt::entity> SpawnMonsters(entt::registry& registry, Renderer::RenderAssets& assets,
                                                           std::span<const World::MonsterStart> starts);
 
-    // Destroys the entities of the monsters (before the level is replaced).
     // A dog placed for tuning the weapons (see GameplayState::dogsToPlace): on the floor under the player, distance meters in
     // front of them, facing them.
     [[nodiscard]] World::MonsterStart PlaceDogInFront(const Core::Transform& player, const glm::dvec3& playerHalfExtents,
                                                       float yaw, float distance);
 
+    // A pack of count dogs in rows of an arc nine meters and more in front of the player, facing them, on the ground there
+    // and no farther than the walls (brushes) let them.
+    [[nodiscard]] std::vector<World::MonsterStart> PlaceDogPack(const Core::Transform& player, float yaw, int count,
+                                                                World::BrushSet brushes);
+
+    // Destroys the entities of the monsters (before the level is replaced).
     void DestroyMonsters(entt::registry& registry, std::span<const entt::entity> monsters);
 
     // Once per tick: first the dogs with no health left (killed by a shot) die: they yelp, play their death clip and

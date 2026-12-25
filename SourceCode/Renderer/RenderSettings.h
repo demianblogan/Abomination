@@ -425,6 +425,10 @@ namespace Abomination::Renderer
         // as little as a third of the screen. Set by the option UPSCALING (see UI::ApplyGraphicsOptions); not saved here.
         bool isFsr3Enabled = false;
 
+        // The square texels of the world, the models and the effects smoothed (see TextureStore::SetSmoothed). Set by the
+        // option TEXTURE SMOOTHING; not saved here.
+        bool areTexturesSmoothed = false;
+
         bool operator==(const RenderSettings&) const = default;
     };
 }

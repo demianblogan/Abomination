@@ -76,6 +76,7 @@ namespace Abomination::UI
         int renderScale = 100;
         GraphicsUpscaling upscaling = GraphicsUpscaling::FSR;
         GraphicsAntiAliasing antiAliasing = GraphicsAntiAliasing::FXAA;
+        bool areTexturesSmoothed = false;
 
         // LIGHTING.
         GraphicsQuality shadows = GraphicsQuality::Medium;

@@ -48,6 +48,11 @@ namespace Abomination
             {"UpscalingFSR3At100", ChooseUpscaling<UI::GraphicsUpscaling::FSR3, 100>},
         }};
 
+        constexpr std::array<HintPicture, 2> TextureSmoothing = {{
+            {"TextureSmoothingOff", [](GameOptions& options) { options.graphics.areTexturesSmoothed = false; }},
+            {"TextureSmoothingOn", [](GameOptions& options) { options.graphics.areTexturesSmoothed = true; }},
+        }};
+
         constexpr std::array<HintPicture, 3> Shadows = {{
             {"DynamicShadowsLow", [](GameOptions& options) { options.graphics.shadows = UI::GraphicsQuality::Low; }},
             {"DynamicShadowsMedium", [](GameOptions& options) { options.graphics.shadows = UI::GraphicsQuality::Medium; }},
@@ -181,7 +186,7 @@ namespace Abomination
         constexpr float TwigsWidth = 294.0f / 1920.0f;
         constexpr glm::vec2 TwigsMiddle{0.411f, 0.432f};
 
-        constexpr std::array<HintScene, 17> Scenes = {{
+        constexpr std::array<HintScene, 18> Scenes = {{
             // The tomb in the graveyard: its straight columns show the tear best.
             {.key = "v-sync",
              .place = {1104.0, 1050.0, 40.0, 82.0, 8.0},
@@ -201,6 +206,14 @@ namespace Abomination
              .width = TwigsWidth,
              .middle = TwigsMiddle,
              .pictures = Upscaling},
+            // Sacks at a wall of the chapel, close: the weave of the sackcloth and the stones show their texels.
+            {.key = "texture-smoothing",
+             .place = {64.0, 260.0, 40.0, 122.0, -28.0},
+             .width = 0.32f,
+             .middle = {0.43f, 0.46f},
+             .isWeaponShown = false,
+             .isWindSeen = false,
+             .pictures = TextureSmoothing},
             // The shadow of a dog in the sun, close: on the flagstones of the square, a rough ground would hide its edge.
             {.key = "dynamic-shadows",
              .place = {740.0, -2740.0, -22.0, 90.0, -32.0},
@@ -318,6 +331,7 @@ namespace Abomination
         graphics.renderScale = 100;
         graphics.upscaling = UI::GraphicsUpscaling::Bilinear;
         graphics.antiAliasing = UI::GraphicsAntiAliasing::TAA;
+        graphics.areTexturesSmoothed = false;
         graphics.shadows = UI::GraphicsQuality::High;
         graphics.areLightShaftsEnabled = true;
         graphics.isAmbientOcclusionEnabled = true;

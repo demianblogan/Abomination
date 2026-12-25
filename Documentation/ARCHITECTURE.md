@@ -616,7 +616,12 @@ Inside the renderer:
     `TextureFiltering`: `Pixelated` (`GL_NEAREST` / `GL_NEAREST_MIPMAP_LINEAR`,
     crisp texels like Quake; colors) or `Smooth` (`GL_LINEAR` /
     `GL_LINEAR_MIPMAP_LINEAR`; normal, roughness and height maps, whose
-    texel edges would make light flicker);
+    texel edges would make light flicker). The option TEXTURE SMOOTHING
+    (off by default) reads the `Pixelated` ones smoothly too: `SetSmoothed`
+    of the `TextureStore` changes only the filters of what is loaded, at
+    once. The empty texels of cut-out textures take the color of their
+    neighbours (`FillEmptyTexels`), or smoothing would draw a black rim
+    around the grass;
   - `GLFramebuffer` — a picture to draw into instead of the screen: an HDR
     color texture (`GL_RGBA16F`) and a depth texture (`GL_DEPTH_COMPONENT32F`),
     labeled for RenderDoc;

@@ -48,11 +48,13 @@ namespace Abomination::UI
             return std::format("Images/Hints/Upscaling{}{}.jpg", name, scale);
         }
 
-        constexpr std::array<PictureRow, 16> PictureRows = {{
+        constexpr std::array<PictureRow, 17> PictureRows = {{
             {"V-SYNC", "VSync", VSyncEndings, VSyncValues,
              [](const GameOptions& options) { return static_cast<std::size_t>(options.display.vSync); }},
             {"ANTI-ALIASING", "AntiAliasing", AntiAliasingEndings, AntiAliasingValues,
              [](const GameOptions& options) { return static_cast<std::size_t>(options.graphics.antiAliasing); }},
+            {"TEXTURE SMOOTHING", "TextureSmoothing", SwitchEndings, SwitchValues,
+             [](const GameOptions& options) -> std::size_t { return options.graphics.areTexturesSmoothed ? 1 : 0; }},
             {"DYNAMIC SHADOWS", "DynamicShadows", QualityEndings, QualityValues,
              [](const GameOptions& options) { return static_cast<std::size_t>(options.graphics.shadows); }},
             {"LIGHT SHAFTS", "LightShafts", SwitchEndings, SwitchValues,

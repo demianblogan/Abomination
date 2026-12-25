@@ -89,6 +89,7 @@ namespace Abomination::UI
                              graphics.antiAliasing = value == "true" ? GraphicsAntiAliasing::FXAA : GraphicsAntiAliasing::Off;
                              return true;
                          });
+        file.Bind("graphics.texture_smoothing", graphics.areTexturesSmoothed);
         file.Bind("graphics.shadows", graphics.shadows, QualityNames);
         file.Bind("graphics.light_shafts", graphics.areLightShaftsEnabled);
         file.Bind("graphics.ambient_occlusion", graphics.isAmbientOcclusionEnabled);

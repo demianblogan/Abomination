@@ -35,4 +35,10 @@ namespace Abomination::Renderer
     // its alpha scaled to the coverage of the image. isSRGB: the colors are sRGB, averaged in linear values (as the GPU
     // makes the mipmaps of a GL_SRGB8_ALPHA8 texture), else averaged as they are.
     [[nodiscard]] std::vector<MipmapLevel> MakeCutOutMipmaps(const Core::Image& image, bool isSRGB, std::uint8_t cutoff);
+
+    // Gives every empty texel (alpha 0) next to seen ones their color, averaged by their alpha; its alpha stays 0. An empty
+    // texel is never seen itself, but smooth filtering (see TextureFiltering) blends it into its neighbours: black, as the
+    // painting tools leave it, it would draw a dark rim around every blade of grass. The texture repeats, so the texels of
+    // an edge have those of the opposite one next to them. pixels: width x height texels, RGBA.
+    void FillEmptyTexels(std::span<std::uint8_t> pixels, int width, int height);
 }

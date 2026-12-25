@@ -89,12 +89,27 @@ namespace Abomination::Renderer
 
             m_fallbackPaths.insert(path);
 
-            return m_cache.Add(path, CreateFallbackTexture(), lifetime);
+            return Keep(path, CreateFallbackTexture(), lifetime);
         }
 
         Core::Log::Write(LogCategory::Renderer, LogLevel::Debug, "Texture loaded: {}", path);
 
-        return m_cache.Add(path, std::move(*texture), lifetime);
+        return Keep(path, std::move(*texture), lifetime);
+    }
+
+    TextureHandle TextureStore::Keep(const std::string& path, GLTexture texture, Core::AssetLifetime lifetime)
+    {
+        texture.SetSmoothed(m_isSmoothed);
+        return m_cache.Add(path, std::move(texture), lifetime);
+    }
+
+    void TextureStore::SetSmoothed(bool isSmoothed)
+    {
+        if (isSmoothed == m_isSmoothed)
+            return;
+        m_isSmoothed = isSmoothed;
+        m_cache.VisitAssets([isSmoothed](const std::string&, const GLTexture& texture, Core::AssetLifetime)
+                            { texture.SetSmoothed(isSmoothed); });
     }
 
     TextureHandle TextureStore::Add(const std::string& name, const Core::Image& image, Core::AssetLifetime lifetime,
@@ -112,12 +127,12 @@ namespace Abomination::Renderer
             Core::Log::Write(LogCategory::Renderer, LogLevel::Warning, "Texture {} replaced by the fallback: no image", name);
             m_fallbackPaths.insert(name);
 
-            return m_cache.Add(name, CreateFallbackTexture(), lifetime);
+            return Keep(name, CreateFallbackTexture(), lifetime);
         }
 
         Core::Log::Write(LogCategory::Renderer, LogLevel::Debug, "Texture added: {} ({}x{})", name, image.width, image.height);
 
-        return m_cache.Add(name, GLTexture::CreateFromImage(image, filtering, encoding), lifetime);
+        return Keep(name, GLTexture::CreateFromImage(image, filtering, encoding), lifetime);
     }
 
     std::optional<TextureHandle> TextureStore::LoadIfExists(const std::string& path, Core::AssetLifetime lifetime,

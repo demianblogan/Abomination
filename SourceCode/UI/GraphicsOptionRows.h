@@ -16,7 +16,7 @@ namespace Abomination::UI
     // The tabs of the Graphics page, in the strip under its title from the left.
     enum class GraphicsTab
     {
-        // FIELD OF VIEW, UPSCALING, RENDER SCALE, ANTI-ALIASING.
+        // FIELD OF VIEW, UPSCALING, RENDER SCALE, ANTI-ALIASING, TEXTURE SMOOTHING.
         View,
         // DYNAMIC SHADOWS, LIGHT SHAFTS, AMBIENT OCCLUSION, WATER REFLECTIONS, SURFACE REFLECTIONS.
         Lighting,

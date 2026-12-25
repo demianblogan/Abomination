@@ -19,6 +19,7 @@ namespace Abomination::UI
             UpscalingRow,
             RenderScaleRow,
             AntiAliasingRow,
+            TextureSmoothingRow,
             ShadowsRow,
             LightShaftsRow,
             AmbientOcclusionRow,
@@ -34,7 +35,7 @@ namespace Abomination::UI
 
         // The first row of every tab and how many it has.
         constexpr std::array<int, GraphicsTabCount> FirstRows = {FieldOfViewRow, ShadowsRow, BloomRow};
-        constexpr std::array<int, GraphicsTabCount> RowCounts = {4, 5, 5};
+        constexpr std::array<int, GraphicsTabCount> RowCounts = {5, 5, 5};
 
         // The fields of view offered (degrees across a 16:9 screen): 80 to 110 by 5.
         constexpr int MinFieldOfView = 80;
@@ -72,6 +73,8 @@ namespace Abomination::UI
                              "is faster and softer; the menus and the HUD stay sharp. With FSR 3.1, its presets."},
             {"ANTI-ALIASING", "Smooths the stairs of the edges. FXAA: cheap, in one picture. TAA: over several frames, "
                               "smoother, also the thinnest edges. With FSR 3.1, FSR 3.1 smooths them."},
+            {"TEXTURE SMOOTHING", "Blends the square pixels of the textures close up. Off, they stay crisp, as in the old "
+                                  "shooters."},
             {"DYNAMIC SHADOWS", "How sharp the shadows of the flashlight, of the weapon and of what moves in the sun are. "
                                 "The shadows of the walls are always there."},
             {"LIGHT SHAFTS", "The beams of the sun through the windows and the fog."},
@@ -103,6 +106,8 @@ namespace Abomination::UI
         {
             switch (row)
             {
+                case TextureSmoothingRow:
+                    return &options.areTexturesSmoothed;
                 case LightShaftsRow:
                     return &options.areLightShaftsEnabled;
                 case AmbientOcclusionRow:
@@ -309,6 +314,7 @@ namespace Abomination::UI
         static_assert(static_cast<int>(GraphicsAntiAliasing::TAA) == static_cast<int>(Renderer::AntiAliasing::TAA));
         // In the same order: Off is None.
         settings.antiAliasing = static_cast<Renderer::AntiAliasing>(options.antiAliasing);
+        settings.areTexturesSmoothed = options.areTexturesSmoothed;
 
         // LIGHTING. The shadow maps of the flashlight and of the sun twice as large every step: Medium is 1024 and 2048
         // texels a side (4 MB and 16 MB of depth), High four times as many texels as Medium.

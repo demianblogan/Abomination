@@ -56,6 +56,23 @@ namespace Abomination::Renderer
         EXPECT_DOUBLE_EQ(CalculateAlphaCoverage(levels[1].pixels, Cutoff), 1.0 / 4.0);
     }
 
+    TEST(CutOutMipmaps, EmptyTexelsTakeTheColorOfTheirNeighbours)
+    {
+        // The line at column 0: its neighbours are column 1 and, as the texture repeats, column 7.
+        Core::Image image = MakeLine(8, 2, 0);
+        FillEmptyTexels(image.pixels, image.width, image.height);
+
+        const auto getGreen = [&image](std::size_t x) { return image.pixels[x * 4 + 1]; };
+        const auto getAlpha = [&image](std::size_t x) { return image.pixels[x * 4 + 3]; };
+        EXPECT_EQ(getGreen(0), 200);
+        EXPECT_EQ(getGreen(1), 200);
+        EXPECT_EQ(getGreen(7), 200);
+        // Still empty, and nothing seen is next to column 3.
+        EXPECT_EQ(getAlpha(1), 0);
+        EXPECT_EQ(getAlpha(7), 0);
+        EXPECT_EQ(getGreen(3), 0);
+    }
+
     TEST(CutOutMipmaps, EmptyTexelsDoNotDarkenTheColor)
     {
         const std::vector<MipmapLevel> levels = MakeCutOutMipmaps(MakeLine(16, 16, 3), true, Cutoff);

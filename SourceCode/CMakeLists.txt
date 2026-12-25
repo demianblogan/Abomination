@@ -241,6 +241,8 @@ set(LIBRARY_SOURCES
     Physics/CharacterBody.h
     Physics/CharacterMovement.h
     Physics/CharacterMovement.cpp
+    Physics/Ragdoll.h
+    Physics/Ragdoll.cpp
     Platform/Gamepads.h
     Platform/Gamepads.cpp
     Platform/ImGuiPlatformBackend.h

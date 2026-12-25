@@ -95,6 +95,7 @@ set(TEST_SOURCES
     Navigation/NavMeshTests.cpp
     Physics/CharacterMovementMapTests.cpp
     Physics/CharacterMovementTests.cpp
+    Physics/RagdollTests.cpp
 
     Platform/GamepadsTests.cpp
     Platform/RmlUiFileInterfaceTests.cpp

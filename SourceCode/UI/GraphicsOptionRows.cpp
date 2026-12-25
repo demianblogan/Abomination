@@ -52,7 +52,7 @@ namespace Abomination::UI
         constexpr std::array<std::string_view, 5> Fsr3PresetTexts = {
             "ULTRA PERF. 33%", "PERFORMANCE 50%", "BALANCED 59%", "QUALITY 67%", "NATIVE AA 100%"};
 
-        constexpr std::array<std::string_view, 3> QualityTexts = {"LOW", "MEDIUM", "HIGH"};
+        constexpr std::array<std::string_view, 4> QualityTexts = {"OFF", "LOW", "MEDIUM", "HIGH"};
         constexpr std::array<std::string_view, 3> UpscalingTexts = {"BILINEAR", "FSR 1.0", "FSR 3.1"};
         constexpr std::array<std::string_view, 3> AntiAliasingTexts = {"OFF", "FXAA", "TAA"};
 
@@ -76,7 +76,7 @@ namespace Abomination::UI
             {"TEXTURE SMOOTHING", "Blends the square pixels of the textures close up. Off, they stay crisp, as in the old "
                                   "shooters."},
             {"DYNAMIC SHADOWS", "How sharp the shadows of the flashlight, of the weapon and of what moves in the sun are. "
-                                "The shadows of the walls are always there."},
+                                "Off, they are not drawn: faster. The shadows of the walls are always there."},
             {"LIGHT SHAFTS", "The beams of the sun through the windows and the fog."},
             {"AMBIENT OCCLUSION", "The darkness in the corners and the creases, where the light from around hardly "
                                   "reaches."},
@@ -131,7 +131,7 @@ namespace Abomination::UI
             }
         }
 
-        // The option of a row of three steps of quality; nullptr for the others.
+        // The option of a row of steps of quality; nullptr for the others.
         GraphicsQuality* FindQuality(Row row, GraphicsOptions& options)
         {
             if (row == ShadowsRow)
@@ -212,7 +212,7 @@ namespace Abomination::UI
         if (const GraphicsQuality* quality = FindQuality(found, copy))
         {
             const auto index = static_cast<int>(*quality);
-            return Carousel(QualityTexts[static_cast<std::size_t>(index)], index, 3, isDisabled);
+            return Carousel(QualityTexts[static_cast<std::size_t>(index)], index, 4, isDisabled);
         }
         switch (found)
         {
@@ -258,7 +258,7 @@ namespace Abomination::UI
         if (bool* value = FindSwitch(found, options))
             *value = Step(*value ? 1 : 0, step, 2, wraps) == 1;
         else if (GraphicsQuality* quality = FindQuality(found, options))
-            *quality = static_cast<GraphicsQuality>(Step(static_cast<int>(*quality), step, 3, wraps));
+            *quality = static_cast<GraphicsQuality>(Step(static_cast<int>(*quality), step, 4, wraps));
         else if (found == FieldOfViewRow)
             options.fieldOfView =
                 MinFieldOfView + Step(FindFieldOfView(options.fieldOfView), step, FieldOfViewCount, wraps) * FieldOfViewStep;
@@ -317,10 +317,18 @@ namespace Abomination::UI
         settings.areTexturesSmoothed = options.areTexturesSmoothed;
 
         // LIGHTING. The shadow maps of the flashlight and of the sun twice as large every step: Medium is 1024 and 2048
-        // texels a side (4 MB and 16 MB of depth), High four times as many texels as Medium.
-        const auto shadows = static_cast<int>(options.shadows);
-        settings.shadows.mapSize = 512 << shadows;
-        settings.shadows.sunMapSize = 1024 << shadows;
+        // texels a side (4 MB and 16 MB of depth), High four times as many texels as Medium. Off: none of them is drawn, nor
+        // that of the weapon in the hands; the sizes stay as they are.
+        const bool areShadowsOn = options.shadows != GraphicsQuality::Off;
+        settings.shadows.isEnabled = areShadowsOn;
+        settings.shadows.isSunEnabled = areShadowsOn;
+        settings.shadows.isWeaponEnabled = areShadowsOn;
+        if (areShadowsOn)
+        {
+            const int step = static_cast<int>(options.shadows) - static_cast<int>(GraphicsQuality::Low);
+            settings.shadows.mapSize = 512 << step;
+            settings.shadows.sunMapSize = 1024 << step;
+        }
 
         settings.shadows.areLightShaftsEnabled = options.areLightShaftsEnabled;
         settings.ambientOcclusion.isEnabled = options.isAmbientOcclusionEnabled;

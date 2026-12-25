@@ -25,8 +25,8 @@ namespace Abomination::UI
 
         constexpr std::array<std::string_view, 3> AntiAliasingEndings = {"Off", "FXAA", "TAA"};
         constexpr std::array<std::string_view, 3> AntiAliasingValues = {"OFF", "FXAA", "TAA"};
-        constexpr std::array<std::string_view, 3> QualityEndings = {"Low", "Medium", "High"};
-        constexpr std::array<std::string_view, 3> QualityValues = {"LOW", "MEDIUM", "HIGH"};
+        constexpr std::array<std::string_view, 4> QualityEndings = {"Off", "Low", "Medium", "High"};
+        constexpr std::array<std::string_view, 4> QualityValues = {"OFF", "LOW", "MEDIUM", "HIGH"};
         // In the order of CrosshairColor.
         constexpr std::array<std::string_view, 4> ColorEndings = {"White", "Yellow", "Green", "Cyan"};
         constexpr std::array<std::string_view, 4> ColorValues = {"WHITE", "YELLOW", "GREEN", "CYAN"};

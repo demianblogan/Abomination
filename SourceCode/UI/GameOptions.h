@@ -40,9 +40,10 @@ namespace Abomination::UI
         int brightness = OptionStepCount / 2;
     };
 
-    // Three steps of quality: of the shadows that move (see GraphicsOptionRows).
+    // Off or three steps of quality: of the shadows that move (see GraphicsOptionRows).
     enum class GraphicsQuality
     {
+        Off,
         Low,
         Medium,
         High,

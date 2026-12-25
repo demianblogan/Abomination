@@ -1346,12 +1346,20 @@ shadows of everything that does not move; these are the rest:
   the size with everything).
 - **Screen-space reflections** (`ScreenReflections`, `TraceScreenReflection`
   in `Lit.frag`): the smoothest surfaces (the puddles) walk their reflected
-  ray in 24 growing steps over the half-size depth of the ambient occlusion,
-  refine a hit in 5 halvings and take its color from the last frame's
+  ray in even steps on the screen (at most 64) over the half-size depth of the
+  ambient occlusion, refine a hit in 4 halvings and take its color from the last frame's
   picture (copied at half size before the weapon, carried by the last
   frame's matrix); faded at the edges of the screen and at the end of the
   ray, the probes where it finds nothing. Off without the ambient
   occlusion. 0.6 ms, nearly all of it the copy.
+- **Creatures in the puddles** (`PuddleMirror`, `DrawCreatureReflections`):
+  the screen shows only the side of a dog the player sees, so its
+  screen-space reflection was drawn out into streaks. The creatures are drawn
+  a second time instead, mirrored in the plane of the puddle the eyes see them
+  in (`FindPuddleMirror`), into a picture of their own at the size of the
+  scene; the ray of the screen-space reflections passes over them (spheres
+  around them, `uniMirroredCreatures`). Only when there is such a puddle:
+  1.5 ms of the Intel GPU then.
 - **Puddles** (`Tools/LevelBuilder/Streets.cs`, `PuddleTextures.cs`): flat
   slabs of `Puddle_A..C` cut out by their alpha, tilted as the street under
   them, in the ruts and on the square; nodraw sides.
@@ -1541,8 +1549,7 @@ player entity                                free-fly camera entity
   hands back and its muzzle up (springs of `WeaponViewModelMotion`). Tuned in the
   Player window (Recoil tab), whose Shot tab also shows the pellet lines of the last shot.
 - **Damage**: every pellet hits the closest of the wall behind it and the
-  boxes of the entities with `Health` and a `CharacterBody` in front of it
-  (`Core::IntersectRay`, the slab method); it takes `damagePerPellet` and
+  creatures in front of it: their skin, not their box (see section 8); it takes `damagePerPellet` and
   pushes a character along the pellet. One hit or kill sound per shot; the
   weapon counts hits and kills (`hitCount`, `killCount`) for the markers.
 - **Health, armor and ammunition of the player**: `Health` (100), `Armor`
@@ -1639,8 +1646,9 @@ player entity                                free-fly camera entity
   a `World::CollisionWorld` — the level brushes (only referenced, never
   copied) plus a box brush for every other living character
   (`GatherCharacterBoxes`, `World::CreateBoxCollisionBrush`; bodies are not
-  in the way). The player standing on a dog slides off it
-  (`SlideOffCharacters`), so nobody rides the enemies. A character stepping
+  in the way). Whoever stands on another character slides off it
+  (`SlideOffCharacters`), so the player does not ride the enemies, nor they
+  each other. A character stepping
   up a stair is drawn gliding after its body (`StepSmoothing` for every
   character, `Renderer::DrawOffset`).
 - **Death of the player** (`Gameplay::PlayerDeath`): no health left, the
@@ -1654,9 +1662,23 @@ player entity                                free-fly camera entity
 - **Spent shells and gibs** fly the same way (`Gameplay/Effects/Tumbling`):
   a `Tumbler` falls, spins around an axis and bounces off the shot brushes
   (`Tumble`: the speed into the surface turned back and weakened, the speed
-  along it slowed), until it lies still on a floor. Only for the eyes:
+  along it slowed), until it lies still on a floor; a gib turns onto its flat
+  side there. Only for the eyes:
   nothing in the game depends on them. Shells fly out of the window of the
   shotgun after the pump; gibs see section 13.
+- **Blood** (`Gameplay/Effects/Blood`): a wound throws dark drops two ways:
+  a few back along the skin, towards the player, and most of them out of the
+  other side along the shot (or the swing of the axe), every one straying at
+  random; closer than 3 m scraps of flesh too. A drop is drawn long by its
+  speed, falls, and leaves a stain of square texels on what it hits; the 800
+  newest stains stay.
+- **What a weapon hits** is the skin of a creature in its pose
+  (`Gameplay/Characters/PosedBodies`: the triangles of the model moved by its
+  joints, once a tick, only for a creature the ray comes near), living or
+  dead. A pellet is 3 cm thick around, the blade of the axe meets the nearest
+  place of the skin inside its arc. The box (`CharacterBody`) is only for
+  walking: it does not turn, so it is as wide as a dog is long, and through it
+  a shot into the air beside a dog killed it.
 - **Effects** (`Gameplay/Effects/`): sprites drawn by
   `Renderer::SpriteRenderer` from a `SpriteBatch` of the frame — billboards
   (turned to the camera) and flat quads (marks on walls); depth-tested but not
@@ -1989,7 +2011,7 @@ is `Abomination::Core::Clock`. These modules are split already:
 |--------|------|---------------|
 | `Core` | `BuildConfiguration`, `Version` | `Time/` (clock, frame timer, fixed timestep, FPS limit, statistics), `Logging/`, `Profiling/` (starting the profiler, zone macros), `Files/` (files, file watcher, images), `Math/` (units, planes, polygons, bounding boxes and rays, random numbers, springs), `Assets/` (handles, cache, lifetimes), `Scene/` (`Name`, `Transform`, interpolation) |
 | `Renderer` | `RenderSystem`, `RenderSettings`, `MeshRenderer`, `ModelRenderer`, `ModelPose`, `SkinningBuffer`, `DrawOffset`, `ImGuiRendererBackend`, `RmlUiRendererBackend` | `OpenGL/` (wrappers of OpenGL objects, loader, debug output, shader interface, GPU profiling), `Assets/` (meshes, models, glTF loading, part splits and the stores), `Animation/` (joint poses, sampling and blending clips), `Camera/` (`CameraLens`, `View`), `Debug/` (debug lines), `Sprites/` (sprite batch and renderer) |
-| `Gameplay` | `GameplayState`, `Spin` | `Player/` (player, controller, its system, landing dip, damage reaction, death, the vibration of the gamepad), `Camera/` (free-fly camera, mouse look, stick look, aim assist, the view), `Weapons/` (weapon, its system, the weapon in the hands, its motion and hands, pump action, recoil, crosshair, shells, the axe, switching, the weapon wheel), `Effects/` (effects, particles, tumbling, gibs), `Characters/` (health, armor, collisions between characters), `Animation/` (the animator), `Enemies/` (monsters, the mind of the dog, ground fit, bodies, debug lines) |
+| `Gameplay` | `GameplayState`, `Spin` | `Player/` (player, controller, its system, landing dip, damage reaction, death, the vibration of the gamepad), `Camera/` (free-fly camera, mouse look, stick look, aim assist, the view), `Weapons/` (weapon, its system, the weapon in the hands, its motion and hands, pump action, recoil, crosshair, shells, the axe, switching, the weapon wheel), `Effects/` (effects, particles, tumbling, blood, gibs), `Characters/` (health, armor, collisions between characters, the posed skins the weapons hit), `Animation/` (the animator), `Enemies/` (monsters, the mind of the dog, running around the pack, ground fit, bodies, the limp body, debug lines) |
 | `UI` | `DebugOverlay`, `ImGuiLibrary`, `UIScale`, `Widgets`, `GameUI`, `HUD`, `DeathScreen`, `StyleValues` | `Windows/` (one file per debug window) |
 
 A module is split when its folder no longer shows its parts at a glance
@@ -2159,7 +2181,9 @@ Test.map ─► ParseMap ─► MapData ─┬─► BuildBrushPolygons ─► B
   through all of them would test every bounding box. The level builds a grid
   for its collision brushes and one for its shot brushes (`BrushSet`: a list
   and its grid). A trace through the grid ends exactly where one through all
-  brushes ends (tested on 2000 random traces).
+  brushes ends (tested on 2000 random traces). Something that traces many
+  short ways at one place (a limp body) gathers the brushes near it first
+  (`GatherBrushesInBox`) and traces only through those.
 - **Collision world** (`CollisionWorld`): what a trace goes through — the
   brushes of the level with their grid and, for a moving character, the
   boxes of the other characters. The level is only referenced, never copied: when
@@ -2316,7 +2340,7 @@ is an ordinary character: the same box, the same movement code
 dog entity
 ├── Core::Transform, PreviousTransform    center of the box, interpolation
 ├── Physics::CharacterBody                box, velocity, ground
-├── Gameplay::Health                      90, and the overkill of the last blow
+├── Gameplay::Health                      50, and the overkill of the last blow
 ├── Gameplay::Dog                         its mind, path, home, timers, random numbers
 ├── Gameplay::Animator                    which clip plays, cross-fades
 ├── Renderer::ModelRenderer, ModelPose    the model and its pose
@@ -2342,19 +2366,31 @@ dog entity
   reach the streets.
 - **The mind of the dog** (`Gameplay::DogMind`, `UpdateDogMind`): a small
   state machine like the monsters of Quake — Idle, Patrol, Alert, Chase,
-  Leap, Bite, Pain. It knows nothing of the level or the registry: it gets a
+  Leap, Pain. It knows nothing of the level or the registry: it gets a
   `DogPerception` (sees the player, hears a shot, was hurt, is blocked, the
   next point of its way, the player above it…) and returns a `DogDecision`
   (where to go, how fast, which way to face, which clip to play, whether to
   bite or jump), so it is unit-tested on its own. It notices the player by
   sight (18 m, 140°, walls hide), by smell (4 m, through walls) and by the
   sound of shots (25 m); it chases until the player is 30 m away. The leap
-  is ballistic: the speed is worked out from the takeoff time and the height
-  of its arc, so it lands where the player is; it jumps up ledges up to 1.6 m.
+  is its only attack: from up to 5.5 m it crouches, throws itself at the player
+  and bites in the air the moment they are in reach. It is ballistic: the
+  speed is worked out from the height of its arc, so it lands where the player
+  will be (it aims ahead of one who runs); it jumps up ledges up to 1.6 m.
+- **The pack** (`Gameplay::SteerAroundPack`): dogs that all ran straight at
+  the player stood in one row before them, pushing each other. Now each looks
+  0.2 s ahead (a box swept against the boxes of the others, which are taken to
+  run on as they do) and takes the direction nearest to its own in which it
+  meets nobody, up to 120° aside, not into a wall nor over a drop. It keeps to
+  the side it chose, so it does not run to and fro. The pack spreads around
+  the player by itself: four boxes fit next to them, the others wait or
+  circle. A dog leaps only when no other stands in its way (`IsWayClear`).
+  Five dogs at once: *Place five dogs* in the Enemies window, or `--dogs=5`.
 - **Doing what it decided** (`UpdateMonsters`, `Monsters.cpp`), once per
-  tick, in named steps: `KillDogs` (no health left: the death cry and clip,
+  tick, in named steps: `KillDogs` (no health left: the death cry,
   a body or gibs), `PerceivePlayer`, `FindDogWay`, `UpdateDogMind`, then
-  `OnDogStateChanged`, `VoiceDog` (bark, bite, yelp), `TurnDog`, `MoveDog`
+  `OnDogStateChanged`, `RunAroundPack`, `VoiceDog` (bark, yelp), `TurnDog`,
+  `MoveDog`
   (a `MoveCommand` for the movement code, through a collision world with the
   other characters) and `FitDogToGround`. **The way** (`FindWayPoint`): a
   straight run when the way is clear, otherwise a path on the navmesh, found
@@ -2376,21 +2412,40 @@ dog entity
   cross-fade, `BlendPoses`). The Animation window shows and changes the
   animator of the selected entity.
 - **Bodies** (`Gameplay/Enemies/Corpses`): a dog with no health left becomes
-  a `Corpse` — its box lowered to half its height, in the last pose of its
-  death clip; characters walk through it, shots still hit and push it. Only
-  the 16 newest stay (`GameplayState::maximumCorpses`); an older one sinks
-  into the floor and is gone.
-- **Gibs** (`Gameplay/Effects/Gibs`): a body that took 40 damage beyond death
-  (`Health::overkill`: a close shot, or shots at the body) bursts into seven
-  pieces of meat with blood and a sound; they fly away from the shot and
-  tumble (see section 8). Only the 8 newest groups stay; older ones sink
-  into the floor.
+  a `Corpse`: it falls limp from the pose it died in, thrown by every pellet
+  or by the axe where they hit (`Blows`), and twitches when shot as it lies;
+  characters walk through it. Only the 16 newest stay
+  (`GameplayState::maximumCorpses`); an older one sinks into the floor and is
+  gone.
+- **The limp body** is two parts. `Physics/Ragdoll` knows balls at the
+  joints, bones of one length between them (sticks) and stiff pieces that
+  swing only so far forwards, backwards and to the sides of the piece they
+  hang from. Every step the balls fall on their own, then every rule moves its
+  balls the shortest way back to where it holds, several times over (position
+  based dynamics); friction on the floor, a joint that slows its turning, and
+  sleep once it lies still (after 10 s at the latest).
+  `Gameplay/Enemies/LimpBody` hangs the skeleton of the model on it: the shape
+  of the dog (`GetDogLimpShape`: 26 balls, 16 pieces, the limits measured in
+  its clips) is a table, so another monster needs only another table. Only the
+  balls collide with the level, not the bones between them: a leg can go
+  through the edge of a step. 0.15–0.19 ms a tick for a falling body, nothing
+  for one asleep.
+- **Gibs** (`Gameplay/Effects/Gibs`): a shot that kills from nearer than 3 m,
+  or hits a body from there, bursts it; from farther away and by the axe the
+  dog dies whole, and three blows of the axe burst the lying body
+  (`Health::overkill`, `DoesBodyBurst`). The parts are the dog's own, cut out
+  of its model (`Tools/Blender/MakeDogGibs.py`): the head, the legs, the
+  hindquarters, the ribs, the guts and scraps. They start where they were in
+  the body, fly away from the wound and along the shot, faster the more
+  pellets hit, drip, stain what they hit and lie down on their flat side.
+  Only the 6 newest groups stay; older ones sink into the floor.
 - **Tuning**: `DogSettings` in the Enemies window (all values, the senses
-  and the navmesh drawn as lines, freezing the dogs); the sounds of the dogs
-  (bark, bite, land, hurt, death) in `GameplayState::dogSounds`.
+  and the navmesh drawn as lines, freezing the dogs, the bodies and the gibs);
+  the sounds of the dogs (bark, leap, bite, land, hurt, death, the paws by the
+  surface under them) in `GameplayState::dogSounds`.
 
-**Planned:** the villagers (0.6) share the movement, the navmesh, the
-bodies and the gibs; each gets its own mind like `DogMind`.
+**Planned:** the villagers (0.6) share the movement, the navmesh, the pack,
+the limp body and the gibs; each gets its own mind like `DogMind`.
 
 ## 14. Data-driven design — Planned
 
@@ -2484,6 +2539,7 @@ Abomination.exe ──zones──► socket 127.0.0.1:8086 ──► tracy-profi
   map with nobody at the controls (input is ignored), an invulnerable player
   (`GameplayState::isPlayerInvulnerable`, also a checkbox of the Player
   window) whom the dogs attack, closed after 1200 ticks (20 s of game time).
+  `--dogs=5` (`-Dogs 5` of the script) adds a pack in front of the player.
   Halfway it saves the frame as `Benchmark.png` next to the executable
   (`Renderer::ReadFramePixels`, `Core::SaveImageFile`), so the graphics
   branches can compare how the game looks before and after.

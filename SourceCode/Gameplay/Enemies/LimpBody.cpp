@@ -133,9 +133,6 @@ namespace Abomination::Gameplay
             LimpPieceShape{TailMiddle, TailTip, Thin, 14, 30.0f, 30.0f, 30.0f, 30.0f, DogTailEndJoints},
         };
 
-        // Around a ball, this much farther still counts as the body for a shot (meters): the flesh between the balls.
-        constexpr double FleshAround = 0.06;
-
         std::optional<std::size_t> FindJoint(const Renderer::SkeletonData& skeleton, std::string_view name)
         {
             for (std::size_t index = 0; index < skeleton.joints.size(); ++index)
@@ -316,26 +313,6 @@ namespace Abomination::Gameplay
                               .rotation = glm::normalize(glm::quat_cast(turns[index]))});
         }
         return pieces;
-    }
-
-    std::optional<double> IntersectLimpBody(const LimpBody& body, const glm::dvec3& origin, const glm::dvec3& direction,
-                                            double maximumDistance)
-    {
-        std::optional<double> nearest;
-        for (const Physics::RagdollPoint& point : body.ragdoll.points)
-        {
-            // The point of the ray nearest to the middle of the ball, and half the way of the ray inside the ball.
-            const glm::dvec3 toBall = glm::dvec3(point.position) - origin;
-            const double along = glm::dot(toBall, direction);
-            const double radius = static_cast<double>(point.radius) + FleshAround;
-            const double inside = radius * radius - (glm::dot(toBall, toBall) - along * along);
-            if (inside < 0.0 || along < 0.0)
-                continue;
-            const double distance = std::max(along - std::sqrt(inside), 0.0);
-            if (distance < nearest.value_or(maximumDistance))
-                nearest = distance;
-        }
-        return nearest;
     }
 
     void PoseLimpBodies(entt::registry& registry, const Renderer::ModelStore& models, float interpolationFactor)

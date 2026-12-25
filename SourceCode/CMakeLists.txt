@@ -138,6 +138,8 @@ set(LIBRARY_SOURCES
     Gameplay/Characters/Armor.h
     Gameplay/Characters/CharacterCollision.h
     Gameplay/Characters/CharacterCollision.cpp
+    Gameplay/Characters/PosedBodies.h
+    Gameplay/Characters/PosedBodies.cpp
     Gameplay/Characters/DamageKind.h
     Gameplay/Characters/Health.h
     Gameplay/Effects/Blood.h

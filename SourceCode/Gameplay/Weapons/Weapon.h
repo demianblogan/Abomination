@@ -20,9 +20,10 @@ namespace Abomination::Gameplay
         // projectile), spread in a cone around where the player looks.
         int pelletCount = 6;
 
-        // Half the angle of the cone (radians): a pellet flies at most this far off the middle of the screen. 4 degrees
-        // spread the pellets about 70 cm wide at 10 m.
-        float spreadAngle = glm::radians(4.0f);
+        // Half the angle of the cone (radians): a pellet flies at most this far off the middle of the screen. 3 degrees
+        // spread the pellets about a meter wide at 10 m: a dog that faces the player dies of one shot up to 5 m, of two
+        // up to 8 m.
+        float spreadAngle = glm::radians(3.0f);
 
         // Pellets fly this far (meters) and hit nothing beyond it.
         float range = 100.0f;

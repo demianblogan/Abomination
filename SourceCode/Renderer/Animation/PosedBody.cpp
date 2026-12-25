@@ -43,7 +43,7 @@ namespace Abomination::Renderer
     }
 
     std::optional<BodyHit> FindBodyHit(std::span<const glm::vec3> positions, std::span<const std::uint32_t> indices,
-                                       const glm::vec3& origin, const glm::vec3& direction)
+                                       const glm::vec3& origin, const glm::vec3& direction, float margin)
     {
         // Every triangle on the way: the nearest is where the ray goes in, the farthest where it comes out.
         float nearest = std::numeric_limits<float>::max();
@@ -75,13 +75,13 @@ namespace Abomination::Renderer
 
         // Passed by: the vertex nearest to the ray. The skin there faces the ray more or less.
         std::optional<BodyHit> beside;
-        float nearestSquared = std::numeric_limits<float>::max();
+        float nearestSquared = margin * margin;
         for (const glm::vec3& position : positions)
         {
             const float along = std::max(glm::dot(position - origin, direction), 0.0f);
             const glm::vec3 toRay = origin + direction * along - position;
             const float squared = glm::dot(toRay, toRay);
-            if (squared >= nearestSquared)
+            if (squared > nearestSquared)
                 continue;
             nearestSquared = squared;
             const glm::vec3 facing = toRay / std::max(glm::length(toRay), 1e-4f) - direction;

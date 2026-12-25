@@ -43,10 +43,10 @@ namespace Abomination::Renderer
         glm::vec3 exit{0.0f};
     };
 
-    // The hit of a ray (direction of length 1) on the triangles between positions. A ray that passes the body by takes the
-    // place of the skin nearest to it for both ends: the box of a dog is hit between its legs too, and the wound must not
-    // hang in the air. Nothing only for a body without vertices.
+    // The hit of a ray (direction of length 1) on the triangles between positions. A ray that passes the body by no farther
+    // than margin (meters: the thickness of a pellet) grazes it: both ends are the place of the skin nearest to the ray.
+    // Farther away it is a miss.
     [[nodiscard]] std::optional<BodyHit> FindBodyHit(std::span<const glm::vec3> positions,
                                                      std::span<const std::uint32_t> indices, const glm::vec3& origin,
-                                                     const glm::vec3& direction);
+                                                     const glm::vec3& direction, float margin);
 }

@@ -6,9 +6,9 @@
 #include "Core/Scene/Transform.h"
 #include "Gameplay/Camera/MouseLook.h"
 #include "Gameplay/Characters/Health.h"
+#include "Gameplay/Characters/PosedBodies.h"
 #include "Gameplay/Effects/Effects.h"
 #include "Gameplay/Enemies/Corpses.h"
-#include "Gameplay/Enemies/LimpBody.h"
 #include "Gameplay/Enemies/Monsters.h"
 #include "Gameplay/Player/Player.h"
 #include "Gameplay/Weapons/Axe.h"
@@ -20,12 +20,7 @@
 #include "Input/ActionStates.h"
 #include "Physics/CharacterBody.h"
 #include "Renderer/Animation/PosedBody.h"
-#include "Renderer/Animation/SkeletonPose.h"
-#include "Renderer/Assets/ModelStore.h"
 #include "Renderer/Debug/DebugLines.h"
-#include "Renderer/ModelPose.h"
-#include "Renderer/ModelRenderer.h"
-#include "Renderer/RenderSystem.h"
 #include "World/CollisionTrace.h"
 
 #include <glm/vec3.hpp>
@@ -49,16 +44,21 @@ namespace Abomination::Gameplay
         constexpr glm::vec3 PelletEntityHitColor{1.0f, 0.9f, 0.2f};
         constexpr glm::vec3 PelletMissColor{0.6f, 0.6f, 0.6f};
 
+        // How thick a pellet is (its radius, meters): one that passes the skin by no farther than this grazes it. A line
+        // without any thickness slipped between a leg and the belly where the eye saw a hit.
+        constexpr float PelletRadius = 0.03f;
+
         struct HitEntity
         {
             entt::entity entity = entt::null;
             double distance = 0.0;
+            Renderer::BodyHit wound;
         };
 
-        // The closest entity with Health and a CharacterBody (its box) that the ray enters before maxDistance, except the
-        // shooter.
+        // The closest entity with Health that the ray meets before maxDistance, except the shooter: its skin as it stands
+        // now (see PosedBodies), or its box if it has none (a target of a test).
         HitEntity FindHitEntity(const entt::registry& registry, entt::entity shooter, const glm::dvec3& origin,
-                                const glm::dvec3& direction, double maxDistance)
+                                const glm::vec3& direction, double maxDistance, PosedBodies& bodies)
         {
             HitEntity closest;
             double closestDistance = maxDistance;
@@ -68,71 +68,37 @@ namespace Abomination::Gameplay
                 if (entity == shooter)
                     continue;
 
-                const glm::dvec3 center(transform.position);
-                const Core::BoundingBox box{.minimum = center - body.halfExtents, .maximum = center + body.halfExtents};
-                std::optional<double> distance = Core::IntersectRay(box, origin, direction, closestDistance);
-                // A body lies in its box with much air around it.
-                if (const LimpBody* limp = registry.try_get<LimpBody>(entity); limp != nullptr && distance.has_value())
-                    distance = IntersectLimpBody(*limp, origin, direction, closestDistance);
-                if (distance.has_value())
+                // First the box with room around it: most rays pass it by, and the skin need not be posed.
+                const Core::BoundingBox reach = CalculateReachBox(transform.position, body.halfExtents, SkinOverBox);
+                if (!Core::IntersectRay(reach, origin, glm::dvec3(direction), closestDistance).has_value())
+                    continue;
+
+                std::optional<Renderer::BodyHit> hit;
+                if (const PosedBodies::Skin* skin = bodies.FindSkin(entity); skin != nullptr)
                 {
-                    closest = {.entity = entity, .distance = *distance};
-                    closestDistance = *distance;
+                    hit = Renderer::FindBodyHit(skin->positions, skin->indices, glm::vec3(origin), direction, PelletRadius);
+                }
+                else if (const std::optional<double> distance =
+                             Core::IntersectRay(CalculateReachBox(transform.position, body.halfExtents, 0.0), origin,
+                                                glm::dvec3(direction), closestDistance);
+                         distance.has_value())
+                {
+                    const glm::vec3 point(origin + glm::dvec3(direction) * *distance);
+                    hit = Renderer::BodyHit{.entry = point, .normal = -direction, .exit = point};
+                }
+                if (!hit.has_value())
+                    continue;
+
+                const double distance = glm::dot(glm::dvec3(hit->entry) - origin, glm::dvec3(direction));
+                if (distance <= closestDistance)
+                {
+                    closest = {.entity = entity, .distance = distance, .wound = *hit};
+                    closestDistance = distance;
                 }
             }
 
             return closest;
         }
-
-        // The skins of the creatures hit in this tick, posed once however many pellets hit them (see Renderer::PoseBody).
-        class PosedBodies
-        {
-        public:
-            PosedBodies(const entt::registry& registry, const Renderer::ModelStore& models)
-                : m_registry(registry)
-                , m_models(models)
-            {}
-
-            // Where a ray meets the skin of entity; an entity without a skin (a test) is hit at point, on its box.
-            [[nodiscard]] Renderer::BodyHit FindHit(entt::entity entity, const glm::vec3& origin, const glm::vec3& direction,
-                                                    const glm::vec3& point)
-            {
-                const Renderer::BodyHit onBox{.entry = point, .normal = -direction, .exit = point};
-                const auto* renderer = m_registry.try_get<Renderer::ModelRenderer>(entity);
-                if (renderer == nullptr)
-                    return onBox;
-                const Renderer::Model& model = m_models.Get(renderer->model);
-                if (model.body.positions.empty() || !model.skeleton.has_value())
-                    return onBox;
-
-                auto posed = std::ranges::find(m_posed, entity, &Posed::entity);
-                if (posed == m_posed.end())
-                {
-                    const auto* pose = m_registry.try_get<Renderer::ModelPose>(entity);
-                    const bool isPosed = pose != nullptr && pose->jointMatrices.size() == model.restJointMatrices.size();
-                    std::vector<glm::mat4> skinning;
-                    Renderer::CalculateSkinningMatrices(*model.skeleton,
-                                                        isPosed ? pose->jointMatrices : model.restJointMatrices, skinning);
-                    const glm::mat4 placement =
-                        Core::CalculateModelMatrix(Renderer::CalculateEntityDrawnTransform(m_registry, entity, 1.0f)) *
-                        model.skeletonTransform;
-                    posed = m_posed.insert(m_posed.end(),
-                                           {.entity = entity, .skin = Renderer::PoseBody(model.body, skinning, placement)});
-                }
-                return Renderer::FindBodyHit(posed->skin, model.body.indices, origin, direction).value_or(onBox);
-            }
-
-        private:
-            struct Posed
-            {
-                entt::entity entity = entt::null;
-                std::vector<glm::vec3> skin;
-            };
-
-            const entt::registry& m_registry;
-            const Renderer::ModelStore& m_models;
-            std::vector<Posed> m_posed;
-        };
 
         // What the pellets of one shot did.
         struct ShotResult
@@ -156,8 +122,8 @@ namespace Abomination::Gameplay
             const World::TraceResult trace = World::TraceShot(targets, start, end);
             const double wallDistance = trace.fraction * range;
 
-            // The closest entity with health in front of that wall: its box is where the ray enters it.
-            const HitEntity hit = FindHitEntity(registry, state.player, start, glm::dvec3(direction), wallDistance);
+            // The closest entity with health in front of that wall: where the ray meets its skin.
+            const HitEntity hit = FindHitEntity(registry, state.player, start, direction, wallDistance, bodies);
             if (hit.entity == entt::null)
             {
                 const bool hasHitWall = trace.fraction < 1.0;
@@ -173,7 +139,7 @@ namespace Abomination::Gameplay
             weapon.lastShotPellets.push_back(PelletTrace{.end = hitPoint, .hasHit = true, .hasHitEntity = true});
 
             // It bleeds from its skin: back towards the player, and most of it out of the other side. Up close, flesh too.
-            const Renderer::BodyHit wound = bodies.FindHit(hit.entity, glm::vec3(start), direction, hitPoint);
+            const Renderer::BodyHit& wound = hit.wound;
             const bool isClose = hit.distance < static_cast<double>(state.effects.blood.settings.fleshDistance);
             SpawnBlood(state.effects.blood, {.entry = wound.entry,
                                              .normal = wound.normal,
@@ -331,17 +297,19 @@ namespace Abomination::Gameplay
             {
                 const Core::Transform eyes = CalculatePlayerEyeTransform(registry.get<Core::Transform>(state.player),
                                                                          registry.get<LookAngles>(state.player));
+                PosedBodies bodies(registry, models);
                 const AxeTickResult result = UpdateAxe(registry, state.player, *axe, state.effects, eyes, state.shotTargets,
-                                                       isReady, wantsToFire, tickDuration);
+                                                       isReady, wantsToFire, tickDuration, &bodies);
 
                 // The wound of the blade: as wide as the blow, half of the blood back, half along the swing.
                 if (result.hurtEntity != entt::null)
                 {
-                    PosedBodies bodies(registry, models);
-                    const glm::vec3 body = registry.get<Core::Transform>(result.hurtEntity).position;
-                    const glm::vec3 toBody = glm::normalize(body - eyes.position);
-                    const Renderer::BodyHit wound =
-                        bodies.FindHit(result.hurtEntity, eyes.position, toBody, result.hitPoint);
+                    // The skin at the point the blade met; the box of something without a skin.
+                    const glm::vec3 toWound = glm::normalize(result.hitPoint - eyes.position);
+                    Renderer::BodyHit wound{.entry = result.hitPoint, .normal = -toWound, .exit = result.hitPoint};
+                    if (const PosedBodies::Skin* skin = bodies.FindSkin(result.hurtEntity); skin != nullptr)
+                        wound = Renderer::FindBodyHit(skin->positions, skin->indices, eyes.position, toWound, PelletRadius)
+                                    .value_or(wound);
                     AddBlow(registry, result.hurtEntity, state.corpseSettings, wound.entry, result.bladeDirection,
                             state.corpseSettings.axePush);
                     SpawnBlood(state.effects.blood, {.entry = wound.entry,

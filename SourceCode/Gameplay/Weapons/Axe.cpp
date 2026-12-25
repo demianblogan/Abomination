@@ -2,6 +2,7 @@
 
 #include "Core/Math/BoundingBox.h"
 #include "Gameplay/Characters/Health.h"
+#include "Gameplay/Characters/PosedBodies.h"
 #include "Gameplay/Effects/Effects.h"
 #include "Gameplay/Enemies/Corpses.h"
 #include "Physics/CharacterBody.h"
@@ -146,12 +147,34 @@ namespace Abomination::Gameplay
         return rest;
     }
 
-    AxeTarget FindAxeTarget(const entt::registry& registry, entt::entity player, const Core::Transform& eyes,
-                            const AxeSettings& settings, World::BrushSet brushes)
+    std::optional<glm::vec3> FindNearestInArc(std::span<const glm::vec3> points, const Core::Transform& eyes,
+                                              const AxeSettings& settings)
     {
         const glm::vec3 forward = eyes.rotation * Core::LocalForward;
         const float lookPitch = CalculatePitch(forward);
 
+        std::optional<glm::vec3> nearest;
+        float nearestDistance = settings.reach;
+        for (const glm::vec3& point : points)
+        {
+            const glm::vec3 toward = point - eyes.position;
+            const float distance = glm::length(toward);
+            if (distance > nearestDistance || distance < 1e-4f)
+                continue;
+
+            // Inside the arc: to the side as seen from above, and up or down.
+            if (CalculateFlatAngle(forward, toward) > settings.arcHalfAngle ||
+                std::abs(CalculatePitch(toward) - lookPitch) > settings.verticalHalfAngle)
+                continue;
+            nearest = point;
+            nearestDistance = distance;
+        }
+        return nearest;
+    }
+
+    AxeTarget FindAxeTarget(const entt::registry& registry, entt::entity player, const Core::Transform& eyes,
+                            const AxeSettings& settings, World::BrushSet brushes, PosedBodies* bodies)
+    {
         AxeTarget target;
         float closestDistance = settings.reach;
         for (const auto [entity, health, body, transform] :
@@ -163,20 +186,31 @@ namespace Abomination::Gameplay
             if (const Corpse* corpse = registry.try_get<Corpse>(entity); corpse != nullptr && corpse->isSinking)
                 continue;
 
-            // The nearest point of its box to the eyes: what the blade meets first.
+            // What the blade meets first. A character too far away for any part of it is not posed.
             const glm::vec3 center = transform.position;
-            const glm::vec3 halfExtents(body.halfExtents);
-            const glm::vec3 nearest = glm::clamp(eyes.position, center - halfExtents, center + halfExtents);
+            const Core::BoundingBox reachBox = CalculateReachBox(center, body.halfExtents, SkinOverBox);
+            const glm::dvec3 start(eyes.position);
+            if (glm::length(glm::clamp(start, reachBox.minimum, reachBox.maximum) - start) >
+                static_cast<double>(closestDistance))
+                continue;
+            std::optional<glm::vec3> met;
+            if (const PosedBodies::Skin* skin = bodies != nullptr ? bodies->FindSkin(entity) : nullptr; skin != nullptr)
+            {
+                met = FindNearestInArc(skin->positions, eyes, settings);
+            }
+            else
+            {
+                // The nearest point of its box; its middle for a box the eyes are inside.
+                const glm::vec3 halfExtents(body.halfExtents);
+                const glm::vec3 onBox = glm::clamp(eyes.position, center - halfExtents, center + halfExtents);
+                const std::array point{glm::length(onBox - eyes.position) > 1e-4f ? onBox : center};
+                met = FindNearestInArc(point, eyes, settings);
+            }
+            if (!met.has_value())
+                continue;
+            const glm::vec3 nearest = *met;
             const float distance = glm::length(nearest - eyes.position);
             if (distance > closestDistance)
-                continue;
-
-            // Inside the arc: to the side as seen from above, and up or down, both measured to the nearest point (or the
-            // middle, for a box the eyes are inside).
-            const glm::vec3 toward = distance > 1e-4f ? nearest - eyes.position : center - eyes.position;
-            if (CalculateFlatAngle(forward, toward) > settings.arcHalfAngle)
-                continue;
-            if (std::abs(CalculatePitch(toward) - lookPitch) > settings.verticalHalfAngle)
                 continue;
 
             // No wall between the eyes and it: a ray traced from the eyes to the nearest point.
@@ -194,13 +228,13 @@ namespace Abomination::Gameplay
 
     AxeTickResult UpdateAxe(entt::registry& registry, entt::entity player, Axe& axe, Effects& effects,
                             const Core::Transform& eyes, const World::ShotTargets& targets,
-                            bool isReady, bool wantsToSwing, float tickDuration)
+                            bool isReady, bool wantsToSwing, float tickDuration, PosedBodies* bodies)
     {
         AxeTickResult result;
         const AxeSettings& settings = axe.settings;
         axe.secondsSinceSwing += tickDuration;
 
-        const AxeTarget target = isReady ? FindAxeTarget(registry, player, eyes, settings, targets.walls)
+        const AxeTarget target = isReady ? FindAxeTarget(registry, player, eyes, settings, targets.walls, bodies)
                                            : AxeTarget{};
         axe.hasTargetInReach = target.entity != entt::null;
 

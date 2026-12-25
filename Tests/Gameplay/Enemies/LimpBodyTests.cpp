@@ -101,22 +101,6 @@ namespace Abomination::Gameplay
         }
     }
 
-    TEST_F(LimpBodyTests, AShotMeetsTheBodyNotTheAirAroundIt)
-    {
-        const std::optional<LimpBody> body = Create();
-        ASSERT_TRUE(body.has_value());
-        const glm::dvec3 withers(body->ragdoll.points[6].position);
-        const glm::dvec3 down(0.0, -1.0, 0.0);
-        const std::optional<double> hit = IntersectLimpBody(*body, withers + glm::dvec3(0.0, 5.0, 0.0), down, 100.0);
-        ASSERT_TRUE(hit.has_value());
-        EXPECT_NEAR(*hit, 4.87, 0.1);
-
-        // Beside it, behind the start of the ray, and too far.
-        EXPECT_FALSE(IntersectLimpBody(*body, withers + glm::dvec3(1.0, 5.0, 0.0), down, 100.0).has_value());
-        EXPECT_FALSE(IntersectLimpBody(*body, withers + glm::dvec3(0.0, 5.0, 0.0), -down, 100.0).has_value());
-        EXPECT_FALSE(IntersectLimpBody(*body, withers + glm::dvec3(0.0, 5.0, 0.0), down, 3.0).has_value());
-    }
-
     TEST_F(LimpBodyTests, ItsJointsBendNoFartherThanTheyMay)
     {
         // Thrown by the head, by a leg, by the rump: however it falls, it lies with its joints within their limits (a few

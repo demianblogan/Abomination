@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Core/Scene/Transform.h"
-#include "Core/Scene/Transform.h"
 #include "Physics/Ragdoll.h"
 #include "Renderer/Assets/ModelStore.h"
 
@@ -114,11 +113,6 @@ namespace Abomination::Gameplay
 
     // Every piece as it lies now: its middle, and how it is turned against the standing model.
     [[nodiscard]] std::vector<Core::Transform> FindLimpPieces(const LimpBody& body);
-
-    // Where a ray (direction of length 1) meets the body first, nearer than maximumDistance: a little around its balls. The
-    // box around a body lying with its legs stretched is mostly air.
-    [[nodiscard]] std::optional<double> IntersectLimpBody(const LimpBody& body, const glm::dvec3& origin,
-                                                          const glm::dvec3& direction, double maximumDistance);
 
     // Once per frame, after the animators: the pose of every limp body (its Renderer::ModelPose).
     void PoseLimpBodies(entt::registry& registry, const Renderer::ModelStore& models, float interpolationFactor);

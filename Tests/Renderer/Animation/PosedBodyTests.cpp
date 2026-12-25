@@ -21,22 +21,23 @@ namespace Abomination::Renderer
 
     TEST(PosedBody, ShotGoesInAtTheNearSideAndOutAtTheFarOne)
     {
-        const auto hit = FindBodyHit(Positions, Indices, {0.0f, 0.4f, 0.0f}, Forward);
+        const auto hit = FindBodyHit(Positions, Indices, {0.0f, 0.4f, 0.0f}, Forward, 0.0f);
         ASSERT_TRUE(hit.has_value());
         EXPECT_NEAR(hit->entry.z, -5.0f, 1e-4f);
         EXPECT_NEAR(hit->exit.z, -5.4f, 1e-4f);
         EXPECT_NEAR(hit->normal.z, 1.0f, 1e-4f) << "the skin faces the shooter";
     }
 
-    TEST(PosedBody, ShotPassingByTakesTheNearestSkin)
+    TEST(PosedBody, ShotGrazesTheSkinButMissesThroughTheAirBesideIt)
     {
-        const auto hit = FindBodyHit(Positions, Indices, {2.0f, 0.0f, 0.0f}, Forward);
+        EXPECT_FALSE(FindBodyHit(Positions, Indices, {0.6f, 0.0f, 0.0f}, Forward, 0.03f).has_value());
+        const auto hit = FindBodyHit(Positions, Indices, {0.52f, 0.0f, 0.0f}, Forward, 0.03f);
         ASSERT_TRUE(hit.has_value());
         EXPECT_NEAR(hit->entry.x, 0.5f, 1e-4f);
         EXPECT_NEAR(hit->entry.y, 0.0f, 1e-4f);
         EXPECT_EQ(hit->entry, hit->exit);
         EXPECT_NEAR(glm::length(hit->normal), 1.0f, 1e-4f);
-        EXPECT_FALSE(FindBodyHit({}, {}, glm::vec3(0.0f), Forward).has_value());
+        EXPECT_FALSE(FindBodyHit({}, {}, glm::vec3(0.0f), Forward, 1.0f).has_value());
     }
 
     TEST(PosedBody, SkinFollowsItsJointsByTheirWeights)

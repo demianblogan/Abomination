@@ -11,6 +11,7 @@
 
 #include <array>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace Abomination::Gameplay
@@ -85,6 +86,22 @@ namespace Abomination::Gameplay
     }
 
     // Of two dogs inside the arc the nearer is hit.
+    TEST(Axe, MeetsTheNearestPointInsideTheArc)
+    {
+        const AxeSettings settings;
+        const Core::Transform eyes;
+        const std::array<glm::vec3, 4> points{{
+            {0.0f, 0.0f, -1.4f},
+            {0.1f, 0.0f, -1.0f},
+            // Nearer, but far aside; and straight below the feet.
+            {0.8f, 0.0f, 0.0f},
+            {0.0f, -0.7f, -0.1f},
+        }};
+
+        EXPECT_EQ(FindNearestInArc(points, eyes, settings), points[1]);
+        EXPECT_FALSE(FindNearestInArc(std::span(points).subspan(2), eyes, settings).has_value());
+    }
+
     TEST(Axe, HitsTheNearestTarget)
     {
         AxeWorld world;

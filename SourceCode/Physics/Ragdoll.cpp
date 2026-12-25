@@ -1,15 +1,20 @@
 #include "Physics/Ragdoll.h"
 
+#include "Core/Math/BoundingBox.h"
 #include "Core/Profiling/ProfileZone.h"
+#include "World/BrushGrid.h"
 #include "World/CollisionTrace.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/matrix.hpp>
+#include <glm/vector_relational.hpp>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 
 namespace Abomination::Physics
 {
@@ -159,6 +164,12 @@ namespace Abomination::Physics
                 // Where it may point: the swing cut to its limits, turned back into the world.
                 const glm::vec3 way = bone / length;
                 const glm::vec2 swing = CalculateSwing(piece, turns[piece.parent], way);
+                if (stiffness == 0.0f && swing.x >= -piece.backward && swing.x <= piece.forward && swing.y >= -piece.left &&
+                    swing.y <= piece.right)
+                {
+                    turns.push_back(CalculateTurn(piece, turns[piece.parent], positions));
+                    continue;
+                }
                 const float forward = std::clamp(swing.x, -piece.backward, piece.forward) * (1.0f - stiffness);
                 const float side = std::clamp(swing.y, -piece.left, piece.right) * (1.0f - stiffness);
                 const glm::vec3 seen =
@@ -238,6 +249,73 @@ namespace Abomination::Physics
 
             const glm::vec3 wished = start + slide * kept + normal * glm::dot(stopped - start, normal);
             return glm::vec3(World::TraceBox(brushes, glm::dvec3(stopped), glm::dvec3(wished), halfExtents).endPosition);
+        }
+
+        // The brushes around the body, found once for the hundreds of traces of a tick: every point looking for them in the
+        // level by itself took most of the time.
+        class NearLevel
+        {
+        public:
+            explicit NearLevel(World::BrushSet level)
+                : m_level(level)
+            {}
+
+            // The brushes for points going from starts to their positions now.
+            World::BrushSet Find(std::span<const glm::vec3> starts, std::span<const RagdollPoint> points)
+            {
+                // A point sliding along a surface may leave the box of its way, but by no more than the way is long.
+                glm::vec3 low(std::numeric_limits<float>::max());
+                glm::vec3 high(std::numeric_limits<float>::lowest());
+                for (std::size_t index = 0; index < points.size(); ++index)
+                {
+                    const RagdollPoint& point = points[index];
+                    const float reach = point.radius + glm::distance(starts[index], point.position) + 0.01f;
+                    low = glm::min(low, glm::min(starts[index], point.position) - reach);
+                    high = glm::max(high, glm::max(starts[index], point.position) + reach);
+                }
+
+                // A little farther around, for the next steps; anew once the body leaves that.
+                constexpr double Spare = 0.25;
+                const glm::dvec3 lowest(low), highest(high);
+                if (!m_isFound || glm::any(glm::lessThan(lowest, m_box.minimum)) ||
+                    glm::any(glm::greaterThan(highest, m_box.maximum)))
+                {
+                    m_box = {.minimum = lowest - Spare, .maximum = highest + Spare};
+                    World::GatherBrushesInBox(m_level, m_box, m_found);
+                    m_isFound = true;
+                }
+                World::BrushSet found = m_level;
+                found.nearBrushes = &m_found;
+                return found;
+            }
+
+        private:
+            World::BrushSet m_level;
+            Core::BoundingBox m_box;
+            std::vector<std::uint32_t> m_found;
+            bool m_isFound = false;
+        };
+
+        // A bone far too long has its end caught behind a corner or a thin wall, where the rules pull it against the wall
+        // forever. The end is set back to where it belongs, from the joint as far as the level lets it.
+        void FreeCaughtEnds(Ragdoll& ragdoll, World::BrushSet brushes)
+        {
+            constexpr float CaughtStretch = 1.1f;
+            for (const RagdollStick& stick : ragdoll.sticks)
+            {
+                const RagdollPoint& joint = ragdoll.points[stick.first];
+                RagdollPoint& end = ragdoll.points[stick.second];
+                const float length = glm::distance(joint.position, end.position);
+                if (length <= stick.longest * CaughtStretch)
+                    continue;
+                const glm::vec3 wished = joint.position + (end.position - joint.position) * (stick.longest / length);
+                const World::TraceResult way = World::TraceBox(brushes, glm::dvec3(joint.position), glm::dvec3(wished),
+                                                               glm::dvec3(static_cast<double>(end.radius)));
+                if (way.startsInSolid)
+                    continue;
+                end.position = glm::vec3(way.endPosition);
+                end.velocity = joint.velocity;
+            }
         }
 
         // Whether every point is still near the place it had when the places were taken; if one is not, they are taken anew.
@@ -335,6 +413,7 @@ namespace Abomination::Physics
         const float jointLoss = 1.0f - std::exp(-settings.jointDamping * step);
 
         std::vector<glm::vec3> starts(ragdoll.points.size());
+        NearLevel nearLevel(brushes);
         for (int stepIndex = 0; stepIndex < stepCount; ++stepIndex)
         {
             // Every point falls on its own.
@@ -354,10 +433,11 @@ namespace Abomination::Physics
 
             // The level has the last word: whatever the rules want, no point ends in a wall. What is left of its way in this
             // step is its velocity.
+            const World::BrushSet around = nearLevel.Find(starts, ragdoll.points);
             for (std::size_t index = 0; index < ragdoll.points.size(); ++index)
             {
                 RagdollPoint& point = ragdoll.points[index];
-                point.position = MovePoint(brushes, starts[index], point.position, point.radius, settings.friction);
+                point.position = MovePoint(around, starts[index], point.position, point.radius, settings.friction);
                 point.velocity = (point.position - starts[index]) / step;
             }
             if (!ragdoll.pieces.empty())
@@ -373,8 +453,11 @@ namespace Abomination::Physics
             }
         }
 
-        ragdoll.stillTime = IsStill(ragdoll, settings.sleepDistance) ? ragdoll.stillTime + tickDuration : 0.0f;
-        if (ragdoll.stillTime >= settings.sleepDelay)
+        FreeCaughtEnds(ragdoll, brushes);
+
+        const float sleepDistance = settings.sleepDistance * (1.0f + calmTime * settings.sleepGrowth);
+        ragdoll.stillTime = IsStill(ragdoll, sleepDistance) ? ragdoll.stillTime + tickDuration : 0.0f;
+        if (ragdoll.stillTime >= settings.sleepDelay || ragdoll.age >= settings.longestTime)
         {
             ragdoll.isAsleep = true;
             for (RagdollPoint& point : ragdoll.points)

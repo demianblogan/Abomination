@@ -138,6 +138,33 @@ namespace Abomination::Physics
         EXPECT_NEAR(measure(1.4f), 1.0f, 1e-4f);
     }
 
+    TEST(RagdollTests, AnEndCaughtBehindAWallComesBack)
+    {
+        // A bone with its end on the other side of a wall too thick for it: the end comes back to the side of the joint.
+        std::vector<World::CollisionBrush> brushes = MakeFloor();
+        brushes.push_back(MakeBox({0.5, 0.0, -5.0}, {0.9, 5.0, 5.0}));
+        Ragdoll bone;
+        bone.points.push_back({.position = {0.2f, 0.5f, 0.0f}, .mass = 3.0f});
+        bone.points.push_back({.position = {1.0f, 0.5f, 0.0f}});
+        bone.sticks.push_back({.first = 0, .second = 1, .shortest = 0.4f, .longest = 0.4f});
+        Simulate(bone, brushes, 3.0f);
+        EXPECT_LT(bone.points[1].position.x, 0.5f);
+        EXPECT_NEAR(glm::distance(bone.points[0].position, bone.points[1].position), 0.4f, 0.02f);
+        EXPECT_TRUE(bone.isAsleep);
+    }
+
+    TEST(RagdollTests, ABodyThatNeverRestsFallsAsleepAtLast)
+    {
+        // Two bones of different lengths between the same points: the rules never agree.
+        Ragdoll wedged;
+        wedged.points.push_back({.position = {0.0f, 0.1f, 0.0f}});
+        wedged.points.push_back({.position = {0.5f, 0.1f, 0.0f}});
+        wedged.sticks.push_back({.first = 0, .second = 1, .shortest = 0.3f, .longest = 0.3f});
+        wedged.sticks.push_back({.first = 0, .second = 1, .shortest = 0.8f, .longest = 0.8f});
+        Simulate(wedged, MakeFloor(), 10.5f);
+        EXPECT_TRUE(wedged.isAsleep);
+    }
+
     TEST(RagdollTests, APieceSwingsOnlyToItsLimits)
     {
         // A leg hanging down from a body of three points: forwards is -Z, the right +X.

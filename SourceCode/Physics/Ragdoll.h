@@ -113,9 +113,15 @@ namespace Abomination::Physics
         float maximumDamping = 6.0f;
 
         // Asleep, the body costs nothing. It falls asleep once no point has left a ball of sleepDistance (meters) around
-        // the place it was at for sleepDelay seconds.
+        // the place it was at for sleepDelay seconds. After calmDelay the ball grows by sleepGrowth of itself every second:
+        // a body that trembles on an edge does not do so forever.
         float sleepDistance = 0.012f;
         float sleepDelay = 0.5f;
+        float sleepGrowth = 0.5f;
+
+        // Whatever it does, it falls asleep this long after the last push (seconds): one body in a few hundred ends wedged
+        // where the rules and the level never agree.
+        float longestTime = 10.0f;
 
         // The steps a tick is cut into, and how many times the rules are gone through in each.
         int stepsPerTick = 4;

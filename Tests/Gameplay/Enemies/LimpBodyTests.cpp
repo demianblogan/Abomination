@@ -2,6 +2,7 @@
 #include "Renderer/Animation/SkeletonPose.h"
 #include "Renderer/Assets/GLTFLoader.h"
 #include "World/CollisionBrush.h"
+#include "World/CollisionTrace.h"
 
 #include <glm/geometric.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -138,6 +139,33 @@ namespace Abomination::Gameplay
                 EXPECT_LT(swing.y, piece.right + slack) << "piece " << index << ", hit " << hit;
                 EXPECT_GT(swing.y, -piece.left - slack) << "piece " << index << ", hit " << hit;
             }
+        }
+    }
+
+    TEST_F(LimpBodyTests, ItComesToRestOnStepsAndAtAWall)
+    {
+        // Four steps down along X from the feet of the dog, and a wall behind them; thrown against it harder and harder.
+        std::vector<World::CollisionBrush> brushes{World::CreateBoxCollisionBrush({0.0, -2.0, 0.0}, {50.0, 1.0, 50.0}),
+                                                   World::CreateBoxCollisionBrush({7.0, 0.0, 0.0}, {0.2, 5.0, 50.0})};
+        for (int step = 0; step < 4; ++step)
+            brushes.push_back(World::CreateBoxCollisionBrush({-20.0 + 0.4 * step, -0.5 - 0.125 * step, 0.0},
+                                                             {23.5, 0.5 - 0.125 * step, 50.0}));
+        for (const float speed : {2.0f, 6.0f, 12.0f, 20.0f})
+        {
+            std::optional<LimpBody> body = Create({speed, 1.0f, 1.0f});
+            ASSERT_TRUE(body.has_value());
+            for (int tick = 0; tick < 660 && !body->ragdoll.isAsleep; ++tick)
+                Physics::UpdateRagdoll(body->ragdoll, brushes, {}, 25.0f, 1.0f / 60.0f);
+            EXPECT_TRUE(body->ragdoll.isAsleep) << speed;
+            for (const Physics::RagdollPoint& point : body->ragdoll.points)
+            {
+                const glm::dvec3 place(point.position);
+                EXPECT_FALSE(World::TraceBox(brushes, place, place, glm::dvec3(point.radius * 0.9)).startsInSolid) << speed;
+                EXPECT_LT(point.position.x, 6.8f) << speed;
+            }
+            for (const Physics::RagdollStick& stick : body->ragdoll.sticks)
+                EXPECT_LT(glm::distance(body->ragdoll.points[stick.first].position,
+                                        body->ragdoll.points[stick.second].position), stick.longest * 1.12f) << speed;
         }
     }
 

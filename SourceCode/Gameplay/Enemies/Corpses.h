@@ -46,9 +46,9 @@ namespace Abomination::Gameplay
     // is the caller's to remove, with its death sound and clip.
     void LayDownCorpse(GameplayState& state, entt::registry& registry, entt::entity entity);
 
-    // A body (alive a moment ago, or already lying) that took enough damage beyond death (see Health::overkill and
-    // GibSettings::burstDamage) bursts into gibs, flying away from shotFrom (the eyes of the player, who shot it), and is
-    // gone. Tells whether it burst.
+    // A body (alive a moment ago, or already lying) torn apart by its last shot, or by blows as it lay there (see
+    // DoesBodyBurst), bursts into gibs, flying away from shotFrom (the eyes of the player, who shot it), and is gone. Tells
+    // whether it burst.
     bool BurstIfTornApart(GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio, entt::entity entity,
                           const glm::vec3& shotFrom);
 

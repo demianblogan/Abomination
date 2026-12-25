@@ -41,7 +41,7 @@ namespace Abomination::Gameplay
 
         // Which part of the drops that hit something leave a stain, and how many stains there are before the oldest go.
         float stainChance = 0.6f;
-        int maximumStainCount = 500;
+        int maximumStainCount = 800;
 
         // Closer than this (meters), a shot tears scraps of flesh out too.
         float fleshDistance = 3.0f;
@@ -108,6 +108,9 @@ namespace Abomination::Gameplay
     };
 
     void SpawnBlood(Blood& blood, const Wound& wound);
+
+    // One drop of halfSize that always leaves a stain: what falls off a torn part of a body on its way.
+    void ThrowDrop(Blood& blood, const glm::vec3& position, const glm::vec3& velocity, float halfSize);
 
     // Once per frame (deltaTime, seconds): the drops fly and fall; what they hit stops them, and gets a stain unless it is
     // water or the sky.

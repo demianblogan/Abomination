@@ -40,9 +40,13 @@ namespace Abomination::UI
                                   "the oldest sinks into the floor.");
             ImGui::SameLine();
             ImGui::SetNextItemWidth(ScaleToUI(120.0f));
-            ImGui::SliderFloat("Burst at", &gameplay.gibs.settings.burstDamage, 0.0f, 200.0f, "%.0f");
-            ImGui::SetItemTooltip("A body bursts into gibs once the damage it took beyond death reaches this\n"
-                                  "(40: a close shot at a wounded dog, or one shot at its body).");
+            ImGui::SliderFloat("Burst at", &gameplay.gibs.settings.burstDamage, 0.0f, 300.0f, "%.0f");
+            ImGui::SetItemTooltip("A lying body bursts into gibs once the damage it took there reaches this\n"
+                                  "(120: three blows of the axe).");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(ScaleToUI(120.0f));
+            ImGui::SliderFloat("Burst within", &gameplay.gibs.settings.burstDistance, 0.0f, 10.0f, "%.1f m");
+            ImGui::SetItemTooltip("A shot from nearer than this that kills a monster, or hits a body, bursts it.");
             ImGui::SameLine();
             ImGui::SetNextItemWidth(ScaleToUI(120.0f));
             ImGui::SliderInt("Gib groups kept", &gameplay.gibs.settings.maximumGroups, 0, 32);

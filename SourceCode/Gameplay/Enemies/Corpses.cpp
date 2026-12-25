@@ -29,6 +29,10 @@ namespace Abomination::Gameplay
         registry.get<Core::Transform>(entity).position.y -= lowered;
         registry.get<Core::PreviousTransform>(entity).value.position.y -= lowered;
 
+        // What the killing blow had left over does not count: the body bursts by the blows it takes lying there.
+        if (Health* health = registry.try_get<Health>(entity); health != nullptr)
+            health->overkill = 0.0f;
+
         registry.emplace<Corpse>(entity, Corpse{.order = state.nextCorpseOrder++, .raise = lowered});
     }
 
@@ -36,13 +40,13 @@ namespace Abomination::Gameplay
                           const glm::vec3& shotFrom)
     {
         const Health* health = registry.try_get<Health>(entity);
-        if (health == nullptr || health->overkill < state.gibs.settings.burstDamage)
+        if (health == nullptr || !DoesBodyBurst(*health, registry.all_of<Corpse>(entity), state.gibs.settings))
             return false;
 
-        const glm::vec3 center = registry.get<Core::Transform>(entity).position;
-        const glm::vec3 halfExtents(registry.get<Physics::CharacterBody>(entity).halfExtents);
-        BurstIntoGibs(state, registry, audio, center, halfExtents, center - shotFrom);
+        const Core::Transform body = registry.get<Core::Transform>(entity);
+        const bool isLying = registry.all_of<Corpse>(entity);
         registry.destroy(entity);
+        BurstIntoGibs(state, registry, audio, body, isLying, body.position - shotFrom);
         return true;
     }
 

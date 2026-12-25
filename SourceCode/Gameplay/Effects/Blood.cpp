@@ -139,6 +139,17 @@ namespace Abomination::Gameplay
                  .rotationSpeed = random.GetFloat(-12.0f, 12.0f)});
     }
 
+    void ThrowDrop(Blood& blood, const glm::vec3& position, const glm::vec3& velocity, float halfSize)
+    {
+        if (blood.settings.dropCount <= 0 || blood.drops.size() >= Blood::MaximumDropCount)
+            return;
+        blood.drops.push_back({.position = position,
+                               .velocity = velocity,
+                               .halfSize = halfSize * blood.settings.size,
+                               .shade = blood.random.GetFloat(0.75f, 1.0f),
+                               .leavesStain = true});
+    }
+
     void UpdateBlood(Blood& blood, const World::ShotTargets& targets, float deltaTime)
     {
         PROFILE_ZONE();

@@ -237,6 +237,7 @@ namespace Abomination::Gameplay
         // What stays of the dead.
         file.Bind("bodies.maximum", gameplay.maximumCorpses);
         file.Bind("gibs.burst_damage", gameplay.gibs.settings.burstDamage);
+        file.Bind("gibs.burst_distance", gameplay.gibs.settings.burstDistance);
         file.Bind("gibs.maximum_groups", gameplay.gibs.settings.maximumGroups);
     }
 

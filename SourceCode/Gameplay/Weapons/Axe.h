@@ -49,7 +49,7 @@ namespace Abomination::Gameplay
         float arcHalfAngle = glm::radians(40.0f);
         float verticalHalfAngle = glm::radians(18.0f);
 
-        // The damage of a hit (a dog has 90 health: 2 hits kill it). A blow does not push away.
+        // The damage of a hit (a dog has 50 health: one hit kills it). A blow does not push away.
         float damage = 50.0f;
 
         // How long the parts of a swing take (seconds): drawing back, the blow, holding at its end, coming back. The blow

@@ -8,9 +8,12 @@ namespace Abomination::Gameplay
         float current = 100.0f;
         float maximum = 100.0f;
 
-        // The damage it took beyond death: what the killing blow had left over, and every blow after it. A body bursts
-        // into gibs once this is large enough (see GibSettings::burstDamage), like a monster below -40 health in Quake.
+        // The damage it took beyond death: what the killing blow had left over, and every blow after it. A body that lies
+        // there bursts into gibs once this is large enough (see GibSettings::burstDamage).
         float overkill = 0.0f;
+
+        // A shot from very near hit it dead or killed it (see GibSettings::burstDistance): it bursts at once.
+        bool isTornApart = false;
     };
 
     // Takes damage from the health (never below 0; what is left over goes to overkill) and tells whether this damage

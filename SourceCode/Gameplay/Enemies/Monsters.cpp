@@ -218,8 +218,8 @@ namespace Abomination::Gameplay
             const Weapon* weapon = nullptr;
         };
 
-        // The dogs killed since the last tick (a shot took all their health) die. A blow that left enough over tears
-        // the dog apart at once (gibs); otherwise a yelp where it was, its death clip, and it is a dog no more but a
+        // The dogs killed since the last tick (a shot took all their health) die. A shot from very near tears the dog
+        // apart at once (gibs); otherwise a yelp where it was, its death clip, and it is a dog no more but a
         // body (see Corpses.h).
         void KillDogs(GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio, const glm::vec3& shotFrom)
         {

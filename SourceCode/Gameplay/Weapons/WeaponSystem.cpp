@@ -180,7 +180,12 @@ namespace Abomination::Gameplay
             // The damage, and the push along the pellet, if the entity can move.
             result.hasHurt = true;
             // A killed monster dies in its own update (see UpdateMonsters).
-            if (ApplyDamage(registry.get<Health>(hit.entity), weapon.settings.damagePerPellet))
+            Health& health = registry.get<Health>(hit.entity);
+            const bool hasKilled = ApplyDamage(health, weapon.settings.damagePerPellet);
+            // From very near, a shot that kills tears the body apart (see BurstIfTornApart).
+            if (health.current <= 0.0f && hit.distance < static_cast<double>(state.gibs.settings.burstDistance))
+                health.isTornApart = true;
+            if (hasKilled)
             {
                 result.hasKilled = true;
             }

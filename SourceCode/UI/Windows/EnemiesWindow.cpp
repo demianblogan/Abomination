@@ -52,6 +52,33 @@ namespace Abomination::UI
             ImGui::SliderInt("Gib groups kept", &gameplay.gibs.settings.maximumGroups, 0, 32);
             ImGui::SetItemTooltip("At most this many bursts of gibs lie in the level; the oldest sinks into the floor.");
 
+            // How the dead fall.
+            ImGui::SeparatorText("Bodies");
+            Gameplay::CorpseSettings& corpse = gameplay.corpseSettings;
+            DrawSlider("Pellet push", corpse.pelletPush, 0.0f, 10.0f, "%.1f m/s",
+                       "How hard one pellet throws the part it hits.");
+            DrawSlider("Axe push", corpse.axePush, 0.0f, 20.0f, "%.1f m/s", "How hard the axe throws the part it hits.");
+            DrawSlider("Push reach", corpse.pushReach, 0.1f, 2.0f, "%.2f m", "How far around the hit the push is felt.");
+            DrawSlider("Lift", corpse.lift, 0.0f, 2.0f, "%.2f", "How much of the push goes upwards besides.");
+            DrawSlider("Body friction", corpse.ragdoll.friction, 0.0f, 2.0f, "%.2f", "How soon a sliding body stops.");
+            DrawSlider("Body damping", corpse.ragdoll.damping, 0.0f, 5.0f, "%.2f",
+                       "How much the air slows it down: with much of it the body falls as if in water.");
+
+            DrawSlider("Joint damping", corpse.ragdoll.jointDamping, 0.0f, 40.0f, "%.0f",
+                       "How soon the legs and the head stop moving against the body: little, and they whip about like ropes.");
+            DrawSlider("Joint stiffness", corpse.ragdoll.jointStiffness, 0.0f, 30.0f, "%.1f",
+                       "How hard the joints pull back to the standing pose: much, and it is stiff like wood.");
+
+            // How the torn fly apart.
+            ImGui::SeparatorText("Gibs");
+            Gameplay::GibSettings& gibs = gameplay.gibs.settings;
+            DrawSlider("Blast", gibs.speed, 0.0f, 20.0f, "%.1f m/s", "How fast the parts fly away from the wound.");
+            DrawSlider("Along the shot", gibs.shotSpeed, 0.0f, 20.0f, "%.1f m/s", "How fast they fly on with the shot.");
+            DrawSlider("Upwards", gibs.upSpeed, 0.0f, 15.0f, "%.1f m/s", "How fast they fly up.");
+            DrawSlider("Spin", gibs.spinSpeed, 0.0f, 40.0f, "%.0f rad/s", "How fast they tumble.");
+            DrawSlider("Gib bounce", gibs.bounce, 0.0f, 0.9f, "%.2f", "The part of its speed a part bounces back with.");
+            DrawSlider("Gib slide", gibs.slide, 0.0f, 1.0f, "%.2f", "The part of its speed it keeps along the floor.");
+
             // Every dog with what it does now.
             ImGui::SeparatorText("Dogs");
             int number = 0;

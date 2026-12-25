@@ -69,7 +69,6 @@ namespace Abomination::Physics
                 AddStick(beast, leg, knee);
                 AddStick(beast, knee, knee + 1);
                 AddStick(beast, leg, knee + 1, 0.4f, 1.0f);
-                beast.bends.push_back({.root = leg, .middle = knee, .end = knee + 1, .back = 0, .front = 2});
             }
             return beast;
         }
@@ -139,22 +138,45 @@ namespace Abomination::Physics
         EXPECT_NEAR(measure(1.4f), 1.0f, 1e-4f);
     }
 
-    TEST(RagdollTests, AKneeBendsOnlyOneWay)
+    TEST(RagdollTests, APieceSwingsOnlyToItsLimits)
     {
-        // The hip above, the paw below, the knee behind them; front is +X.
-        const auto findKnee = [](bool isBackwards)
+        // A leg hanging down from a body of three points: forwards is -Z, the right +X.
+        const auto swing = [](const glm::vec3& way)
         {
             Ragdoll leg;
-            leg.points.push_back({.position = {0.0f, 5.5f, 0.0f}});
-            leg.points.push_back({.position = {-0.1f, 5.25f, 0.0f}});
-            leg.points.push_back({.position = {0.0f, 5.0f, 0.0f}});
-            leg.points.push_back({.position = {-0.5f, 5.5f, 0.0f}});
-            leg.bends.push_back({.root = 0, .middle = 1, .end = 2, .back = 3, .front = 0, .isBackwards = isBackwards});
-            UpdateRagdoll(leg, {}, {.stepsPerTick = 1}, 0.0f, Tick);
-            return leg.points[1].position.x - leg.points[0].position.x;
+            leg.points.push_back({.position = {0.0f, 5.0f, 0.0f}, .mass = 5.0f});
+            leg.points.push_back({.position = {0.3f, 5.0f, 0.0f}, .mass = 5.0f});
+            leg.points.push_back({.position = {0.0f, 5.0f, 0.4f}, .mass = 5.0f});
+            leg.points.push_back({.position = glm::vec3(0.0f, 5.0f, 0.0f) + glm::normalize(way) * 0.3f});
+            const std::vector<RagdollPoint> before = leg.points;
+            RagdollPiece body{.first = 0, .second = 1, .frame = {0, 1, 2}};
+            body.standingFrame = CalculatePieceFrame(before[0].position, before[1].position, before[2].position);
+            leg.pieces.push_back(body);
+            leg.pieces.push_back({.first = 0,
+                                  .second = 3,
+                                  .parent = 0,
+                                  .forward = 0.8f,
+                                  .backward = 0.1f,
+                                  .left = 0.2f,
+                                  .right = 0.5f,
+                                  .points = {3},
+                                  .parentPoints = {1, 2}});
+            RelaxRagdoll(leg);
+
+            // The joint gives the whole no speed: the middle of all the mass stays.
+            glm::vec3 moved(0.0f);
+            for (std::size_t point = 0; point < before.size(); ++point)
+                moved += (leg.points[point].position - before[point].position) * before[point].mass;
+            EXPECT_LT(glm::length(moved), 1e-3f);
+            return MeasurePieceSwing(leg, 1);
         };
-        EXPECT_NEAR(findKnee(false), 0.0f, 0.01f);
-        EXPECT_NEAR(findKnee(true), -0.1f, 1e-4f);
+
+        // Inside its limits it stays as it is; beyond them it comes back to them.
+        EXPECT_NEAR(swing({0.0f, -1.0f, -0.5f}).x, std::atan(0.5f), 1e-3f);
+        EXPECT_NEAR(swing({0.0f, -1.0f, -3.0f}).x, 0.8f, 5e-3f);
+        EXPECT_NEAR(swing({0.0f, -1.0f, 2.0f}).x, -0.1f, 5e-3f);
+        EXPECT_NEAR(swing({2.0f, -1.0f, 0.0f}).y, 0.5f, 5e-3f);
+        EXPECT_NEAR(swing({-2.0f, -1.0f, 0.0f}).y, -0.2f, 5e-3f);
     }
 
     TEST(RagdollTests, ABodyFallsLimpAndFallsAsleep)

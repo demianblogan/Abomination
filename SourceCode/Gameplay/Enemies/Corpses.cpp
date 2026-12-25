@@ -2,38 +2,89 @@
 
 #include "Core/Profiling/ProfileZone.h"
 #include "Core/Scene/Transform.h"
-#include "Core/Scene/TransformInterpolation.h"
+#include "Gameplay/Animation/Animator.h"
 #include "Gameplay/Characters/Health.h"
 #include "Gameplay/Effects/Gibs.h"
-#include "Gameplay/Enemies/GroundFit.h"
+#include "Gameplay/Enemies/LimpBody.h"
 #include "Gameplay/GameplayState.h"
 #include "Physics/CharacterBody.h"
-#include "Physics/CharacterMovement.h"
+#include "Physics/Ragdoll.h"
 #include "Renderer/DrawOffset.h"
+#include "Renderer/ModelPose.h"
+#include "Renderer/ModelRenderer.h"
+#include "Renderer/RenderSystem.h"
 #include "World/CollisionBrush.h"
+
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
+#include <optional>
 #include <utility>
 #include <vector>
 
 namespace Abomination::Gameplay
 {
-    void LayDownCorpse(GameplayState& state, entt::registry& registry, entt::entity entity)
+    namespace
     {
-        // The box is lowered to half its height, the bottom where it was; the model is drawn that much higher, where it
-        // was (see Corpse::raise).
-        Physics::CharacterBody& body = registry.get<Physics::CharacterBody>(entity);
-        const auto lowered = static_cast<float>(body.halfExtents.y * 0.5);
-        body.halfExtents.y *= 0.5;
-        registry.get<Core::Transform>(entity).position.y -= lowered;
-        registry.get<Core::PreviousTransform>(entity).value.position.y -= lowered;
+        // The transform and the box of the entity go around its body: where it is lit, culled and first tested by shots.
+        void WrapBody(entt::registry& registry, entt::entity entity, const LimpBody& body)
+        {
+            glm::vec3 low(std::numeric_limits<float>::max());
+            glm::vec3 high(std::numeric_limits<float>::lowest());
+            for (const Physics::RagdollPoint& point : body.ragdoll.points)
+            {
+                low = glm::min(low, point.position - point.radius);
+                high = glm::max(high, point.position + point.radius);
+            }
+            registry.get<Core::Transform>(entity).position = (low + high) * 0.5f;
+            Physics::CharacterBody& box = registry.get<Physics::CharacterBody>(entity);
+            box.halfExtents = glm::dvec3(high - low) * 0.5;
+            box.velocity = glm::vec3(0.0f);
+        }
+    }
 
+    void AddBlow(entt::registry& registry, entt::entity entity, const CorpseSettings& settings, const glm::vec3& place,
+                 const glm::vec3& direction, float push)
+    {
+        registry.get_or_emplace<Blows>(entity).blows.push_back(
+            {.place = place, .direction = direction, .velocity = (direction + glm::vec3(0.0f, settings.lift, 0.0f)) * push});
+    }
+
+    void LayDownCorpse(GameplayState& state, entt::registry& registry, entt::entity entity, const LimpShape& shape,
+                       const Renderer::ModelStore& models, World::BrushSet brushes)
+    {
         // What the killing blow had left over does not count: the body bursts by the blows it takes lying there.
         if (Health* health = registry.try_get<Health>(entity); health != nullptr)
             health->overkill = 0.0f;
 
-        registry.emplace<Corpse>(entity, Corpse{.order = state.nextCorpseOrder++, .raise = lowered});
+        registry.emplace<Corpse>(entity, Corpse{.order = state.nextCorpseOrder++});
+        registry.remove<Animator>(entity);
+
+        // A model without this skeleton (a missing file) stays as it is where it died.
+        const Renderer::Model& model = models.Get(registry.get<Renderer::ModelRenderer>(entity).model);
+        const Renderer::ModelPose* pose = registry.try_get<Renderer::ModelPose>(entity);
+        if (!model.skeleton.has_value())
+            return;
+        const glm::mat4 modelToWorld =
+            Core::CalculateModelMatrix(Renderer::CalculateEntityDrawnTransform(registry, entity, 1.0f)) *
+            model.skeletonTransform;
+        std::optional<LimpBody> body =
+            CreateLimpBody(shape, *model.skeleton, pose != nullptr ? pose->jointMatrices : model.restJointMatrices,
+                           modelToWorld, registry.get<Physics::CharacterBody>(entity).velocity);
+        if (!body.has_value())
+            return;
+
+        // The pose of the clip may break the rules a little: put right before it moves, so the correction throws nothing. Then
+        // the paws that reached into a wall or a floor come out of it.
+        Physics::RelaxRagdoll(body->ragdoll);
+        Physics::FreeRagdoll(body->ragdoll, brushes, registry.get<Core::Transform>(entity).position);
+
+        // From now on the pose holds everything the drawing was moved by.
+        registry.remove<Renderer::DrawOffset>(entity);
+        registry.emplace<LimpBody>(entity, std::move(*body));
     }
 
     bool BurstIfTornApart(GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio, entt::entity entity,
@@ -43,10 +94,32 @@ namespace Abomination::Gameplay
         if (health == nullptr || !DoesBodyBurst(*health, registry.all_of<Corpse>(entity), state.gibs.settings))
             return false;
 
-        const Core::Transform body = registry.get<Core::Transform>(entity);
-        const bool isLying = registry.all_of<Corpse>(entity);
+        GibBurst burst{.body = registry.get<Core::Transform>(entity)};
+        if (const LimpBody* limp = registry.try_get<LimpBody>(entity); limp != nullptr)
+            burst.pieces = FindLimpPieces(*limp);
+
+        // The wound is the middle of all that hit it in this tick. The more pellets, the harder it bursts; the axe, one blow,
+        // only breaks it apart.
+        burst.wound = burst.body.position;
+        glm::vec3 way = burst.body.position - shotFrom;
+        if (const Blows* blows = registry.try_get<Blows>(entity); blows != nullptr && !blows->blows.empty())
+        {
+            glm::vec3 places(0.0f);
+            way = glm::vec3(0.0f);
+            for (const Blows::Blow& blow : blows->blows)
+            {
+                places += blow.place;
+                way += blow.direction;
+            }
+            const auto count = static_cast<float>(blows->blows.size());
+            burst.wound = places / count;
+            burst.force = std::min(0.6f + 0.06f * count, 1.2f);
+        }
+        const float length = glm::length(way);
+        burst.shot = length > 1e-4f ? way / length : glm::vec3(0.0f);
+
         registry.destroy(entity);
-        BurstIntoGibs(state, registry, audio, body, isLying, body.position - shotFrom);
+        BurstIntoGibs(state, registry, audio, burst);
         return true;
     }
 
@@ -79,29 +152,32 @@ namespace Abomination::Gameplay
             }
         }
 
-        // A body lies still: no wish to move, and friction stops a slide.
-        Physics::MovementSettings movement = state.movementSettings;
-        movement.maxSpeed = 0.0f;
-
         std::vector<entt::entity> gone;
-        const auto corpses = registry.view<Corpse, Core::Transform, Physics::CharacterBody, GroundFit>();
-        for (const auto [entity, corpse, transform, body, fit] : corpses.each())
+        for (const auto [entity, corpse, body] : registry.view<Corpse, LimpBody>().each())
         {
-            Physics::UpdateCharacter(body, transform, brushes, state.physicsSettings, movement, {}, tickDuration);
+            if (const Blows* blows = registry.try_get<Blows>(entity); blows != nullptr)
+                for (const Blows::Blow& blow : blows->blows)
+                    Physics::PushRagdoll(body.ragdoll, blow.place, blow.velocity, state.corpseSettings.pushReach);
 
-            // Drawn where it lay down (the fit to the ground of its last moment alive), lower as it sinks; gone once
-            // its whole body is under the floor.
-            const float depthBefore = corpse.sunkDepth;
             if (corpse.isSinking)
-                corpse.sunkDepth += CorpseSinkSpeed * tickDuration;
-            registry.replace<Renderer::DrawOffset>(entity, Renderer::DrawOffset{
-                .offset = glm::vec3(0.0f, fit.offset + corpse.raise - corpse.sunkDepth, 0.0f),
-                .previousOffset = glm::vec3(0.0f, fit.offset + corpse.raise - depthBefore, 0.0f),
-                .pitch = fit.pitch,
-                .previousPitch = fit.pitch,
-            });
-            if (corpse.sunkDepth > 2.0f * (static_cast<float>(body.halfExtents.y) + corpse.raise))
-                gone.push_back(entity);
+            {
+                // As it lies, straight down; gone once all of it is under the floor.
+                const float step = CorpseSinkSpeed * tickDuration;
+                corpse.sunkDepth += step;
+                for (Physics::RagdollPoint& point : body.ragdoll.points)
+                {
+                    point.positionBefore = point.position;
+                    point.position.y -= step;
+                }
+                if (corpse.sunkDepth > 2.0f * static_cast<float>(registry.get<Physics::CharacterBody>(entity).halfExtents.y))
+                    gone.push_back(entity);
+            }
+            else
+            {
+                Physics::UpdateRagdoll(body.ragdoll, brushes, state.corpseSettings.ragdoll, state.physicsSettings.gravity,
+                                       tickDuration);
+            }
+            WrapBody(registry, entity, body);
         }
         registry.destroy(gone.begin(), gone.end());
     }

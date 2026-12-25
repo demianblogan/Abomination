@@ -12,6 +12,7 @@
 #include "Gameplay/Effects/Gibs.h"
 #include "Gameplay/Effects/WindLitter.h"
 #include "Gameplay/Effects/WorldSounds.h"
+#include "Gameplay/Enemies/Corpses.h"
 #include "Gameplay/Enemies/DogMind.h"
 #include "Gameplay/Letters/Letters.h"
 #include "Gameplay/Player/Footsteps.h"
@@ -165,6 +166,7 @@ namespace Abomination::Gameplay
         // At most this many bodies of dead monsters stay in the level (tuned in the Enemies window); the next death to
         // number a body by (see Corpse::order).
         int maximumCorpses = 16;
+        CorpseSettings corpseSettings;
 
         // What the player switched off in the Gameplay options: the jerks of the view at shots and blows (ViewRecoil,
         // the punch of DamageReaction) and its dip at landing (LandingDip). They still move; the view does not follow.

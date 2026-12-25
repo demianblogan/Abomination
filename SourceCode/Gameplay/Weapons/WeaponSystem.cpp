@@ -7,6 +7,8 @@
 #include "Gameplay/Camera/MouseLook.h"
 #include "Gameplay/Characters/Health.h"
 #include "Gameplay/Effects/Effects.h"
+#include "Gameplay/Enemies/Corpses.h"
+#include "Gameplay/Enemies/LimpBody.h"
 #include "Gameplay/Enemies/Monsters.h"
 #include "Gameplay/Player/Player.h"
 #include "Gameplay/Weapons/Axe.h"
@@ -68,7 +70,10 @@ namespace Abomination::Gameplay
 
                 const glm::dvec3 center(transform.position);
                 const Core::BoundingBox box{.minimum = center - body.halfExtents, .maximum = center + body.halfExtents};
-                const std::optional<double> distance = Core::IntersectRay(box, origin, direction, closestDistance);
+                std::optional<double> distance = Core::IntersectRay(box, origin, direction, closestDistance);
+                // A body lies in its box with much air around it.
+                if (const LimpBody* limp = registry.try_get<LimpBody>(entity); limp != nullptr && distance.has_value())
+                    distance = IntersectLimpBody(*limp, origin, direction, closestDistance);
                 if (distance.has_value())
                 {
                     closest = {.entity = entity, .distance = *distance};
@@ -177,7 +182,8 @@ namespace Abomination::Gameplay
                                              .amount = isClose ? 1.5f : 1.0f,
                                              .fleshCount = isClose ? 2 : 0});
 
-            // The damage, and the push along the pellet, if the entity can move.
+            // The damage, and the push along the pellet: of the dead part by part, of the living as a whole.
+            AddBlow(registry, hit.entity, state.corpseSettings, wound.entry, direction, state.corpseSettings.pelletPush);
             result.hasHurt = true;
             // A killed monster dies in its own update (see UpdateMonsters).
             Health& health = registry.get<Health>(hit.entity);
@@ -336,6 +342,8 @@ namespace Abomination::Gameplay
                     const glm::vec3 toBody = glm::normalize(body - eyes.position);
                     const Renderer::BodyHit wound =
                         bodies.FindHit(result.hurtEntity, eyes.position, toBody, result.hitPoint);
+                    AddBlow(registry, result.hurtEntity, state.corpseSettings, wound.entry, result.bladeDirection,
+                            state.corpseSettings.axePush);
                     SpawnBlood(state.effects.blood, {.entry = wound.entry,
                                                      .normal = wound.normal,
                                                      .exit = wound.entry,

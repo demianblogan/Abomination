@@ -24,6 +24,33 @@ namespace Abomination::Gameplay
         EXPECT_TRUE(DoesBodyBurst(Health{.current = 0.0f, .overkill = settings.burstDamage}, true, settings));
     }
 
+    TEST(GibsTests, ThePartsFlyAwayFromTheWoundAndOnWithTheShot)
+    {
+        const GibSettings settings;
+        Core::Random random(7);
+        const GibBurst burst{.wound = {0.0f, 0.5f, 0.0f}, .shot = {1.0f, 0.0f, 0.0f}};
+
+        // On average over many bursts; a single one strays.
+        const auto average = [&](const glm::vec3& place, float lightness)
+        {
+            glm::vec3 sum(0.0f);
+            for (int count = 0; count < 500; ++count)
+                sum += CalculateGibVelocity(burst, place, lightness, settings, random);
+            return sum / 500.0f;
+        };
+        const glm::vec3 left = average({0.0f, 0.5f, -0.4f}, 1.0f);
+        const glm::vec3 right = average({0.0f, 0.5f, 0.4f}, 1.0f);
+        EXPECT_LT(left.z, -1.0f);
+        EXPECT_GT(right.z, 1.0f);
+        EXPECT_GT(left.x, 2.0f);
+        EXPECT_GT(left.y, 1.0f);
+
+        // A heavy part is slower, and no two bursts are alike.
+        EXPECT_LT(glm::length(average({0.0f, 0.5f, 0.4f}, 0.5f)), glm::length(right) * 0.7f);
+        EXPECT_GT(glm::distance(CalculateGibVelocity(burst, {0.2f, 0.5f, 0.0f}, 1.0f, settings, random),
+                                CalculateGibVelocity(burst, {0.2f, 0.5f, 0.0f}, 1.0f, settings, random)), 0.1f);
+    }
+
     TEST(GibsTests, TheThinAxisIsTheShortestSide)
     {
         EXPECT_EQ(FindThinAxis({0.1f, 0.2f, 0.3f}), glm::vec3(1.0f, 0.0f, 0.0f));

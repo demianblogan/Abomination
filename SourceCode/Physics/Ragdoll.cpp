@@ -3,7 +3,10 @@
 #include "Core/Profiling/ProfileZone.h"
 #include "World/CollisionTrace.h"
 
+#include <glm/common.hpp>
 #include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <glm/matrix.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -33,34 +36,183 @@ namespace Abomination::Physics
             second.position -= correction * first.mass;
         }
 
-        // Moves a knee that is on the wrong side of the line from the hip to the paw back onto that line, and the hip and
-        // the paw half as far the other way, so the leg as a whole stays where it was.
-        void HoldBend(std::vector<RagdollPoint>& points, const RagdollBend& bend)
+        // The motion of all the points taken as one solid thing: how fast its middle moves and how it spins.
+        struct SolidMotion
         {
-            glm::vec3 side = points[bend.front].position - points[bend.back].position;
-            const float sideLength = glm::length(side);
-            if (sideLength < 1e-4f)
-                return;
-            side *= (bend.isBackwards ? -1.0f : 1.0f) / sideLength;
+            glm::vec3 middle{0.0f};
+            glm::vec3 velocity{0.0f};
+            glm::vec3 spin{0.0f};
 
-            RagdollPoint& root = points[bend.root];
-            RagdollPoint& middle = points[bend.middle];
-            RagdollPoint& end = points[bend.end];
+            [[nodiscard]] glm::vec3 At(const glm::vec3& place) const
+            {
+                return velocity + glm::cross(spin, place - middle);
+            }
+        };
 
-            // The point of the line nearest to the knee, and how far the knee is from it to the right side.
-            const glm::vec3 line = end.position - root.position;
-            const float lineLengthSquared = glm::dot(line, line);
-            const float along =
-                std::clamp(glm::dot(middle.position - root.position, line) / std::max(lineLengthSquared, 1e-8f), 0.0f, 1.0f);
-            const float offset = glm::dot(middle.position - (root.position + line * along), side);
-            if (offset >= 0.0f)
-                return;
+        // The solid motion with the same momentum and spin as the points moving at motions (one for each).
+        SolidMotion FindSolidMotion(std::span<const RagdollPoint> points, std::span<const glm::vec3> motions)
+        {
+            SolidMotion solid;
+            float mass = 0.0f;
+            for (std::size_t index = 0; index < points.size(); ++index)
+            {
+                mass += points[index].mass;
+                solid.middle += points[index].position * points[index].mass;
+                solid.velocity += motions[index] * points[index].mass;
+            }
+            if (mass <= 0.0f)
+                return {};
+            solid.middle /= mass;
+            solid.velocity /= mass;
 
-            const float ends = root.mass + end.mass;
-            const glm::vec3 correction = side * (-offset / (middle.mass + ends));
-            middle.position += correction * ends;
-            root.position -= correction * middle.mass;
-            end.position -= correction * middle.mass;
+            // The spin: the angular momentum divided by the inertia (a matrix: a long body is hard to turn end over end and
+            // easy to roll).
+            glm::vec3 angularMomentum(0.0f);
+            glm::mat3 inertia(1e-6f);
+            for (std::size_t index = 0; index < points.size(); ++index)
+            {
+                const glm::vec3 arm = points[index].position - solid.middle;
+                angularMomentum += glm::cross(arm, motions[index]) * points[index].mass;
+                inertia += (glm::mat3(glm::dot(arm, arm)) - glm::outerProduct(arm, arm)) * points[index].mass;
+            }
+            solid.spin = glm::inverse(inertia) * angularMomentum;
+            return solid;
+        }
+
+        // The turn of a thin piece whose bone points along way now: turned with its parent, then the shortest way.
+        glm::mat3 CalculateThinTurn(const RagdollPiece& piece, const glm::mat3& parentTurn, const glm::vec3& way)
+        {
+            const glm::vec3 from = parentTurn * piece.bone;
+            const glm::vec3 across = glm::cross(from, way);
+            const float sine = glm::length(across);
+            if (sine < 1e-6f)
+                return parentTurn;
+            const float angle = std::atan2(sine, glm::dot(from, way));
+            return glm::mat3_cast(glm::angleAxis(angle, across / sine)) * parentTurn;
+        }
+
+        glm::mat3 CalculateTurn(const RagdollPiece& piece, const glm::mat3& parentTurn, std::span<const glm::vec3> positions)
+        {
+            // The inverse of a frame (axes of length 1 at right angles) is its transpose.
+            if (piece.frame[0] != NoPoint)
+                return CalculatePieceFrame(positions[piece.frame[0]], positions[piece.frame[1]], positions[piece.frame[2]]) *
+                       glm::transpose(piece.standingFrame);
+            const glm::vec3 bone = positions[piece.second] - positions[piece.first];
+            const float length = glm::length(bone);
+            return length > 1e-5f ? CalculateThinTurn(piece, parentTurn, bone / length) : parentTurn;
+        }
+
+        // The two angles of a bone that points along way, as its parent sees it (see MeasurePieceSwing).
+        glm::vec2 CalculateSwing(const RagdollPiece& piece, const glm::mat3& parentTurn, const glm::vec3& way)
+        {
+            const glm::vec3 seen = glm::transpose(parentTurn) * way;
+            return {std::atan2(glm::dot(seen, piece.forwardAxis), glm::dot(seen, piece.bone)),
+                    std::asin(std::clamp(glm::dot(seen, piece.sideAxis), -1.0f, 1.0f))};
+        }
+
+        // Turns the points around pivot by angle (radians) around axis.
+        void TurnPoints(std::vector<RagdollPoint>& points, std::span<const std::size_t> indices, const glm::vec3& pivot,
+                             const glm::vec3& axis, float angle)
+        {
+            const glm::quat turn = glm::angleAxis(angle, axis);
+            for (const std::size_t index : indices)
+            {
+                RagdollPoint& point = points[index];
+                point.position = pivot + turn * (point.position - pivot);
+            }
+        }
+
+        // Brings every piece that swings too far back to its limit, and every piece by the part of its swing called
+        // stiffness back to the standing pose. The piece and the one it hangs from turn against each other around their
+        // joint, the one that is easier to turn more. What that moved and turned the body as a whole is taken back at the
+        // end: a joint gives it neither speed nor spin (else it would fly up by itself).
+        void HoldPieces(Ragdoll& ragdoll, std::vector<glm::vec3>& positions, std::vector<glm::mat3>& turns, float stiffness)
+        {
+            std::vector<RagdollPoint>& points = ragdoll.points;
+            const auto read = [&]
+            {
+                positions.clear();
+                for (const RagdollPoint& point : points)
+                    positions.push_back(point.position);
+            };
+            read();
+            const std::vector<glm::vec3> starts = positions;
+            turns.clear();
+            for (std::size_t index = 0; index < ragdoll.pieces.size(); ++index)
+            {
+                const RagdollPiece& piece = ragdoll.pieces[index];
+                if (index == 0)
+                {
+                    turns.push_back(CalculateTurn(piece, glm::mat3(1.0f), positions));
+                    continue;
+                }
+
+                const glm::vec3 pivot = points[piece.first].position;
+                const glm::vec3 bone = points[piece.second].position - pivot;
+                const float length = glm::length(bone);
+                if (length < 1e-5f)
+                {
+                    turns.push_back(turns[piece.parent]);
+                    continue;
+                }
+
+                // Where it may point: the swing cut to its limits, turned back into the world.
+                const glm::vec3 way = bone / length;
+                const glm::vec2 swing = CalculateSwing(piece, turns[piece.parent], way);
+                const float forward = std::clamp(swing.x, -piece.backward, piece.forward) * (1.0f - stiffness);
+                const float side = std::clamp(swing.y, -piece.left, piece.right) * (1.0f - stiffness);
+                const glm::vec3 seen =
+                    (piece.bone * std::cos(forward) + piece.forwardAxis * std::sin(forward)) * std::cos(side) +
+                    piece.sideAxis * std::sin(side);
+                const glm::vec3 wished = turns[piece.parent] * seen;
+
+                const glm::vec3 across = glm::cross(way, wished);
+                const float sine = glm::length(across);
+                if (sine > 1e-5f)
+                {
+                    const glm::vec3 axis = across / sine;
+                    const float angle = std::atan2(sine, glm::dot(way, wished));
+
+                    // How hard each side is to turn around the axis: the mass of every point times its distance squared.
+                    const auto measureInertia = [&](std::span<const std::size_t> indices)
+                    {
+                        float inertia = 1e-6f;
+                        for (const std::size_t point : indices)
+                        {
+                            const glm::vec3 arm = glm::cross(axis, points[point].position - pivot);
+                            inertia += points[point].mass * glm::dot(arm, arm);
+                        }
+                        return inertia;
+                    };
+                    const float own = measureInertia(piece.points);
+                    const float parent = measureInertia(piece.parentPoints);
+                    const float parentAngle = -angle * own / (own + parent);
+                    TurnPoints(points, piece.points, pivot, axis, angle * parent / (own + parent));
+                    TurnPoints(points, piece.parentPoints, pivot, axis, parentAngle);
+                    turns[piece.parent] = glm::mat3_cast(glm::angleAxis(parentAngle, axis)) * turns[piece.parent];
+                    read();
+                }
+                turns.push_back(CalculateTurn(piece, turns[piece.parent], positions));
+            }
+
+            for (std::size_t index = 0; index < points.size(); ++index)
+                positions[index] = points[index].position - starts[index];
+            const SolidMotion moved = FindSolidMotion(points, positions);
+            for (RagdollPoint& point : points)
+                point.position -= moved.At(point.position);
+        }
+
+        void HoldRules(Ragdoll& ragdoll, int iterations, float stiffness)
+        {
+            std::vector<glm::vec3> positions;
+            std::vector<glm::mat3> turns;
+            for (int iteration = 0; iteration < iterations; ++iteration)
+            {
+                if (!ragdoll.pieces.empty())
+                    HoldPieces(ragdoll, positions, turns, iteration == 0 ? stiffness : 0.0f);
+                for (const RagdollStick& stick : ragdoll.sticks)
+                    HoldStick(ragdoll.points, stick);
+            }
         }
 
         // Where a ball that wants to go from start to end gets: it stops at the first surface and slides along it, slowed by
@@ -104,6 +256,44 @@ namespace Abomination::Physics
         }
     }
 
+    glm::mat3 CalculatePieceFrame(const glm::vec3& first, const glm::vec3& second, const glm::vec3& third)
+    {
+        const auto normalize = [](const glm::vec3& vector, const glm::vec3& otherwise)
+        {
+            const float length = glm::length(vector);
+            return length > 1e-6f ? vector / length : otherwise;
+        };
+        const glm::vec3 x = normalize(second - first, {1.0f, 0.0f, 0.0f});
+        const glm::vec3 z = normalize(glm::cross(x, third - first), {0.0f, 0.0f, 1.0f});
+        return {x, glm::cross(z, x), z};
+    }
+
+    std::vector<glm::mat3> CalculatePieceTurns(const Ragdoll& ragdoll, std::span<const glm::vec3> positions)
+    {
+        std::vector<glm::mat3> turns;
+        for (const RagdollPiece& piece : ragdoll.pieces)
+            turns.push_back(CalculateTurn(piece, turns.empty() ? glm::mat3(1.0f) : turns[piece.parent], positions));
+        return turns;
+    }
+
+    glm::vec2 MeasurePieceSwing(const Ragdoll& ragdoll, std::size_t piece)
+    {
+        std::vector<glm::vec3> positions;
+        for (const RagdollPoint& point : ragdoll.points)
+            positions.push_back(point.position);
+        const RagdollPiece& measured = ragdoll.pieces[piece];
+        return CalculateSwing(measured, CalculatePieceTurns(ragdoll, positions)[measured.parent],
+                              glm::normalize(positions[measured.second] - positions[measured.first]));
+    }
+
+    void RelaxRagdoll(Ragdoll& ragdoll)
+    {
+        constexpr int Iterations = 30;
+        HoldRules(ragdoll, Iterations, 0.0f);
+        for (RagdollPoint& point : ragdoll.points)
+            point.positionBefore = point.position;
+    }
+
     void FreeRagdoll(Ragdoll& ragdoll, World::BrushSet brushes, const glm::vec3& center)
     {
         for (RagdollPoint& point : ragdoll.points)
@@ -141,6 +331,8 @@ namespace Abomination::Physics
         const int stepCount = std::max(settings.stepsPerTick, 1);
         const float step = tickDuration / static_cast<float>(stepCount);
         const float speedKept = std::exp(-damping * step);
+        const float stiffness = 1.0f - std::exp(-settings.jointStiffness * step);
+        const float jointLoss = 1.0f - std::exp(-settings.jointDamping * step);
 
         std::vector<glm::vec3> starts(ragdoll.points.size());
         for (int stepIndex = 0; stepIndex < stepCount; ++stepIndex)
@@ -158,13 +350,7 @@ namespace Abomination::Physics
             }
 
             // The rules bring the points back together.
-            for (int iteration = 0; iteration < settings.iterations; ++iteration)
-            {
-                for (const RagdollBend& bend : ragdoll.bends)
-                    HoldBend(ragdoll.points, bend);
-                for (const RagdollStick& stick : ragdoll.sticks)
-                    HoldStick(ragdoll.points, stick);
-            }
+            HoldRules(ragdoll, settings.iterations, stiffness);
 
             // The level has the last word: whatever the rules want, no point ends in a wall. What is left of its way in this
             // step is its velocity.
@@ -173,6 +359,17 @@ namespace Abomination::Physics
                 RagdollPoint& point = ragdoll.points[index];
                 point.position = MovePoint(brushes, starts[index], point.position, point.radius, settings.friction);
                 point.velocity = (point.position - starts[index]) / step;
+            }
+            if (!ragdoll.pieces.empty())
+            {
+                // The points lose a part of their motion against the body as a whole, which goes on flying and spinning as
+                // it did, only stiffer (the damping of Müller's paper).
+                std::vector<glm::vec3> velocities;
+                for (const RagdollPoint& point : ragdoll.points)
+                    velocities.push_back(point.velocity);
+                const SolidMotion whole = FindSolidMotion(ragdoll.points, velocities);
+                for (RagdollPoint& point : ragdoll.points)
+                    point.velocity = glm::mix(point.velocity, whole.At(point.position), jointLoss);
             }
         }
 

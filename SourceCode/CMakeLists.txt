@@ -166,6 +166,8 @@ set(LIBRARY_SOURCES
     Gameplay/Effects/WorldSounds.cpp
     Gameplay/Enemies/Corpses.h
     Gameplay/Enemies/Corpses.cpp
+    Gameplay/Enemies/LimpBody.h
+    Gameplay/Enemies/LimpBody.cpp
     Gameplay/Enemies/DogMind.h
     Gameplay/Enemies/DogMind.cpp
     Gameplay/Enemies/GroundFit.h

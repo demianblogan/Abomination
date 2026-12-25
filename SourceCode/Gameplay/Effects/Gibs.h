@@ -41,17 +41,17 @@ namespace Abomination::Gameplay
         float burstDistance = 3.0f;
         float burstDamage = 120.0f;
 
-        // How fast the parts fly out (away from the middle of the body, more upwards, and along the shot that tore it),
-        // and how fast they tumble. Heavy parts are slower (see DogParts in Gibs.cpp).
-        float speed = 4.2f;
-        float upSpeed = 3.0f;
-        float shotSpeed = 2.0f;
-        float spinSpeed = 12.0f;
+        // How fast the parts fly out (away from the wound, upwards, and along the shot that tore the body), and how fast they
+        // tumble. Heavy parts are slower (see DogParts in Gibs.cpp), those near the wound faster.
+        float speed = 7.0f;
+        float upSpeed = 4.0f;
+        float shotSpeed = 7.0f;
+        float spinSpeed = 14.0f;
 
         // A bounce: the part of the speed into the surface a chunk keeps (meat hardly bounces), and of the speed along
         // the surface (rubbing). Slower than restSpeed on a floor, it lies down.
-        float bounce = 0.2f;
-        float slide = 0.45f;
+        float bounce = 0.3f;
+        float slide = 0.6f;
         float restSpeed = 0.6f;
 
         // How many bursts (groups of chunks) lie in the level at most: a new one beyond this makes the whole oldest group
@@ -122,11 +122,29 @@ namespace Abomination::Gameplay
     // Loads the gib models and the sound of a burst, for the whole game.
     [[nodiscard]] Gibs LoadGibs(Renderer::RenderAssets& renderAssets, Audio::AudioEngine& audio);
 
-    // The body of a dog (body: the middle of its box, and where it faces; isLying: a corpse) bursts: the sound, blood all
-    // around, and the parts flying out from their places, pushed along shotDirection (the way the last shot went; zero for
-    // none).
-    void BurstIntoGibs(GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio, const Core::Transform& body,
-                       bool isLying, const glm::vec3& shotDirection);
+    // How a body bursts.
+    struct GibBurst
+    {
+        // The middle of its box, and where it faces.
+        Core::Transform body;
+
+        // The pieces of a body that fell limp, as they lie (see FindLimpPieces); none for one that stood a moment ago.
+        std::vector<Core::Transform> pieces;
+
+        // The wound: the middle of what hit it; the way the shot or the axe went (length 1; zero for none); and how hard: 1
+        // for most of the pellets of a shot.
+        glm::vec3 wound{0.0f};
+        glm::vec3 shot{0.0f};
+        float force = 1.0f;
+    };
+
+    // How fast a part that was at place flies out of the burst: as if something blew up in the wound, away from there, along
+    // the shot and upwards, and every time another way. lightness: 1, heavy parts less.
+    [[nodiscard]] glm::vec3 CalculateGibVelocity(const GibBurst& burst, const glm::vec3& place, float lightness,
+                                                 const GibSettings& settings, Core::Random& random);
+
+    // The body of a dog bursts: the sound, blood all around, and the parts flying out from their places.
+    void BurstIntoGibs(GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio, const GibBurst& burst);
 
     // Once per frame (deltaTime, seconds): the chunks fall, tumble, bleed, bounce off the level and lie down; the chunks of
     // old groups sink into the floor and are gone.

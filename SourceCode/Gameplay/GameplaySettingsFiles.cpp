@@ -236,8 +236,23 @@ namespace Abomination::Gameplay
 
         // What stays of the dead.
         file.Bind("bodies.maximum", gameplay.maximumCorpses);
+        CorpseSettings& corpse = gameplay.corpseSettings;
+        file.Bind("bodies.pellet_push", corpse.pelletPush);
+        file.Bind("bodies.axe_push", corpse.axePush);
+        file.Bind("bodies.push_reach", corpse.pushReach);
+        file.Bind("bodies.lift", corpse.lift);
+        file.Bind("bodies.friction", corpse.ragdoll.friction);
+        file.Bind("bodies.damping", corpse.ragdoll.damping);
+        file.Bind("bodies.joint_damping", corpse.ragdoll.jointDamping);
+        file.Bind("bodies.joint_stiffness", corpse.ragdoll.jointStiffness);
         file.Bind("gibs.burst_damage", gameplay.gibs.settings.burstDamage);
         file.Bind("gibs.burst_distance", gameplay.gibs.settings.burstDistance);
+        file.Bind("gibs.speed", gameplay.gibs.settings.speed);
+        file.Bind("gibs.shot_speed", gameplay.gibs.settings.shotSpeed);
+        file.Bind("gibs.up_speed", gameplay.gibs.settings.upSpeed);
+        file.Bind("gibs.spin_speed", gameplay.gibs.settings.spinSpeed);
+        file.Bind("gibs.bounce", gameplay.gibs.settings.bounce);
+        file.Bind("gibs.slide", gameplay.gibs.settings.slide);
         file.Bind("gibs.maximum_groups", gameplay.gibs.settings.maximumGroups);
     }
 

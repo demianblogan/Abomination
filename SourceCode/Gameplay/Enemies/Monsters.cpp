@@ -10,6 +10,7 @@
 #include "Gameplay/Characters/Health.h"
 #include "Gameplay/Enemies/Corpses.h"
 #include "Gameplay/Enemies/GroundFit.h"
+#include "Gameplay/Enemies/LimpBody.h"
 #include "Gameplay/GameplayState.h"
 #include "Gameplay/Player/DamageReaction.h"
 #include "Gameplay/Player/Footsteps.h"
@@ -136,9 +137,8 @@ namespace Abomination::Gameplay
             });
             animator.current.segment = FindSegment(animator, "Idle").value_or(0);
 
-            // These play once and stop on their last pose: a leap that lasts longer than its clip ends standing, a dead dog
-            // stays lying on the floor.
-            for (const std::string_view name : {"Leap", "Pain", "Death"})
+            // These play once and stop on their last pose: a leap that lasts longer than its clip ends standing.
+            for (const std::string_view name : {"Leap", "Pain"})
                 if (const std::optional<std::size_t> segment = FindSegment(animator, name); segment.has_value())
                     animator.segments[*segment].isLooping = false;
 
@@ -219,9 +219,10 @@ namespace Abomination::Gameplay
         };
 
         // The dogs killed since the last tick (a shot took all their health) die. A shot from very near tears the dog
-        // apart at once (gibs); otherwise a yelp where it was, its death clip, and it is a dog no more but a
+        // apart at once (gibs); otherwise a yelp where it was, it falls limp, and it is a dog no more but a
         // body (see Corpses.h).
-        void KillDogs(GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio, const glm::vec3& shotFrom)
+        void KillDogs(GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio, const glm::vec3& shotFrom,
+                      const Renderer::ModelStore& models, World::BrushSet bodyBrushes)
         {
             PROFILE_ZONE();
 
@@ -237,11 +238,7 @@ namespace Abomination::Gameplay
 
                 audio.Play(state.dogSounds.death, registry.get<Core::Transform>(entity).position);
                 registry.remove<Dog>(entity);
-                LayDownCorpse(state, registry, entity);
-
-                Animator& animator = registry.get<Animator>(entity);
-                animator.speed = 1.0f;
-                PlayAnimation(animator, "Death", 0.1f);
+                LayDownCorpse(state, registry, entity, GetDogLimpShape(), models, bodyBrushes);
             }
         }
 
@@ -598,8 +595,10 @@ namespace Abomination::Gameplay
             .weapon = registry.try_get<Weapon>(state.player),
         };
 
-        KillDogs(state, registry, audio, player.eyes);
-        UpdateCorpses(state, registry, brushes, audio, player.eyes, tickDuration);
+        // The bodies fall through the level as shots see it, without clip: they lie on the steps, not on the ramp over them.
+        KillDogs(state, registry, audio, player.eyes, models, sightBrushes);
+        UpdateCorpses(state, registry, sightBrushes, audio, player.eyes, tickDuration);
+        registry.clear<Blows>();
 
         for (const auto [entity, dog, transform, body] : registry.view<Dog, Core::Transform, Physics::CharacterBody>().each())
         {

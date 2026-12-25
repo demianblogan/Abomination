@@ -19,6 +19,7 @@
 #include "Gameplay/Effects/Fires.h"
 #include "Gameplay/Enemies/MonsterDebug.h"
 #include "Gameplay/Camera/MouseLook.h"
+#include "Gameplay/Enemies/LimpBody.h"
 #include "Gameplay/Enemies/Monsters.h"
 #include "Physics/CharacterBody.h"
 #include "Gameplay/GameplaySettingsFiles.h"
@@ -1599,6 +1600,7 @@ namespace Abomination
 
         // Animated models: their poses are only for the eyes.
         Gameplay::UpdateAnimators(m_registry, m_renderAssets.models, deltaTime);
+        Gameplay::PoseLimpBodies(m_registry, m_renderAssets.models, m_fixedTimestep.GetInterpolationFactor());
 
         // The flames of the level: their flicker, sparks and smoke.
         Gameplay::UpdateFires(m_registry, m_gameplay.effects, deltaTime);

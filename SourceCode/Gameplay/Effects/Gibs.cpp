@@ -3,6 +3,8 @@
 #include "Core/Scene/Name.h"
 #include "Core/Scene/Transform.h"
 #include "Gameplay/Effects/Effects.h"
+#include "Gameplay/Enemies/LimpBody.h"
+#include "Gameplay/Enemies/Monsters.h"
 #include "Gameplay/GameplayState.h"
 #include "Renderer/Assets/RenderAssets.h"
 #include "Renderer/ModelRenderer.h"
@@ -24,28 +26,30 @@ namespace Abomination::Gameplay
     namespace
     {
         // A part of a dog: its model, where its middle is in a standing dog (from the middle of the dog; the dog looks along
-        // -Z), how fast it flies against the others (heavy ones slower), how big the drops are that fall off it, and how
-        // many of it there are. The places and names are those Tools/Blender/MakeDogGibs.py prints.
+        // -Z; the game draws both DogScale times bigger), the piece of the limp body it is in, how fast it flies against the
+        // others (heavy ones slower), how big the drops are that fall off it, and how many of it there are. The places and
+        // names are those Tools/Blender/MakeDogGibs.py prints.
         struct DogPart
         {
             const char* name;
             glm::vec3 place;
+            std::size_t piece;
             float speed;
             float dropSize;
             int count;
         };
         constexpr std::array DogParts{
-            DogPart{"Head", {-0.061f, 0.248f, -0.338f}, 1.0f, 0.02f, 1},
-            DogPart{"FrontLegLeft", {-0.118f, -0.106f, -0.159f}, 1.1f, 0.015f, 1},
-            DogPart{"FrontLegRight", {0.024f, -0.106f, -0.2f}, 1.1f, 0.015f, 1},
-            DogPart{"HindLegLeft", {-0.023f, -0.089f, 0.324f}, 1.1f, 0.015f, 1},
-            DogPart{"HindLegRight", {0.108f, -0.101f, 0.293f}, 1.1f, 0.015f, 1},
-            DogPart{"Rear", {0.023f, 0.133f, 0.273f}, 0.6f, 0.02f, 1},
-            DogPart{"Ribs", {0.0f, 0.08f, -0.05f}, 0.6f, 0.0f, 1},
-            DogPart{"Guts", {0.0f, 0.0f, 0.1f}, 0.5f, 0.02f, 1},
-            DogPart{"ScrapLarge", {0.0f, 0.08f, 0.0f}, 1.1f, 0.012f, 2},
-            DogPart{"ScrapBone", {0.0f, 0.12f, -0.15f}, 1.2f, 0.012f, 1},
-            DogPart{"ScrapSmall", {0.0f, 0.1f, 0.1f}, 1.4f, 0.01f, 3},
+            DogPart{"Head", {-0.061f, 0.248f, -0.338f}, DogLimpPiece::Head, 1.0f, 0.02f, 1},
+            DogPart{"FrontLegLeft", {-0.118f, -0.106f, -0.159f}, DogLimpPiece::UpperArmLeft, 1.1f, 0.015f, 1},
+            DogPart{"FrontLegRight", {0.024f, -0.106f, -0.2f}, DogLimpPiece::UpperArmRight, 1.1f, 0.015f, 1},
+            DogPart{"HindLegLeft", {-0.023f, -0.089f, 0.324f}, DogLimpPiece::ThighLeft, 1.1f, 0.015f, 1},
+            DogPart{"HindLegRight", {0.108f, -0.101f, 0.293f}, DogLimpPiece::ThighRight, 1.1f, 0.015f, 1},
+            DogPart{"Rear", {0.023f, 0.133f, 0.273f}, DogLimpPiece::Rear, 0.75f, 0.02f, 1},
+            DogPart{"Ribs", {0.0f, 0.08f, -0.05f}, DogLimpPiece::Chest, 0.75f, 0.0f, 1},
+            DogPart{"Guts", {0.0f, 0.0f, 0.1f}, DogLimpPiece::Rear, 0.75f, 0.02f, 1},
+            DogPart{"ScrapLarge", {0.0f, 0.08f, 0.0f}, DogLimpPiece::Chest, 1.1f, 0.012f, 2},
+            DogPart{"ScrapBone", {0.0f, 0.12f, -0.15f}, DogLimpPiece::Chest, 1.2f, 0.012f, 1},
+            DogPart{"ScrapSmall", {0.0f, 0.1f, 0.1f}, DogLimpPiece::Chest, 1.4f, 0.01f, 3},
         };
 
         // The legs in DogParts: one of the four, another in every burst, is torn to scraps.
@@ -85,7 +89,7 @@ namespace Abomination::Gameplay
         {
             const entt::entity entity = registry.create();
             registry.emplace<Core::Name>(entity, std::format("Gib of burst {}", group + 1));
-            registry.emplace<Core::Transform>(entity);
+            registry.emplace<Core::Transform>(entity, Core::Transform{.scale = glm::vec3(DogScale)});
             registry.emplace<Renderer::ModelRenderer>(entity, Renderer::ModelRenderer{
                 .model = model.model,
                 .shaderProgram = gibs.shaderProgram,
@@ -149,7 +153,7 @@ namespace Abomination::Gameplay
             const glm::vec3 size = renderAssets.models.Get(model).size;
             gibs.dogModels.push_back({.model = model,
                                       .thinAxis = FindThinAxis(size),
-                                      .halfThickness = std::min({size.x, size.y, size.z}) * 0.5f});
+                                      .halfThickness = std::min({size.x, size.y, size.z}) * 0.5f * DogScale});
         }
         gibs.shaderProgram = renderAssets.shaders.Load("Shaders/Lit");
 
@@ -158,16 +162,31 @@ namespace Abomination::Gameplay
         return gibs;
     }
 
-    void BurstIntoGibs(GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio, const Core::Transform& body,
-                       bool isLying, const glm::vec3& shotDirection)
+    glm::vec3 CalculateGibVelocity(const GibBurst& burst, const glm::vec3& place, float lightness,
+                                   const GibSettings& settings, Core::Random& random)
+    {
+        // The blast: from a little before the wound, so what is right behind it is thrown on along the shot. A part next to it
+        // gets up to twice as much as one half a meter away.
+        const glm::vec3 away = place - (burst.wound - burst.shot * 0.15f);
+        const float distance = glm::length(away);
+        const glm::vec3 strayed = away / std::max(distance, 1e-3f) + RandomDirection(random) * 0.6f;
+        const float nearness = 1.4f / (1.0f + distance);
+        const glm::vec3 blast =
+            strayed / std::max(glm::length(strayed), 1e-3f) * settings.speed * nearness * random.GetFloat(0.7f, 1.4f);
+
+        const glm::vec3 along = burst.shot * settings.shotSpeed * random.GetFloat(0.4f, 1.4f);
+        const glm::vec3 up(0.0f, settings.upSpeed * random.GetFloat(0.4f, 1.3f), 0.0f);
+        return (blast + along + up) * burst.force * lightness;
+    }
+
+    void BurstIntoGibs(GameplayState& state, entt::registry& registry, Audio::AudioEngine& audio, const GibBurst& burst)
     {
         Gibs& gibs = state.gibs;
         Blood& blood = state.effects.blood;
         const GibSettings& settings = gibs.settings;
         Core::Random& random = gibs.random;
-        const glm::vec3 center = body.position;
-        const float shotLength = glm::length(shotDirection);
-        const glm::vec3 shot = shotLength > 1e-4f ? shotDirection / shotLength : glm::vec3(0.0f);
+        const glm::vec3 center = burst.body.position;
+        const glm::vec3 shot = burst.shot;
 
         // The splash: fine drops all around and, most of them, on along the shot; heavy ones for the big stains.
         audio.Play(gibs.burstSound, center);
@@ -176,8 +195,8 @@ namespace Abomination::Gameplay
             const glm::vec3 way = RandomDirection(random);
             SpawnBlood(blood, {.entry = center, .normal = way, .exit = center, .direction = way});
         }
-        if (shotLength > 1e-4f)
-            SpawnBlood(blood, {.entry = center, .normal = -shot, .exit = center, .direction = shot, .amount = 4.0f,
+        if (glm::dot(shot, shot) > 0.0f)
+            SpawnBlood(blood, {.entry = burst.wound, .normal = -shot, .exit = burst.wound, .direction = shot, .amount = 4.0f,
                                .backPart = 0.2f, .fleshCount = 5});
         for (int drop = 0; drop < HeavyDropCount; ++drop)
         {
@@ -197,30 +216,25 @@ namespace Abomination::Gameplay
                 Gib& gib = CreateGib(gibs, registry, group, gibs.dogModels[index]);
                 gib.dropSize = part.dropSize;
 
-                // It starts where it was in the dog, as it stood there (the scraps in any place around theirs); a lying
-                // body is flat. No farther than the walls let it.
-                const bool isScrap = part.count > 1;
-                glm::vec3 place = part.place;
-                if (isScrap)
-                    place += RandomDirection(random) * 0.12f;
-                if (isLying)
-                    place.y *= 0.3f;
-                const glm::vec3 start = center + body.rotation * place;
+                // It starts where it was in the dog, as it stood there, or where that piece of the limp body lies (the scraps
+                // in any place around theirs). No farther than the walls let it.
+                const bool isLimp = part.piece < burst.pieces.size();
+                const Core::Transform& piece = isLimp ? burst.pieces[part.piece] : burst.body;
+                glm::vec3 start = isLimp ? piece.position : center + piece.rotation * part.place * DogScale;
+                if (part.count > 1)
+                    start += RandomDirection(random) * 0.12f * DogScale;
                 Core::Transform& transform = registry.get<Core::Transform>(gib.entity);
                 transform.position = glm::vec3(World::TraceBox(state.shotTargets.walls, glm::dvec3(center), glm::dvec3(start),
                                                                glm::dvec3(static_cast<double>(gib.halfThickness)))
                                                    .endPosition);
-                transform.rotation = body.rotation;
+                transform.rotation = piece.rotation;
 
-                // Away from the middle of the body, strayed a little, more upwards, and along the shot.
-                const glm::vec3 away = start - center + RandomDirection(random) * 0.15f;
-                const float awayLength = glm::length(away);
-                const glm::vec3 way = awayLength > 1e-3f ? away / awayLength : glm::vec3(0.0f, 1.0f, 0.0f);
-                gib.motion.velocity = (way * settings.speed * random.GetFloat(0.6f, 1.0f) +
-                                       glm::vec3(0.0f, settings.upSpeed * random.GetFloat(0.6f, 1.0f), 0.0f) +
-                                       shot * settings.shotSpeed * random.GetFloat(0.6f, 1.2f)) *
-                                      part.speed;
-                gib.motion.spinAxis = RandomDirection(random);
+                // It tumbles over forwards along its flight, more or less.
+                const glm::vec3 velocity = CalculateGibVelocity(burst, start, part.speed, settings, random);
+                gib.motion.velocity = velocity;
+                const glm::vec3 axis = glm::cross(Core::WorldUp, velocity / std::max(glm::length(velocity), 1e-3f)) +
+                                       RandomDirection(random) * 0.7f;
+                gib.motion.spinAxis = glm::length(axis) > 1e-3f ? glm::normalize(axis) : Core::WorldUp;
                 gib.motion.spinSpeed = settings.spinSpeed * part.speed * random.GetFloat(0.5f, 1.0f);
             }
         }

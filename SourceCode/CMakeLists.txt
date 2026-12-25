@@ -140,6 +140,8 @@ set(LIBRARY_SOURCES
     Gameplay/Characters/CharacterCollision.cpp
     Gameplay/Characters/DamageKind.h
     Gameplay/Characters/Health.h
+    Gameplay/Effects/Blood.h
+    Gameplay/Effects/Blood.cpp
     Gameplay/Effects/Crows.h
     Gameplay/Effects/Crows.cpp
     Gameplay/Effects/Effects.h
@@ -359,6 +361,8 @@ set(LIBRARY_SOURCES
     Renderer/WeaponWheelRenderer.cpp
     Renderer/Animation/AnimationSampling.h
     Renderer/Animation/AnimationSampling.cpp
+    Renderer/Animation/PosedBody.h
+    Renderer/Animation/PosedBody.cpp
     Renderer/Animation/SkeletonPose.h
     Renderer/Animation/SkeletonPose.cpp
     Renderer/Assets/GLTFLoader.h

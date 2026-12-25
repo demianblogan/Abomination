@@ -161,6 +161,10 @@ namespace Abomination::Gameplay
         // Where the blow landed (on something hurt or on a wall) and on what: a Body for something hurt.
         glm::vec3 hitPoint{0.0f};
         World::Surface hitSurface = World::Surface::Stone;
+
+        // What was hurt (it bleeds, see WeaponSystem), and the way the blade went through it (length 1).
+        entt::entity hurtEntity = entt::null;
+        glm::vec3 bladeDirection{0.0f, 0.0f, -1.0f};
     };
 
     // Once per tick: starts a swing when wantsToSwing, the axe is in the hands and up (isReady) and the last swing is

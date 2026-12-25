@@ -55,6 +55,7 @@ set(TEST_SOURCES
     Gameplay/Characters/HealthTests.cpp
     Gameplay/Enemies/DogMindTests.cpp
     Gameplay/Enemies/GroundFitTests.cpp
+    Gameplay/Effects/BloodTests.cpp
     Gameplay/Effects/EffectsTests.cpp
     Gameplay/Effects/FiresTests.cpp
     Gameplay/Effects/CrowsTests.cpp
@@ -100,6 +101,7 @@ set(TEST_SOURCES
     Platform/WindowSizingTests.cpp
 
     Renderer/Animation/AnimationSamplingTests.cpp
+    Renderer/Animation/PosedBodyTests.cpp
     Renderer/Animation/SkeletonPoseTests.cpp
     Renderer/Assets/GLTFLoaderTests.cpp
     Renderer/Assets/MaterialFilesTests.cpp

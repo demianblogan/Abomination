@@ -254,10 +254,13 @@ namespace Abomination::Gameplay
         file.Bind("dust.speed", effects.dustSpeed);
         file.Bind("dust.lifetime", effects.dustLifetime);
         file.Bind("dust.half_size", effects.dustHalfSize);
-        file.Bind("blood.count", effects.bloodCount);
-        file.Bind("blood.speed", effects.bloodSpeed);
-        file.Bind("blood.lifetime", effects.bloodLifetime);
-        file.Bind("blood.half_size", effects.bloodHalfSize);
+        BloodSettings& blood = gameplay.effects.blood.settings;
+        file.Bind("blood.drop_count", blood.dropCount);
+        file.Bind("blood.speed", blood.speed);
+        file.Bind("blood.size", blood.size);
+        file.Bind("blood.stain_chance", blood.stainChance);
+        file.Bind("blood.maximum_stains", blood.maximumStainCount);
+        file.Bind("blood.flesh_distance", blood.fleshDistance);
         file.Bind("muzzle.flash_duration", effects.flashDuration);
         file.Bind("muzzle.flash_half_size", effects.flashHalfSize);
         file.Bind("muzzle.flash_glow", effects.flashGlow);

@@ -239,6 +239,11 @@ namespace Abomination::Renderer
     // Loads the system shaders. Called once at startup, after the stores are created.
     [[nodiscard]] SystemShaders LoadSystemShaders(ShaderStore& shaders);
 
+    // Where an entity is drawn this frame: between its last two ticks if it moves in ticks (1: where it is in the last one),
+    // with its DrawOffset.
+    [[nodiscard]] Core::Transform CalculateEntityDrawnTransform(const entt::registry& registry, entt::entity entity,
+                                                                float interpolationFactor);
+
     // The render system: draws every entity that has a Core::Transform and a MeshRenderer or a ModelRenderer, as seen from
     // the view.
     // Entities with a Core::PreviousTransform are drawn at fraction interpolationFactor of the way from their previous

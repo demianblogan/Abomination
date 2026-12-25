@@ -526,28 +526,27 @@ namespace Abomination::Renderer
         }
     }
 
-    namespace
+    Core::Transform CalculateEntityDrawnTransform(const entt::registry& registry, entt::entity entity,
+                                                  float interpolationFactor)
     {
-        // Where an entity is drawn this frame: between its last two ticks if it moves in ticks, otherwise where it is.
-        Core::Transform CalculateEntityDrawnTransform(const entt::registry& registry, entt::entity entity,
-                                                      float interpolationFactor)
+        Core::Transform drawn = Core::CalculateDrawnTransform(registry, entity, interpolationFactor);
+
+        // A character gliding up a stair is drawn below its body, a dog on a stair tilted (see DrawOffset).
+        if (const DrawOffset* drawOffset = registry.try_get<DrawOffset>(entity); drawOffset != nullptr)
         {
-            Core::Transform drawn = Core::CalculateDrawnTransform(registry, entity, interpolationFactor);
+            drawn.position += glm::mix(drawOffset->previousOffset, drawOffset->offset, interpolationFactor);
 
-            // A character gliding up a stair is drawn below its body, a dog on a stair tilted (see DrawOffset).
-            if (const DrawOffset* drawOffset = registry.try_get<DrawOffset>(entity); drawOffset != nullptr)
-            {
-                drawn.position += glm::mix(drawOffset->previousOffset, drawOffset->offset, interpolationFactor);
-
-                // Multiplied on the right, the tilt turns the model around its own right axis (after its facing), not
-                // around the right axis of the world.
-                const float pitch = glm::mix(drawOffset->previousPitch, drawOffset->pitch, interpolationFactor);
-                drawn.rotation = drawn.rotation * glm::angleAxis(pitch, Core::LocalRight);
-            }
-
-            return drawn;
+            // Multiplied on the right, the tilt turns the model around its own right axis (after its facing), not
+            // around the right axis of the world.
+            const float pitch = glm::mix(drawOffset->previousPitch, drawOffset->pitch, interpolationFactor);
+            drawn.rotation = drawn.rotation * glm::angleAxis(pitch, Core::LocalRight);
         }
 
+        return drawn;
+    }
+
+    namespace
+    {
         // Draws a model part by part, placed by placement (the entity in the world, or the weapon at the eyes). Each
         // part is first placed in the model, then the model is placed: matrices apply from right to left, so the part's
         // transform is on the right. A model with a skeleton is drawn in pose (the matrix of every joint, see ModelPose)

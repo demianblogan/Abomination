@@ -97,7 +97,10 @@ namespace Abomination::Gameplay
 
         audio.Play(gibs.burstSound, center);
         for (int spray = 0; spray < BloodSprayCount; ++spray)
-            SpawnBloodImpact(state.effects, center, RandomDirection(random));
+        {
+            const glm::vec3 way = RandomDirection(random);
+            SpawnBlood(state.effects.blood, {.entry = center, .normal = way, .exit = center, .direction = way});
+        }
 
         const std::uint64_t group = gibs.nextGroup++;
         const float shotLength = glm::length(shotDirection);

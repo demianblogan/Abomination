@@ -3,6 +3,7 @@
 #include "Core/Assets/AssetCache.h"
 #include "Core/Assets/AssetHandle.h"
 #include "Core/Assets/AssetLifetime.h"
+#include "Renderer/Animation/PosedBody.h"
 #include "Renderer/Assets/MeshStore.h"
 #include "Renderer/Assets/ModelPartSplit.h"
 #include "Renderer/Assets/TextureStore.h"
@@ -63,6 +64,9 @@ namespace Abomination::Renderer
         std::vector<AnimationClipData> animations;
         glm::mat4 skeletonTransform{1.0f};
         std::vector<glm::mat4> restJointMatrices;
+
+        // Its skin in ordinary memory, to find where a shot meets it (see FindBodyHit); empty without a skin.
+        BodyMesh body;
     };
 
     // How deep the front of a model is taken (meters, see Model::front).

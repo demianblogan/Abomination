@@ -506,24 +506,6 @@ public static class TextureGen
         return bmp;
     }
 
-    // A drop of blood: an uneven dark red blob, brighter at a highlight on one side.
-    static Bitmap Blood(int seed)
-    {
-        const int size = 16;
-        Bitmap bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
-        double[] dark = Hex("#4A0808"), red = Hex("#9A1410");
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                double lumps = Fbm(x * 4, y * 4, 4, 4, 2, seed);
-                double inside = 1.0 - Radius(x, y, size) + (lumps - 0.5) * 0.6;
-                if (inside < 0.25) { bmp.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
-                double highlight = Math.Max(0, 1.0 - Math.Sqrt((x - 5) * (x - 5) + (y - 5) * (y - 5)) / 5.0);
-                bmp.SetPixel(x, y, ToColorAlpha(Mix(dark, red, 0.4 + highlight * 0.6), 1.0));
-            }
-        return bmp;
-    }
-
     // per episode into previewDirectory (each texture enlarged and tiled 3 x 3, to check the seams) and the image of the
     // episode palettes to paletteImagePath (for ART_DIRECTION.md).
     // The seeds are fixed, so the same code always gives exactly the same files.
@@ -549,13 +531,12 @@ public static class TextureGen
 
         string effects = Path.Combine(texturesDirectory, "Effects");
         Directory.CreateDirectory(effects);
-        string[] effectNames = { "Spark", "Smoke", "Dust", "PelletMark", "Blood" };
+        string[] effectNames = { "Spark", "Smoke", "Dust", "PelletMark" };
         Bitmap[] effectTextures = {
             Spark(),
             Puff(Hex("#8C8A84"), Hex("#4C4A46"), 12),
             Puff(WetStone, Silt, 13),
             PelletMark(14),
-            Blood(15),
         };
         for (int i = 0; i < effectNames.Length; i++)
             effectTextures[i].Save(Path.Combine(effects, effectNames[i] + ".png"), ImageFormat.Png);

@@ -265,6 +265,7 @@ namespace Abomination::Gameplay
             LoadGameSound(audio, "Sounds/Player/FlashlightClick", 1, Audio::SoundGroup::Effects, 2);
         state.dogSounds = LoadDogSounds(audio);
         state.effects.textures = LoadEffectTextures(renderAssets.textures);
+        state.effects.blood.textures = LoadBloodTextures(renderAssets.textures);
         state.windLitter.texture =
             renderAssets.textures.Load("Textures/Effects/Leaves.png", Core::AssetLifetime::Global);
         state.crows.texture = renderAssets.textures.Load("Textures/Effects/Crow.png", Core::AssetLifetime::Global);

@@ -300,10 +300,12 @@ namespace Abomination
         //                      lighting;
         //   UpdateLevelSunShadow - the shadow of the sun of the whole level for the beams in the fog, drawn again only when
         //                          the probes or the sun change; returns it (nullptr: no beams);
-        //   DrawWindLitter - the leaves in the wind and the crows, solid; with previousViewProjection (the camera of the
-        //                    frame before) also how they moved on the screen, for TAA and FSR 3;
+        //   DrawWindLitter - the leaves in the wind, the crows and the drops of blood, solid; with previousViewProjection
+        //                    (the camera of the frame before) also how they moved on the screen, for TAA and FSR 3;
         //   DrawFogWisps  - the wisps of fog over the ground, over everything solid;
-        //   DrawEffects   - the marks on the walls, the flames and the particles, seen through the view, in the fog;
+        //   DrawMarks     - the marks on the walls and the stains of blood, before the wisps, which lie over them too;
+        //   DrawEffects   - the flames and the particles, over the wisps; both with DrawSeeThroughSprites, which draws
+        //                   m_sprites through the view;
         //   AddDebugLines - the lines of the debug tools of this frame (collision, characters, pellets, world axes);
         //   DrawWeaponViewModel - the weapon in the hands with the hands and its muzzle flash, over everything (in the world
         //                         when the free-fly camera looks at the player); drawsDepthOnly only the depth of the
@@ -318,7 +320,9 @@ namespace Abomination
         void DrawWindLitter(const Renderer::View& view, const Renderer::SceneLighting& lighting,
                             const glm::mat4* previousViewProjection);
         void DrawFogWisps(const Renderer::View& view, const Renderer::SceneLighting& lighting);
+        void DrawMarks(const Renderer::View& view, const Renderer::SceneLighting& lighting);
         void DrawEffects(const Renderer::View& view, const Renderer::SceneLighting& lighting);
+        void DrawSeeThroughSprites(const Renderer::View& view, const Renderer::SceneLighting& lighting);
 
         // The exposure Present will use (see SceneFramebuffer::Present), for what is divided by it to look the same on the
         // screen however bright the frame is; binds the buffer of eye adaptation it is read from.

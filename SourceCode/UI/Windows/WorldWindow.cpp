@@ -42,8 +42,17 @@ namespace Abomination::UI
                                  settings.sparkHalfSize, 15.0f);
             DrawParticleSettings("Dust (wall)", settings.dustCount, settings.dustSpeed, settings.dustLifetime,
                                  settings.dustHalfSize, 5.0f);
-            DrawParticleSettings("Blood (character)", settings.bloodCount, settings.bloodSpeed, settings.bloodLifetime,
-                                 settings.bloodHalfSize, 10.0f);
+
+            Gameplay::BloodSettings& blood = effects.blood.settings;
+            ImGui::SeparatorText("Blood");
+            ImGui::Text("Drops: %zu, stains: %zu", effects.blood.drops.size(), effects.blood.stains.size());
+            DrawIntSlider("Drops of a pellet", blood.dropCount, 0, 40);
+            DrawSlider("Drop speed", blood.speed, 0.5f, 15.0f, "%.1f m/s", "Of the fastest drops.");
+            DrawSlider("Drop size", blood.size, 0.2f, 4.0f, "%.2f", "Of the drops and their stains; 1: as made.");
+            DrawSlider("Stain chance", blood.stainChance, 0.0f, 1.0f, "%.2f", "The part of the drops that leave a stain.");
+            DrawIntSlider("Most stains", blood.maximumStainCount, 0, 2000, "Beyond this many the oldest disappear.");
+            DrawSlider("Flesh distance", blood.fleshDistance, 0.0f, 10.0f, "%.1f m",
+                       "Closer than this, a shot tears out scraps of flesh too.");
 
             ImGui::SeparatorText("Muzzle");
             DrawSlider("Flash duration", settings.flashDuration, 0.0f, 0.3f, "%.3f s");
@@ -66,7 +75,10 @@ namespace Abomination::UI
             DrawIntSlider("Most marks", settings.maximumMarkCount, 0, 512, "Beyond this many the oldest marks disappear.");
 
             if (ImGui::Button("Reset"))
+            {
                 settings = Gameplay::EffectSettings{};
+                blood = Gameplay::BloodSettings{};
+            }
             ImGui::SameLine();
             if (ImGui::Button("Clear"))
                 Gameplay::ClearEffects(effects);

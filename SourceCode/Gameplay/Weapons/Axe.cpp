@@ -242,7 +242,11 @@ namespace Abomination::Gameplay
             return result;
         }
 
-        SpawnBloodImpact(effects, target.point, forward);
+        // Across with the swing, and into the body.
+        const AxeSwingKeyframes& swing = settings.swings[static_cast<std::size_t>(axe.swingIndex)];
+        result.bladeDirection =
+            glm::normalize(glm::normalize(eyes.rotation * (swing.strike.offset - swing.windUp.offset)) + forward * 0.5f);
+        result.hurtEntity = target.entity;
         result.hasHurt = true;
         result.hitPoint = target.point;
         result.hitSurface = World::Surface::Body;

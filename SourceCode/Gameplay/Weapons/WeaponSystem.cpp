@@ -17,7 +17,13 @@
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Input/ActionStates.h"
 #include "Physics/CharacterBody.h"
+#include "Renderer/Animation/PosedBody.h"
+#include "Renderer/Animation/SkeletonPose.h"
+#include "Renderer/Assets/ModelStore.h"
 #include "Renderer/Debug/DebugLines.h"
+#include "Renderer/ModelPose.h"
+#include "Renderer/ModelRenderer.h"
+#include "Renderer/RenderSystem.h"
 #include "World/CollisionTrace.h"
 
 #include <glm/vec3.hpp>
@@ -73,6 +79,56 @@ namespace Abomination::Gameplay
             return closest;
         }
 
+        // The skins of the creatures hit in this tick, posed once however many pellets hit them (see Renderer::PoseBody).
+        class PosedBodies
+        {
+        public:
+            PosedBodies(const entt::registry& registry, const Renderer::ModelStore& models)
+                : m_registry(registry)
+                , m_models(models)
+            {}
+
+            // Where a ray meets the skin of entity; an entity without a skin (a test) is hit at point, on its box.
+            [[nodiscard]] Renderer::BodyHit FindHit(entt::entity entity, const glm::vec3& origin, const glm::vec3& direction,
+                                                    const glm::vec3& point)
+            {
+                const Renderer::BodyHit onBox{.entry = point, .normal = -direction, .exit = point};
+                const auto* renderer = m_registry.try_get<Renderer::ModelRenderer>(entity);
+                if (renderer == nullptr)
+                    return onBox;
+                const Renderer::Model& model = m_models.Get(renderer->model);
+                if (model.body.positions.empty() || !model.skeleton.has_value())
+                    return onBox;
+
+                auto posed = std::ranges::find(m_posed, entity, &Posed::entity);
+                if (posed == m_posed.end())
+                {
+                    const auto* pose = m_registry.try_get<Renderer::ModelPose>(entity);
+                    const bool isPosed = pose != nullptr && pose->jointMatrices.size() == model.restJointMatrices.size();
+                    std::vector<glm::mat4> skinning;
+                    Renderer::CalculateSkinningMatrices(*model.skeleton,
+                                                        isPosed ? pose->jointMatrices : model.restJointMatrices, skinning);
+                    const glm::mat4 placement =
+                        Core::CalculateModelMatrix(Renderer::CalculateEntityDrawnTransform(m_registry, entity, 1.0f)) *
+                        model.skeletonTransform;
+                    posed = m_posed.insert(m_posed.end(),
+                                           {.entity = entity, .skin = Renderer::PoseBody(model.body, skinning, placement)});
+                }
+                return Renderer::FindBodyHit(posed->skin, model.body.indices, origin, direction).value_or(onBox);
+            }
+
+        private:
+            struct Posed
+            {
+                entt::entity entity = entt::null;
+                std::vector<glm::vec3> skin;
+            };
+
+            const entt::registry& m_registry;
+            const Renderer::ModelStore& m_models;
+            std::vector<Posed> m_posed;
+        };
+
         // What the pellets of one shot did.
         struct ShotResult
         {
@@ -84,7 +140,7 @@ namespace Abomination::Gameplay
         // of that wall. It damages and pushes what it hits, throws the effects of the hit, and is recorded for the debug
         // lines.
         void FirePellet(GameplayState& state, entt::registry& registry, Weapon& weapon, const glm::dvec3& start,
-                        const glm::vec3& direction, World::BrushSet brushes, ShotResult& result)
+                        const glm::vec3& direction, World::BrushSet brushes, PosedBodies& bodies, ShotResult& result)
         {
             // A pellet is a ray: a box of size 0 traced through the brushes. How far it flies before a wall stops it:
             const double range = static_cast<double>(weapon.settings.range);
@@ -110,7 +166,16 @@ namespace Abomination::Gameplay
 
             const glm::vec3 hitPoint(start + glm::dvec3(direction) * hit.distance);
             weapon.lastShotPellets.push_back(PelletTrace{.end = hitPoint, .hasHit = true, .hasHitEntity = true});
-            SpawnBloodImpact(state.effects, hitPoint, direction);
+
+            // It bleeds from its skin: back towards the player, and most of it out of the other side. Up close, flesh too.
+            const Renderer::BodyHit wound = bodies.FindHit(hit.entity, glm::vec3(start), direction, hitPoint);
+            const bool isClose = hit.distance < static_cast<double>(state.effects.blood.settings.fleshDistance);
+            SpawnBlood(state.effects.blood, {.entry = wound.entry,
+                                             .normal = wound.normal,
+                                             .exit = wound.exit,
+                                             .direction = direction,
+                                             .amount = isClose ? 1.5f : 1.0f,
+                                             .fleshCount = isClose ? 2 : 0});
 
             // The damage, and the push along the pellet, if the entity can move.
             result.hasHurt = true;
@@ -127,7 +192,7 @@ namespace Abomination::Gameplay
 
         // Sends every pellet of a shot from the eyes, spread in the cone of the weapon.
         ShotResult FirePellets(GameplayState& state, entt::registry& registry, Weapon& weapon, const Core::Transform& eyes,
-                               World::BrushSet brushes)
+                               World::BrushSet brushes, const Renderer::ModelStore& models)
         {
             const glm::vec3 forward = eyes.rotation * Core::LocalForward;
             const glm::vec3 up = eyes.rotation * Core::WorldUp;
@@ -139,9 +204,10 @@ namespace Abomination::Gameplay
             weapon.secondsSinceLastShot = 0.0f;
 
             ShotResult result;
+            PosedBodies bodies(registry, models);
             for (const glm::vec3& direction : directions)
             {
-                FirePellet(state, registry, weapon, glm::dvec3(eyes.position), direction, brushes, result);
+                FirePellet(state, registry, weapon, glm::dvec3(eyes.position), direction, brushes, bodies, result);
                 weapon.lastShotPellets.back().spreadOffset =
                     CalculatePelletSpreadOffset(direction, forward, up, weapon.settings.spreadAngle);
             }
@@ -220,7 +286,8 @@ namespace Abomination::Gameplay
     }
 
     bool UpdateWeapon(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions, bool canShoot,
-                      World::BrushSet brushes, Audio::AudioEngine& audio, float tickDuration)
+                      World::BrushSet brushes, const Renderer::ModelStore& models, Audio::AudioEngine& audio,
+                      float tickDuration)
     {
         PROFILE_ZONE();
 
@@ -255,6 +322,22 @@ namespace Abomination::Gameplay
                                                                          registry.get<LookAngles>(state.player));
                 const AxeTickResult result = UpdateAxe(registry, state.player, *axe, state.effects, eyes, state.shotTargets,
                                                        isReady, wantsToFire, tickDuration);
+
+                // The wound of the blade: as wide as the blow, half of the blood back, half along the swing.
+                if (result.hurtEntity != entt::null)
+                {
+                    PosedBodies bodies(registry, models);
+                    const glm::vec3 body = registry.get<Core::Transform>(result.hurtEntity).position;
+                    const glm::vec3 toBody = glm::normalize(body - eyes.position);
+                    const Renderer::BodyHit wound =
+                        bodies.FindHit(result.hurtEntity, eyes.position, toBody, result.hitPoint);
+                    SpawnBlood(state.effects.blood, {.entry = wound.entry,
+                                                     .normal = wound.normal,
+                                                     .exit = wound.entry,
+                                                     .direction = result.bladeDirection,
+                                                     .amount = 6.0f,
+                                                     .backPart = 0.5f});
+                }
 
                 // The swing whistles from the start (its sound rises to the blow); the blow sounds where it landed, by
                 // what it landed on.
@@ -306,7 +389,7 @@ namespace Abomination::Gameplay
         const Core::Transform eyes = CalculatePlayerEyeTransform(registry.get<Core::Transform>(state.player),
                                                                  registry.get<LookAngles>(state.player));
 
-        const ShotResult result = FirePellets(state, registry, *weapon, eyes, brushes);
+        const ShotResult result = FirePellets(state, registry, *weapon, eyes, brushes, models);
         PlayShotFeedback(state, registry, *weapon, audio, eyes, result);
 
         return true;

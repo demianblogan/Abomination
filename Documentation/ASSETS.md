@@ -145,7 +145,9 @@ the license check before a commercial release.
 | `Textures/Effects/Fly.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | A fly over the bodies, from above |
 | `Textures/Effects/Crow.png` | Alone Bull | `Tools/TextureGenerator` (3 parts of 32×32) | Own work | — | The body (from above, from its side) and the wing of the crows far away |
 | `Textures/Effects/PelletMark.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | Mark a pellet leaves on a wall (decal) |
-| `Textures/Effects/Blood.png` | Alone Bull | `Tools/TextureGenerator` (16×16) | Own work | — | Drop of blood of a pellet hitting a character |
+| `Textures/Effects/BloodDrop.png` | Alone Bull | `Tools/TextureGenerator` (8×4) | Own work | — | A drop of blood with its tail, flying out of a wound |
+| `Textures/Effects/BloodStainSmall.png`, `BloodStainMedium.png`, `BloodStainLarge.png` | Alone Bull | `Tools/TextureGenerator` (8×8, 12×12, 20×20) | Own work | — | The stains the drops leave on the ground and the walls |
+| `Textures/Effects/Flesh.png` | Alone Bull | `Tools/TextureGenerator` (8×8) | Own work | — | A scrap of flesh torn out by a shot up close |
 | `Textures/Effects/Fire.png` | Alone Bull | `Tools/TextureGenerator` (16 frames of 32×32 in a 128×128 sheet) | Own work | — | The torn flame of torches and braziers, played in a loop |
 | `Textures/Effects/CandleFire.png` | Alone Bull | `Tools/TextureGenerator` (16 frames of 32×32 in a 128×128 sheet) | Own work | — | The calm flame of candles: a drop that sways and breathes |
 | `UI/Icons/Axe.png`, `Shotgun.png`, `AxeGrey.png`, `ShotgunGrey.png` | Alone Bull | `Tools/TextureGenerator` (64×64, saved 256×256) | Own work | — | The weapons in the weapon wheel |

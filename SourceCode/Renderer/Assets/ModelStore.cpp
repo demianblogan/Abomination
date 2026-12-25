@@ -132,6 +132,7 @@ namespace Abomination::Renderer
                 .parentJoint = partData.parentJoint,
                 .isSkinned = !partData.mesh.skin.empty(),
             });
+            AddToBodyMesh(model.body, partData.mesh);
         }
 
         // The skeleton at rest places the skinned vertices and the parts held by joints.

@@ -786,7 +786,7 @@ namespace Abomination
             m_hintPictureOptions = m_options;
             m_hintTrialPlace = options.startPlace;
             m_hintFogWispCount = m_gameplay.fogWisps.settings.count;
-            m_hintBloodCount = m_gameplay.effects.settings.bloodCount;
+            m_hintBloodCount = m_gameplay.effects.blood.settings.dropCount;
             m_hintLitterCount = m_gameplay.windLitter.settings.count;
             m_hintPictures.emplace(options.hintScenes);
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Pictures of the hints started, input is ignored");
@@ -1534,8 +1534,8 @@ namespace Abomination
         Gameplay::UpdatePlayer(m_gameplay, m_registry, m_actionStates, brushes, tickDuration);
         Gameplay::UpdatePlayerSounds(m_gameplay, m_registry, shotBrushes, m_audio, tickDuration);
         m_gameplay.shotTargets = m_level.GetShotTargets();
-        Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes, m_audio,
-                               tickDuration);
+        Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes,
+                               m_renderAssets.models, m_audio, tickDuration);
         Gameplay::UpdateFreeFlyCamera(m_gameplay, m_registry, m_actionStates, brushes,
                                       m_collisionSettings.doesCameraCollide, tickDuration);
         // Dogs asked for in the Enemies window, in front of the player.
@@ -1611,6 +1611,7 @@ namespace Abomination
         Gameplay::UpdateMuzzleLight(m_gameplay, m_registry, eyes, deltaTime);
         Gameplay::UpdateFlashlight(m_gameplay, m_registry, eyes, deltaTime);
         Gameplay::UpdateGibs(m_gameplay, m_registry, m_level.GetShotBrushes(), deltaTime);
+        Gameplay::UpdateBlood(m_gameplay.effects.blood, m_level.GetShotTargets(), deltaTime);
         Gameplay::UpdateDamageReaction(m_gameplay, m_registry, m_audio, deltaTime);
         UpdateWindEffects(deltaTime);
 
@@ -2928,8 +2929,8 @@ namespace Abomination
                                   hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
         }
         {
-            // The leaves in the wind and the crows, solid like the world: the water and the fog are drawn over them, and
-            // TAA and FSR 3 know their depth and how they moved.
+            // The leaves in the wind, the crows and the drops of blood, solid like the world: the water and the fog are drawn
+            // over them, and TAA and FSR 3 know their depth and how they moved.
             Renderer::GLDebugGroup group("Wind litter");
             const bool writesObjectMotion = usesTemporalAntiAliasing || usesFsr3;
             const glm::mat4 previousViewProjection =
@@ -2946,8 +2947,10 @@ namespace Abomination
                                                        m_sceneFramebuffer, m_windTime, waterReflection, levelSunShadow);
         }
         {
-            // The fog first: the flames and the sparks shine through it.
+            // The marks on the walls under the fog, like the walls. Then the fog, and the flames and the sparks, which shine
+            // through it.
             Renderer::GLDebugGroup group("Effects");
+            DrawMarks(view, lighting);
             DrawFogWisps(view, lighting);
             DrawEffects(view, lighting);
         }
@@ -3386,7 +3389,7 @@ namespace Abomination
             ResetLevel();
             m_gameplay.fogWisps.settings.count = scene.isWindSeen ? m_hintFogWispCount : 0;
             m_gameplay.windLitter.settings.count = scene.isWindSeen ? m_hintLitterCount : 0;
-            m_gameplay.effects.settings.bloodCount = scene.moment == HintMoment::Shot ? 0 : m_hintBloodCount;
+            m_gameplay.effects.blood.settings.dropCount = scene.moment == HintMoment::Shot ? 0 : m_hintBloodCount;
             Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
             m_gameplay.monsters.clear();
             if (scene.dogDistance > 0.0f)
@@ -3628,6 +3631,7 @@ namespace Abomination
         Gameplay::AddLitterSprites(m_gameplay.windLitter, view.position, m_sprites);
         Gameplay::AddCrowSprites(m_gameplay.crows, m_sprites);
         Gameplay::AddFlySprites(m_gameplay.flies, view.viewMatrix, m_sprites);
+        Gameplay::AddBloodDropSprites(m_gameplay.effects.blood, view.position, m_sprites);
         const glm::mat4 viewProjection = view.projectionMatrix * view.viewMatrix;
         if (previousViewProjection != nullptr)
             m_sceneFramebuffer.BeginColorAndObjectMotion();
@@ -3644,11 +3648,24 @@ namespace Abomination
     {
         PROFILE_ZONE();
 
-        // The see-through things after the solid world: the marks on the walls, the flames and the particles.
+        // The see-through things after the solid world: the flames and the particles.
         m_sprites.Clear();
-        Gameplay::AddDecalSprites(m_gameplay.effects, m_sprites);
         Gameplay::AddFlameSprites(m_registry, m_gameplay.effects, view.position, m_sprites);
         m_gameplay.effects.particles.AddSprites(m_sprites);
+        DrawSeeThroughSprites(view, lighting);
+    }
+
+    void Application::DrawMarks(const Renderer::View& view, const Renderer::SceneLighting& lighting)
+    {
+        PROFILE_ZONE();
+
+        m_sprites.Clear();
+        Gameplay::AddDecalSprites(m_gameplay.effects, m_sprites);
+        DrawSeeThroughSprites(view, lighting);
+    }
+
+    void Application::DrawSeeThroughSprites(const Renderer::View& view, const Renderer::SceneLighting& lighting)
+    {
         m_renderStatistics.drawCallCount += m_spriteRenderer.Draw(m_sprites, view.viewMatrix, view.projectionMatrix,
                                                                   m_renderAssets.textures,
                                                                   m_renderAssets.shaders.Get(m_systemShaders.sprites),

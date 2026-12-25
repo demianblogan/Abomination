@@ -48,6 +48,16 @@ namespace Abomination::UI
             auto& ammo = registry.get<Gameplay::Ammo>(gameplay.player);
             auto& reaction = registry.get<Gameplay::DamageReaction>(gameplay.player);
 
+            // First of all: whoever tests the shotgun needs it every time the level starts.
+            ImGui::SeparatorText("Weapons");
+            if (ImGui::Button("Give shotgun"))
+            {
+                Gameplay::GiveWeapon(registry.get<Gameplay::WeaponSwitch>(gameplay.player), Gameplay::WeaponSlot::Shotgun);
+                ammo.counts = ammo.maximums;
+            }
+            ImGui::SetItemTooltip("The shotgun without looking for it, straight into the hands, with all the ammunition\n"
+                                  "that can be carried. Gone when the level restarts.");
+
             ImGui::SeparatorText("Health and armor");
             DrawSlider("Health", health.current, 0.0f, health.maximum, "%.0f");
             DrawSlider("Armor", armor.current, 0.0f, armor.maximum, "%.0f",
@@ -88,14 +98,6 @@ namespace Abomination::UI
 
             if (ImGui::Button("Fill up"))
                 ammo.counts = ammo.maximums;
-            ImGui::SameLine();
-            if (ImGui::Button("Give shotgun"))
-            {
-                Gameplay::GiveWeapon(registry.get<Gameplay::WeaponSwitch>(gameplay.player), Gameplay::WeaponSlot::Shotgun);
-                ammo.counts = ammo.maximums;
-            }
-            ImGui::SetItemTooltip("The shotgun without looking for it, with all the ammunition that can be carried.\n"
-                                  "Gone when the level restarts.");
 
             ImGui::SeparatorText("Reaction to damage");
             DrawSlider("Punch", reaction.punchKick, 0.0f, 4.0f, "%.2f",

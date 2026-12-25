@@ -10,7 +10,9 @@ CMakeCache.txt
 CMakeFiles/
 
 # --- Visual Studio ---
-.vs/
+.vs/*
+# The ways to start the game: from the main menu, or straight in the first level.
+!.vs/launch.vs.json
 *.user
 *.suo
 *.VC.db

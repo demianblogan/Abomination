@@ -39,6 +39,10 @@ git clone https://github.com/demianblogan/Abomination.git
 3. Select the configure preset **Windows (Visual Studio 2026, x64)** and the
    build preset **Debug** or **Release** in the toolbar.
 4. **Build → Build All**, then **F5** runs the game.
+   The *Startup Item* list next to the green arrow also holds
+   **Level 1 (Release)** and **Level 1 (Debug)** (`.vs/launch.vs.json`): they
+   go straight into the first level, past the main menu. Choose the one that
+   matches the build preset.
 5. **Test → Test Explorer → Run All** runs the unit tests.
 
 ## 4. Build from the command line

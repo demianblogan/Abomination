@@ -416,6 +416,8 @@ namespace Abomination::UI
             ImGui::Checkbox("FSR 3", &settings.isFsr3Enabled);
             ImGui::SetItemTooltip("FSR 3.1.6 in place of the anti-aliasing and the stretching of Present,\n"
                                   "at the render scale above (down to a third). The option UPSCALING sets it.");
+            ImGui::Checkbox("Smooth textures", &settings.areTexturesSmoothed);
+            ImGui::SetItemTooltip("The square texels of the colors blended. The option TEXTURE SMOOTHING sets it.");
             ImGui::Checkbox("World axes", &settings.areWorldAxesVisible);
             ImGui::SetItemTooltip("Arrows along X (red), Y (green, up) and Z (blue) from the origin of the world,\n"
                                   "1 m long, drawn over everything.");

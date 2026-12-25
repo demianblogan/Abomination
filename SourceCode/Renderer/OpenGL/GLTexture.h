@@ -21,7 +21,8 @@ namespace Abomination::Renderer
     // How a texture looks when it is drawn larger or smaller than its own size.
     enum class TextureFiltering
     {
-        // Crisp square texels close up, the retro look of the level and the models (see CreateFromImage).
+        // Crisp square texels close up, the retro look of the level and the models (see CreateFromImage). The player may
+        // have them smoothed (the option TEXTURE SMOOTHING, see GLTexture::SetSmoothed).
         Pixelated,
 
         // Texels blended smoothly at every size: text and interface icons, whose edges must stay soft, not stepped; and the
@@ -120,6 +121,10 @@ namespace Abomination::Renderer
         // unit must match layout(binding = N) of the sampler2D in the shader.
         void Bind(std::uint32_t unit) const;
 
+        // Draws a Pixelated texture smoothly from now on (true), or with its crisp texels again (false): only how it is
+        // read changes, nothing is uploaded. A Smooth texture and those not made by CreateFromImage stay as they are.
+        void SetSmoothed(bool isSmoothed) const;
+
         // Connects a volume of four half floats (see CreateVolume) to an image unit for a compute shader to write into:
         // unit must match layout(binding = N, rgba16f) of the image3D in the shader. All its layers, write only.
         void BindAsImage(std::uint32_t unit) const;
@@ -177,5 +182,7 @@ namespace Abomination::Renderer
         int m_width = 0;
         int m_height = 0;
         bool m_hasCutOuts = false;
+        // Created as TextureFiltering::Pixelated (see SetSmoothed).
+        bool m_isPixelated = false;
     };
 }

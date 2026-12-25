@@ -73,6 +73,10 @@ namespace Abomination::Renderer
         // Removes every texture of the lifetime group from video memory; their handles become invalid.
         void RemoveAll(Core::AssetLifetime lifetime);
 
+        // Smooths the Pixelated textures of the store, or shows their crisp texels again (see GLTexture::SetSmoothed): those
+        // loaded now and those loaded later. Called every frame; does nothing while the value stays the same.
+        void SetSmoothed(bool isSmoothed);
+
         // The texture of the handle. An invalid handle (default-constructed or of a removed texture) gives the
         // checkerboard, so drawing code never has to check for nullptr.
         [[nodiscard]] const GLTexture& Get(TextureHandle handle) const;
@@ -90,7 +94,12 @@ namespace Abomination::Renderer
         [[nodiscard]] std::size_t GetCount() const noexcept;
 
     private:
+        // Keeps a texture just created under path, smoothed if the others are.
+        TextureHandle Keep(const std::string& path, GLTexture texture, Core::AssetLifetime lifetime);
+
         std::filesystem::path m_assetsDirectory;
+        // Whether the Pixelated textures are smoothed (see SetSmoothed).
+        bool m_isSmoothed = false;
         Core::AssetCache<GLTexture> m_cache;
 
         // Paths whose file could not be loaded and which hold a checkerboard instead.

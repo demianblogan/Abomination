@@ -24,6 +24,22 @@ namespace Abomination::Renderer
 
             return static_cast<GLsizei>(std::bit_width(largestSide));
         }
+
+        // Filtering decides the color when a texel (a pixel of the texture) does not match a screen pixel 1:1.
+        //   Magnification - the texture is close and one texel covers many screen pixels.
+        //     GL_NEAREST takes the nearest texel: crisp square pixels, the look of Quake and other retro games.
+        //     (GL_LINEAR would blend 4 texels and make the texture blurry.)
+        //   Minification - the texture is far and many texels fall into one screen pixel.
+        //     GL_NEAREST_MIPMAP_LINEAR takes the nearest texel on the two mipmap levels closest to the needed size
+        //     and blends between those levels. Distant surfaces stay calm instead of flickering, and still crisp.
+        // Smooth filtering blends the 4 nearest texels (GL_LINEAR) on the two closest mipmap levels and between them
+        // (GL_LINEAR_MIPMAP_LINEAR, "trilinear"): text stays soft-edged at any size.
+        void SetFiltering(GLuint textureID, bool isSmooth)
+        {
+            glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, isSmooth ? GL_LINEAR : GL_NEAREST);
+            glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER,
+                                isSmooth ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_LINEAR);
+        }
     }
 
     GLTexture GLTexture::CreateFromImage(const Core::Image& image, TextureFiltering filtering, TextureEncoding encoding)
@@ -45,34 +61,36 @@ namespace Abomination::Renderer
         glTextureStorage2D(textureID, mipmapLevelCount, format, image.width, image.height);
 
         // Copy the pixels into level 0 (the full-size picture). GL_RGBA + GL_UNSIGNED_BYTE describe our data in memory.
-        glTextureSubImage2D(textureID, 0, 0, 0, image.width, image.height, GL_RGBA, GL_UNSIGNED_BYTE, image.pixels.data());
+        // The empty texels of a color get the color of their neighbours, for when it is smoothed (see FillEmptyTexels);
+        // not those of the interface (Raw): its colors are multiplied by their alpha, a color without alpha would glow.
+        const bool hasCutOuts = FindCutOuts(image);
+        const bool areEmptyTexelsFilled = hasCutOuts && encoding == TextureEncoding::SRGB;
+        std::vector<std::uint8_t> filledPixels;
+        if (areEmptyTexelsFilled)
+        {
+            filledPixels = image.pixels;
+            FillEmptyTexels(filledPixels, image.width, image.height);
+        }
+        glTextureSubImage2D(textureID, 0, 0, 0, image.width, image.height, GL_RGBA, GL_UNSIGNED_BYTE,
+                            areEmptyTexelsFilled ? filledPixels.data() : image.pixels.data());
 
         // Fill all smaller levels by repeatedly halving the picture. A texture with cut-out texels gets levels made on the
         // CPU that keep as many texels as the picture (see CutOutMipmaps.h): the GPU's own would thin the grass away.
-        const bool hasCutOuts = FindCutOuts(image);
         if (hasCutOuts)
         {
-            const std::vector<MipmapLevel> levels =
-                MakeCutOutMipmaps(image, encoding == TextureEncoding::SRGB, CutOutAlpha);
+            std::vector<MipmapLevel> levels = MakeCutOutMipmaps(image, encoding == TextureEncoding::SRGB, CutOutAlpha);
             for (std::size_t level = 0; level < levels.size() && static_cast<GLsizei>(level) + 1 < mipmapLevelCount; ++level)
+            {
+                if (areEmptyTexelsFilled)
+                    FillEmptyTexels(levels[level].pixels, levels[level].width, levels[level].height);
                 glTextureSubImage2D(textureID, static_cast<GLint>(level) + 1, 0, 0, levels[level].width,
                                     levels[level].height, GL_RGBA, GL_UNSIGNED_BYTE, levels[level].pixels.data());
+            }
         }
         else
             glGenerateTextureMipmap(textureID);
 
-        // Filtering decides the color when a texel (a pixel of the texture) does not match a screen pixel 1:1.
-        //   Magnification - the texture is close and one texel covers many screen pixels.
-        //     GL_NEAREST takes the nearest texel: crisp square pixels, the look of Quake and other retro games.
-        //     (GL_LINEAR would blend 4 texels and make the texture blurry.)
-        //   Minification - the texture is far and many texels fall into one screen pixel.
-        //     GL_NEAREST_MIPMAP_LINEAR takes the nearest texel on the two mipmap levels closest to the needed size
-        //     and blends between those levels. Distant surfaces stay calm instead of flickering, and still crisp.
-        // Smooth filtering blends the 4 nearest texels (GL_LINEAR) on the two closest mipmap levels and between them
-        // (GL_LINEAR_MIPMAP_LINEAR, "trilinear"): text stays soft-edged at any size.
-        const bool isSmooth = filtering == TextureFiltering::Smooth;
-        glTextureParameteri(textureID, GL_TEXTURE_MAG_FILTER, isSmooth ? GL_LINEAR : GL_NEAREST);
-        glTextureParameteri(textureID, GL_TEXTURE_MIN_FILTER, isSmooth ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_LINEAR);
+        SetFiltering(textureID, filtering == TextureFiltering::Smooth);
 
         // Texture coordinates outside 0-1 repeat the texture (like tiles), which walls and floors of levels need.
         glTextureParameteri(textureID, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -80,7 +98,14 @@ namespace Abomination::Renderer
 
         GLTexture texture(textureID, image.width, image.height);
         texture.m_hasCutOuts = hasCutOuts;
+        texture.m_isPixelated = filtering == TextureFiltering::Pixelated;
         return texture;
+    }
+
+    void GLTexture::SetSmoothed(bool isSmoothed) const
+    {
+        if (m_isPixelated)
+            SetFiltering(m_textureID, isSmoothed);
     }
 
     bool GLTexture::FindCutOuts(const Core::Image& image) noexcept
@@ -299,6 +324,7 @@ namespace Abomination::Renderer
         , m_width(other.m_width)
         , m_height(other.m_height)
         , m_hasCutOuts(other.m_hasCutOuts)
+        , m_isPixelated(other.m_isPixelated)
     {}
 
     GLTexture& GLTexture::operator=(GLTexture&& other) noexcept
@@ -311,6 +337,7 @@ namespace Abomination::Renderer
             m_width = other.m_width;
             m_height = other.m_height;
             m_hasCutOuts = other.m_hasCutOuts;
+            m_isPixelated = other.m_isPixelated;
         }
 
         return *this;

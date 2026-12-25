@@ -750,6 +750,8 @@ namespace Abomination
             highest.upscaling = UI::GraphicsUpscaling::Bilinear;
             highest.antiAliasing = UI::GraphicsAntiAliasing::TAA;
             highest.shadows = UI::GraphicsQuality::High;
+            // As the game is meant to look; the same cost either way.
+            highest.areTexturesSmoothed = false;
             highest.areLightShaftsEnabled = true;
             highest.isAmbientOcclusionEnabled = true;
             highest.areWaterReflectionsEnabled = true;
@@ -2560,6 +2562,8 @@ namespace Abomination
     void Application::DrawScene(int widthInPixels, int heightInPixels, float deltaTime)
     {
         PROFILE_ZONE();
+
+        m_renderAssets.textures.SetSmoothed(m_renderSettings.areTexturesSmoothed);
 
         const float interpolationFactor = m_fixedTimestep.GetInterpolationFactor();
         const float aspectRatio = static_cast<float>(widthInPixels) / static_cast<float>(heightInPixels);

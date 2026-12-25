@@ -15,6 +15,7 @@ namespace Abomination::UI
         constexpr int UpscalingRow = 1;
         constexpr int RenderScaleRow = 2;
         constexpr int AntiAliasingRow = 3;
+        constexpr int TextureSmoothingRow = 4;
         constexpr int ShadowsRow = 0;
         constexpr int AmbientOcclusionRow = 2;
         constexpr int ScreenReflectionsRow = 4;
@@ -23,13 +24,13 @@ namespace Abomination::UI
 
     TEST(GraphicsOptionRows, EveryTabHasItsRows)
     {
-        EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::View), 4);
+        EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::View), 5);
         EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::Lighting), 5);
         EXPECT_EQ(GetGraphicsRowCount(GraphicsTab::PostEffects), 5);
         EXPECT_EQ(GetGraphicsRowName(GraphicsTab::Lighting, ShadowsRow), "DYNAMIC SHADOWS");
         EXPECT_EQ(GetGraphicsRowName(GraphicsTab::PostEffects, MotionBlurRow), "MOTION BLUR");
         // A row the tab does not use has no name.
-        EXPECT_EQ(GetGraphicsRowName(GraphicsTab::View, 4), "");
+        EXPECT_EQ(GetGraphicsRowName(GraphicsTab::View, 5), "");
     }
 
     TEST(GraphicsOptionRows, TheFieldOfViewGoesByFive)
@@ -102,6 +103,21 @@ namespace Abomination::UI
         EXPECT_FALSE(ChangeGraphicsRow(GraphicsTab::Lighting, ScreenReflectionsRow, -1, false, options));
     }
 
+    TEST(GraphicsOptionRows, TheTexturesAreCrispUntilSmoothed)
+    {
+        GraphicsOptions options;
+        EXPECT_EQ(GetGraphicsRowName(GraphicsTab::View, TextureSmoothingRow), "TEXTURE SMOOTHING");
+        EXPECT_EQ(DescribeGraphicsRow(GraphicsTab::View, TextureSmoothingRow, options).text, "OFF");
+        Renderer::RenderSettings settings;
+        ApplyGraphicsOptions(options, settings);
+        EXPECT_FALSE(settings.areTexturesSmoothed);
+
+        EXPECT_TRUE(ChangeGraphicsRow(GraphicsTab::View, TextureSmoothingRow, 1, false, options));
+        EXPECT_EQ(DescribeGraphicsRow(GraphicsTab::View, TextureSmoothingRow, options).text, "ON");
+        ApplyGraphicsOptions(options, settings);
+        EXPECT_TRUE(settings.areTexturesSmoothed);
+    }
+
     TEST(GraphicsOptionRows, TheShadowsHaveThreeSteps)
     {
         GraphicsOptions options;
@@ -163,6 +179,7 @@ namespace Abomination::UI
         written.graphics.shadows = GraphicsQuality::Low;
         written.graphics.upscaling = GraphicsUpscaling::FSR3;
         written.graphics.isFilmGrainEnabled = false;
+        written.graphics.areTexturesSmoothed = true;
         Core::SettingsFile writer;
         BindGameOptions(writer, written);
         const std::string text = writer.Write();

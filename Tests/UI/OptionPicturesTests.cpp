@@ -61,6 +61,7 @@ namespace Abomination::UI
         {
             GameOptions options;
             options.graphics.isChromaticAberrationEnabled = isOn;
+            options.graphics.areTexturesSmoothed = isOn;
             options.graphics.areLightShaftsEnabled = isOn;
             options.graphics.isAmbientOcclusionEnabled = isOn;
             options.graphics.areWaterReflectionsEnabled = isOn;
@@ -74,7 +75,8 @@ namespace Abomination::UI
             options.gameplay.areHitMarkersShown = isOn;
             for (const std::string_view row : {"CHROMATIC ABERRATION", "LIGHT SHAFTS", "AMBIENT OCCLUSION",
                                                "WATER REFLECTIONS", "SURFACE REFLECTIONS", "BLOOM", "MOTION BLUR",
-                                               "PAIN EFFECTS", "ITEM OUTLINES", "HUD", "CROSSHAIR", "HIT MARKERS"})
+                                               "TEXTURE SMOOTHING", "PAIN EFFECTS", "ITEM OUTLINES", "HUD",
+                                               "CROSSHAIR", "HIT MARKERS"})
                 show(row, options);
         }
         for (const GraphicsQuality quality : {GraphicsQuality::Low, GraphicsQuality::Medium, GraphicsQuality::High})

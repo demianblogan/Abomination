@@ -121,4 +121,42 @@ namespace Abomination::Renderer
         }
         return levels;
     }
+
+    void FillEmptyTexels(std::span<std::uint8_t> pixels, int width, int height)
+    {
+        assert(width > 0 && height > 0);
+        assert(pixels.size() == static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * Channels);
+        const auto findTexel = [width, height](int x, int y)
+        {
+            // One step past an edge is the opposite edge.
+            const auto column = static_cast<std::size_t>((x + width) % width);
+            const auto row = static_cast<std::size_t>((y + height) % height);
+            return (row * static_cast<std::size_t>(width) + column) * Channels;
+        };
+
+        // In place: only texels of alpha 0 are written, and only the others are read.
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x)
+            {
+                const std::size_t at = findTexel(x, y);
+                if (pixels[at + 3] != 0)
+                    continue;
+
+                int color[3] = {0, 0, 0};
+                int alphaSum = 0;
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx)
+                    {
+                        const std::size_t neighbour = findTexel(x + dx, y + dy);
+                        const int alpha = pixels[neighbour + 3];
+                        for (std::size_t channel = 0; channel < 3; ++channel)
+                            color[channel] += pixels[neighbour + channel] * alpha;
+                        alphaSum += alpha;
+                    }
+                if (alphaSum == 0)
+                    continue;
+                for (std::size_t channel = 0; channel < 3; ++channel)
+                    pixels[at + channel] = static_cast<std::uint8_t>(color[channel] / alphaSum);
+            }
+    }
 }

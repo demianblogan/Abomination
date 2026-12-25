@@ -145,7 +145,8 @@ namespace Abomination::Gameplay
             return {.armor = load("Armor", 0.55f),
                     .shells = load("Shells", 1.4f),
                     .shotgun = load("Shotgun", 1.2f),
-                    .letter = load("Letter", 1.8f)};
+                    .letter = load("Letter", 1.8f),
+                    .flashlight = load("Flashlight", 1.5f)};
         }
 
         // The sounds of the dogs: every one at most twice at once (two dogs barking together are enough of a pack).
@@ -257,6 +258,8 @@ namespace Abomination::Gameplay
         state.footsteps = LoadFootsteps(audio);
         state.worldSounds = LoadWorldSounds(audio);
         state.pickupSounds = LoadPickupSounds(audio);
+        state.flashlight.clickSound =
+            LoadGameSound(audio, "Sounds/Player/FlashlightClick", 1, Audio::SoundGroup::Effects, 2);
         state.dogSounds = LoadDogSounds(audio);
         state.effects.textures = LoadEffectTextures(renderAssets.textures);
         state.windLitter.texture =

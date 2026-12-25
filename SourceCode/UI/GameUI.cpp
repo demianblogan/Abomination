@@ -390,6 +390,12 @@ namespace Abomination::UI
             m_hud->SetLetterPrompt(prompt);
     }
 
+    void GameUI::SetFlashlightPrompt(const ButtonPrompt& prompt)
+    {
+        if (m_hud != nullptr)
+            m_hud->SetFlashlightPrompt(prompt);
+    }
+
     void GameUI::SetMenuOptions(const GameOptions& options)
     {
         m_optionsMenu->SetOptions(options);

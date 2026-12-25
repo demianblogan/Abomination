@@ -141,7 +141,9 @@ namespace Abomination::Gameplay
     {
         const entt::entity player = state.player;
         StopVibration(state.vibration);
-        HideLetterHint(state.letters);
+        HideHint(state.letters.hint);
+        HideHint(state.flashlight.hint);
+        PutOutFlashlight(state, registry);
 
         // Where the map puts them, standing still, looking along the start; the transform of the last tick too, so the
         // view does not glide from where they died.

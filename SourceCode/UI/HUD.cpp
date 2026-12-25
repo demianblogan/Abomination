@@ -36,6 +36,7 @@
 #include <memory>
 #include <numbers>
 #include <string>
+#include <utility>
 
 namespace Abomination::UI
 {
@@ -97,8 +98,11 @@ namespace Abomination::UI
         constexpr float AmmoPeekDuration = 2.0f;
         constexpr float AmmoPeekMoveDuration = 0.2f;
 
-        // How far to the right the hint of a letter found begins and ends (dp).
-        constexpr float LetterHintSlide = 40.0f;
+        // How far to the right the hint of something found begins and ends, how far from the top of the screen it is, and how
+        // much lower the second of two (dp; the height is that of HUD.rcss and a gap).
+        constexpr float HintSlide = 40.0f;
+        constexpr float HintTop = 40.0f;
+        constexpr float HintStep = 156.0f;
 
         // The arcs of the damage direction: at this part of the window height from the middle, gone after
         // DamageArcDuration seconds (fading out all the time).
@@ -140,6 +144,7 @@ namespace Abomination::UI
         hud.m_healVignette = document.GetElementById("vignette-heal");
         hud.m_leftCounters = document.GetElementById("counters-left");
         hud.m_rightCounters = document.GetElementById("counters-right");
+        hud.m_flashlightIcon = document.GetElementById("flashlight-icon");
         hud.m_healthCounter.element = document.GetElementById("health-counter");
         hud.m_armorCounter.element = document.GetElementById("armor-counter");
         hud.m_ammoCounter.element = document.GetElementById("ammo-counter");
@@ -162,12 +167,8 @@ namespace Abomination::UI
         }
         for (std::size_t index = 0; index < hud.m_pelletDots.size(); ++index)
             hud.m_pelletDots[index].element = document.GetElementById(std::format("pellet-{}", index));
-        hud.m_letterHint = document.GetElementById("letter-hint");
-        hud.m_letterHintIcon = document.GetElementById("letter-hint-icon");
-        hud.m_letterHintPress = document.GetElementById("letter-hint-press");
-        hud.m_letterHintKey = document.GetElementById("letter-hint-key");
-        hud.m_letterHintPads = {document.GetElementById("letter-hint-xbox"),
-                                document.GetElementById("letter-hint-playstation")};
+        hud.m_letterHint = FindHint(document, "letter-hint");
+        hud.m_flashlightHint = FindHint(document, "flashlight-hint");
         hud.m_wheel = document.GetElementById("wheel");
         for (std::size_t index = 0; index < hud.m_wheelIcons.size(); ++index)
         {
@@ -215,11 +216,12 @@ namespace Abomination::UI
         // What the options switched off: the counters, the crosshair (the arcs of a blow stay).
         SetVisible(m_leftCounters, m_gameplayOptions.isHUDShown);
         SetVisible(m_rightCounters, m_gameplayOptions.isHUDShown);
+        SetVisible(m_flashlightIcon, m_gameplayOptions.isHUDShown && gameplay.flashlight.isOn);
         SetProperty(m_crosshair, "display", m_gameplayOptions.isCrosshairShown ? "block" : "none");
 
         UpdateReactions(gameplay, registry, viewportSize, deltaTime);
         UpdateWeaponWheel(gameplay, registry, viewportSize);
-        UpdateLetterHint(gameplay);
+        UpdateHints(gameplay);
 
         // With the shotgun the circle is exactly as wide as the spread on the screen (it shows where the pellets land),
         // widened by the pulse of a shot. With the axe it is a small ring, shown only while something is within reach.
@@ -240,44 +242,77 @@ namespace Abomination::UI
         UpdateCrosshair(gameplay, registry, spreadRadius * (1.0f + m_pulse), false, true, pixelsPerDp, deltaTime);
     }
 
+    HUD::Hint HUD::FindHint(Rml::ElementDocument& document, const std::string& name)
+    {
+        return {.element = document.GetElementById(name),
+                .icon = document.GetElementById(name + "-icon"),
+                .press = document.GetElementById(name + "-press"),
+                .key = document.GetElementById(name + "-key"),
+                .pads = {document.GetElementById(name + "-xbox"), document.GetElementById(name + "-playstation")}};
+    }
+
     void HUD::SetLetterPrompt(const ButtonPrompt& prompt)
+    {
+        SetPrompt(m_letterHint, prompt);
+    }
+
+    void HUD::SetFlashlightPrompt(const ButtonPrompt& prompt)
+    {
+        SetPrompt(m_flashlightHint, prompt);
+    }
+
+    void HUD::SetPrompt(Hint& hint, const ButtonPrompt& prompt)
     {
         // Nothing bound: only the news, without a button.
         const bool isGamepad = prompt.gamepad.has_value();
-        SetProperty(m_letterHintPress, "display", isGamepad || !prompt.key.empty() ? "flex" : "none");
-        SetProperty(m_letterHintKey, "display", isGamepad ? "none" : "block");
-        for (std::size_t kind = 0; kind < m_letterHintPads.size(); ++kind)
+        SetProperty(hint.press, "display", isGamepad || !prompt.key.empty() ? "flex" : "none");
+        SetProperty(hint.key, "display", isGamepad ? "none" : "block");
+        for (std::size_t kind = 0; kind < hint.pads.size(); ++kind)
         {
             const bool isInHands = isGamepad && kind == static_cast<std::size_t>(*prompt.gamepad);
-            SetProperty(m_letterHintPads[kind], "display", isInHands ? "block" : "none");
+            SetProperty(hint.pads[kind], "display", isInHands ? "block" : "none");
         }
-        if (m_letterHintKey != nullptr && !isGamepad && prompt.key != m_shownLetterKey)
+        if (hint.key != nullptr && !isGamepad && prompt.key != hint.shownKey)
         {
-            m_letterHintKey->SetInnerRML(prompt.key);
-            m_shownLetterKey = prompt.key;
+            hint.key->SetInnerRML(prompt.key);
+            hint.shownKey = prompt.key;
         }
     }
 
     glm::vec2 HUD::GetLetterHintPlace() const
     {
-        if (m_letterHintIcon == nullptr)
+        if (m_letterHint.icon == nullptr)
             return glm::vec2(0.0f);
-        const Rml::Vector2f corner = m_letterHintIcon->GetAbsoluteOffset(Rml::BoxArea::Border);
-        const Rml::Vector2f size = m_letterHintIcon->GetBox().GetSize(Rml::BoxArea::Border);
+        const Rml::Vector2f corner = m_letterHint.icon->GetAbsoluteOffset(Rml::BoxArea::Border);
+        const Rml::Vector2f size = m_letterHint.icon->GetBox().GetSize(Rml::BoxArea::Border);
         return {corner.x + size.x * 0.5f, corner.y + size.y * 0.5f};
     }
 
-    void HUD::UpdateLetterHint(const Gameplay::GameplayState& gameplay)
+    void HUD::UpdateHints(const Gameplay::GameplayState& gameplay)
     {
-        const float opacity = Gameplay::CalculateLetterHintOpacity(gameplay.letters);
-        SetVisible(m_letterHint, opacity > 0.0f);
-        if (opacity <= 0.0f)
+        UpdateHint(m_letterHint, m_flashlightHint, gameplay.letters.hint);
+        UpdateHint(m_flashlightHint, m_letterHint, gameplay.flashlight.hint);
+    }
+
+    void HUD::UpdateHint(Hint& hint, const Hint& other, const Gameplay::FoundHint& state)
+    {
+        const float opacity = Gameplay::CalculateHintOpacity(state);
+        const bool wasShown = std::exchange(hint.isShown, opacity > 0.0f);
+        SetVisible(hint.element, hint.isShown);
+        if (!hint.isShown)
             return;
-        SetOpacity(m_letterHint, opacity);
+
+        // Its place is chosen as it comes and kept until it goes, so it does not jump when the other one goes.
+        if (!wasShown)
+        {
+            hint.place = other.isShown && other.place == 0 ? 1 : 0;
+            SetProperty(hint.element, "top", std::format("{:.0f}dp", HintTop + HintStep * static_cast<float>(hint.place)));
+        }
+        SetOpacity(hint.element, opacity);
 
         // Slower and slower towards its place (the square of what is left of the way).
         const float left = (1.0f - opacity) * (1.0f - opacity);
-        SetProperty(m_letterHint, "transform", std::format("translateX({:.1f}dp)", LetterHintSlide * left));
+        SetProperty(hint.element, "transform", std::format("translateX({:.1f}dp)", HintSlide * left));
     }
 
     void HUD::UpdateGains(const Gameplay::GameplayState& gameplay, float deltaTime)
@@ -304,6 +339,7 @@ namespace Abomination::UI
                 m_ammoCounter.secondsSinceGain = 0.0f;
                 break;
             case Gameplay::PickupEffect::Letter:
+            case Gameplay::PickupEffect::Flashlight:
                 break;
             }
         }

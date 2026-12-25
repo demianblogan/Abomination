@@ -8,12 +8,13 @@ namespace Abomination::Gameplay
     namespace
     {
         // The colors of the lines around them: red for health, green for armor, orange for ammunition, yellow for weapons,
-        // the white of paper for a letter.
+        // the white of paper for a letter, the cold white of a bulb for the flashlight.
         constexpr glm::vec3 HealthOutline{0.90f, 0.14f, 0.10f};
         constexpr glm::vec3 ArmorOutline{0.28f, 0.80f, 0.22f};
         constexpr glm::vec3 AmmoOutline{0.98f, 0.48f, 0.08f};
         constexpr glm::vec3 WeaponOutline{1.00f, 0.86f, 0.16f};
         constexpr glm::vec3 LetterOutline{0.95f, 0.93f, 0.84f};
+        constexpr glm::vec3 FlashlightOutline{0.62f, 0.86f, 1.00f};
 
         // The more it gives, the larger it is, so its worth is told from afar.
         constexpr std::array Kinds{
@@ -79,6 +80,12 @@ namespace Abomination::Gameplay
                        .size = 0.42f,
                        .effect = PickupEffect::Letter,
                        .outlineColor = LetterOutline},
+            PickupKind{.className = "pickup_flashlight",
+                       .name = "Flashlight",
+                       .modelPath = "Models/Pickups/Flashlight.glb",
+                       .size = 0.48f,
+                       .effect = PickupEffect::Flashlight,
+                       .outlineColor = FlashlightOutline},
         };
     }
 
@@ -115,6 +122,7 @@ namespace Abomination::Gameplay
         case PickupEffect::Shotgun:
             return !HasWeapon(weapons, WeaponSlot::Shotgun);
         case PickupEffect::Letter:
+        case PickupEffect::Flashlight: // Once found, it is not in the level any more (see SpawnPickups).
             return true;
         }
         return false;

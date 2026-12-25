@@ -134,8 +134,9 @@ namespace Abomination::UI
         // What the Gameplay options let the HUD show (see HUD::SetGameplayOptions).
         void SetGameplayOptions(const GameplayOptions& options);
 
-        // The button the hint of a letter found names (see HUD::SetLetterPrompt).
+        // The buttons the hints of a letter and of the flashlight found name (see HUD::SetLetterPrompt).
         void SetLetterPrompt(const ButtonPrompt& prompt);
+        void SetFlashlightPrompt(const ButtonPrompt& prompt);
 
         // The options (see OptionsMenu): the options now and the resolutions of the monitor; the options
         // after each change, once; whether to save them, once; how much of the title of the menu is seen.

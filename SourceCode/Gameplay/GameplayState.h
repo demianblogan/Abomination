@@ -101,6 +101,7 @@ namespace Abomination::Gameplay
         Audio::SoundEventHandle shells;
         Audio::SoundEventHandle shotgun;
         Audio::SoundEventHandle letter;
+        Audio::SoundEventHandle flashlight;
     };
 
     // What the gameplay systems share between frames: the entities the input controls, the controllers that turn input

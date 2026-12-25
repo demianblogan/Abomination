@@ -255,8 +255,7 @@ sparks and smoke as particles, and lights the world with a light that
 flickers in time with it. The **flashlight** is a game convention, like the
 shotgun: a light held a little away from the eyes that follows the view with
 a delay, so its shadows are seen and move. It is found on the second level,
-in the catacombs; on the first one the player holds it from the start for
-now.
+in the catacombs: before that the player has none.
 
 ## Open questions
 

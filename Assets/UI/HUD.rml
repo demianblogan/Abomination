@@ -66,12 +66,12 @@
 
     <!-- A letter found, at the top right: what it is, the button that opens it (the key, or the D-pad of the gamepad in the
          hands with its lower arm lit) and its picture, on a strip that thins out to the left. -->
-    <div id="letter-hint">
-        <div id="letter-hint-words">
-            <div id="letter-hint-title">LETTER FOUND</div>
-            <div id="letter-hint-press">
+    <div class="hint" id="letter-hint">
+        <div class="hint-words">
+            <div class="hint-title">LETTER FOUND</div>
+            <div class="hint-press" id="letter-hint-press">
                 <span>Press</span>
-                <div id="letter-hint-key">L</div>
+                <div class="hint-key" id="letter-hint-key">L</div>
                 <div class="pad" id="letter-hint-xbox">
                     <img src="Images/Gamepad/Xbox/DpadUp.png" style="left: 13.6dp; top: 0; width: 17.6dp; height: 15.5dp;"/>
                     <img src="Images/Gamepad/Xbox/DpadLeft.png"
@@ -94,7 +94,40 @@
                 <span>to read it</span>
             </div>
         </div>
-        <img id="letter-hint-icon" src="Icons/Letter.png"/>
+        <img class="hint-icon" id="letter-hint-icon" src="Icons/Letter.png"/>
+    </div>
+
+    <!-- The flashlight found: the same, with the upper arm of the D-pad lit. -->
+    <div class="hint" id="flashlight-hint">
+        <div class="hint-words">
+            <div class="hint-title">FLASHLIGHT FOUND</div>
+            <div class="hint-press" id="flashlight-hint-press">
+                <span>Press</span>
+                <div class="hint-key" id="flashlight-hint-key">F</div>
+                <div class="pad" id="flashlight-hint-xbox">
+                    <img class="lit" src="Images/Gamepad/Xbox/DpadUp.png"
+                        style="left: 13.6dp; top: 0; width: 17.6dp; height: 15.5dp;"/>
+                    <img src="Images/Gamepad/Xbox/DpadLeft.png"
+                        style="left: 0; top: 12.7dp; width: 16.5dp; height: 18.0dp;"/>
+                    <img src="Images/Gamepad/Xbox/DpadRight.png"
+                        style="left: 28.0dp; top: 12.4dp; width: 16.7dp; height: 18.2dp;"/>
+                    <img src="Images/Gamepad/Xbox/DpadDown.png"
+                        style="left: 13.6dp; top: 26.9dp; width: 17.8dp; height: 14.0dp;"/>
+                </div>
+                <div class="pad" id="flashlight-hint-playstation">
+                    <img class="lit" src="Images/Gamepad/PlayStation/DpadUp.png"
+                        style="left: 13.1dp; top: 0; width: 16.5dp; height: 19.7dp;"/>
+                    <img src="Images/Gamepad/PlayStation/DpadLeft.png"
+                        style="left: 0; top: 12.7dp; width: 20.8dp; height: 16.7dp;"/>
+                    <img src="Images/Gamepad/PlayStation/DpadRight.png"
+                        style="left: 23.5dp; top: 12.7dp; width: 20.6dp; height: 16.7dp;"/>
+                    <img src="Images/Gamepad/PlayStation/DpadDown.png"
+                        style="left: 14.5dp; top: 22.5dp; width: 16.7dp; height: 19.7dp;"/>
+                </div>
+                <span>to turn it on</span>
+            </div>
+        </div>
+        <img class="hint-icon" id="flashlight-hint-icon" src="Icons/Flashlight.png"/>
     </div>
 
     <!-- The weapon wheel, over its ring (drawn by the game): the icons and the numbers of the keys of the segments, in
@@ -112,6 +145,9 @@
         <div class="wheel-number" id="wheel-number-7">8</div>
         <div id="wheel-ammo"><img id="wheel-ammo-icon" src="Icons/Shells.png"/><span id="wheel-ammo-number">0</span></div>
     </div>
+
+    <!-- Shown while the flashlight is on. Apart from the ammunition, which hides with the axe: it stays in its place. -->
+    <img id="flashlight-icon" src="Icons/Flashlight.png"/>
 
     <div class="counters right" id="counters-right">
         <div class="counter" id="ammo-counter" data-class-low="ammo <= 10">

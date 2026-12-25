@@ -81,6 +81,10 @@ namespace Abomination::Gameplay
                 FindLetter(state.letters);
                 audio.Play(state.pickupSounds.letter);
                 break;
+            case PickupEffect::Flashlight:
+                FindFlashlight(state.flashlight);
+                audio.Play(state.pickupSounds.flashlight);
+                break;
             }
         }
     }
@@ -101,7 +105,7 @@ namespace Abomination::Gameplay
     }
 
     std::vector<entt::entity> SpawnPickups(entt::registry& registry, Renderer::RenderAssets& assets,
-                                           std::span<const World::PickupStart> starts)
+                                           std::span<const World::PickupStart> starts, bool isFlashlightFound)
     {
         std::vector<entt::entity> pickups;
         for (const World::PickupStart& start : starts)
@@ -113,6 +117,8 @@ namespace Abomination::Gameplay
                 continue;
             }
             const PickupKind& kind = GetPickupKinds()[*kindIndex];
+            if (isFlashlightFound && kind.effect == PickupEffect::Flashlight)
+                continue;
 
             // A model is centered on its origin when it is loaded, so it turns around its own middle.
             const Renderer::ModelHandle model =

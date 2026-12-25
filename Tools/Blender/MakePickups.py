@@ -589,4 +589,6 @@ def main():
         export(model)
 
 
-main()
+# MakeFlashlight.py takes the builder and the painters from here.
+if __name__ == "__main__":
+    main()

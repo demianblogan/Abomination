@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Gameplay/FoundHint.h"
+
 #include <array>
 #include <optional>
 
@@ -34,8 +36,8 @@ namespace Abomination::Gameplay
         // The level the player is in; empty in one that is not a part of the story (the test rooms).
         std::optional<StoryLevel> currentLevel;
 
-        // Seconds since the last letter was found (real time); large when there is no hint to show.
-        float secondsSinceFound = 1000.0f;
+        // The hint of the last letter found: while it is seen, its button opens that letter.
+        FoundHint hint;
     };
 
     // The player has got to a level (empty: not a part of the story).
@@ -46,13 +48,4 @@ namespace Abomination::Gameplay
 
     // The letter of the current level was picked up: it is in the journal from now on, and its hint begins.
     void FindLetter(Letters& letters) noexcept;
-
-    // Once per frame while the game goes on, with the real time of the frame: the hint moves on.
-    void UpdateLetterHint(Letters& letters, float deltaTime) noexcept;
-
-    // Takes the hint away at once (the level starts again).
-    void HideLetterHint(Letters& letters) noexcept;
-
-    // How much of the hint is seen: 0 (none) .. 1. It fades in, stays three seconds and fades out.
-    [[nodiscard]] float CalculateLetterHintOpacity(const Letters& letters) noexcept;
 }

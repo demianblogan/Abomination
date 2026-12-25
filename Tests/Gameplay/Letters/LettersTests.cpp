@@ -4,26 +4,6 @@
 
 namespace Abomination::Gameplay
 {
-    TEST(Letters, NoHintBeforeALetterIsFound)
-    {
-        EXPECT_FLOAT_EQ(CalculateLetterHintOpacity(Letters{}), 0.0f);
-    }
-
-    TEST(Letters, TheHintComesStaysAndGoes)
-    {
-        Letters letters;
-        FindLetter(letters);
-        EXPECT_FLOAT_EQ(CalculateLetterHintOpacity(letters), 0.0f);
-        UpdateLetterHint(letters, 0.2f);
-        EXPECT_NEAR(CalculateLetterHintOpacity(letters), 0.5f, 0.001f);
-        UpdateLetterHint(letters, 1.8f);
-        EXPECT_FLOAT_EQ(CalculateLetterHintOpacity(letters), 1.0f);
-        UpdateLetterHint(letters, 1.6f);
-        EXPECT_NEAR(CalculateLetterHintOpacity(letters), 0.5f, 0.001f);
-        UpdateLetterHint(letters, 10.0f);
-        EXPECT_FLOAT_EQ(CalculateLetterHintOpacity(letters), 0.0f);
-    }
-
     TEST(Letters, ALetterFoundStaysFoundInTheNextLevels)
     {
         Letters letters;
@@ -42,8 +22,8 @@ namespace Abomination::Gameplay
         Letters letters;
         ReachStoryLevel(letters, std::nullopt);
         FindLetter(letters);
-        UpdateLetterHint(letters, 1.0f);
-        EXPECT_FLOAT_EQ(CalculateLetterHintOpacity(letters), 1.0f);
+        UpdateHint(letters.hint, 1.0f);
+        EXPECT_FLOAT_EQ(CalculateHintOpacity(letters.hint), 1.0f);
         for (const auto& episode : letters.records)
             for (const LetterRecord& record : episode)
                 EXPECT_FALSE(record.isFound);
@@ -57,18 +37,6 @@ namespace Abomination::Gameplay
         ForgetLetters(letters);
         EXPECT_FALSE(letters.records[0][0].isFound);
         EXPECT_FALSE(letters.records[0][0].isLevelReached);
-        EXPECT_FLOAT_EQ(CalculateLetterHintOpacity(letters), 0.0f);
-    }
-
-    TEST(Letters, AnotherLetterBeginsTheHintAgain)
-    {
-        Letters letters;
-        FindLetter(letters);
-        UpdateLetterHint(letters, 3.7f);
-        FindLetter(letters);
-        UpdateLetterHint(letters, 1.0f);
-        EXPECT_FLOAT_EQ(CalculateLetterHintOpacity(letters), 1.0f);
-        HideLetterHint(letters);
-        EXPECT_FLOAT_EQ(CalculateLetterHintOpacity(letters), 0.0f);
+        EXPECT_FLOAT_EQ(CalculateHintOpacity(letters.hint), 0.0f);
     }
 }

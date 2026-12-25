@@ -26,6 +26,7 @@ namespace Rml
 namespace Abomination::Gameplay
 {
     struct GameplayState;
+    struct FoundHint;
     struct CrosshairSettings;
     struct HitMarkerSettings;
 }
@@ -49,7 +50,9 @@ namespace Abomination::UI
     //     the axe in the hands;
     //   - low health: the health (its icon and number) pulses with every beat of the heart;
     //   - a press of Fire without ammunition: the ammunition blinks twice;
-    //   - a letter found: its picture and the button that opens it in the top right corner for a few seconds.
+    //   - the flashlight on: its icon above the ammunition;
+    //   - a letter or the flashlight found: its picture and the button that opens it or turns it on, in the top right
+    //     corner for a few seconds.
     // Shown while the player is controlled and alive.
     //
     // The numbers reach the document through a data model of RmlUi ("hud"): the document writes {{health}}, and the HUD
@@ -72,8 +75,9 @@ namespace Abomination::UI
         // vignette of a blow (a pain effect).
         void SetGameplayOptions(const GameplayOptions& options);
 
-        // The button the hint of a letter found names (see UpdateLetterHint).
+        // The buttons the hints of a letter and of the flashlight found name (see UpdateHints).
         void SetLetterPrompt(const ButtonPrompt& prompt);
+        void SetFlashlightPrompt(const ButtonPrompt& prompt);
         // The middle of the picture of the hint, in pixels of the screen: the letter opened flies out of it.
         [[nodiscard]] glm::vec2 GetLetterHintPlace() const;
 
@@ -112,6 +116,20 @@ namespace Abomination::UI
             Rml::Element* element = nullptr;
             std::array<Rml::Element*, 2> outlines{};
             std::array<Rml::Element*, 2> bars{};
+        };
+
+        // The hint of something found: all of it, its picture, its line with the button, the name of a key or the drawn D-pads
+        // (Xbox, PlayStation); the key shown now, and its place from the top (0, or 1 under another hint).
+        struct Hint
+        {
+            Rml::Element* element = nullptr;
+            Rml::Element* icon = nullptr;
+            Rml::Element* press = nullptr;
+            Rml::Element* key = nullptr;
+            std::array<Rml::Element*, 2> pads{};
+            std::string shownKey;
+            int place = 0;
+            bool isShown = false;
         };
 
         // The numbers and the counts of the game this frame.
@@ -154,8 +172,13 @@ namespace Abomination::UI
         void UpdateWeaponWheel(const Gameplay::GameplayState& gameplay, const entt::registry& registry,
                                glm::vec2 viewportSize);
 
-        // The hint of a letter found: it slides in from the right as it fades in.
-        void UpdateLetterHint(const Gameplay::GameplayState& gameplay);
+        // The hints of what was found: they slide in from the right as they fade in, one that comes while the other is seen
+        // under it.
+        void UpdateHints(const Gameplay::GameplayState& gameplay);
+        static void UpdateHint(Hint& hint, const Hint& other, const Gameplay::FoundHint& state);
+
+        [[nodiscard]] static Hint FindHint(Rml::ElementDocument& document, const std::string& name);
+        static void SetPrompt(Hint& hint, const ButtonPrompt& prompt);
 
         // Places the four lines of a marker secondsSinceStart after it began, or hides them (settings nullptr).
         void UpdateMarker(const Gameplay::HitMarkerSettings* settings, float secondsSinceStart, float circleRadius,
@@ -175,6 +198,7 @@ namespace Abomination::UI
         Rml::Element* m_healVignette = nullptr;
         Rml::Element* m_leftCounters = nullptr;
         Rml::Element* m_rightCounters = nullptr;
+        Rml::Element* m_flashlightIcon = nullptr;
         Counter m_healthCounter;
         Counter m_armorCounter;
         Counter m_ammoCounter;
@@ -184,13 +208,8 @@ namespace Abomination::UI
         std::array<DamageArc, 4> m_damageArcs{};
         Rml::Element* m_crosshair = nullptr;
 
-        // The hint of a letter found; its line with the button, the name of a key or the drawn D-pads (Xbox, PlayStation).
-        Rml::Element* m_letterHint = nullptr;
-        Rml::Element* m_letterHintIcon = nullptr;
-        Rml::Element* m_letterHintPress = nullptr;
-        Rml::Element* m_letterHintKey = nullptr;
-        std::array<Rml::Element*, 2> m_letterHintPads{};
-        std::string m_shownLetterKey;
+        Hint m_letterHint;
+        Hint m_flashlightHint;
 
         // The Gameplay options (see SetGameplayOptions).
         GameplayOptions m_gameplayOptions;

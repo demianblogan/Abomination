@@ -73,6 +73,9 @@
 @PointClass base(Pickup) = pickup_letter : "Letter of the story"
 [
 ]
+@PointClass base(Pickup) = pickup_flashlight : "Flashlight (kept once found)"
+[
+]
 
 // A light shining into every direction: a torch, a candle, a brazier (named like the lights of Unity). The editor shows
 // it as a small crystal; the game shows it as a star with circles of its range when Lights is checked in the Renderer

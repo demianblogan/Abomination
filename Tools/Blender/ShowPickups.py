@@ -45,6 +45,31 @@ def add_floor():
         loop.uv = loop.uv * 4.5
 
 
+def render_scene(name, place, target, lens, height):
+    """The light of a dull day and the camera, looking from place at target; writes Build/name."""
+    scene = bpy.context.scene
+    bpy.ops.object.camera_add(location=place)
+    camera = bpy.context.object
+    camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = lens
+    scene.camera = camera
+    for energy, color, angles in ((3.0, (1.0, 0.93, 0.80), (48, 10, -35)), (0.9, (0.65, 0.80, 0.75), (60, 0, 120))):
+        bpy.ops.object.light_add(type="SUN")
+        light = bpy.context.object
+        light.data.energy, light.data.color = energy, color
+        light.rotation_euler = [math.radians(angle) for angle in angles]
+    world = bpy.data.worlds.new("World")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.17, 0.19, 0.16, 1.0)
+    scene.world = world
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.view_settings.view_transform = "Standard"
+    scene.render.resolution_x, scene.render.resolution_y = 1920, height
+    scene.render.filepath = os.path.join(ROOT, "Build", name)
+    bpy.ops.render.render(write_still=True)
+    return camera
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     add_floor()
@@ -65,27 +90,8 @@ def main():
                 shown.rotation_euler = (base, 0.0, math.radians(turn))
                 x += size + gap
 
+    camera = render_scene("PickupsPreview.png", (0.0, -5.2, 3.6), (0.0, 0.05, 0.15), 50, 1000)
     scene = bpy.context.scene
-    bpy.ops.object.camera_add(location=(0.0, -5.2, 3.6))
-    camera = bpy.context.object
-    camera.rotation_euler = (Vector((0.0, 0.05, 0.15)) - camera.location).to_track_quat("-Z", "Y").to_euler()
-    camera.data.lens = 50
-    scene.camera = camera
-    for energy, color, angles in ((3.0, (1.0, 0.93, 0.80), (48, 10, -35)), (0.9, (0.65, 0.80, 0.75), (60, 0, 120))):
-        bpy.ops.object.light_add(type="SUN")
-        light = bpy.context.object
-        light.data.energy, light.data.color = energy, color
-        light.rotation_euler = [math.radians(angle) for angle in angles]
-    world = bpy.data.worlds.new("World")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.17, 0.19, 0.16, 1.0)
-    scene.world = world
-    scene.render.engine = "BLENDER_EEVEE"
-    scene.view_settings.view_transform = "Standard"
-    scene.render.resolution_x, scene.render.resolution_y = 1920, 1000
-    scene.render.filepath = os.path.join(ROOT, "Build", "PickupsPreview.png")
-    bpy.ops.render.render(write_still=True)
-
     camera.location = (0.0, -3.6, 1.75)
     camera.rotation_euler = (Vector((0.0, 1.05, 0.33)) - camera.location).to_track_quat("-Z", "Y").to_euler()
     camera.data.lens = 41
@@ -96,4 +102,6 @@ def main():
     bpy.ops.render.render(write_still=True)
 
 
-main()
+# ShowFlashlight.py takes the floor, the loading and the light from here.
+if __name__ == "__main__":
+    main()

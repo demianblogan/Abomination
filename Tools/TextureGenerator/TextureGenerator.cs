@@ -757,6 +757,44 @@ public static class TextureGen
         return Finish(icon, 124, 0.10);
     }
 
+    static readonly Material IconNickel = new Material("#B4B0A0", "#3A3830", "#5A4A28", 0.15, 0.08, 0.30);
+    static readonly Material IconEnamel = new Material("#5C5E4C", "#14150F", "#8A6428", 0.30, 0.04, 0.30);
+    static readonly Material IconLight = new Material("#FFF2B8", "#E0A83C", "#E0A83C", 0.0, 0.0, 0.0);
+
+    // The flashlight, shown while it is on: a black tube with ribs, its head of nickel and its red button, held up
+    // slanting, and its light in front of the glass.
+    static Bitmap FlashlightIcon()
+    {
+        Color[,] icon = NewIconPixels();
+        // Drawn standing in the middle, the glass up, then turned.
+        Func<Action<Graphics>, bool[,]> turned = draw => Mask(g => {
+            g.TranslateTransform(15, 17); g.RotateTransform(45); g.ScaleTransform(0.9f, 0.9f);
+            g.TranslateTransform(-16, -16); draw(g); });
+        Paint(icon, turned(g => g.FillRectangle(White, 13, 19, 6, 12)), IconEnamel, 141);
+        Darken(icon, turned(g => g.FillRectangle(White, 15, 20, 1, 9)), 0.45);
+        Paint(icon, turned(g => g.FillRectangle(White, 12, 29, 8, 4)), IconNickel, 142);
+        Paint(icon, turned(g => g.FillPolygon(White, new Point[] {
+            new Point(11, 14), new Point(21, 14), new Point(19, 20), new Point(13, 20) })), IconNickel, 143);
+        Paint(icon, turned(g => g.FillRectangle(White, 10, 11, 12, 4)), IconNickel, 144);
+        Paint(icon, turned(g => g.FillRectangle(White, 16, 21, 3, 5)), IconRedPaint, 145);
+        // The light: the bright glass and three rays.
+        Paint(icon, turned(g => {
+            g.FillRectangle(White, 11, 9, 10, 2);
+            g.FillRectangle(White, 15, -1, 2, 7);
+            g.FillPolygon(White, new Point[] { new Point(11, 6), new Point(9, 7), new Point(6, 1), new Point(8, 0) });
+            g.FillPolygon(White, new Point[] { new Point(21, 6), new Point(23, 7), new Point(26, 1), new Point(24, 0) });
+        }), IconLight, 146);
+        return Finish(icon, 147, 0.0);
+    }
+
+    // Writes the icon of the flashlight into iconsDirectory.
+    public static void RunFlashlightIcon(string iconsDirectory)
+    {
+        Directory.CreateDirectory(iconsDirectory);
+        using (Bitmap icon = FlashlightIcon())
+            icon.Save(Path.Combine(iconsDirectory, "Flashlight.png"), ImageFormat.Png);
+    }
+
     // Bullets: three dirty brass cartridges with dark copper tips.
     static Bitmap BulletsIcon()
     {

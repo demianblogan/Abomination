@@ -1,6 +1,8 @@
 #pragma once
 
+#include "Audio/SoundEvent.h"
 #include "Core/Scene/Transform.h"
+#include "Gameplay/FoundHint.h"
 
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
@@ -36,21 +38,39 @@ namespace Abomination::Gameplay
     };
 
     // The flashlight of the player: a spot light that throws shadows (see Renderer::Light::castsShadows), turned on and off
-    // with a key. It is a convention of the genre, found on the second level (the catacombs); on the first one it is still
-    // in the hands of the player for now. An entity with a Renderer::Light like the muzzle flash, made when first turned
+    // with a key. It is a convention of the genre, to be found first (a pickup, see PickupEffect::Flashlight; it lies on the
+    // second level, the catacombs). An entity with a Renderer::Light like the muzzle flash, made when first turned
     // on; while it is off it has no Light, so it costs nothing (no shadow map is drawn either).
     struct Flashlight
     {
         FlashlightSettings settings;
         entt::entity entity = entt::null;
+        // Found once, the player keeps it: after a death, a restart, and on the next levels. Not in a new campaign.
+        bool isFound = false;
         bool isOn = false;
+
+        // Told when it is found: which button turns it on.
+        FoundHint hint;
+
+        // The click of its button.
+        Audio::SoundEventHandle clickSound;
 
         // Where the beam points now (in the world), following the view (see FlashlightSettings::followSpeed).
         glm::quat aim{1.0f, 0.0f, 0.0f, 0.0f};
     };
 
-    // Turns the flashlight on (its beam at once where the view looks) or off.
-    void ToggleFlashlight(GameplayState& state);
+    // The flashlight was picked up: the player has it from now on, and its hint begins.
+    void FindFlashlight(Flashlight& flashlight);
+
+    // Turns the flashlight on (its beam at once where the view looks) or off. Does nothing until it is found, nor for a
+    // dead player. Returns whether it did: its button clicked.
+    bool ToggleFlashlight(GameplayState& state);
+
+    // Turns it off at once, its light gone too: where the player begins a level again or leaves it.
+    void PutOutFlashlight(GameplayState& state, entt::registry& registry);
+
+    // A new campaign: the flashlight has to be found again.
+    void ForgetFlashlight(GameplayState& state, entt::registry& registry);
 
     // Once per frame: places the flashlight by eyes (the view between the last two ticks, as the muzzle flash) and turns
     // its beam after the view (deltaTime, seconds). A dead player's light goes out.

@@ -2264,22 +2264,29 @@ real shadow in the sun stayed.
 
 A glowing line around each (`Renderer::ModelOutline`, `DrawModelOutlines`)
 tells from afar what it is: red health, green armor, orange ammunition,
-yellow weapons, a white letter. The model is drawn 8 times in a flat color,
+yellow weapons, a white letter, a flashlight in cold white. The model is drawn 8 times in a flat color,
 moved 2.5 pixels on the screen in every direction and pushed back in depth
 behind itself, so it covers all of the copies but their edges, and walls hide
 the line. It is as bright in a dark hall as in the sun (divided by the
 exposure, like the trail of the axe). The player can switch it off (ITEM
 OUTLINES on the GAMEPLAY page, in VIEW: it is drawn in the world, not over it).
 
+**The flashlight has to be found** (`PickupEffect::Flashlight`): until then its
+button does nothing (`Flashlight::isFound`). Found once, it is kept over a death,
+a restart and the next levels, where it does not lie any more (`SpawnPickups`);
+a new campaign forgets it (`ForgetFlashlight`). While it is on, its icon is over
+the ammunition. Found, it begins a hint like that of a letter (below):
+FLASHLIGHT FOUND and its button.
+
 **The letters of the story** (`Gameplay/Letters`): picking one up begins a hint
-at the top right (`HUD::UpdateLetterHint`): its picture, LETTER FOUND and the
+at the top right (`Gameplay::FoundHint`, `HUD::UpdateHints`): its picture, LETTER FOUND and the
 button of the action `OpenLetters`, <kbd>L</kbd> or the D-pad down. The button
 is the one of the device in use (`UI::ButtonPrompt`): the key the player has
 bound, or the drawn D-pad of the gamepad in the hands. The hint fades in, stays
 3 seconds and fades out in real time; it stands still in the pause and is gone
-after a restart.
+after a restart. Two hints at once stand one under the other.
 
-The same button while the hint is seen opens the letter (`UI::LettersMenu`,
+The same button while the hint of a letter is seen opens the letter (`UI::LettersMenu`,
 `Assets/UI/Letters.rml`): the game stops as in the pause (`Application::StopGame`),
 with the same dark blurred frame behind, and the sheet flies out of the picture of
 the hint and grows into the middle, its text after it. Esc, Enter, the same

@@ -730,7 +730,10 @@ namespace Abomination
 
         // --flashlight: the light is on from the start (UpdateFlashlight places it at the eyes in the first frame).
         if (options.isFlashlightOn)
+        {
+            m_gameplay.flashlight.isFound = true;
             Gameplay::ToggleFlashlight(m_gameplay);
+        }
 
         // --bake: a final (or, with --bake=draft, a draft) bake of the level from the first frame (see UpdateLightmapBake).
         if (options.isBake)
@@ -1185,6 +1188,7 @@ namespace Abomination
         {
             Gameplay::ForgetWeapons(m_registry.get<Gameplay::WeaponSwitch>(m_gameplay.player));
             Gameplay::ForgetLetters(m_gameplay.letters);
+            Gameplay::ForgetFlashlight(m_gameplay, m_registry);
             m_screenFlow.GoTo(GameScreen::Loading);
         }
         else if (choice == UI::MainMenuChoice::Quit)
@@ -1220,7 +1224,7 @@ namespace Abomination
         StopGame(true);
         m_gameUI.ShowFoundLetter(*text);
         // Its hint has done its work: it does not come back when the letter is closed.
-        Gameplay::HideLetterHint(m_gameplay.letters);
+        Gameplay::HideHint(m_gameplay.letters.hint);
     }
 
     void Application::OpenLettersJournal()
@@ -1348,7 +1352,7 @@ namespace Abomination
         // The letter just found, while its hint is seen; else the journal of all of them.
         else if (canPause && m_actionStates.WasActionStarted(Input::Action::OpenLetters))
         {
-            if (Gameplay::CalculateLetterHintOpacity(m_gameplay.letters) > 0.0f)
+            if (Gameplay::CalculateHintOpacity(m_gameplay.letters.hint) > 0.0f)
                 OpenFoundLetter();
             else
                 OpenLettersJournal();
@@ -1380,8 +1384,9 @@ namespace Abomination
         if (isInLevel && m_actionStates.WasActionStarted(Input::Action::ToggleFreeFlyCamera))
             Gameplay::ToggleFreeFlyCamera(m_gameplay, m_registry);
 
-        if (isInLevel && m_actionStates.WasActionStarted(Input::Action::ToggleFlashlight))
-            Gameplay::ToggleFlashlight(m_gameplay);
+        if (isInLevel && m_actionStates.WasActionStarted(Input::Action::ToggleFlashlight) &&
+            Gameplay::ToggleFlashlight(m_gameplay))
+            m_audio.Play(m_gameplay.flashlight.clickSound);
 
         if (isInLevel && m_actionStates.WasActionStarted(Input::Action::CopyPlace))
             CopyPlayerPlace();
@@ -1420,7 +1425,8 @@ namespace Abomination
             return;
         }
 
-        Gameplay::UpdateLetterHint(m_gameplay.letters, m_frameDeltaTime);
+        Gameplay::UpdateHint(m_gameplay.letters.hint, m_frameDeltaTime);
+        Gameplay::UpdateHint(m_gameplay.flashlight.hint, m_frameDeltaTime);
 
         // The weapon wheel, open while Q is held: then the mouse points at a weapon instead of turning the view, and the
         // player does not shoot. It counts real time: the game slows down while it is open (see GetGameTimeScale).
@@ -1672,6 +1678,7 @@ namespace Abomination
         // The monsters first: their models belong to the level and are removed with it.
         Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
         Gameplay::DestroyPickups(m_registry, m_gameplay.pickups);
+        Gameplay::PutOutFlashlight(m_gameplay, m_registry);
         m_level.Unload(m_registry, m_renderAssets);
         Gameplay::ClearEffects(m_gameplay.effects);
         Gameplay::ClearShells(m_gameplay.shells, m_registry);
@@ -1688,7 +1695,8 @@ namespace Abomination
                                        [&report](float fraction) { report(0.05f + 0.57f * fraction); });
         LoadLevelLightmap(std::move(levelFiles), [&report](float fraction) { report(0.62f + 0.36f * fraction); });
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
-        m_gameplay.pickups = Gameplay::SpawnPickups(m_registry, m_renderAssets, m_level.GetPickupStarts());
+        m_gameplay.pickups = Gameplay::SpawnPickups(m_registry, m_renderAssets, m_level.GetPickupStarts(),
+                                                     m_gameplay.flashlight.isFound);
         Gameplay::AnimateLevelModels(m_registry, m_renderAssets.models);
         report(1.0f);
         return true;
@@ -1712,7 +1720,8 @@ namespace Abomination
         // interface is cut off either).
         m_audio.StopAll();
         m_gameplay.monsters = Gameplay::SpawnMonsters(m_registry, m_renderAssets, m_level.GetMonsterStarts());
-        m_gameplay.pickups = Gameplay::SpawnPickups(m_registry, m_renderAssets, m_level.GetPickupStarts());
+        m_gameplay.pickups = Gameplay::SpawnPickups(m_registry, m_renderAssets, m_level.GetPickupStarts(),
+                                                     m_gameplay.flashlight.isFound);
         Gameplay::RespawnPlayer(m_gameplay, m_registry, m_level.GetPlayerStart());
         Core::Log::Write(LogCategory::World, LogLevel::Info, "Level {} reset", m_levelPath);
     }
@@ -3082,8 +3091,10 @@ namespace Abomination
             const bool isHUDStopped = m_hintPictures.has_value() && m_hintPictures->GetCommand().isStopped;
             const bool isInPicture =
                 !m_hintPictures.has_value() || m_hintPictures->IsDone() || m_hintPictures->GetScene().isInterfaceShown;
-            if (Gameplay::CalculateLetterHintOpacity(m_gameplay.letters) > 0.0f)
+            if (Gameplay::CalculateHintOpacity(m_gameplay.letters.hint) > 0.0f)
                 m_gameUI.SetLetterPrompt(DescribePrompt(Input::Action::OpenLetters));
+            if (Gameplay::CalculateHintOpacity(m_gameplay.flashlight.hint) > 0.0f)
+                m_gameUI.SetFlashlightPrompt(DescribePrompt(Input::Action::ToggleFlashlight));
             m_gameUI.UpdateHUD(m_gameplay, m_registry, viewportSize, isHUDStopped ? 0.0f : deltaTime,
                                IsInLevel() && !m_isPaused && isInPicture);
             // The black between screens, or of quitting (smoothstep over QuitFadeDuration, like the fades of ScreenFlow).

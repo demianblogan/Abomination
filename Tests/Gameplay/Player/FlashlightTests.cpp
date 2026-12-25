@@ -23,6 +23,7 @@ namespace Abomination::Gameplay
     {
         entt::registry registry;
         GameplayState state;
+        state.flashlight.isFound = true;
         const Core::Transform eyes{.position = {0.0f, 1.6f, 0.0f}};
 
         ToggleFlashlight(state);
@@ -38,10 +39,50 @@ namespace Abomination::Gameplay
                   eyes.position + state.flashlight.settings.offset);
     }
 
+    TEST(Flashlight, DoesNothingUntilItIsFound)
+    {
+        GameplayState state;
+        EXPECT_FALSE(ToggleFlashlight(state));
+        EXPECT_FALSE(state.flashlight.isOn);
+
+        FindFlashlight(state.flashlight);
+        EXPECT_FALSE(state.flashlight.isOn);
+        EXPECT_TRUE(ToggleFlashlight(state));
+        EXPECT_TRUE(state.flashlight.isOn);
+    }
+
+    TEST(Flashlight, FoundItIsToldOf)
+    {
+        GameplayState state;
+        EXPECT_FLOAT_EQ(CalculateHintOpacity(state.flashlight.hint), 0.0f);
+        FindFlashlight(state.flashlight);
+        UpdateHint(state.flashlight.hint, 1.0f);
+        EXPECT_FLOAT_EQ(CalculateHintOpacity(state.flashlight.hint), 1.0f);
+    }
+
+    TEST(Flashlight, PutOutIsKeptButForgottenInANewCampaign)
+    {
+        entt::registry registry;
+        GameplayState state;
+        state.flashlight.isFound = true;
+        ToggleFlashlight(state);
+        UpdateFlashlight(state, registry, Core::Transform{}, 0.016f);
+
+        // A restart of the level.
+        PutOutFlashlight(state, registry);
+        EXPECT_FALSE(state.flashlight.isOn);
+        EXPECT_FALSE(registry.all_of<Renderer::Light>(state.flashlight.entity));
+        EXPECT_TRUE(state.flashlight.isFound);
+
+        ForgetFlashlight(state, registry);
+        EXPECT_FALSE(state.flashlight.isFound);
+    }
+
     TEST(Flashlight, TurnedOffItHasNoLight)
     {
         entt::registry registry;
         GameplayState state;
+        state.flashlight.isFound = true;
 
         ToggleFlashlight(state);
         UpdateFlashlight(state, registry, Core::Transform{}, 0.016f);
@@ -55,6 +96,7 @@ namespace Abomination::Gameplay
     {
         entt::registry registry;
         GameplayState state;
+        state.flashlight.isFound = true;
         const glm::quat turned = glm::angleAxis(glm::radians(90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
 
         ToggleFlashlight(state);

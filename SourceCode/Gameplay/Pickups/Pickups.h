@@ -53,9 +53,11 @@ namespace Abomination::Gameplay
     [[nodiscard]] bool TouchesPickup(const glm::vec3& floor, const glm::vec3& characterCenter,
                                      const glm::vec3& characterHalfExtents);
 
-    // Creates the pickups of the level. A class that is not known is skipped with a warning.
+    // Creates the pickups of the level. A class that is not known is skipped with a warning. isFlashlightFound: the
+    // flashlight is left out, the player has it already (see Flashlight::isFound).
     [[nodiscard]] std::vector<entt::entity> SpawnPickups(entt::registry& registry, Renderer::RenderAssets& assets,
-                                                         std::span<const World::PickupStart> starts);
+                                                         std::span<const World::PickupStart> starts,
+                                                         bool isFlashlightFound = false);
 
     // One of every kind in a row on the floor in front of the player, to try them (see GameplayState::arePickupsDue).
     [[nodiscard]] std::vector<World::PickupStart> PlacePickupsInFront(const glm::vec3& playerFeet, float yaw);

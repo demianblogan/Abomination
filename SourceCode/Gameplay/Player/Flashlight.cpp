@@ -9,9 +9,32 @@
 
 namespace Abomination::Gameplay
 {
-    void ToggleFlashlight(GameplayState& state)
+    void FindFlashlight(Flashlight& flashlight)
     {
+        flashlight.isFound = true;
+        BeginHint(flashlight.hint);
+    }
+
+    bool ToggleFlashlight(GameplayState& state)
+    {
+        if (!state.flashlight.isFound || IsPlayerDead(state))
+            return false;
         state.flashlight.isOn = !state.flashlight.isOn;
+        return true;
+    }
+
+    void PutOutFlashlight(GameplayState& state, entt::registry& registry)
+    {
+        // Without a Light the light buffer does not even hold it, and no shadow map is drawn.
+        state.flashlight.isOn = false;
+        if (registry.valid(state.flashlight.entity))
+            registry.remove<Renderer::Light>(state.flashlight.entity);
+    }
+
+    void ForgetFlashlight(GameplayState& state, entt::registry& registry)
+    {
+        PutOutFlashlight(state, registry);
+        state.flashlight.isFound = false;
     }
 
     glm::quat FollowView(const glm::quat& aim, const glm::quat& target, float followSpeed, float deltaTime)
@@ -30,9 +53,7 @@ namespace Abomination::Gameplay
             flashlight.isOn = false;
         if (!flashlight.isOn)
         {
-            // Off: without a Light the light buffer does not even hold it, and no shadow map is drawn.
-            if (registry.valid(flashlight.entity))
-                registry.remove<Renderer::Light>(flashlight.entity);
+            PutOutFlashlight(state, registry);
             return;
         }
 

@@ -24,6 +24,7 @@ namespace Abomination::Gameplay
         Shells,  // amount of shells for the shotgun, up to the maximum.
         Shotgun, // The shotgun, with amount of shells in it.
         Letter,  // A letter of the story: nothing to carry, something to read.
+        Flashlight, // The flashlight, kept until a new campaign (see Flashlight::isFound).
     };
 
     struct PickupKind

@@ -1,0 +1,19 @@
+{
+  "version": "0.2.1",
+  "configurations": [
+    {
+      "type": "default",
+      "project": "CMakeLists.txt",
+      "projectTarget": "Abomination.exe (Binaries\\Release\\Abomination.exe)",
+      "name": "Level 1 (Release)",
+      "args": [ "--map=Maps/Chapel.map" ]
+    },
+    {
+      "type": "default",
+      "project": "CMakeLists.txt",
+      "projectTarget": "Abomination.exe (Binaries\\Debug\\Abomination.exe)",
+      "name": "Level 1 (Debug)",
+      "args": [ "--map=Maps/Chapel.map" ]
+    }
+  ]
+}

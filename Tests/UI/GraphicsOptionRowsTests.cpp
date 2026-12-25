@@ -118,13 +118,30 @@ namespace Abomination::UI
         EXPECT_TRUE(settings.areTexturesSmoothed);
     }
 
-    TEST(GraphicsOptionRows, TheShadowsHaveThreeSteps)
+    TEST(GraphicsOptionRows, TheShadowsHaveThreeStepsAndOff)
     {
         GraphicsOptions options;
         EXPECT_EQ(DescribeGraphicsRow(GraphicsTab::Lighting, ShadowsRow, options).text, "MEDIUM");
         EXPECT_TRUE(ChangeGraphicsRow(GraphicsTab::Lighting, ShadowsRow, 1, false, options));
         EXPECT_EQ(options.shadows, GraphicsQuality::High);
         EXPECT_FALSE(ChangeGraphicsRow(GraphicsTab::Lighting, ShadowsRow, 1, false, options));
+
+        // Round to the other end: no shadows at all; and back, they are there again.
+        Renderer::RenderSettings settings;
+        EXPECT_TRUE(ChangeGraphicsRow(GraphicsTab::Lighting, ShadowsRow, 1, true, options));
+        EXPECT_EQ(DescribeGraphicsRow(GraphicsTab::Lighting, ShadowsRow, options).text, "OFF");
+        ApplyGraphicsOptions(options, settings);
+        EXPECT_FALSE(settings.shadows.isEnabled);
+        EXPECT_FALSE(settings.shadows.isSunEnabled);
+        EXPECT_FALSE(settings.shadows.isWeaponEnabled);
+
+        EXPECT_TRUE(ChangeGraphicsRow(GraphicsTab::Lighting, ShadowsRow, 1, false, options));
+        ApplyGraphicsOptions(options, settings);
+        EXPECT_TRUE(settings.shadows.isEnabled);
+        EXPECT_TRUE(settings.shadows.isSunEnabled);
+        EXPECT_TRUE(settings.shadows.isWeaponEnabled);
+        EXPECT_EQ(settings.shadows.mapSize, 512);
+        EXPECT_EQ(settings.shadows.sunMapSize, 1024);
     }
 
     TEST(GraphicsOptionRows, AreAppliedToTheRenderer)

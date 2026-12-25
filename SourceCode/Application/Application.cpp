@@ -19,6 +19,7 @@
 #include "Gameplay/Effects/Fires.h"
 #include "Gameplay/Enemies/MonsterDebug.h"
 #include "Gameplay/Camera/MouseLook.h"
+#include "Gameplay/Enemies/LimpBody.h"
 #include "Gameplay/Enemies/Monsters.h"
 #include "Physics/CharacterBody.h"
 #include "Gameplay/GameplaySettingsFiles.h"
@@ -37,6 +38,7 @@
 #include "Input/InputNames.h"
 #include "Platform/SystemServices.h"
 #include "Renderer/Camera/CameraLens.h"
+#include "Renderer/Camera/Frustum.h"
 #include "Renderer/Camera/View.h"
 #include "Renderer/Assets/GLTFLoader.h"
 #include "Renderer/ColorSpace.h"
@@ -51,6 +53,8 @@
 #include "Renderer/OpenGL/GPUProfiling.h"
 #include "Renderer/OpenGL/OpenGLLoader.h"
 #include "Renderer/OpenGL/RenderCommands.h"
+#include "Renderer/OpenGL/ShaderInterface.h"
+#include "Renderer/PuddleMirror.h"
 #include "Renderer/RenderSettingsFile.h"
 #include "Renderer/RenderSystem.h"
 #include "Renderer/Sky.h"
@@ -783,7 +787,7 @@ namespace Abomination
             m_hintPictureOptions = m_options;
             m_hintTrialPlace = options.startPlace;
             m_hintFogWispCount = m_gameplay.fogWisps.settings.count;
-            m_hintBloodCount = m_gameplay.effects.settings.bloodCount;
+            m_hintBloodCount = m_gameplay.effects.blood.settings.dropCount;
             m_hintLitterCount = m_gameplay.windLitter.settings.count;
             m_hintPictures.emplace(options.hintScenes);
             Core::Log::Write(LogCategory::Core, LogLevel::Info, "Pictures of the hints started, input is ignored");
@@ -801,6 +805,8 @@ namespace Abomination
         steps.Finish("gameplay and settings");
         Core::Log::Write(LogCategory::Core, LogLevel::Info, "Game set up in {:.0f} ms: {}", steps.GetTotalMilliseconds(),
                          steps.GetText());
+
+        m_gameplay.packToPlace = options.packSize;
 
         // The benchmark: the dogs attack a player who never dies, until the game closes itself (see FixedUpdate).
         if (options.isBenchmark)
@@ -1531,8 +1537,8 @@ namespace Abomination
         Gameplay::UpdatePlayer(m_gameplay, m_registry, m_actionStates, brushes, tickDuration);
         Gameplay::UpdatePlayerSounds(m_gameplay, m_registry, shotBrushes, m_audio, tickDuration);
         m_gameplay.shotTargets = m_level.GetShotTargets();
-        Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes, m_audio,
-                               tickDuration);
+        Gameplay::UpdateWeapon(m_gameplay, m_registry, m_actionStates, m_canPlayerShoot, shotBrushes,
+                               m_renderAssets.models, m_audio, tickDuration);
         Gameplay::UpdateFreeFlyCamera(m_gameplay, m_registry, m_actionStates, brushes,
                                       m_collisionSettings.doesCameraCollide, tickDuration);
         // Dogs asked for in the Enemies window, in front of the player.
@@ -1545,7 +1551,17 @@ namespace Abomination
             for (const entt::entity dog : Gameplay::SpawnMonsters(m_registry, m_renderAssets, std::span(&start, 1)))
                 m_gameplay.monsters.push_back(dog);
         }
-        Gameplay::UpdateMonsters(m_gameplay, m_registry, brushes, shotBrushes, m_level.GetNavMesh(), m_audio, tickDuration);
+        // A pack of them, farther away.
+        if (m_gameplay.packToPlace > 0)
+        {
+            const std::vector<World::MonsterStart> starts = Gameplay::PlaceDogPack(
+                m_registry.get<Core::Transform>(m_gameplay.player),
+                m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw, std::exchange(m_gameplay.packToPlace, 0), brushes);
+            for (const entt::entity dog : Gameplay::SpawnMonsters(m_registry, m_renderAssets, starts))
+                m_gameplay.monsters.push_back(dog);
+        }
+        Gameplay::UpdateMonsters(m_gameplay, m_registry, brushes, shotBrushes, m_level.GetNavMesh(),
+                                 m_renderAssets.models, m_audio, tickDuration);
         // The pickups asked for in the Player window, in front of the player.
         if (m_gameplay.arePickupsDue)
         {
@@ -1595,6 +1611,7 @@ namespace Abomination
 
         // Animated models: their poses are only for the eyes.
         Gameplay::UpdateAnimators(m_registry, m_renderAssets.models, deltaTime);
+        Gameplay::PoseLimpBodies(m_registry, m_renderAssets.models, m_fixedTimestep.GetInterpolationFactor());
 
         // The flames of the level: their flicker, sparks and smoke.
         Gameplay::UpdateFires(m_registry, m_gameplay.effects, deltaTime);
@@ -1607,6 +1624,7 @@ namespace Abomination
         Gameplay::UpdateMuzzleLight(m_gameplay, m_registry, eyes, deltaTime);
         Gameplay::UpdateFlashlight(m_gameplay, m_registry, eyes, deltaTime);
         Gameplay::UpdateGibs(m_gameplay, m_registry, m_level.GetShotBrushes(), deltaTime);
+        Gameplay::UpdateBlood(m_gameplay.effects.blood, m_level.GetShotTargets(), deltaTime);
         Gameplay::UpdateDamageReaction(m_gameplay, m_registry, m_audio, deltaTime);
         UpdateWindEffects(deltaTime);
 
@@ -2061,6 +2079,95 @@ namespace Abomination
                                                 hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
         glFrontFace(GL_CCW);
         return &m_waterReflection;
+    }
+
+    void Application::DrawCreatureReflections(const Renderer::View& view, Renderer::SceneLighting& lighting,
+                                              float interpolationFactor, int sceneWidth, int sceneHeight)
+    {
+        PROFILE_ZONE();
+        m_mirroredCreatures.clear();
+        const std::vector<Renderer::PuddleMirror>& puddles = m_level.GetPuddles();
+        if (!m_renderSettings.reflections.isEnabled || !m_renderSettings.reflections.isScreenSpaceEnabled || puddles.empty())
+            return;
+
+        // Which creature is seen in which puddle: those near enough to matter, in a puddle in view, and with nothing of the
+        // level between the puddle and them (a dog behind a wall). The nearest first, for the shader knows only so many.
+        constexpr float Reach = 30.0f;
+        struct Mirrored
+        {
+            entt::entity entity = entt::null;
+            std::size_t puddle = 0;
+            glm::vec4 sphere{0.0f};
+            float distance = 0.0f;
+        };
+        std::vector<Mirrored> creatures;
+        const Renderer::Frustum frustum = Renderer::CalculateFrustum(view.projectionMatrix * view.viewMatrix);
+        for (const auto [entity, transform, body, pose] :
+             m_registry.view<const Core::Transform, const Physics::CharacterBody, const Renderer::ModelPose>().each())
+        {
+            const glm::vec3& center = transform.position;
+            const float distance = glm::distance(view.position, center);
+            const float radius = glm::length(glm::vec3(body.halfExtents));
+            if (distance > Reach)
+                continue;
+            const std::optional<std::size_t> puddle =
+                Renderer::FindPuddleReflecting(puddles, view.position, center, radius);
+            if (!puddle.has_value() ||
+                !Renderer::IsSphereInFrustum(frustum, puddles[*puddle].center, puddles[*puddle].radius))
+                continue;
+            const World::TraceResult way = World::TraceBox(
+                m_level.GetShotBrushes(), glm::dvec3(puddles[*puddle].center + puddles[*puddle].normal * 0.1f),
+                glm::dvec3(center), glm::dvec3(0.0));
+            if (way.fraction < 1.0)
+                continue;
+            creatures.push_back({.entity = entity,
+                                 .puddle = *puddle,
+                                 .sphere = glm::vec4(glm::vec3(view.viewMatrix * glm::vec4(center, 1.0f)), radius),
+                                 .distance = distance});
+        }
+        if (creatures.empty())
+            return;
+        std::ranges::sort(creatures, {}, &Mirrored::distance);
+        if (creatures.size() > Renderer::MaximumMirroredCreatures)
+            creatures.resize(Renderer::MaximumMirroredCreatures);
+
+        Renderer::GLDebugGroup group("Creatures in puddles");
+        PROFILE_GPU_ZONE("Creatures in puddles");
+        m_creatureReflection.Begin(sceneWidth, sceneHeight, glm::vec4(0.0f));
+        Renderer::RenderSettings settings = m_renderSettings;
+        settings.isParallaxEnabled = false;
+
+        // Each mirrored in the plane of its own puddle. The faces are inside out, and what is under the puddle is cut away
+        // (see DrawWaterReflection); lit by the baked light and the sun, with the fog of the whole way.
+        glFrontFace(GL_CW);
+        glEnable(GL_CLIP_DISTANCE0);
+        for (const Mirrored& creature : creatures)
+        {
+            const Renderer::PuddleMirror& puddle = puddles[creature.puddle];
+            const Renderer::View mirrored = Renderer::MirrorView(view, puddle.center, puddle.normal);
+            Renderer::SceneLighting mirroredLighting =
+                Renderer::CalculateSceneLighting(mirrored, m_renderSettings, m_level.GetSun(), m_level.GetFog());
+            mirroredLighting.cameraHeight = lighting.cameraHeight;
+            mirroredLighting.probes = lighting.probes;
+            mirroredLighting.levelSunShadow = lighting.levelSunShadow;
+            if (lighting.levelSunShadow != nullptr)
+                mirroredLighting.viewToLevelSun =
+                    lighting.levelSunShadow->GetWorldToTexture() * glm::inverse(mirrored.viewMatrix);
+            mirroredLighting.mipBias = lighting.mipBias;
+            mirroredLighting.inverseScreenSize =
+                1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
+            mirroredLighting.clipPlane = glm::vec4(puddle.normal, -glm::dot(puddle.normal, puddle.center) + 0.02f);
+
+            m_renderStatistics += Renderer::DrawMeshes(m_registry, mirrored, interpolationFactor, m_renderAssets,
+                                                       m_systemShaders, settings, mirroredLighting, m_skinningBuffer,
+                                                       {.onlyModels = std::span(&creature.entity, 1)});
+            m_mirroredCreatures.push_back(creature.sphere);
+        }
+        glDisable(GL_CLIP_DISTANCE0);
+        glFrontFace(GL_CCW);
+
+        lighting.creatureReflection = &m_creatureReflection;
+        lighting.mirroredCreatures = m_mirroredCreatures;
     }
 
     void Application::UpdateLightmapBake()
@@ -2810,6 +2917,7 @@ namespace Abomination
 
         const Renderer::PlanarReflection* waterReflection =
             DrawWaterReflection(view, lighting, hasClouds, interpolationFactor, sceneWidth, sceneHeight);
+        DrawCreatureReflections(view, lighting, interpolationFactor, sceneWidth, sceneHeight);
         // Back to the scene, begun above, after the passes that drew into framebuffers of their own.
         m_sceneFramebuffer.Resume();
         lighting.inverseScreenSize = 1.0f / glm::vec2(static_cast<float>(sceneWidth), static_cast<float>(sceneHeight));
@@ -2834,8 +2942,8 @@ namespace Abomination
                                   hasClouds ? &*m_clouds : nullptr, m_level.GetSun(), lighting.fog);
         }
         {
-            // The leaves in the wind and the crows, solid like the world: the water and the fog are drawn over them, and
-            // TAA and FSR 3 know their depth and how they moved.
+            // The leaves in the wind, the crows and the drops of blood, solid like the world: the water and the fog are drawn
+            // over them, and TAA and FSR 3 know their depth and how they moved.
             Renderer::GLDebugGroup group("Wind litter");
             const bool writesObjectMotion = usesTemporalAntiAliasing || usesFsr3;
             const glm::mat4 previousViewProjection =
@@ -2852,8 +2960,10 @@ namespace Abomination
                                                        m_sceneFramebuffer, m_windTime, waterReflection, levelSunShadow);
         }
         {
-            // The fog first: the flames and the sparks shine through it.
+            // The marks on the walls under the fog, like the walls. Then the fog, and the flames and the sparks, which shine
+            // through it.
             Renderer::GLDebugGroup group("Effects");
+            DrawMarks(view, lighting);
             DrawFogWisps(view, lighting);
             DrawEffects(view, lighting);
         }
@@ -2938,6 +3048,7 @@ namespace Abomination
             Renderer::SceneLighting weaponLighting = lighting;
             weaponLighting.ambientOcclusion = isWeaponOccluded ? &*m_weaponAmbientOcclusion : nullptr;
             weaponLighting.screenReflections = nullptr;
+            weaponLighting.creatureReflection = nullptr;
             weaponLighting.ambientScale = WeaponAmbientScale;
             weaponLighting.weaponShadowMap = weaponShadowing.weaponShadowMap;
             weaponLighting.weaponShadowLight = weaponShadowing.weaponShadowLight;
@@ -3291,7 +3402,7 @@ namespace Abomination
             ResetLevel();
             m_gameplay.fogWisps.settings.count = scene.isWindSeen ? m_hintFogWispCount : 0;
             m_gameplay.windLitter.settings.count = scene.isWindSeen ? m_hintLitterCount : 0;
-            m_gameplay.effects.settings.bloodCount = scene.moment == HintMoment::Shot ? 0 : m_hintBloodCount;
+            m_gameplay.effects.blood.settings.dropCount = scene.moment == HintMoment::Shot ? 0 : m_hintBloodCount;
             Gameplay::DestroyMonsters(m_registry, m_gameplay.monsters);
             m_gameplay.monsters.clear();
             if (scene.dogDistance > 0.0f)
@@ -3334,12 +3445,12 @@ namespace Abomination
             m_registry.get<Gameplay::Weapon>(m_gameplay.player).isFireRequested = true;
         if (command.isBlowDue)
         {
-            // From the dog, or from straight ahead without one; as strong as the colors come fully apart.
-            constexpr float BlowDamage = 30.0f;
+            // The bite of a dog, as the player will see it in the game; from straight ahead, where the dog stands.
             const glm::vec3 position = m_registry.get<Core::Transform>(m_gameplay.player).position;
             const float yaw = m_registry.get<Gameplay::LookAngles>(m_gameplay.player).yaw;
             const glm::vec3 source = position + glm::vec3(-std::sin(yaw), 0.0f, -std::cos(yaw));
-            Gameplay::DamagePlayer(m_gameplay, m_registry, m_audio, {.amount = BlowDamage, .sourcePosition = source});
+            Gameplay::DamagePlayer(m_gameplay, m_registry, m_audio,
+                                   {.amount = m_gameplay.dogSettings.damage, .sourcePosition = source});
         }
     }
 
@@ -3533,6 +3644,7 @@ namespace Abomination
         Gameplay::AddLitterSprites(m_gameplay.windLitter, view.position, m_sprites);
         Gameplay::AddCrowSprites(m_gameplay.crows, m_sprites);
         Gameplay::AddFlySprites(m_gameplay.flies, view.viewMatrix, m_sprites);
+        Gameplay::AddBloodDropSprites(m_gameplay.effects.blood, view.position, m_sprites);
         const glm::mat4 viewProjection = view.projectionMatrix * view.viewMatrix;
         if (previousViewProjection != nullptr)
             m_sceneFramebuffer.BeginColorAndObjectMotion();
@@ -3549,11 +3661,24 @@ namespace Abomination
     {
         PROFILE_ZONE();
 
-        // The see-through things after the solid world: the marks on the walls, the flames and the particles.
+        // The see-through things after the solid world: the flames and the particles.
         m_sprites.Clear();
-        Gameplay::AddDecalSprites(m_gameplay.effects, m_sprites);
         Gameplay::AddFlameSprites(m_registry, m_gameplay.effects, view.position, m_sprites);
         m_gameplay.effects.particles.AddSprites(m_sprites);
+        DrawSeeThroughSprites(view, lighting);
+    }
+
+    void Application::DrawMarks(const Renderer::View& view, const Renderer::SceneLighting& lighting)
+    {
+        PROFILE_ZONE();
+
+        m_sprites.Clear();
+        Gameplay::AddDecalSprites(m_gameplay.effects, m_sprites);
+        DrawSeeThroughSprites(view, lighting);
+    }
+
+    void Application::DrawSeeThroughSprites(const Renderer::View& view, const Renderer::SceneLighting& lighting)
+    {
         m_renderStatistics.drawCallCount += m_spriteRenderer.Draw(m_sprites, view.viewMatrix, view.projectionMatrix,
                                                                   m_renderAssets.textures,
                                                                   m_renderAssets.shaders.Get(m_systemShaders.sprites),

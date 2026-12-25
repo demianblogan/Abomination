@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Renderer/Assets/MeshData.h"
+#include "Renderer/PuddleMirror.h"
 #include "World/LightmapAtlas.h"
 #include "World/MapData.h"
 
@@ -46,6 +47,9 @@ namespace Abomination::World
 
         // The faces of the sky, in map units: a ray of the baker that reaches one of them sees the sky.
         std::vector<Core::ConvexPolygon> skyPolygons;
+
+        // The puddles of rain (the faces of the Puddle_ textures): the creatures are mirrored in them.
+        std::vector<Renderer::PuddleMirror> puddles;
     };
 
     // Gives the size in texels of the texture with this name (as the map writes it: "Episode1/Wall_MossyBrick").

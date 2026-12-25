@@ -21,15 +21,22 @@ namespace Abomination::Renderer
     //           \/
     //      mirrored eyes
     //
-    // Drawn at a third of the width and height of the scene (a ninth of its pixels): the ripples blur it anyway.
+    // The lake is drawn at a third of the width and height of the scene (a ninth of its pixels): the ripples blur it
+    // anyway. The creatures in the puddles (see PuddleMirror) are drawn at the size of the scene: a puddle lies still.
 
     // The matrix that mirrors the world in the level plane y = height (y of the world up): y goes to 2 * height - y.
     [[nodiscard]] glm::mat4 CalculateMirrorMatrix(float height);
+
+    // The matrix that mirrors the world in the plane through point with this normal (length 1).
+    [[nodiscard]] glm::mat4 CalculateMirrorMatrix(const glm::vec3& point, const glm::vec3& normal);
 
     // view seen in the mirror of the water at height: the world is mirrored first, then seen as before. A mirrored world
     // turns its faces inside out (their corners go round the other way), so the front faces must be clockwise while it is
     // drawn (glFrontFace).
     [[nodiscard]] View MirrorView(const View& view, float height);
+
+    // The same in the plane through point with this normal (a tilted puddle).
+    [[nodiscard]] View MirrorView(const View& view, const glm::vec3& point, const glm::vec3& normal);
 
     class PlanarReflection
     {

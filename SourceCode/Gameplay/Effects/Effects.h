@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Math/Random.h"
+#include "Gameplay/Effects/Blood.h"
 #include "Gameplay/Effects/Particles.h"
 #include "Renderer/Assets/TextureStore.h"
 #include "Renderer/Sprites/SpriteBatch.h"
@@ -12,7 +13,8 @@
 #include <vector>
 
 // The visual effects of shots: the flash and smoke at the muzzle, sparks and dust where a pellet hits a wall, blood where
-// it hits a character, and the marks pellets leave on walls. Only for the eyes: nothing in the game depends on them.
+// it hits a character (see Blood.h), and the marks pellets leave on walls. Only for the eyes: nothing in the
+// game depends on them.
 namespace Abomination::Gameplay
 {
     // The textures of the effects (made by Tools/TextureGenerator), loaded once for the whole game.
@@ -23,7 +25,6 @@ namespace Abomination::Gameplay
         Renderer::TextureHandle smoke;
         Renderer::TextureHandle dust;
         Renderer::TextureHandle pelletMark;
-        Renderer::TextureHandle blood;
 
         // What flies off a surface the axe hits, and its cut in wood (see SpawnAxeImpact).
         Renderer::TextureHandle woodChip;
@@ -59,12 +60,6 @@ namespace Abomination::Gameplay
         float dustSpeed = 0.7f;
         float dustLifetime = 0.7f;
         float dustHalfSize = 0.12f;
-
-        // Blood at a character: drops that fly off and fall.
-        int bloodCount = 6;
-        float bloodSpeed = 2.5f;
-        float bloodLifetime = 0.5f;
-        float bloodHalfSize = 0.035f;
 
         // The flash at the muzzle, drawn with the weapon in the hands (half size in the space of the eyes, see
         // AddMuzzleFlash), and the smoke that drifts from the muzzle into the world.
@@ -152,6 +147,9 @@ namespace Abomination::Gameplay
         // The rings on the water, oldest first; gone once they have faded.
         std::vector<Ripple> ripples;
 
+        // The drops and the stains of the wounds.
+        Blood blood;
+
         Core::Random random;
 
         // Seconds since the game started, for the flames and their flicker.
@@ -171,13 +169,10 @@ namespace Abomination::Gameplay
     void SpawnAxeImpact(Effects& effects, const glm::vec3& point, const glm::vec3& normal, World::Surface surface,
                         const glm::vec3& cutDirection, float cutScale);
 
-    // A pellet flying along direction (a unit vector) hit a character at point: drops of blood.
-    void SpawnBloodImpact(Effects& effects, const glm::vec3& point, const glm::vec3& direction);
-
     // A shot: smoke drifting from the muzzle (in the world) forward along forward.
     void SpawnMuzzleSmoke(Effects& effects, const glm::vec3& muzzle, const glm::vec3& forward);
 
-    // Adds the marks on walls and the rings on the water as flat quads.
+    // Adds the stains of blood, the marks on walls and the rings on the water as flat quads.
     void AddDecalSprites(const Effects& effects, Renderer::SpriteBatch& batch);
 
     // Removes every particle and mark (when the level is replaced).

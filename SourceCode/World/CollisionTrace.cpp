@@ -157,14 +157,9 @@ namespace Abomination::World
         assert(glm::all(glm::greaterThanEqual(halfExtents, glm::dvec3(0.0))));
 
         TraceResult result;
-        if (world.level.grid != nullptr)
+        const auto clipToBrushes = [&](std::span<const std::uint32_t> indices)
         {
-            // Only the brushes near the way (see BrushGrid). The list of their indices lives as long as the thread, so
-            // traces allocate nothing once it has grown: one per thread, because the navmesh and the baker trace in
-            // threads of their own.
-            thread_local std::vector<std::uint32_t> nearBrushes;
-            world.level.grid->GatherBrushesNearWay(start, end, halfExtents, SurfaceEpsilon, nearBrushes);
-            for (const std::uint32_t index : nearBrushes)
+            for (const std::uint32_t index : indices)
             {
                 if (result.isStuck)
                     break;
@@ -172,6 +167,17 @@ namespace Abomination::World
                 if (DoesWayTouchBrushBounds(brush, start, end, halfExtents))
                     ClipToBrush(brush, start, end, halfExtents, result);
             }
+        };
+        if (world.level.nearBrushes != nullptr)
+            clipToBrushes(*world.level.nearBrushes);
+        else if (world.level.grid != nullptr)
+        {
+            // Only the brushes near the way (see BrushGrid). The list of their indices lives as long as the thread, so
+            // traces allocate nothing once it has grown: one per thread, because the navmesh and the baker trace in
+            // threads of their own.
+            thread_local std::vector<std::uint32_t> nearBrushes;
+            world.level.grid->GatherBrushesNearWay(start, end, halfExtents, SurfaceEpsilon, nearBrushes);
+            clipToBrushes(nearBrushes);
         }
         else
             ClipToBrushes(world.level.brushes, start, end, halfExtents, result);

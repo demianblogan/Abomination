@@ -79,7 +79,8 @@ namespace Abomination::UI
                                                "CROSSHAIR", "HIT MARKERS"})
                 show(row, options);
         }
-        for (const GraphicsQuality quality : {GraphicsQuality::Low, GraphicsQuality::Medium, GraphicsQuality::High})
+        for (const GraphicsQuality quality :
+             {GraphicsQuality::Off, GraphicsQuality::Low, GraphicsQuality::Medium, GraphicsQuality::High})
         {
             GameOptions options;
             options.graphics.shadows = quality;

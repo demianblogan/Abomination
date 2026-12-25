@@ -57,6 +57,20 @@ namespace Abomination
         }
     }
 
+    TEST(LaunchOptions, DogsTakesANumber)
+    {
+        const auto parse = [](std::string_view argument)
+        {
+            return ParseLaunchOptions(std::array<std::string_view, 1>{argument});
+        };
+
+        EXPECT_EQ(parse("--dogs=5").packSize, 5);
+        EXPECT_EQ(parse("--dogs=1000").packSize, LargestPack);
+        EXPECT_TRUE(StartsInLevel(parse("--dogs=5")));
+        EXPECT_EQ(parse("--dogs=many").packSize, 0);
+        EXPECT_EQ(parse("--dogs=many").unknownArguments.size(), 1u);
+    }
+
     TEST(LaunchOptions, MapIsRecognized)
     {
         const std::array<std::string_view, 2> arguments{"--bake", "--map=Maps/MainMenu.map"};

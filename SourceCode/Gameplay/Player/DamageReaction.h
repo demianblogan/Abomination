@@ -25,6 +25,10 @@ namespace Abomination::Gameplay
         // Where it came from (game meters), for the indicator of the HUD that shows its direction; nothing if it has no
         // direction (falling, poison).
         std::optional<glm::vec3> sourcePosition;
+
+        // How fast it throws the player away from where it came from, along the ground (m/s; 0: not at all). The friction
+        // of the ground stops them within a step or two.
+        float push = 0.0f;
     };
 
     // Component of the player: how they feel damage and healing, beyond the numbers.
@@ -58,7 +62,7 @@ namespace Abomination::Gameplay
 
         // A blow of aberrationFullDamage or more splits the colors fully (1); they come together over aberrationDuration
         // seconds.
-        float aberrationFullDamage = 30.0f;
+        float aberrationFullDamage = 15.0f;
         float aberrationDuration = 0.5f;
         float aberration = 0.0f;
 

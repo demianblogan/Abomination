@@ -222,6 +222,14 @@ namespace Abomination::Renderer
     inline constexpr std::uint32_t ScreenReflectionHistoryTextureUnit = 22;
     inline constexpr std::uint32_t ViewToHistoryUniform = 69;
 
+    // The creatures mirrored in the puddles (see Renderer::PuddleMirror): their picture (a sampler2D of the size of the scene,
+    // its colors multiplied by its alpha, which is 1 where a creature is), how many there are (int) and a sphere around
+    // each (vec4[16] from location 81 to 96: the middle in the coordinates of the camera, the radius).
+    inline constexpr std::uint32_t CreatureReflectionTextureUnit = 23;
+    inline constexpr std::uint32_t MirroredCreatureCountUniform = 80;
+    inline constexpr std::uint32_t MirroredCreaturesUniform = 81;
+    inline constexpr std::size_t MaximumMirroredCreatures = 16;
+
     // Parts of Lit.frag skipped (int, the bits of Renderer::LitShaderPart), for the render sweep; 0 in the game.
     inline constexpr std::uint32_t SkippedPartsUniform = 42;
 

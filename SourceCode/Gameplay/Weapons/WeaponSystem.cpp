@@ -6,7 +6,9 @@
 #include "Core/Scene/Transform.h"
 #include "Gameplay/Camera/MouseLook.h"
 #include "Gameplay/Characters/Health.h"
+#include "Gameplay/Characters/PosedBodies.h"
 #include "Gameplay/Effects/Effects.h"
+#include "Gameplay/Enemies/Corpses.h"
 #include "Gameplay/Enemies/Monsters.h"
 #include "Gameplay/Player/Player.h"
 #include "Gameplay/Weapons/Axe.h"
@@ -17,6 +19,7 @@
 #include "Gameplay/Weapons/WeaponViewModel.h"
 #include "Input/ActionStates.h"
 #include "Physics/CharacterBody.h"
+#include "Renderer/Animation/PosedBody.h"
 #include "Renderer/Debug/DebugLines.h"
 #include "World/CollisionTrace.h"
 
@@ -41,16 +44,21 @@ namespace Abomination::Gameplay
         constexpr glm::vec3 PelletEntityHitColor{1.0f, 0.9f, 0.2f};
         constexpr glm::vec3 PelletMissColor{0.6f, 0.6f, 0.6f};
 
+        // How thick a pellet is (its radius, meters): one that passes the skin by no farther than this grazes it. A line
+        // without any thickness slipped between a leg and the belly where the eye saw a hit.
+        constexpr float PelletRadius = 0.03f;
+
         struct HitEntity
         {
             entt::entity entity = entt::null;
             double distance = 0.0;
+            Renderer::BodyHit wound;
         };
 
-        // The closest entity with Health and a CharacterBody (its box) that the ray enters before maxDistance, except the
-        // shooter.
+        // The closest entity with Health that the ray meets before maxDistance, except the shooter: its skin as it stands
+        // now (see PosedBodies), or its box if it has none (a target of a test).
         HitEntity FindHitEntity(const entt::registry& registry, entt::entity shooter, const glm::dvec3& origin,
-                                const glm::dvec3& direction, double maxDistance)
+                                const glm::vec3& direction, double maxDistance, PosedBodies& bodies)
         {
             HitEntity closest;
             double closestDistance = maxDistance;
@@ -60,13 +68,32 @@ namespace Abomination::Gameplay
                 if (entity == shooter)
                     continue;
 
-                const glm::dvec3 center(transform.position);
-                const Core::BoundingBox box{.minimum = center - body.halfExtents, .maximum = center + body.halfExtents};
-                const std::optional<double> distance = Core::IntersectRay(box, origin, direction, closestDistance);
-                if (distance.has_value())
+                // First the box with room around it: most rays pass it by, and the skin need not be posed.
+                const Core::BoundingBox reach = CalculateReachBox(transform.position, body.halfExtents, SkinOverBox);
+                if (!Core::IntersectRay(reach, origin, glm::dvec3(direction), closestDistance).has_value())
+                    continue;
+
+                std::optional<Renderer::BodyHit> hit;
+                if (const PosedBodies::Skin* skin = bodies.FindSkin(entity); skin != nullptr)
                 {
-                    closest = {.entity = entity, .distance = *distance};
-                    closestDistance = *distance;
+                    hit = Renderer::FindBodyHit(skin->positions, skin->indices, glm::vec3(origin), direction, PelletRadius);
+                }
+                else if (const std::optional<double> distance =
+                             Core::IntersectRay(CalculateReachBox(transform.position, body.halfExtents, 0.0), origin,
+                                                glm::dvec3(direction), closestDistance);
+                         distance.has_value())
+                {
+                    const glm::vec3 point(origin + glm::dvec3(direction) * *distance);
+                    hit = Renderer::BodyHit{.entry = point, .normal = -direction, .exit = point};
+                }
+                if (!hit.has_value())
+                    continue;
+
+                const double distance = glm::dot(glm::dvec3(hit->entry) - origin, glm::dvec3(direction));
+                if (distance <= closestDistance)
+                {
+                    closest = {.entity = entity, .distance = distance, .wound = *hit};
+                    closestDistance = distance;
                 }
             }
 
@@ -84,7 +111,7 @@ namespace Abomination::Gameplay
         // of that wall. It damages and pushes what it hits, throws the effects of the hit, and is recorded for the debug
         // lines.
         void FirePellet(GameplayState& state, entt::registry& registry, Weapon& weapon, const glm::dvec3& start,
-                        const glm::vec3& direction, World::BrushSet brushes, ShotResult& result)
+                        const glm::vec3& direction, World::BrushSet brushes, PosedBodies& bodies, ShotResult& result)
         {
             // A pellet is a ray: a box of size 0 traced through the brushes. How far it flies before a wall stops it:
             const double range = static_cast<double>(weapon.settings.range);
@@ -95,8 +122,8 @@ namespace Abomination::Gameplay
             const World::TraceResult trace = World::TraceShot(targets, start, end);
             const double wallDistance = trace.fraction * range;
 
-            // The closest entity with health in front of that wall: its box is where the ray enters it.
-            const HitEntity hit = FindHitEntity(registry, state.player, start, glm::dvec3(direction), wallDistance);
+            // The closest entity with health in front of that wall: where the ray meets its skin.
+            const HitEntity hit = FindHitEntity(registry, state.player, start, direction, wallDistance, bodies);
             if (hit.entity == entt::null)
             {
                 const bool hasHitWall = trace.fraction < 1.0;
@@ -110,12 +137,27 @@ namespace Abomination::Gameplay
 
             const glm::vec3 hitPoint(start + glm::dvec3(direction) * hit.distance);
             weapon.lastShotPellets.push_back(PelletTrace{.end = hitPoint, .hasHit = true, .hasHitEntity = true});
-            SpawnBloodImpact(state.effects, hitPoint, direction);
 
-            // The damage, and the push along the pellet, if the entity can move.
+            // It bleeds from its skin: back towards the player, and most of it out of the other side. Up close, flesh too.
+            const Renderer::BodyHit& wound = hit.wound;
+            const bool isClose = hit.distance < static_cast<double>(state.effects.blood.settings.fleshDistance);
+            SpawnBlood(state.effects.blood, {.entry = wound.entry,
+                                             .normal = wound.normal,
+                                             .exit = wound.exit,
+                                             .direction = direction,
+                                             .amount = isClose ? 1.5f : 1.0f,
+                                             .fleshCount = isClose ? 2 : 0});
+
+            // The damage, and the push along the pellet: of the dead part by part, of the living as a whole.
+            AddBlow(registry, hit.entity, state.corpseSettings, wound.entry, direction, state.corpseSettings.pelletPush);
             result.hasHurt = true;
             // A killed monster dies in its own update (see UpdateMonsters).
-            if (ApplyDamage(registry.get<Health>(hit.entity), weapon.settings.damagePerPellet))
+            Health& health = registry.get<Health>(hit.entity);
+            const bool hasKilled = ApplyDamage(health, weapon.settings.damagePerPellet);
+            // From very near, a shot that kills tears the body apart (see BurstIfTornApart).
+            if (health.current <= 0.0f && hit.distance < static_cast<double>(state.gibs.settings.burstDistance))
+                health.isTornApart = true;
+            if (hasKilled)
             {
                 result.hasKilled = true;
             }
@@ -127,7 +169,7 @@ namespace Abomination::Gameplay
 
         // Sends every pellet of a shot from the eyes, spread in the cone of the weapon.
         ShotResult FirePellets(GameplayState& state, entt::registry& registry, Weapon& weapon, const Core::Transform& eyes,
-                               World::BrushSet brushes)
+                               World::BrushSet brushes, const Renderer::ModelStore& models)
         {
             const glm::vec3 forward = eyes.rotation * Core::LocalForward;
             const glm::vec3 up = eyes.rotation * Core::WorldUp;
@@ -139,9 +181,10 @@ namespace Abomination::Gameplay
             weapon.secondsSinceLastShot = 0.0f;
 
             ShotResult result;
+            PosedBodies bodies(registry, models);
             for (const glm::vec3& direction : directions)
             {
-                FirePellet(state, registry, weapon, glm::dvec3(eyes.position), direction, brushes, result);
+                FirePellet(state, registry, weapon, glm::dvec3(eyes.position), direction, brushes, bodies, result);
                 weapon.lastShotPellets.back().spreadOffset =
                     CalculatePelletSpreadOffset(direction, forward, up, weapon.settings.spreadAngle);
             }
@@ -220,7 +263,8 @@ namespace Abomination::Gameplay
     }
 
     bool UpdateWeapon(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions, bool canShoot,
-                      World::BrushSet brushes, Audio::AudioEngine& audio, float tickDuration)
+                      World::BrushSet brushes, const Renderer::ModelStore& models, Audio::AudioEngine& audio,
+                      float tickDuration)
     {
         PROFILE_ZONE();
 
@@ -253,8 +297,28 @@ namespace Abomination::Gameplay
             {
                 const Core::Transform eyes = CalculatePlayerEyeTransform(registry.get<Core::Transform>(state.player),
                                                                          registry.get<LookAngles>(state.player));
+                PosedBodies bodies(registry, models);
                 const AxeTickResult result = UpdateAxe(registry, state.player, *axe, state.effects, eyes, state.shotTargets,
-                                                       isReady, wantsToFire, tickDuration);
+                                                       isReady, wantsToFire, tickDuration, &bodies);
+
+                // The wound of the blade: as wide as the blow, half of the blood back, half along the swing.
+                if (result.hurtEntity != entt::null)
+                {
+                    // The skin at the point the blade met; the box of something without a skin.
+                    const glm::vec3 toWound = glm::normalize(result.hitPoint - eyes.position);
+                    Renderer::BodyHit wound{.entry = result.hitPoint, .normal = -toWound, .exit = result.hitPoint};
+                    if (const PosedBodies::Skin* skin = bodies.FindSkin(result.hurtEntity); skin != nullptr)
+                        wound = Renderer::FindBodyHit(skin->positions, skin->indices, eyes.position, toWound, PelletRadius)
+                                    .value_or(wound);
+                    AddBlow(registry, result.hurtEntity, state.corpseSettings, wound.entry, result.bladeDirection,
+                            state.corpseSettings.axePush);
+                    SpawnBlood(state.effects.blood, {.entry = wound.entry,
+                                                     .normal = wound.normal,
+                                                     .exit = wound.entry,
+                                                     .direction = result.bladeDirection,
+                                                     .amount = 6.0f,
+                                                     .backPart = 0.5f});
+                }
 
                 // The swing whistles from the start (its sound rises to the blow); the blow sounds where it landed, by
                 // what it landed on.
@@ -306,7 +370,7 @@ namespace Abomination::Gameplay
         const Core::Transform eyes = CalculatePlayerEyeTransform(registry.get<Core::Transform>(state.player),
                                                                  registry.get<LookAngles>(state.player));
 
-        const ShotResult result = FirePellets(state, registry, *weapon, eyes, brushes);
+        const ShotResult result = FirePellets(state, registry, *weapon, eyes, brushes, models);
         PlayShotFeedback(state, registry, *weapon, audio, eyes, result);
 
         return true;

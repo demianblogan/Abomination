@@ -1,15 +1,20 @@
 #include "World/LevelMesh.h"
 
 #include "Core/Math/Plane.h"
+#include "Core/Math/Units.h"
 #include "Core/Threading/ParallelFor.h"
 #include "World/BrushGeometry.h"
 #include "World/MapCoordinates.h"
 #include "World/TextureCoordinates.h"
 
+#include <glm/geometric.hpp>
+
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -27,6 +32,23 @@ namespace Abomination::World
             // Its place in the lightmap (an index into LightmapAtlas::faces), or none: the faces of the sky have no light.
             std::optional<std::size_t> lightmapFace;
         };
+
+        // The textures of the puddles of rain are named Puddle_A, Puddle_B... (see Tools/TextureGenerator/PuddleTextures.cs).
+        constexpr std::string_view PuddleTextureName = "Puddle_";
+
+        // The mirror of a puddle, from its face in map units.
+        Renderer::PuddleMirror MakePuddleMirror(const Core::ConvexPolygon& polygon, const glm::dvec3& normal)
+        {
+            glm::dvec3 center(0.0);
+            for (const glm::dvec3& corner : polygon)
+                center += corner / static_cast<double>(polygon.size());
+            double radius = 0.0;
+            for (const glm::dvec3& corner : polygon)
+                radius = std::max(radius, glm::distance(corner, center));
+            return {.center = ConvertMapPosition(center),
+                    .normal = ConvertMapDirection(normal),
+                    .radius = static_cast<float>(Core::MapUnitsToMeters(radius))};
+        }
     }
 
     LevelMesh BuildLevelMesh(const MapEntity& entity, const TextureSizeLookup& getTextureSize,
@@ -89,6 +111,8 @@ namespace Abomination::World
                 {
                     result.skyPolygons.push_back(geometry.polygon);
                 }
+                if (face.textureName.contains(PuddleTextureName))
+                    result.puddles.push_back(MakePuddleMirror(geometry.polygon, mapPlane->normal));
                 faces.push_back(std::move(geometry));
                 ++counts.faceCount;
             }

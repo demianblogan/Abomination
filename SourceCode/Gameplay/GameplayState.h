@@ -12,6 +12,7 @@
 #include "Gameplay/Effects/Gibs.h"
 #include "Gameplay/Effects/WindLitter.h"
 #include "Gameplay/Effects/WorldSounds.h"
+#include "Gameplay/Enemies/Corpses.h"
 #include "Gameplay/Enemies/DogMind.h"
 #include "Gameplay/Letters/Letters.h"
 #include "Gameplay/Player/Footsteps.h"
@@ -87,10 +88,13 @@ namespace Abomination::Gameplay
     struct DogSounds
     {
         Audio::SoundEventHandle bark;
-        Audio::SoundEventHandle bite;
+        Audio::SoundEventHandle leap;
         Audio::SoundEventHandle land;
         Audio::SoundEventHandle hurt;
         Audio::SoundEventHandle death;
+
+        // The paws, by the surface under them.
+        SurfaceSteps steps;
     };
 
     // The sounds of picking things up, one for each kind of thing whatever it gives. Health has none of its own: the player
@@ -162,6 +166,7 @@ namespace Abomination::Gameplay
         // At most this many bodies of dead monsters stay in the level (tuned in the Enemies window); the next death to
         // number a body by (see Corpse::order).
         int maximumCorpses = 16;
+        CorpseSettings corpseSettings;
 
         // What the player switched off in the Gameplay options: the jerks of the view at shots and blows (ViewRecoil,
         // the punch of DamageReaction) and its dip at landing (LandingDip). They still move; the view does not follow.
@@ -178,6 +183,10 @@ namespace Abomination::Gameplay
         // Debug (the Enemies window): dogs asked to be placed in front of the player, as targets (with Freeze, they stand
         // still), placed by the application at the next tick.
         int dogsToPlace = 0;
+
+        // Debug (the Enemies window, --dogs): how many dogs of a pack asked to be placed around the front of the player (see
+        // PlaceDogPack).
+        int packToPlace = 0;
 
         // Debug (the Player window): one of every pickup asked to be laid out in front of the player, at the next tick.
         bool arePickupsDue = false;

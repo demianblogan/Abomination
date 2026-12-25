@@ -1,11 +1,14 @@
 #include "Gameplay/Effects/Crows.h"
 #include "World/CollisionBrush.h"
+#include "World/CollisionTrace.h"
 
 #include <glm/geometric.hpp>
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace Abomination::Gameplay
@@ -98,38 +101,48 @@ namespace Abomination::Gameplay
     TEST(Crows, PassingOnesCrossTheSkyOnAWindingWayAndGo)
     {
         const std::vector<World::CollisionBrush> town = MakeTown();
-        Crows crows;
-        crows.settings.count = 0;
-        crows.settings.shortestPause = crows.settings.longestPause = 1000.0f; // Only one flies.
-        crows.settings.largestGroup = 1;
-        crows.secondsToPass = 0.0f;
-        crows.middle = FindHighestPlace(town); // A level already begun: nothing is flown ahead.
-        UpdateCrows(crows, town, Eyes, Look, 0.0f, Step);
-        ASSERT_EQ(crows.passing.size(), 1u);
 
-        // It comes out of the player's sight, far away.
-        const glm::vec3 start = crows.passing[0].crow.position;
-        EXPECT_GT(glm::distance(start, Eyes), 50.0f);
-        EXPECT_LT(glm::dot(glm::normalize(start - Eyes), Look), 0.45f);
-
-        glm::vec3 end = start;
-        float wayLength = 0.0f;
-        for (int frame = 1; frame < 60 * 90 && !crows.passing.empty(); ++frame)
+        // Many ways, the same at every run: about one in thirty begins behind the tower.
+        for (std::uint32_t seed = 1; seed <= 100; ++seed)
         {
-            UpdateCrows(crows, town, Eyes, Look, static_cast<float>(frame) * Step, Step);
-            if (crows.passing.empty())
-                break;
-            const glm::vec3 position = crows.passing[0].crow.position;
-            EXPECT_LT(glm::distance(position, end), crows.settings.passingSpeed * 2.0f * Step);
-            EXPECT_GT(position.y, 8.0f);
-            wayLength += glm::distance(position, end);
-            end = position;
-        }
-        EXPECT_TRUE(crows.passing.empty());
+            SCOPED_TRACE(seed);
+            Crows crows;
+            crows.random = Core::Random(seed);
+            crows.settings.count = 0;
+            crows.settings.shortestPause = crows.settings.longestPause = 1000.0f; // Only one flies.
+            crows.settings.largestGroup = 1;
+            crows.secondsToPass = 0.0f;
+            crows.middle = FindHighestPlace(town); // A level already begun: nothing is flown ahead.
+            UpdateCrows(crows, town, Eyes, Look, 0.0f, Step);
+            ASSERT_EQ(crows.passing.size(), 1u);
 
-        // From somewhere to somewhere else, and not straight.
-        EXPECT_GT(glm::distance(start, end), 60.0f);
-        EXPECT_GT(wayLength, glm::distance(start, end) * 1.01f);
+            // It comes out of the player's sight, far away: from the side or from behind, or from behind the tower.
+            const glm::vec3 start = crows.passing[0].crow.position;
+            EXPECT_GT(glm::distance(start, Eyes), 50.0f);
+            const bool isAside = glm::dot(glm::normalize(start - Eyes), Look) < 0.45f;
+            const bool isBehindTower = World::TraceBox(World::CollisionWorld(town), glm::dvec3(Eyes), glm::dvec3(start),
+                                                       glm::dvec3(0.0)).fraction < 1.0;
+            EXPECT_TRUE(isAside || isBehindTower);
+
+            glm::vec3 end = start;
+            float wayLength = 0.0f;
+            for (int frame = 1; frame < 60 * 90 && !crows.passing.empty(); ++frame)
+            {
+                UpdateCrows(crows, town, Eyes, Look, static_cast<float>(frame) * Step, Step);
+                if (crows.passing.empty())
+                    break;
+                const glm::vec3 position = crows.passing[0].crow.position;
+                EXPECT_LT(glm::distance(position, end), crows.settings.passingSpeed * 2.0f * Step);
+                EXPECT_GT(position.y, 8.0f);
+                wayLength += glm::distance(position, end);
+                end = position;
+            }
+            EXPECT_TRUE(crows.passing.empty());
+
+            // From somewhere to somewhere else, and not straight.
+            EXPECT_GT(glm::distance(start, end), 60.0f);
+            EXPECT_GT(wayLength, glm::distance(start, end) * 1.01f);
+        }
     }
 
     TEST(Crows, WingsAreMirroredAndBeat)

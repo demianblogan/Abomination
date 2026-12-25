@@ -138,8 +138,12 @@ set(LIBRARY_SOURCES
     Gameplay/Characters/Armor.h
     Gameplay/Characters/CharacterCollision.h
     Gameplay/Characters/CharacterCollision.cpp
+    Gameplay/Characters/PosedBodies.h
+    Gameplay/Characters/PosedBodies.cpp
     Gameplay/Characters/DamageKind.h
     Gameplay/Characters/Health.h
+    Gameplay/Effects/Blood.h
+    Gameplay/Effects/Blood.cpp
     Gameplay/Effects/Crows.h
     Gameplay/Effects/Crows.cpp
     Gameplay/Effects/Effects.h
@@ -164,6 +168,8 @@ set(LIBRARY_SOURCES
     Gameplay/Effects/WorldSounds.cpp
     Gameplay/Enemies/Corpses.h
     Gameplay/Enemies/Corpses.cpp
+    Gameplay/Enemies/LimpBody.h
+    Gameplay/Enemies/LimpBody.cpp
     Gameplay/Enemies/DogMind.h
     Gameplay/Enemies/DogMind.cpp
     Gameplay/Enemies/GroundFit.h
@@ -172,6 +178,7 @@ set(LIBRARY_SOURCES
     Gameplay/Enemies/MonsterDebug.cpp
     Gameplay/Enemies/Monsters.h
     Gameplay/Enemies/Monsters.cpp
+    Gameplay/Enemies/PackSteering.cpp
     Gameplay/Player/DamageReaction.h
     Gameplay/Player/DamageReaction.cpp
     Gameplay/Player/Flashlight.h
@@ -239,6 +246,8 @@ set(LIBRARY_SOURCES
     Physics/CharacterBody.h
     Physics/CharacterMovement.h
     Physics/CharacterMovement.cpp
+    Physics/Ragdoll.h
+    Physics/Ragdoll.cpp
     Platform/Gamepads.h
     Platform/Gamepads.cpp
     Platform/ImGuiPlatformBackend.h
@@ -308,6 +317,8 @@ set(LIBRARY_SOURCES
     Renderer/ReflectionProbes.cpp
     Renderer/PlanarReflection.h
     Renderer/PlanarReflection.cpp
+    Renderer/PuddleMirror.h
+    Renderer/PuddleMirror.cpp
     Renderer/ScreenReflections.h
     Renderer/ScreenReflections.cpp
     Renderer/Water.h
@@ -357,6 +368,8 @@ set(LIBRARY_SOURCES
     Renderer/WeaponWheelRenderer.cpp
     Renderer/Animation/AnimationSampling.h
     Renderer/Animation/AnimationSampling.cpp
+    Renderer/Animation/PosedBody.h
+    Renderer/Animation/PosedBody.cpp
     Renderer/Animation/SkeletonPose.h
     Renderer/Animation/SkeletonPose.cpp
     Renderer/Assets/GLTFLoader.h

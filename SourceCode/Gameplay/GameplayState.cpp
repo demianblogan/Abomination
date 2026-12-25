@@ -75,10 +75,12 @@ namespace Abomination::Gameplay
             const Audio::SoundEventHandle meleeHit =
                 LoadGameSound(audio, "Sounds/Player/HitMelee", 1, Audio::SoundGroup::Effects, 2);
             sounds.hits[static_cast<std::size_t>(DamageKind::Melee)] = meleeHit;
+            // The teeth of a dog, in the flesh of the player: this is the whole sound of its bite.
+            sounds.hits[static_cast<std::size_t>(DamageKind::Bite)] =
+                LoadGameSound(audio, "Sounds/Enemies/Dog/Bite", 1, Audio::SoundGroup::Effects, 2);
             sounds.heartbeat = LoadGameSound(audio, "Sounds/Player/Heartbeat", 1, Audio::SoundGroup::Effects, 2);
 
-            // The blow of a melee hit is quieter: the attacker brings its own sound (the bite of a dog), which the blow
-            // and the cry of the player drowned at full volume.
+            // The blow of a melee hit is quieter: at full volume it drowned the cry of the player.
             audio.GetSoundEvent(meleeHit)->volume = 0.5f;
 
             // A heart always beats at the same pitch: a changing one does not sound like a heart.
@@ -154,10 +156,11 @@ namespace Abomination::Gameplay
         {
             DogSounds sounds;
             sounds.bark = LoadGameSound(audio, "Sounds/Enemies/Dog/Bark", 1, Audio::SoundGroup::Monsters, 2);
-            sounds.bite = LoadGameSound(audio, "Sounds/Enemies/Dog/Bite", 1, Audio::SoundGroup::Monsters, 2);
+            sounds.leap = LoadGameSound(audio, "Sounds/Enemies/Dog/Leap", 1, Audio::SoundGroup::Monsters, 2);
             sounds.land = LoadGameSound(audio, "Sounds/Enemies/Dog/Land", 1, Audio::SoundGroup::Monsters, 2);
             sounds.hurt = LoadGameSound(audio, "Sounds/Enemies/Dog/Hurt", 1, Audio::SoundGroup::Monsters, 2);
             sounds.death = LoadGameSound(audio, "Sounds/Enemies/Dog/Death", 1, Audio::SoundGroup::Monsters, 2);
+            sounds.steps = LoadSurfaceSteps(audio, Audio::SoundGroup::Monsters, 6, 0.7f);
             return sounds;
         }
 
@@ -262,6 +265,7 @@ namespace Abomination::Gameplay
             LoadGameSound(audio, "Sounds/Player/FlashlightClick", 1, Audio::SoundGroup::Effects, 2);
         state.dogSounds = LoadDogSounds(audio);
         state.effects.textures = LoadEffectTextures(renderAssets.textures);
+        state.effects.blood.textures = LoadBloodTextures(renderAssets.textures);
         state.windLitter.texture =
             renderAssets.textures.Load("Textures/Effects/Leaves.png", Core::AssetLifetime::Global);
         state.crows.texture = renderAssets.textures.Load("Textures/Effects/Crow.png", Core::AssetLifetime::Global);

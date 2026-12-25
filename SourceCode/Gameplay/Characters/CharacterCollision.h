@@ -1,6 +1,7 @@
 #pragma once
 
 #include "World/CollisionBrush.h"
+#include "World/CollisionTrace.h"
 
 #include <entt/entt.hpp>
 
@@ -23,4 +24,9 @@ namespace Abomination::Gameplay
     [[nodiscard]] std::span<const World::CollisionBrush> GatherCharacterBoxes(const entt::registry& registry,
                                                                               entt::entity mover,
                                                                               std::vector<World::CollisionBrush>& memory);
+
+    // Nobody may stand on another character: on the back of a dog the player is out of its reach, and it ran on the spot under
+    // them; a dog on another dog looks silly. Standing on something that is not the level (brushes), the mover is pushed off
+    // it, away from the middle of the character below, and falls.
+    void SlideOffCharacters(entt::registry& registry, entt::entity mover, World::BrushSet brushes);
 }

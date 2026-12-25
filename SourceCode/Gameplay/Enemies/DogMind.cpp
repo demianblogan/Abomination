@@ -20,6 +20,9 @@ namespace Abomination::Gameplay
         constexpr float ClimbHeight = 0.6f;
         constexpr float JumpUpCooldown = 1.0f;
 
+        // How long the clip of the leap is in the air (see CLIPS in Tools/Blender/PrepareDog.py).
+        constexpr float LeapClipFlightTime = 0.44f;
+
         // The horizontal part of a direction, of length 1; zero if it has none (straight up or down, or zero).
         glm::vec3 Horizontal(glm::vec3 direction)
         {
@@ -33,12 +36,12 @@ namespace Abomination::Gameplay
             return glm::length(glm::vec3(a.x - b.x, 0.0f, a.z - b.z));
         }
 
-        // The push of a leap that lands where the player is (a throw), and how long it is in the air.
+        // The push of a leap that lands at the player (a throw), and how long it is in the air.
         //
         // Thrown up at speed v, a body rises until gravity g has taken all of v: for v / g seconds, to the height
         // v² / (2g). So rising h takes v = sqrt(2gh), and the whole flight up and down lasts t = 2v / g. To cover the
-        // distance d along the ground in that time it goes d / t. For example, with g = 25 m/s² and h = 0.6 m: v =
-        // sqrt(30) = 5.5 m/s up, t = 0.44 s in the air, and 3 m away 6.8 m/s forward.
+        // distance d along the ground in that time it goes d / t. For example, with g = 25 m/s² and h = 0.7 m: v =
+        // sqrt(35) = 5.9 m/s up, t = 0.47 s in the air, and 3 m away 6.3 m/s forward.
         struct Leap
         {
             glm::vec3 impulse{0.0f};
@@ -54,11 +57,14 @@ namespace Abomination::Gameplay
             const float upSpeed = std::sqrt(2.0f * perception.gravity * apex);
             const float flightTime =
                 upSpeed / perception.gravity + std::sqrt(2.0f * (apex - rise) / perception.gravity);
-            const float distance = HorizontalDistance(perception.playerPosition, perception.position);
+
+            // Ahead of a running player (see DogSettings::leapLead).
+            const glm::vec3 target = perception.playerPosition + perception.playerVelocity * (flightTime * settings.leapLead);
+            const float distance = HorizontalDistance(target, perception.position);
             const float forwardSpeed = std::min(distance / flightTime, settings.leapSpeedMaximum);
 
             return Leap{
-                .impulse = Horizontal(perception.playerPosition - perception.position) * forwardSpeed +
+                .impulse = Horizontal(target - perception.position) * forwardSpeed +
                            glm::vec3(0.0f, upSpeed, 0.0f),
                 .flightTime = flightTime,
             };
@@ -77,6 +83,17 @@ namespace Abomination::Gameplay
             Enter(mind, DogState::Idle);
             mind.idleDuration = random.GetFloat(settings.idleTimeMinimum, settings.idleTimeMaximum);
             mind.isSniffing = random.GetFloat(0.0f, 1.0f) < 0.5f;
+        }
+
+        // The leap at the player, rise higher than it stands. It lasts until its flight is known (when it pushes off).
+        void EnterLeap(DogMind& mind, const DogSettings& settings, Core::Random& random, float rise)
+        {
+            Enter(mind, DogState::Leap);
+            mind.timeSinceLeap = 0.0f;
+            mind.leapInterval = random.GetFloat(settings.leapIntervalMinimum, settings.leapIntervalMaximum);
+            mind.leapRise = rise;
+            mind.leapFlightTime = LeapClipFlightTime;
+            mind.leapEndTime = settings.leapTakeoffTime + settings.leapRecoveryTime;
         }
 
         // A patrol to a random point at most patrolRadius from home (where it appeared).
@@ -132,8 +149,13 @@ namespace Abomination::Gameplay
         const bool isOnSameLevel =
             std::abs(perception.playerPosition.y - perception.position.y) <= settings.attackHeightDifference;
 
-        // A hit makes it flinch, whatever it does, except in the middle of a leap or a bite.
-        if (perception.wasHurt && perception.isPlayerAlive && mind.state != DogState::Leap && mind.state != DogState::Bite)
+        // How far the player will be when a leap started now pushes off: one who runs away is let come closer first.
+        const float takeoffDistance = HorizontalDistance(
+            perception.playerPosition + perception.playerVelocity * settings.leapTakeoffTime, perception.position);
+        const bool isInLeapRange = perception.isLeapWayClear && takeoffDistance <= settings.leapRange;
+
+        // A hit makes it flinch, whatever it does, except in the middle of a leap.
+        if (perception.wasHurt && perception.isPlayerAlive && mind.state != DogState::Leap)
             Enter(mind, DogState::Pain);
 
         // First the transitions, then what it does in the state it is in.
@@ -162,35 +184,18 @@ namespace Abomination::Gameplay
         case DogState::Chase:
             if (!perception.isPlayerAlive || playerDistance > settings.loseDistance)
                 EnterIdle(mind, settings, random);
-            else if (isOnSameLevel && playerDistance <= settings.biteRange)
-                Enter(mind, DogState::Bite);
             // The player is up on something it cannot walk onto, but not too high (the altar): it jumps up to them.
             else if (perception.playerFeetAbove > ClimbHeight && perception.playerFeetAbove <= settings.jumpUpHeight &&
-                     playerDistance <= settings.leapRangeMaximum && mind.timeSinceLeap >= JumpUpCooldown)
-            {
-                Enter(mind, DogState::Leap);
-                mind.timeSinceLeap = 0.0f;
-                mind.leapRise = perception.playerFeetAbove;
-                mind.leapEndTime = settings.leapTakeoffTime + settings.leapRecoveryTime;
-            }
-            else if (isOnSameLevel && playerDistance >= settings.leapRangeMinimum &&
-                     playerDistance <= settings.leapRangeMaximum &&
-                     mind.timeSinceLeap >= settings.leapCooldown && CanSeePlayer(perception, settings))
-            {
-                Enter(mind, DogState::Leap);
-                mind.timeSinceLeap = 0.0f;
-                mind.leapRise = 0.0f;
-                mind.leapEndTime = settings.leapTakeoffTime + settings.leapRecoveryTime;
-            }
+                     perception.isLeapWayClear && playerDistance <= settings.leapRange &&
+                     mind.timeSinceLeap >= JumpUpCooldown)
+                EnterLeap(mind, settings, random, perception.playerFeetAbove);
+            else if (isOnSameLevel && isInLeapRange && mind.timeSinceLeap >= mind.leapInterval &&
+                     CanSeePlayer(perception, settings))
+                EnterLeap(mind, settings, random, 0.0f);
             break;
 
         case DogState::Leap:
             if (mind.stateTime >= mind.leapEndTime)
-                Enter(mind, DogState::Chase);
-            break;
-
-        case DogState::Bite:
-            if (mind.stateTime >= settings.biteDuration)
                 Enter(mind, DogState::Chase);
             break;
 
@@ -204,7 +209,7 @@ namespace Abomination::Gameplay
         switch (mind.state)
         {
         case DogState::Idle:
-            decision.animation = mind.isSniffing ? "Idle_2_HeadLow" : "Idle";
+            decision.animation = mind.isSniffing ? "Sniff" : "Idle";
             break;
 
         case DogState::Patrol:
@@ -237,60 +242,55 @@ namespace Abomination::Gameplay
                 decision.animation = "Idle";
                 break;
             }
+            if (isOnSameLevel && playerDistance <= settings.standOffDistance && !perception.wayPoint.has_value())
+            {
+                // Next to the player before it may leap again: it does not push into them, but stands ready.
+                decision.faceDirection = toPlayer;
+                decision.animation = "Idle";
+                break;
+            }
             // At the player, or at the next corner of the path around what is in the way.
             decision.faceDirection = Horizontal(perception.wayPoint.value_or(perception.playerPosition) - perception.position);
             decision.speed = settings.runSpeed;
-            decision.animation = "Gallop";
+            decision.animation = "Run";
             decision.animationSpeed = settings.runAnimationSpeed;
             break;
 
         case DogState::Leap:
-        case DogState::Bite:
         {
-            const bool isLeap = mind.state == DogState::Leap;
             decision.faceDirection = toPlayer;
             decision.turnSpeed = settings.runTurnSpeed;
-            decision.animation = isLeap ? "Gallop_Jump" : "Attack";
-            const bool isInReach = perception.isPlayerAlive && isOnSameLevel && playerDistance <= settings.biteReach;
-            if (isLeap)
+            decision.animation = "Leap";
+
+            // It crouches, then pushes off at the moment its clip does, towards where the player is now.
+            if (!mind.hasLeapt && mind.stateTime >= settings.leapTakeoffTime)
             {
-                // It crouches, then pushes off at the moment its clip does, towards where the player is now.
-                if (!mind.hasLeapt && mind.stateTime >= settings.leapTakeoffTime)
-                {
-                    mind.hasLeapt = true;
-                    const Leap leap = CalculateLeap(perception, settings, mind.leapRise);
-                    decision.impulse = leap.impulse;
+                mind.hasLeapt = true;
+                const Leap leap = CalculateLeap(perception, settings, mind.leapRise);
+                decision.impulse = leap.impulse;
 
-                    // It is in the air until it lands (see CalculateLeap), then recovers.
-                    mind.leapEndTime = mind.stateTime + leap.flightTime + settings.leapRecoveryTime;
-                }
-
-                // In the air it bites the moment it reaches the player: a leap that lands on them hurts at once, one
-                // that falls short does not hurt at all. Not while it still crouches.
-                if (mind.hasLeapt && !mind.hasBitten && isInReach)
-                {
-                    mind.hasBitten = true;
-                    decision.bites = true;
-                }
+                // It is in the air until it lands (see CalculateLeap), then recovers.
+                mind.leapFlightTime = leap.flightTime;
+                mind.leapEndTime = mind.stateTime + leap.flightTime + settings.leapRecoveryTime;
             }
-            else
+
+            // In the air the clip plays as fast as it takes to land with the dog: slower on a long flight up.
+            const bool isInAir = mind.hasLeapt && mind.stateTime < mind.leapEndTime - settings.leapRecoveryTime;
+            decision.animationSpeed = isInAir ? LeapClipFlightTime / mind.leapFlightTime : 1.0f;
+
+            // In the air it bites the moment it reaches the player: a leap that lands on them hurts at once, one that
+            // falls short does not hurt at all. Not while it still crouches.
+            const bool isInReach = perception.isPlayerAlive && isOnSameLevel && playerDistance <= settings.biteReach;
+            if (mind.hasLeapt && !mind.hasBitten && isInReach)
             {
-                // Until the teeth close it keeps running in at a player who stepped back.
-                if (!mind.hasBitten && playerDistance > settings.biteRange * 0.8f)
-                {
-                    decision.speed = settings.runSpeed;
-                }
-                if (!mind.hasBitten && mind.stateTime >= settings.biteTime)
-                {
-                    mind.hasBitten = true;
-                    decision.bites = isInReach;
-                }
+                mind.hasBitten = true;
+                decision.bites = true;
             }
             break;
         }
 
         case DogState::Pain:
-            decision.animation = "Idle_HitReact1";
+            decision.animation = "Pain";
             break;
         }
 

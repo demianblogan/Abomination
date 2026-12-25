@@ -19,6 +19,7 @@ namespace Abomination::Input
 namespace Abomination::Renderer
 {
     class DebugLines;
+    class ModelStore;
 }
 
 namespace Abomination::World
@@ -43,8 +44,11 @@ namespace Abomination::Gameplay
     //
     // Shots start at the eyes, not at the muzzle of the weapon in the hands, like in nearly every shooter: the pellets
     // go where the middle of the screen points, even when the barrel is at the edge of the screen or close to a wall.
+    //
+    // What is hurt bleeds from its skin as it is posed now (models: those of the creatures), not from its box.
     bool UpdateWeapon(GameplayState& state, entt::registry& registry, const Input::ActionStates& actions, bool canShoot,
-                      World::BrushSet brushes, Audio::AudioEngine& audio, float tickDuration);
+                      World::BrushSet brushes, const Renderer::ModelStore& models, Audio::AudioEngine& audio,
+                      float tickDuration);
 
     // Draws the pellets of the last shot for a moment after it: a line from the start to the end of every pellet and a
     // small box where it hit.

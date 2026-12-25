@@ -212,17 +212,18 @@ namespace Abomination::Gameplay
 
         // Attack.
         file.Bind("dog.damage", dog.damage);
-        file.Bind("dog.bite_range", dog.biteRange);
-        file.Bind("dog.bite_time", dog.biteTime);
+        file.Bind("dog.push", dog.push);
         file.Bind("dog.bite_reach", dog.biteReach);
         file.Bind("dog.attack_height_difference", dog.attackHeightDifference);
-        file.Bind("dog.leap_range_minimum", dog.leapRangeMinimum);
-        file.Bind("dog.leap_range_maximum", dog.leapRangeMaximum);
+        file.Bind("dog.leap_range", dog.leapRange);
         file.Bind("dog.leap_takeoff_time", dog.leapTakeoffTime);
         file.Bind("dog.leap_height", dog.leapHeight);
         file.Bind("dog.leap_speed_maximum", dog.leapSpeedMaximum);
+        file.Bind("dog.leap_lead", dog.leapLead);
         file.Bind("dog.leap_recovery_time", dog.leapRecoveryTime);
-        file.Bind("dog.leap_cooldown", dog.leapCooldown);
+        file.Bind("dog.leap_interval_minimum", dog.leapIntervalMinimum);
+        file.Bind("dog.leap_interval_maximum", dog.leapIntervalMaximum);
+        file.Bind("dog.stand_off_distance", dog.standOffDistance);
         file.Bind("dog.jump_up_height", dog.jumpUpHeight);
 
         // Ground.
@@ -235,7 +236,23 @@ namespace Abomination::Gameplay
 
         // What stays of the dead.
         file.Bind("bodies.maximum", gameplay.maximumCorpses);
+        CorpseSettings& corpse = gameplay.corpseSettings;
+        file.Bind("bodies.pellet_push", corpse.pelletPush);
+        file.Bind("bodies.axe_push", corpse.axePush);
+        file.Bind("bodies.push_reach", corpse.pushReach);
+        file.Bind("bodies.lift", corpse.lift);
+        file.Bind("bodies.friction", corpse.ragdoll.friction);
+        file.Bind("bodies.damping", corpse.ragdoll.damping);
+        file.Bind("bodies.joint_damping", corpse.ragdoll.jointDamping);
+        file.Bind("bodies.joint_stiffness", corpse.ragdoll.jointStiffness);
         file.Bind("gibs.burst_damage", gameplay.gibs.settings.burstDamage);
+        file.Bind("gibs.burst_distance", gameplay.gibs.settings.burstDistance);
+        file.Bind("gibs.speed", gameplay.gibs.settings.speed);
+        file.Bind("gibs.shot_speed", gameplay.gibs.settings.shotSpeed);
+        file.Bind("gibs.up_speed", gameplay.gibs.settings.upSpeed);
+        file.Bind("gibs.spin_speed", gameplay.gibs.settings.spinSpeed);
+        file.Bind("gibs.bounce", gameplay.gibs.settings.bounce);
+        file.Bind("gibs.slide", gameplay.gibs.settings.slide);
         file.Bind("gibs.maximum_groups", gameplay.gibs.settings.maximumGroups);
     }
 
@@ -253,10 +270,13 @@ namespace Abomination::Gameplay
         file.Bind("dust.speed", effects.dustSpeed);
         file.Bind("dust.lifetime", effects.dustLifetime);
         file.Bind("dust.half_size", effects.dustHalfSize);
-        file.Bind("blood.count", effects.bloodCount);
-        file.Bind("blood.speed", effects.bloodSpeed);
-        file.Bind("blood.lifetime", effects.bloodLifetime);
-        file.Bind("blood.half_size", effects.bloodHalfSize);
+        BloodSettings& blood = gameplay.effects.blood.settings;
+        file.Bind("blood.drop_count", blood.dropCount);
+        file.Bind("blood.speed", blood.speed);
+        file.Bind("blood.size", blood.size);
+        file.Bind("blood.stain_chance", blood.stainChance);
+        file.Bind("blood.maximum_stains", blood.maximumStainCount);
+        file.Bind("blood.flesh_distance", blood.fleshDistance);
         file.Bind("muzzle.flash_duration", effects.flashDuration);
         file.Bind("muzzle.flash_half_size", effects.flashHalfSize);
         file.Bind("muzzle.flash_glow", effects.flashGlow);

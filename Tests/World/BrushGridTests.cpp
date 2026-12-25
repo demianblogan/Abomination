@@ -72,6 +72,36 @@ namespace Abomination::World
             EXPECT_LT(found[index - 1], found[index]);
     }
 
+    TEST(BrushGridTests, TracesInABoxNeedOnlyTheBrushesGatheredForIt)
+    {
+        const std::vector<CollisionBrush> brushes = MakeField();
+        const BrushGrid grid(brushes);
+        const glm::dvec3 center(80.0, 3.0, 120.0);
+
+        // The same brushes with the grid and without it, and far fewer than all.
+        std::vector<std::uint32_t> found, foundWithoutGrid;
+        GatherBrushesInBox(BrushSet(brushes, &grid), {.minimum = center - 4.0, .maximum = center + 4.0}, found);
+        GatherBrushesInBox(BrushSet(brushes), {.minimum = center - 4.0, .maximum = center + 4.0}, foundWithoutGrid);
+        EXPECT_EQ(found, foundWithoutGrid);
+        ASSERT_FALSE(found.empty());
+        EXPECT_LT(found.size(), brushes.size() / 10);
+
+        BrushSet around(brushes, &grid);
+        around.nearBrushes = &found;
+        std::mt19937 random(3);
+        std::uniform_real_distribution<double> step(-3.4, 3.4);
+        for (int index = 0; index < 500; ++index)
+        {
+            const glm::dvec3 start = center + glm::dvec3(step(random), step(random), step(random));
+            const glm::dvec3 end = center + glm::dvec3(step(random), step(random), step(random));
+            const TraceResult all = TraceBox(CollisionWorld(brushes), start, end, glm::dvec3(0.5));
+            const TraceResult few = TraceBox(CollisionWorld(around), start, end, glm::dvec3(0.5));
+            EXPECT_EQ(few.fraction, all.fraction) << "trace " << index;
+            EXPECT_EQ(few.hitNormal, all.hitNormal) << "trace " << index;
+            EXPECT_EQ(few.startsInSolid, all.startsInSolid) << "trace " << index;
+        }
+    }
+
     TEST(BrushGridTests, AWayOutsideTheGridGathersOnlyTheLargeBrushes)
     {
         const std::vector<CollisionBrush> brushes = MakeField();

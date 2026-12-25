@@ -53,7 +53,8 @@ namespace Abomination
             {"TextureSmoothingOn", [](GameOptions& options) { options.graphics.areTexturesSmoothed = true; }},
         }};
 
-        constexpr std::array<HintPicture, 3> Shadows = {{
+        constexpr std::array<HintPicture, 4> Shadows = {{
+            {"DynamicShadowsOff", [](GameOptions& options) { options.graphics.shadows = UI::GraphicsQuality::Off; }},
             {"DynamicShadowsLow", [](GameOptions& options) { options.graphics.shadows = UI::GraphicsQuality::Low; }},
             {"DynamicShadowsMedium", [](GameOptions& options) { options.graphics.shadows = UI::GraphicsQuality::Medium; }},
             {"DynamicShadowsHigh", [](GameOptions& options) { options.graphics.shadows = UI::GraphicsQuality::High; }},
@@ -218,8 +219,8 @@ namespace Abomination
             {.key = "dynamic-shadows",
              .place = {740.0, -2740.0, -22.0, 90.0, -32.0},
              .dogDistance = 2.0f,
-             .width = 0.32f,
-             .middle = {0.42f, 0.5f},
+             .width = 0.42f,
+             .middle = {0.42f, 0.6f},
              .isWeaponShown = false,
              .isWindSeen = false,
              .pictures = Shadows},

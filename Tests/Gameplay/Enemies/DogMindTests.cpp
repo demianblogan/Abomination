@@ -73,7 +73,7 @@ namespace Abomination::Gameplay
 
         const DogDecision decision = RunMind(mind, PlayerInFront(10.0f), settings, settings.alertTime + 0.1f, random);
         EXPECT_EQ(mind.state, DogState::Chase);
-        EXPECT_EQ(decision.animation, "Gallop");
+        EXPECT_EQ(decision.animation, "Run");
         EXPECT_FLOAT_EQ(decision.speed, settings.runSpeed);
         EXPECT_LT(decision.faceDirection.z, -0.99f);
     }
@@ -117,7 +117,7 @@ namespace Abomination::Gameplay
         // It crouches first: no push until the takeoff time.
         const DogDecision crouch = Step(mind, perception, settings, random);
         EXPECT_EQ(mind.state, DogState::Leap);
-        EXPECT_EQ(crouch.animation, "Gallop_Jump");
+        EXPECT_EQ(crouch.animation, "Leap");
         EXPECT_EQ(crouch.impulse, glm::vec3(0.0f));
 
         DogDecision leap;
@@ -125,10 +125,10 @@ namespace Abomination::Gameplay
             leap = Step(mind, perception, settings, random);
         EXPECT_NEAR(mind.stateTime, settings.leapTakeoffTime, Tick);
 
-        // Aimed to land 3 m ahead: up at sqrt(2 g h) = sqrt(2 × 25 × 0.6) = 5.48 m/s, in the air 2 × 5.48 / 25 =
-        // 0.44 s, forward 3 / 0.44 = 6.85 m/s.
-        EXPECT_NEAR(leap.impulse.y, 5.477f, 0.01f);
-        EXPECT_NEAR(leap.impulse.z, -6.847f, 0.01f);
+        // Aimed to land 3 m ahead: up at sqrt(2 g h) = sqrt(2 × 25 × 0.7) = 5.92 m/s, in the air 2 × 5.92 / 25 =
+        // 0.473 s, forward 3 / 0.473 = 6.34 m/s.
+        EXPECT_NEAR(leap.impulse.y, 5.916f, 0.01f);
+        EXPECT_NEAR(leap.impulse.z, -6.339f, 0.01f);
 
         // The mind does not move the dog: the player stays 3 m from where it perceives itself, and the leap misses
         // (the bite reaches 1.7 m).
@@ -138,22 +138,74 @@ namespace Abomination::Gameplay
         EXPECT_EQ(bites, 0);
     }
 
-    TEST(DogMind, BitesStandingNextToPlayer)
+    TEST(DogMind, LeapLandsWithinReachOfPlayerRunningAway)
+    {
+        DogMind mind{.state = DogState::Chase};
+        Core::Random random(15);
+        const DogSettings settings;
+
+        // Running away at 7 m/s from 5 m they would be 6.75 m away when it pushes off: too far, it runs on.
+        DogPerception perception = PlayerInFront(5.0f);
+        perception.playerVelocity = {0.0f, 0.0f, -7.0f};
+        static_cast<void>(Step(mind, perception, settings, random));
+        EXPECT_EQ(mind.state, DogState::Chase);
+
+        // From the farthest it leaps at them: the player runs on all the time, through the crouch and the flight.
+        float playerDistance = settings.leapRange - 7.0f * settings.leapTakeoffTime - 0.01f;
+        DogDecision leap;
+        while (!mind.hasLeapt && mind.stateTime < 1.0f)
+        {
+            perception.playerPosition.z = -playerDistance;
+            leap = Step(mind, perception, settings, random);
+            playerDistance += 7.0f * Tick;
+        }
+        ASSERT_TRUE(mind.hasLeapt);
+        const float landing = -leap.impulse.z * mind.leapFlightTime;
+        EXPECT_LT(playerDistance + 7.0f * mind.leapFlightTime - landing, settings.biteReach);
+    }
+
+    TEST(DogMind, DoesNotLeapOverAnotherDog)
+    {
+        DogMind mind{.state = DogState::Chase};
+        Core::Random random(4);
+        const DogSettings settings;
+        DogPerception perception = PlayerInFront(3.0f);
+        perception.isLeapWayClear = false;
+
+        const DogDecision run = Step(mind, perception, settings, random);
+        EXPECT_EQ(mind.state, DogState::Chase);
+        EXPECT_GT(run.speed, 0.0f);
+
+        perception.isLeapWayClear = true;
+        static_cast<void>(Step(mind, perception, settings, random));
+        EXPECT_EQ(mind.state, DogState::Leap);
+    }
+
+    TEST(DogMind, LeapsAlsoAtPlayerNextToIt)
     {
         DogMind mind{.state = DogState::Chase};
         Core::Random random(5);
         const DogSettings settings;
         const DogPerception perception = PlayerInFront(1.0f);
 
-        const DogDecision first = Step(mind, perception, settings, random);
-        EXPECT_EQ(mind.state, DogState::Bite);
-        EXPECT_EQ(first.animation, "Attack");
-        EXPECT_FLOAT_EQ(first.speed, 0.0f);
+        static_cast<void>(Step(mind, perception, settings, random));
+        ASSERT_EQ(mind.state, DogState::Leap);
 
         int bites = 0;
-        for (float time = 0.0f; time < settings.biteDuration - 0.05f; time += Tick)
+        while (mind.state == DogState::Leap)
             bites += Step(mind, perception, settings, random).bites ? 1 : 0;
         EXPECT_EQ(bites, 1);
+
+        // Until it may leap again it stands facing the player; then it leaps.
+        const DogDecision waiting = Step(mind, perception, settings, random);
+        EXPECT_EQ(mind.state, DogState::Chase);
+        EXPECT_FLOAT_EQ(waiting.speed, 0.0f);
+        EXPECT_LT(waiting.faceDirection.z, -0.99f);
+        while (mind.state == DogState::Chase && mind.timeSinceLeap < 10.0f)
+            static_cast<void>(Step(mind, perception, settings, random));
+        EXPECT_EQ(mind.state, DogState::Leap);
+        EXPECT_GE(mind.leapInterval, settings.leapIntervalMinimum);
+        EXPECT_LE(mind.leapInterval, settings.leapIntervalMaximum);
     }
 
     TEST(DogMind, HitMakesItFlinchThenChase)
@@ -166,7 +218,7 @@ namespace Abomination::Gameplay
 
         const DogDecision decision = Step(mind, perception, settings, random);
         EXPECT_EQ(mind.state, DogState::Pain);
-        EXPECT_EQ(decision.animation, "Idle_HitReact1");
+        EXPECT_EQ(decision.animation, "Pain");
 
         perception.wasHurt = false;
         static_cast<void>(RunMind(mind, perception, settings, settings.painTime + 0.1f, random));
@@ -220,24 +272,6 @@ namespace Abomination::Gameplay
         // Landing on the player on the next tick: the bite comes at once, and only once.
         EXPECT_TRUE(Step(mind, PlayerInFront(1.0f), settings, random).bites);
         EXPECT_FALSE(Step(mind, PlayerInFront(1.0f), settings, random).bites);
-    }
-
-    TEST(DogMind, BiteRunsInAtPlayerSteppingBack)
-    {
-        DogMind mind{.state = DogState::Chase};
-        Core::Random random(10);
-        const DogSettings settings;
-
-        static_cast<void>(Step(mind, PlayerInFront(1.2f), settings, random));
-        ASSERT_EQ(mind.state, DogState::Bite);
-
-        // The player stepped back to 1.5 m: the dog runs in until the teeth close (still within its reach of 1.7 m).
-        const DogDecision decision = Step(mind, PlayerInFront(1.5f), settings, random);
-        EXPECT_FLOAT_EQ(decision.speed, settings.runSpeed);
-        int bites = 0;
-        for (float time = 0.0f; time < settings.biteTime + 0.05f; time += Tick)
-            bites += Step(mind, PlayerInFront(1.5f), settings, random).bites ? 1 : 0;
-        EXPECT_EQ(bites, 1);
     }
 
     TEST(DogMind, ChaseRunsToTheNextCornerOfThePath)

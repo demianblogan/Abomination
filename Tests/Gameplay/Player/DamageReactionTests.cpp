@@ -4,6 +4,7 @@
 #include "Core/Scene/Transform.h"
 #include "Gameplay/Characters/Armor.h"
 #include "Gameplay/Characters/Health.h"
+#include "Physics/CharacterBody.h"
 
 #include <gtest/gtest.h>
 
@@ -60,6 +61,18 @@ namespace Abomination::Gameplay
         // A blow without a source has no direction.
         DamagePlayer(player.state, player.registry, player.audio, {.amount = 10.0f});
         EXPECT_FALSE(player.GetReaction().lastDamageDirection.has_value());
+    }
+
+    TEST(DamageReaction, BlowThrowsThePlayerAwayFromItsSource)
+    {
+        TestPlayer player;
+        const auto& body = player.registry.emplace<Physics::CharacterBody>(player.state.player);
+
+        // From the right (and above): thrown to the left, along the ground.
+        DamagePlayer(player.state, player.registry, player.audio,
+                     {.amount = 10.0f, .sourcePosition = glm::vec3(3, 5, 0), .push = 4.0f});
+        EXPECT_NEAR(body.velocity.x, -4.0f, 1e-4f);
+        EXPECT_NEAR(body.velocity.y, 0.0f, 1e-4f);
     }
 
     TEST(DamageReaction, InvulnerablePlayerFeelsTheBlowButLosesNothing)
@@ -124,7 +137,7 @@ namespace Abomination::Gameplay
     TEST(DamageReaction, BlowSplitsTheColorsForAMoment)
     {
         TestPlayer player;
-        DamagePlayer(player.state, player.registry, player.audio, {.amount = 15.0f});
+        DamagePlayer(player.state, player.registry, player.audio, {.amount = 7.5f});
         const DamageReaction& reaction = player.GetReaction();
 
         // Half of aberrationFullDamage: half split; a weaker blow after it does not weaken it.

@@ -55,6 +55,10 @@ set(TEST_SOURCES
     Gameplay/Characters/HealthTests.cpp
     Gameplay/Enemies/DogMindTests.cpp
     Gameplay/Enemies/GroundFitTests.cpp
+    Gameplay/Enemies/LimpBodyTests.cpp
+    Gameplay/Enemies/PackSteeringTests.cpp
+    Gameplay/Effects/BloodTests.cpp
+    Gameplay/Effects/GibsTests.cpp
     Gameplay/Effects/EffectsTests.cpp
     Gameplay/Effects/FiresTests.cpp
     Gameplay/Effects/CrowsTests.cpp
@@ -93,6 +97,7 @@ set(TEST_SOURCES
     Navigation/NavMeshTests.cpp
     Physics/CharacterMovementMapTests.cpp
     Physics/CharacterMovementTests.cpp
+    Physics/RagdollTests.cpp
 
     Platform/GamepadsTests.cpp
     Platform/RmlUiFileInterfaceTests.cpp
@@ -100,6 +105,7 @@ set(TEST_SOURCES
     Platform/WindowSizingTests.cpp
 
     Renderer/Animation/AnimationSamplingTests.cpp
+    Renderer/Animation/PosedBodyTests.cpp
     Renderer/Animation/SkeletonPoseTests.cpp
     Renderer/Assets/GLTFLoaderTests.cpp
     Renderer/Assets/MaterialFilesTests.cpp
@@ -113,6 +119,7 @@ set(TEST_SOURCES
     Renderer/BloomTests.cpp
     Renderer/ReflectionProbesTests.cpp
     Renderer/PlanarReflectionTests.cpp
+    Renderer/PuddleMirrorTests.cpp
     Renderer/ColorGradeTests.cpp
     Renderer/RenderSettingsFileTests.cpp
     Renderer/MotionBlurTests.cpp

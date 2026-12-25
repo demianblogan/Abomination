@@ -233,7 +233,6 @@ namespace Abomination::Gameplay
             .smoke = load("Smoke"),
             .dust = load("Dust"),
             .pelletMark = load("PelletMark"),
-            .blood = load("Blood"),
             .woodChip = load("WoodChip"),
             .earthClod = load("EarthClod"),
             .waterDrop = load("WaterDrop"),
@@ -339,31 +338,6 @@ namespace Abomination::Gameplay
         });
     }
 
-    void SpawnBloodImpact(Effects& effects, const glm::vec3& point, const glm::vec3& direction)
-    {
-        const EffectSettings& settings = effects.settings;
-        Core::Random& random = effects.random;
-
-        // The drops fly on mostly the way the pellet went (out of the other side), some back towards the shooter.
-        for (int drop = 0; drop < settings.bloodCount; ++drop)
-        {
-            const glm::vec3 axis = random.GetFloat(0.0f, 1.0f) < 0.7f ? direction : -direction;
-            effects.particles.Emit(Particle{
-                .position = point,
-                .velocity = RandomDirectionAround(random, axis, 0.4f) * settings.bloodSpeed * random.GetFloat(0.5f, 1.2f),
-                .lifetime = settings.bloodLifetime * random.GetFloat(0.7f, 1.3f),
-                .startHalfSize = settings.bloodHalfSize,
-                .endHalfSize = settings.bloodHalfSize * 0.7f,
-                .rotation = random.GetFloat(0.0f, 2.0f * std::numbers::pi_v<float>),
-                .startColor = {1.0f, 1.0f, 1.0f, 1.0f},
-                .endColor = {1.0f, 1.0f, 1.0f, 0.0f},
-                .gravityScale = 1.0f,
-                .drag = 0.5f,
-                .texture = effects.textures.blood,
-            });
-        }
-    }
-
     void SpawnMuzzleSmoke(Effects& effects, const glm::vec3& muzzle, const glm::vec3& forward)
     {
         const EffectSettings& settings = effects.settings;
@@ -390,6 +364,7 @@ namespace Abomination::Gameplay
 
     void AddDecalSprites(const Effects& effects, Renderer::SpriteBatch& batch)
     {
+        AddStainSprites(effects.blood, batch);
         for (const Decal& decal : effects.decals)
         {
             // The two directions lying on the wall, turned by the rotation of the mark.
@@ -422,5 +397,6 @@ namespace Abomination::Gameplay
         effects.particles.Clear();
         effects.decals.clear();
         effects.ripples.clear();
+        ClearBlood(effects.blood);
     }
 }

@@ -17,7 +17,7 @@ a version, with no date (see the sketches at the end of
 | Splash screen | The picture of the studio, Alone Bull, for 2 s (any key skips it); a sound later |
 | Main menu | A still view up at the church of level 1-1 in the fog, the title ABOMINATION in tarnished bronze over drifting smoke and embers. PLAY (NEW GAME; CONTINUE, LOAD GAME and SELECT LEVEL once there are saves), OPTIONS, ACHIEVEMENTS (later), CREDITS (a letter from the author), QUIT. The options: DISPLAY, GRAPHICS, AUDIO, CONTROLS, GAMEPLAY, LANGUAGE; no difficulty setting, the game grows harder through the campaign |
 | Loading screen | A picture of the level between two bars of blackened iron, its number and name, a groove filling with blood; then a key to start |
-| Level 1-1 | The finished level (below): the axe and the shotgun, switched by the wheel, <kbd>1</kbd> and <kbd>2</kbd> or a weapon wheel on <kbd>Q</kbd>; two breeds of dogs and villagers (men and women in three kinds of clothes); health, armor and shells; music and the sounds of the place |
+| Level 1-1 | The finished level (below): the axe and the shotgun, switched by the wheel, <kbd>1</kbd> and <kbd>2</kbd> or a weapon wheel on <kbd>Q</kbd>; dogs and villagers (men with pitchforks in three kinds of clothes, women with sickles); health, armor and shells; music and the sounds of the place |
 | Pause | <kbd>Esc</kbd> stops the game: go on, the options, the main menu, quit |
 | The end | The door of the cellar under the church: a screen of the level complete with the credits, then the main menu |
 
@@ -102,7 +102,7 @@ violent man, and the level around them answers:
 4. About 10 more seconds, and he jumps down into a long wide street where
    dogs roam everywhere. He fights his way through to the church.
 5. Inside he meets the second enemy: **villagers** who look like zombies —
-   women, men, even children — with scythes, sickles and clubs.
+   men with pitchforks, women who throw their sickles.
 6. After the main hall is cleared, he sees the door to the cellar. Reaching
    it ends the level.
 
@@ -264,6 +264,5 @@ in the catacombs: before that the player has none.
   level, like the secrets of Quake.
 - Who writes the letters of episodes 2 to 4, and whether his wife writes any
   of them.
-- Enemy children may affect the age rating and the rules of some stores.
 - The enemies of the later levels: a half-zombie skeleton and a bloated flesh
   monster with a chain are in concept.

@@ -508,6 +508,7 @@ namespace Abomination::World
                          levelMesh.lightmap.faces.size(), level.m_statistics.lightmapFill * 100.0);
         level.m_lightmap = std::move(levelMesh.lightmap);
         level.m_skyPolygons = std::move(levelMesh.skyPolygons);
+        level.m_puddles = std::move(levelMesh.puddles);
 
         return level;
     }

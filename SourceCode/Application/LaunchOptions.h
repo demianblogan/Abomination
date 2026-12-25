@@ -35,6 +35,10 @@ namespace Abomination
         // light costs (Tools/Profiling/Capture.ps1 -Flashlight).
         bool isFlashlightOn = false;
 
+        // --dogs=5: a pack of so many dogs (at most LargestPack) in front of the player as the level starts: with --benchmark
+        // it measures what a fight costs. 0: only the monsters of the map.
+        int packSize = 0;
+
         // --sweep: the render sweep (see Application/RenderSweep.h): the view stands still at the start of the map (or at
         // --start), the renderer turns its features off one at a time, and the game writes what each costs and closes.
         // --sweep=ao,fog measures only the steps of these keys (see RenderSweepStep::key); sweepSteps holds them.
@@ -80,6 +84,9 @@ namespace Abomination
 
     // How long a benchmark runs, in seconds of game time.
     constexpr int BenchmarkDuration = 20;
+
+    // --dogs: the most dogs it places.
+    constexpr int LargestPack = 20;
 
     // --screenshot: how long the menu is seen before its scene is saved, and the file (next to the executable).
     constexpr float ScreenshotDelay = 3.0f;

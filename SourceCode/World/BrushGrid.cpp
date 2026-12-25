@@ -3,10 +3,12 @@
 #include "Core/Profiling/ProfileZone.h"
 
 #include <glm/common.hpp>
+#include <glm/vector_relational.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numeric>
 
 namespace Abomination::World
 {
@@ -149,6 +151,27 @@ namespace Abomination::World
         // so the same brush wins when two are hit at the same fraction.
         std::ranges::sort(found);
         found.erase(std::ranges::unique(found).begin(), found.end());
+    }
+
+    void GatherBrushesInBox(const BrushSet& set, const Core::BoundingBox& box, std::vector<std::uint32_t>& found)
+    {
+        const auto isOutside = [&](std::uint32_t index)
+        {
+            const Core::BoundingBox& bounds = set.brushes[index].bounds;
+            return glm::any(glm::lessThan(bounds.maximum, box.minimum)) ||
+                   glm::any(glm::greaterThan(bounds.minimum, box.maximum));
+        };
+        if (set.grid != nullptr)
+        {
+            const glm::dvec3 center = (box.minimum + box.maximum) * 0.5;
+            set.grid->GatherBrushesNearWay(center, center, (box.maximum - box.minimum) * 0.5, 0.0, found);
+        }
+        else
+        {
+            found.resize(set.brushes.size());
+            std::iota(found.begin(), found.end(), std::uint32_t{0});
+        }
+        std::erase_if(found, isOutside);
     }
 
     std::size_t BrushGrid::GetBrushCount() const noexcept

@@ -10,6 +10,7 @@
 
 #include <array>
 #include <optional>
+#include <span>
 
 #include <entt/entt.hpp>
 
@@ -21,6 +22,7 @@ namespace Abomination::World
 namespace Abomination::Gameplay
 {
     struct Effects;
+    class PosedBodies;
 
     // Where the axe is at one moment of a swing, relative to where it is held (see WeaponViewModel::offset and rotation):
     // moved (meters, in the axes of the eyes: right, up, back) and turned around its middle (radians, in the axes of the
@@ -49,7 +51,7 @@ namespace Abomination::Gameplay
         float arcHalfAngle = glm::radians(40.0f);
         float verticalHalfAngle = glm::radians(18.0f);
 
-        // The damage of a hit (a dog has 90 health: 2 hits kill it). A blow does not push away.
+        // The damage of a hit (a dog has 50 health: one hit kills it). A blow does not push away.
         float damage = 50.0f;
 
         // How long the parts of a swing take (seconds): drawing back, the blow, holding at its end, coming back. The blow
@@ -126,15 +128,21 @@ namespace Abomination::Gameplay
     };
 
     // What a blow of the axe hits: the nearest entity with Health and a CharacterBody (not the player) inside the arc and
-    // within reach, seen from the eyes (no wall between them), and where the blow lands on it. entity is entt::null when
-    // nothing is there.
+    // within reach, seen from the eyes (no wall between them), and where the blow lands on it: the nearest place of its skin
+    // inside the arc (bodies), or of its box if it has no skin or bodies is not given. entity is entt::null when nothing is
+    // there.
     struct AxeTarget
     {
         entt::entity entity = entt::null;
         glm::vec3 point{0.0f};
     };
     [[nodiscard]] AxeTarget FindAxeTarget(const entt::registry& registry, entt::entity player, const Core::Transform& eyes,
-                                          const AxeSettings& settings, World::BrushSet brushes);
+                                          const AxeSettings& settings, World::BrushSet brushes,
+                                          PosedBodies* bodies = nullptr);
+
+    // The point nearest to the eyes of those within reach and inside the arc; nothing if none is.
+    [[nodiscard]] std::optional<glm::vec3> FindNearestInArc(std::span<const glm::vec3> points, const Core::Transform& eyes,
+                                                            const AxeSettings& settings);
 
     // The surface a blow hits when there is nothing to hurt: the nearest hit of a fan of rays across the arc, within
     // reach, on the walls, the water or the models (see World::ShotTargets); none: nothing there. Its surface tells what it
@@ -161,12 +169,16 @@ namespace Abomination::Gameplay
         // Where the blow landed (on something hurt or on a wall) and on what: a Body for something hurt.
         glm::vec3 hitPoint{0.0f};
         World::Surface hitSurface = World::Surface::Stone;
+
+        // What was hurt (it bleeds, see WeaponSystem), and the way the blade went through it (length 1).
+        entt::entity hurtEntity = entt::null;
+        glm::vec3 bladeDirection{0.0f, 0.0f, -1.0f};
     };
 
     // Once per tick: starts a swing when wantsToSwing, the axe is in the hands and up (isReady) and the last swing is
     // over, and lands its blow when the time comes: hurts the target, or hits a wall or the water within reach. Also
-    // finds whether something is within reach now (Axe::hasTargetInReach), while isReady.
+    // finds whether something is within reach now (Axe::hasTargetInReach), while isReady. bodies: see FindAxeTarget.
     AxeTickResult UpdateAxe(entt::registry& registry, entt::entity player, Axe& axe, Effects& effects,
                             const Core::Transform& eyes, const World::ShotTargets& targets,
-                            bool isReady, bool wantsToSwing, float tickDuration);
+                            bool isReady, bool wantsToSwing, float tickDuration, PosedBodies* bodies = nullptr);
 }

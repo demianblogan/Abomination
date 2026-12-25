@@ -122,6 +122,9 @@ namespace Abomination::World
         // The faces of the sky brushes in map units: the baker lets the sun in where a ray reaches one.
         [[nodiscard]] const std::vector<Core::ConvexPolygon>& GetSkyPolygons() const noexcept;
 
+        // The puddles of rain, for the reflections of the creatures in them.
+        [[nodiscard]] const std::vector<Renderer::PuddleMirror>& GetPuddles() const noexcept { return m_puddles; }
+
         // The light entities of the fires of the level, in the order of ReadMapFires: fire number k of a face (see
         // LightmapFace::fires) is the light of entity k.
         [[nodiscard]] const std::vector<entt::entity>& GetFireLights() const noexcept;
@@ -179,6 +182,7 @@ namespace Abomination::World
         // Where every face lies in the lightmap, for the baker.
         LightmapAtlas m_lightmap;
         std::vector<Core::ConvexPolygon> m_skyPolygons;
+        std::vector<Renderer::PuddleMirror> m_puddles;
         std::vector<entt::entity> m_fireLights;
         std::vector<PlacedModel> m_placedModels;
 

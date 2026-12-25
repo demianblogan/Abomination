@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/Math/BoundingBox.h"
 #include "World/CollisionBrush.h"
 
 #include <glm/vec3.hpp>
@@ -76,6 +77,10 @@ namespace Abomination::World
         std::span<const CollisionBrush> brushes;
         const BrushGrid* grid = nullptr;
 
+        // Only these brushes (indices into brushes, smallest first) are tried, and not the grid: for many traces in one
+        // small place (see GatherBrushesInBox). nullptr: all of them.
+        const std::vector<std::uint32_t>* nearBrushes = nullptr;
+
         BrushSet() = default;
 
         BrushSet(std::span<const CollisionBrush> list, const BrushGrid* brushGrid = nullptr)
@@ -87,4 +92,8 @@ namespace Abomination::World
             : brushes(list)
         {}
     };
+
+    // Puts into found (emptied first) every brush of the set whose bounding box reaches into box (its index, smallest
+    // first). A trace that stays inside box, the size of what moves included, hits the same with these alone.
+    void GatherBrushesInBox(const BrushSet& set, const Core::BoundingBox& box, std::vector<std::uint32_t>& found);
 }

@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 #include <glm/ext/matrix_transform.hpp>
+#include <glm/geometric.hpp>
 
 namespace Abomination::Renderer
 {
@@ -25,6 +26,19 @@ namespace Abomination::Renderer
         ExpectNear(glm::vec3(mirror * glm::vec4(-3.0f, -4.0f, 1.0f, 1.0f)), glm::vec3(-3.0f, -4.0f, 1.0f));
         // A direction (w = 0) only turns its vertical part round.
         ExpectNear(glm::vec3(mirror * glm::vec4(0.0f, 1.0f, 1.0f, 0.0f)), glm::vec3(0.0f, -1.0f, 1.0f));
+    }
+
+    TEST(PlanarReflection, MirrorInAnyPlane)
+    {
+        // A level plane: the same as the mirror of the water at that height.
+        const glm::vec4 point(2.0f, -1.0f, 5.0f, 1.0f);
+        ExpectNear(glm::vec3(CalculateMirrorMatrix(glm::vec3(7.0f, -4.0f, 3.0f), glm::vec3(0.0f, 1.0f, 0.0f)) * point),
+                   glm::vec3(CalculateMirrorMatrix(-4.0f) * point));
+
+        // The plane x = y (tilted by 45 degrees): x and y change places.
+        const glm::vec3 normal = glm::normalize(glm::vec3(-1.0f, 1.0f, 0.0f));
+        ExpectNear(glm::vec3(CalculateMirrorMatrix(glm::vec3(3.0f, 3.0f, 0.0f), normal) * point),
+                   glm::vec3(-1.0f, 2.0f, 5.0f));
     }
 
     TEST(PlanarReflection, MirroredViewSeesThePointWhereItsReflectionIs)

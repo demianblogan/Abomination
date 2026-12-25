@@ -10,7 +10,7 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
               (Join-Path $PSScriptRoot "GrassTextures.cs"), (Join-Path $PSScriptRoot "IronTextures.cs"),
               (Join-Path $PSScriptRoot "FogTextures.cs"), (Join-Path $PSScriptRoot "LeafTextures.cs"),
               (Join-Path $PSScriptRoot "CrowTextures.cs"), (Join-Path $PSScriptRoot "MuzzleFlashTextures.cs"),
-              (Join-Path $PSScriptRoot "FlyTextures.cs") `
+              (Join-Path $PSScriptRoot "FlyTextures.cs"), (Join-Path $PSScriptRoot "BloodTextures.cs") `
               -ReferencedAssemblies System.Drawing
 [TextureGen]::Run((Join-Path $repositoryRoot "Assets\Textures"),
                   (Join-Path $repositoryRoot "Build\TexturePreviews"),
@@ -52,6 +52,7 @@ Add-Type -Path (Join-Path $PSScriptRoot "TextureGenerator.cs"), (Join-Path $PSSc
 [LeafTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Effects"))
 [LeafTextures]::RunPreview((Join-Path $repositoryRoot "Assets\Textures\Episode1"),
                            (Join-Path $repositoryRoot "Build\TexturePreviews\LitterLeaves.png"))
+[BloodTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Effects"))
 [CrowTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Effects"))
 [FlyTextures]::Run((Join-Path $repositoryRoot "Assets\Textures\Effects"))
 [CrowTextures]::RunPreview((Join-Path $repositoryRoot "Build\TexturePreviews\Crow.png"))

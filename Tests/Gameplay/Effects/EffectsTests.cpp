@@ -83,11 +83,12 @@ namespace Abomination::Gameplay
     {
         Effects effects;
         SpawnWallImpact(effects, glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-        SpawnBloodImpact(effects, glm::vec3(0.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+        SpawnBlood(effects.blood, {});
 
         ClearEffects(effects);
 
         EXPECT_EQ(effects.particles.GetCount(), 0u);
         EXPECT_TRUE(effects.decals.empty());
+        EXPECT_TRUE(effects.blood.drops.empty());
     }
 }

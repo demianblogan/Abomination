@@ -2,6 +2,10 @@
 # volume the code gives the sound, before its group and the master. See Audio::SoundTuning.
 Music/MainMenuTheme.mp3 = 0.90
 Sounds/Player/Steps/Earth = 1.00
+Sounds/Player/Voice/Death = 0.63
+Sounds/Player/Voice/Hurt = 0.64
+Sounds/Player/Voice/Jump = 0.64
+Sounds/Player/Voice/Relief = 0.70
 Sounds/Weapons/Shotgun/DryFire = 0.85
 Sounds/Weapons/Shotgun/Fire = 0.87
 Sounds/Weapons/Shotgun/Pump = 0.93

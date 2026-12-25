@@ -5,6 +5,7 @@
 #include "Core/Scene/Transform.h"
 #include "Gameplay/Characters/Armor.h"
 #include "Gameplay/Characters/Health.h"
+#include "Physics/CharacterBody.h"
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -56,22 +57,27 @@ namespace Abomination::Gameplay
         else
             StartVibration(state.vibration, VibrationEvent::Damage, strength);
 
+        // The direction of the blow along the ground, from the player to where it came from.
+        std::optional<glm::vec3> towardsSource;
+        if (damage.sourcePosition.has_value())
+        {
+            glm::vec3 direction = *damage.sourcePosition - registry.get<Core::Transform>(state.player).position;
+            direction.y = 0.0f;
+            if (glm::length(direction) > 0.001f)
+                towardsSource = glm::normalize(direction);
+        }
+
+        // It throws them back.
+        if (auto* body = registry.try_get<Physics::CharacterBody>(state.player); body != nullptr && towardsSource.has_value())
+            body->velocity -= *towardsSource * damage.push;
+
         DamageReaction* reaction = registry.try_get<DamageReaction>(state.player);
         if (reaction == nullptr)
             return isKilled;
 
         ++reaction->damageCount;
         reaction->lastDamage = damage.amount;
-
-        // The direction of the blow along the ground, from the player to where it came from.
-        reaction->lastDamageDirection.reset();
-        if (damage.sourcePosition.has_value())
-        {
-            glm::vec3 direction = *damage.sourcePosition - registry.get<Core::Transform>(state.player).position;
-            direction.y = 0.0f;
-            if (glm::length(direction) > 0.001f)
-                reaction->lastDamageDirection = glm::normalize(direction);
-        }
+        reaction->lastDamageDirection = towardsSource;
 
         // The punch: a kick in a random direction, stronger for a bigger blow. Every axis gets its own random share, so
         // no two blows look the same.

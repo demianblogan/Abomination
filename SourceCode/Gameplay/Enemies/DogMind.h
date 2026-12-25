@@ -21,13 +21,11 @@ namespace Abomination::Gameplay
         Alert,    // has just noticed the player: turns to them for a moment
         Chase,    // runs at the player, wherever they go, until they are far enough
         Leap,     // jumps at the player from a few meters and bites in the air
-        Bite,     // bites the player standing next to it
         Pain,     // flinches after being hit
     };
 
     // Names for the debug overlay, in the order of the enum values.
-    inline constexpr std::array<std::string_view, 7> DogStateNames = {"Idle", "Patrol", "Alert", "Chase",
-                                                                      "Leap", "Bite",   "Pain"};
+    inline constexpr std::array<std::string_view, 6> DogStateNames = {"Idle", "Patrol", "Alert", "Chase", "Leap", "Pain"};
 
     // Values a designer tunes (in the Enemies window, Dog tab). Distances in meters, speeds in meters per second, times in
     // seconds, angles in radians.
@@ -46,11 +44,12 @@ namespace Abomination::Gameplay
         // Once it chases the player, it follows them everywhere until they are farther than this.
         float loseDistance = 30.0f;
 
-        // Walking (patrol) and running (chase), and how fast their clips play (1: as made).
+        // Walking (patrol) and running (chase: faster than the player, who runs at 7 m/s and would never be caught), and
+        // how fast their clips play (1: as made).
         float walkSpeed = 1.3f;
-        float runSpeed = 7.0f;
-        float walkAnimationSpeed = 1.0f;
-        float runAnimationSpeed = 1.4f;
+        float runSpeed = 8.5f;
+        float walkAnimationSpeed = 1.35f;
+        float runAnimationSpeed = 2.2f;
 
         // How fast it turns: on the spot before a walk, and while running.
         float turnSpeed = glm::radians(700.0f);
@@ -69,37 +68,39 @@ namespace Abomination::Gameplay
         float barkIntervalMinimum = 0.8f;
         float barkIntervalMaximum = 2.0f;
 
-        // The bite: closer than biteRange it bites, biteTime after the start (still running in while the player is
-        // farther than most of biteRange), hurting the player if they are within biteReach then; the bite is over after
-        // biteDuration. A short biteTime: a long one let the player step out of every bite.
-        float biteRange = 1.3f;
-        float biteReach = 1.7f;
-        float biteTime = 0.1f;
-        float biteDuration = 1.0f;
-
-        // How much higher or lower the middle of the player may be than the middle of the dog for a bite or a leap
+        // How much higher or lower the middle of the player may be than the middle of the dog for a leap
         // (meters). On one floor it is half a meter (the player is taller), a player on the back of the dog is 1.3 higher
         // (before they slide off); a balcony is 4 m.
         float attackHeightDifference = 1.5f;
 
-        // The leap: from leapRangeMinimum to leapRangeMaximum away it crouches, and leapTakeoffTime after the start
-        // (the moment its clip pushes off) jumps to where the player is then, rising leapHeight on the way, no faster
-        // than leapSpeedMaximum along the ground. In the air it bites as soon as the player is within biteReach. After
-        // landing it stands for leapRecoveryTime; it does not leap again for leapCooldown.
-        float leapRangeMinimum = 2.2f;
-        float leapRangeMaximum = 4.0f;
+        // The leap is its only attack: once the player will be closer than leapRange when it pushes off, it crouches, and
+        // leapTakeoffTime after the start (the moment its clip pushes off) jumps at them, rising leapHeight on the way, no
+        // faster than leapSpeedMaximum along the ground. It aims ahead of a running player by leapLead of the way they
+        // will run while it flies: at 0 one who runs straight away is never bitten, at 1 every leap lands on them unless
+        // they turn. In the air it bites once, as soon as the player is within biteReach. After landing it stands for
+        // leapRecoveryTime.
+        float leapRange = 5.5f;
         float leapTakeoffTime = 0.25f;
-        float leapHeight = 0.6f;
-        float leapSpeedMaximum = 12.0f;
-        float leapRecoveryTime = 0.25f;
-        float leapCooldown = 2.5f;
+        float leapHeight = 0.7f;
+        float leapSpeedMaximum = 16.0f;
+        float leapLead = 0.6f;
+        float leapRecoveryTime = 0.35f;
+        float biteReach = 1.7f;
+
+        // From the start of one leap to the next, a random time between these: the dogs of a pack do not leap as one.
+        // Until then it runs after the player, and closer than standOffDistance stands and faces them.
+        float leapIntervalMinimum = 1.3f;
+        float leapIntervalMaximum = 2.0f;
+        float standOffDistance = 1.5f;
 
         // Up onto something it cannot walk onto (the altar): it jumps to a player whose feet are at most jumpUpHeight above
         // its own (a little more than the player jumps), rising jumpUpClearance higher on the way.
         float jumpUpHeight = 1.6f;
         float jumpUpClearance = 0.4f;
 
+        // The health one bite takes, and how fast it throws the player back (m/s, along the ground).
         float damage = 10.0f;
+        float push = 4.0f;
         float painTime = 0.4f;
 
         // Its body on stairs and ledges (see Monsters.cpp and GroundFit.h). On a patrol it does not step where a corner
@@ -127,6 +128,7 @@ namespace Abomination::Gameplay
         glm::vec3 home{0.0f};
 
         glm::vec3 playerPosition{0.0f};
+        glm::vec3 playerVelocity{0.0f};
         bool isPlayerAlive = true;
 
         // Nothing stands between its eyes and the player's (a trace through the level).
@@ -168,12 +170,16 @@ namespace Abomination::Gameplay
         bool isSniffing = false;
         glm::vec3 patrolTarget{0.0f};
 
-        // The bite of this attack has been done (it bites once per attack); how long ago it last leapt.
+        // The bite of this leap has been done (it bites once per leap); how long ago it last leapt, and how long it waits
+        // from one leap to the next.
         bool hasBitten = false;
         float timeSinceLeap = 1000.0f;
+        float leapInterval = 0.0f;
 
-        // The leap has pushed off, and when it ends (its time in the state: takeoff, flight, recovery).
+        // The leap has pushed off, how long it flies, and when the leap ends (its time in the state: takeoff, flight,
+        // recovery).
         bool hasLeapt = false;
+        float leapFlightTime = 0.0f;
         float leapEndTime = 0.0f;
 
         // How much higher the leap lands than it starts (up onto the altar; 0 on the same floor).

@@ -48,9 +48,9 @@ namespace Abomination::UI
         // The red vignette of a blow: its strength for a blow of VignetteFullDamage or more, never weaker than
         // VignetteMinimum, and how fast it fades (strength per second). The green one of healing is full
         // for a heal of HealVignetteFullAmount or more and hardly seen for a small one (from HealVignetteMinimum up).
-        constexpr float VignetteFullDamage = 30.0f;
-        constexpr float VignetteMinimum = 0.4f;
-        constexpr float VignetteFadeRate = 1.6f;
+        constexpr float VignetteFullDamage = 12.0f;
+        constexpr float VignetteMinimum = 0.5f;
+        constexpr float VignetteFadeRate = 1.2f;
         constexpr float HealVignetteFullAmount = 100.0f;
         constexpr float HealVignetteMinimum = 0.1f;
         constexpr float HealVignetteFadeRate = 2.0f;

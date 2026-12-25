@@ -94,26 +94,30 @@ namespace Abomination::UI
 
             ImGui::SeparatorText("Attack");
             DrawSlider("Damage", settings.damage, 0.0f, 100.0f, "%.0f", "Health one bite takes from the player.");
-            DrawSlider("Bite range", settings.biteRange, 0.3f, 4.0f, "%.2f m", "Closer than this it stops and bites.");
-            DrawSlider("Bite delay", settings.biteTime, 0.0f, 1.0f, "%.2f s",
-                       "How long after the bite starts the teeth close: the time the player has to step away.");
+            DrawSlider("Push", settings.push, 0.0f, 15.0f, "%.1f m/s", "How fast a bite throws the player back.");
             DrawSlider("Bite reach", settings.biteReach, 0.3f, 4.0f, "%.2f m",
-                       "The bite hurts if the player is still within this when the teeth close.");
+                       "In the air it bites as soon as the player is within this.");
             DrawSlider("Attack height", settings.attackHeightDifference, 0.2f, 4.0f, "%.2f m",
-                       "How much higher or lower the player may be for a bite or a leap (a balcony is 4 m).");
-            DrawSlider("Leap from", settings.leapRangeMinimum, 0.5f, 10.0f, "%.2f m");
-            DrawSlider("Leap to", settings.leapRangeMaximum, 0.5f, 15.0f, "%.2f m",
-                       "Between these distances it jumps at the player instead of running.");
+                       "How much higher or lower the player may be for a leap (a balcony is 4 m).");
+            DrawSlider("Leap range", settings.leapRange, 0.5f, 15.0f, "%.2f m",
+                       "Closer than this it jumps at the player instead of running.");
             DrawSlider("Leap takeoff", settings.leapTakeoffTime, 0.0f, 1.0f, "%.2f s",
                        "When it pushes off after the leap starts: the moment the jump clip leaves the ground\n"
                        "(see Clip time in the Animation window).");
             DrawSlider("Leap height", settings.leapHeight, 0.05f, 2.0f, "%.2f m",
-                       "How high it rises on the way; it always lands where the player was at takeoff.");
+                       "How high it rises on the way; it lands at the player, or ahead of a running one.");
             DrawSlider("Leap max speed", settings.leapSpeedMaximum, 1.0f, 30.0f, "%.1f m/s",
                        "The fastest it flies along the ground, however far the player is.");
+            DrawSlider("Leap lead", settings.leapLead, 0.0f, 1.0f, "%.2f",
+                       "How much of the way a running player makes during the flight it aims ahead:\n"
+                       "0 where they were at takeoff, 1 where they will be if they do not turn.");
             DrawSlider("Leap recovery", settings.leapRecoveryTime, 0.0f, 2.0f, "%.2f s",
                        "How long it stands after landing before it runs again.");
-            DrawSlider("Leap cooldown", settings.leapCooldown, 0.0f, 10.0f, "%.1f s");
+            DrawSlider("Leap at least every", settings.leapIntervalMinimum, 0.0f, 10.0f, "%.1f s");
+            DrawSlider("Leap at most every", settings.leapIntervalMaximum, 0.0f, 10.0f, "%.1f s",
+                       "From the start of one leap to the next, a random time between these.");
+            DrawSlider("Stand off", settings.standOffDistance, 0.0f, 4.0f, "%.2f m",
+                       "Closer than this it stands facing the player until it may leap again.");
             DrawSlider("Jump up to", settings.jumpUpHeight, 0.0f, 4.0f, "%.2f m",
                        "It jumps up to a player standing at most this much higher (on the altar).");
 

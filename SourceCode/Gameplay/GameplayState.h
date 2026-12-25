@@ -87,10 +87,13 @@ namespace Abomination::Gameplay
     struct DogSounds
     {
         Audio::SoundEventHandle bark;
-        Audio::SoundEventHandle bite;
+        Audio::SoundEventHandle leap;
         Audio::SoundEventHandle land;
         Audio::SoundEventHandle hurt;
         Audio::SoundEventHandle death;
+
+        // The paws, by the surface under them.
+        SurfaceSteps steps;
     };
 
     // The sounds of picking things up, one for each kind of thing whatever it gives. Health has none of its own: the player

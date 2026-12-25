@@ -12,6 +12,7 @@
 #include "Gameplay/Enemies/GroundFit.h"
 #include "Gameplay/GameplayState.h"
 #include "Gameplay/Player/DamageReaction.h"
+#include "Gameplay/Player/Footsteps.h"
 #include "Gameplay/Player/Player.h"
 #include "Gameplay/Weapons/Weapon.h"
 #include "Navigation/NavMesh.h"
@@ -28,12 +29,16 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec2.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace Abomination::Gameplay
@@ -97,7 +102,7 @@ namespace Abomination::Gameplay
             registry.emplace<Core::Name>(entity, "Dog");
 
             // The body stands on the origin of the map entity: its center is half its height above. The model is made to
-            // the size of the dog (Tools/Blender/RigDog.py), drawn DogScale times bigger, with its middle at the middle of
+            // the size of the dog (Tools/Blender/PrepareDog.py), drawn DogScale times bigger, with its middle at the middle of
             // the box.
             const glm::vec3 center = start.origin + glm::vec3(0.0f, static_cast<float>(DogHalfExtents.y), 0.0f);
             const Core::Transform transform{
@@ -110,7 +115,9 @@ namespace Abomination::Gameplay
 
             // Every dog gets its own random numbers, seeded by its entity.
             const auto seed = static_cast<std::uint32_t>(entity) * 2654435761u;
-            const Dog& dog = registry.emplace<Dog>(entity, Dog{.home = center, .random = Core::Random(seed)});
+            Dog& dog = registry.emplace<Dog>(entity, Dog{.home = center, .random = Core::Random(seed)});
+            // As it is born: less than it remembers would be a wound, and it would yelp at once.
+            dog.lastHealth = dog.maximumHealth;
             registry.emplace<Physics::CharacterBody>(entity, Physics::CharacterBody{.halfExtents = DogHalfExtents});
             registry.emplace<Health>(entity, Health{.current = dog.maximumHealth, .maximum = dog.maximumHealth});
             registry.emplace<GroundFit>(entity);
@@ -129,9 +136,11 @@ namespace Abomination::Gameplay
             });
             animator.current.segment = FindSegment(animator, "Idle").value_or(0);
 
-            // It dies once: its death clip stops on the last pose, the body lying on the floor.
-            if (const std::optional<std::size_t> death = FindSegment(animator, "Death"); death.has_value())
-                animator.segments[*death].isLooping = false;
+            // These play once and stop on their last pose: a leap that lasts longer than its clip ends standing, a dead dog
+            // stays lying on the floor.
+            for (const std::string_view name : {"Leap", "Pain", "Death"})
+                if (const std::optional<std::size_t> segment = FindSegment(animator, name); segment.has_value())
+                    animator.segments[*segment].isLooping = false;
 
             return entity;
         }
@@ -205,6 +214,7 @@ namespace Abomination::Gameplay
             bool isAlive = true;
             glm::vec3 eyes{0.0f};
             glm::vec3 feet{0.0f};
+            glm::vec3 velocity{0.0f};
             const Weapon* weapon = nullptr;
         };
 
@@ -248,6 +258,7 @@ namespace Abomination::Gameplay
                 .forward = transform.rotation * Core::LocalForward,
                 .home = dog.home,
                 .playerPosition = player.transform.position,
+                .playerVelocity = player.velocity,
                 .isPlayerAlive = player.isAlive,
                 .wasHurt = health < dog.lastHealth,
                 .isBlocked = dog.isBlocked,
@@ -336,6 +347,69 @@ namespace Abomination::Gameplay
                 audio.Play(state.dogSounds.hurt, position);
         }
 
+        // The moments of a clip when paws come down (the part of its length, 0..1; measured in the clips of the model): a
+        // running dog throws itself forward from both hind paws and catches itself on one front paw after the other, a
+        // walking one sets down two at a time. How loud and how high they are against the steps of the player: a dog is
+        // lighter, and its claws click.
+        struct PawLanding
+        {
+            float moment = 0.0f;
+            float volume = 0.0f;
+            float pitch = 1.0f;
+        };
+        struct Gait
+        {
+            std::string_view clip;
+            std::array<PawLanding, 3> landings;
+            std::size_t landingCount = 0;
+        };
+        constexpr std::array Gaits = {
+            // The front paws light and high, the hind ones, which carry the whole dog, heavier and lower.
+            Gait{.clip = "Run",
+                 .landings = {PawLanding{0.325f, 0.7f, 1.4f}, PawLanding{0.45f, 0.85f, 1.28f}, PawLanding{0.875f, 1.0f, 1.12f}},
+                 .landingCount = 3},
+            Gait{.clip = "Walk",
+                 .landings = {PawLanding{0.43f, 0.35f, 1.32f}, PawLanding{0.9f, 0.42f, 1.2f}},
+                 .landingCount = 2},
+        };
+
+        // No two rounds of the clip sound alike, or the ear hears a loop: every paw comes down a little earlier or later (up
+        // to PawTimeSpread of the clip), higher or lower and quieter each time, at random.
+        constexpr float PawTimeSpread = 0.045f;
+        constexpr float PawPitchSpread = 0.14f;
+        constexpr float QuietestPaw = 0.5f;
+
+        // The sounds of its paws on what is under them, when its clip passes the moment they come down.
+        void SoundPaws(GameplayState& state, Dog& dog, const Animator& animator, const Renderer::Model& model,
+                       const glm::vec3& feet, bool isOnGround, World::BrushSet walls, Audio::AudioEngine& audio)
+        {
+            const AnimationSegment& segment = animator.segments[animator.current.segment];
+            const float before = std::exchange(dog.lastClipTime, animator.current.time);
+            const float now = animator.current.time;
+            const auto gait = std::ranges::find(Gaits, std::string_view(segment.name), &Gait::clip);
+            const float duration = CalculateSegmentDuration(segment, model);
+            if (!isOnGround || gait == Gaits.end() || duration <= 0.0f || now == before)
+                return;
+            for (std::size_t index = 0; index < gait->landingCount; ++index)
+            {
+                // Passed since the last tick; the clip may have started again from its beginning in between.
+                const PawLanding& paw = gait->landings[index];
+                const float landing = (paw.moment + dog.pawTimeShifts[index]) * duration;
+                const bool isPassed = now > before ? before < landing && landing <= now : before < landing || landing <= now;
+                if (!isPassed)
+                    continue;
+                dog.ground = FindGroundSurface(walls, feet).value_or(dog.ground);
+                audio.Play(state.dogSounds.steps[static_cast<std::size_t>(dog.ground)], feet, false,
+                           paw.volume * dog.random.GetFloat(QuietestPaw, 1.0f),
+                           paw.pitch * dog.random.GetFloat(1.0f - PawPitchSpread, 1.0f + PawPitchSpread));
+            }
+
+            // A new round of the clip: new moments. Not in the middle of one, where a paw could come down twice.
+            if (now < before)
+                for (float& shift : dog.pawTimeShifts)
+                    shift = dog.random.GetFloat(-PawTimeSpread, PawTimeSpread);
+        }
+
         // It turns to where it goes or looks, no faster than its turn speed.
         void TurnDog(Core::Transform& transform, const DogDecision& decision, float tickDuration)
         {
@@ -356,6 +430,8 @@ namespace Abomination::Gameplay
                      Audio::AudioEngine& audio, float tickDuration)
         {
             PROFILE_ZONE();
+
+            const bool wasOnGround = body.isOnGround;
 
             // A push up takes the body off the ground, like a jump: on the ground the movement would lay the push flat
             // along the floor.
@@ -390,12 +466,19 @@ namespace Abomination::Gameplay
             const glm::vec3 positionBefore = transform.position;
             const std::span<const World::CollisionBrush> characters =
                 GatherCharacterBoxes(registry, entity, state.characterBoxMemory);
-            const bool wasOnGround = body.isOnGround;
+            const bool isMovingOnGround = body.isOnGround;
             Physics::UpdateCharacter(body, transform, World::CollisionWorld(brushes, characters), state.physicsSettings,
                                      movement, command, tickDuration);
 
+            // It throws itself off the ground. The bite is heard alone: next to the player it comes in the very moment of
+            // the push, and a leap that bit ends without the slap of the landing, which came right after the teeth and
+            // sounded like a blow.
+            if (wasOnGround && glm::dot(decision.impulse, decision.impulse) > 0.0f && !decision.bites)
+                dog.leapVoice = audio.Play(state.dogSounds.leap, transform.position);
+
             // The paws hit the ground at the end of a leap.
-            if (!wasOnGround && body.isOnGround && dog.mind.state == DogState::Leap && dog.mind.hasLeapt)
+            if (!isMovingOnGround && body.isOnGround && dog.mind.state == DogState::Leap && dog.mind.hasLeapt &&
+                !dog.mind.hasBitten)
                 audio.Play(state.dogSounds.land, transform.position);
 
             // Wanting to move but hardly moving (a quarter of the way it wanted) for a while: something is in the way.
@@ -497,7 +580,7 @@ namespace Abomination::Gameplay
 
     void UpdateMonsters(GameplayState& state, entt::registry& registry, World::BrushSet brushes,
                         World::BrushSet sightBrushes, const Navigation::NavMesh* navMesh,
-                        Audio::AudioEngine& audio, float tickDuration)
+                        const Renderer::ModelStore& models, Audio::AudioEngine& audio, float tickDuration)
     {
         PROFILE_ZONE();
 
@@ -505,11 +588,13 @@ namespace Abomination::Gameplay
         if (playerTransform == nullptr)
             return;
         const Health* playerHealth = registry.try_get<Health>(state.player);
+        const Physics::CharacterBody* playerBody = registry.try_get<Physics::CharacterBody>(state.player);
         const PlayerView player{
             .transform = *playerTransform,
             .isAlive = playerHealth == nullptr || playerHealth->current > 0.0f,
             .eyes = playerTransform->position + glm::vec3(0.0f, PlayerEyeHeight, 0.0f),
             .feet = playerTransform->position - glm::vec3(0.0f, static_cast<float>(World::PlayerHalfExtents.y), 0.0f),
+            .velocity = playerBody != nullptr ? playerBody->velocity : glm::vec3(0.0f),
             .weapon = registry.try_get<Weapon>(state.player),
         };
 
@@ -542,14 +627,19 @@ namespace Abomination::Gameplay
                 Animator& animator = registry.get<Animator>(entity);
                 animator.speed = decision.animationSpeed;
                 PlayAnimation(animator, decision.animation, 0.2f);
+                SoundPaws(state, dog, animator, models.Get(animator.model),
+                          transform.position - glm::vec3(0.0f, static_cast<float>(body.halfExtents.y), 0.0f), body.isOnGround,
+                          sightBrushes, audio);
             }
 
             if (decision.bites)
             {
-                audio.Play(state.dogSounds.bite, transform.position);
+                // What is left of the sound of the leap gives way to the bite.
+                constexpr float LeapFade = 0.03f;
+                audio.FadeOut(dog.leapVoice, LeapFade);
                 DamagePlayer(state, registry, audio,
-                             PlayerDamage{.amount = state.dogSettings.damage, .kind = DamageKind::Melee,
-                                          .sourcePosition = transform.position});
+                             PlayerDamage{.amount = state.dogSettings.damage, .kind = DamageKind::Bite,
+                                          .sourcePosition = transform.position, .push = state.dogSettings.push});
             }
 
             FitDogToGround(state.dogSettings, state.movementSettings.stepHeight, registry, entity, transform, body, brushes,

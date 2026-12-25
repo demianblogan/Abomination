@@ -39,16 +39,15 @@ namespace Abomination::Gameplay
         constexpr float LandingLoudness = 1.6f;
     }
 
-    Footsteps LoadFootsteps(Audio::AudioEngine& audio)
+    SurfaceSteps LoadSurfaceSteps(Audio::AudioEngine& audio, Audio::SoundGroup group, int maxVoices, float volume)
     {
-        Footsteps footsteps;
+        SurfaceSteps steps;
         const auto load = [&](World::Surface surface, const std::string& name, int variantCount)
         {
             const Audio::SoundEventHandle handle = LoadGameSound(audio, "Sounds/Player/Steps/" + name, variantCount,
-                                                                 Audio::SoundGroup::Effects, 3);
-            // Under everything else: the player hears them all the time.
-            audio.GetSoundEvent(handle)->volume = 0.5f;
-            footsteps.steps[static_cast<std::size_t>(surface)] = handle;
+                                                                 group, maxVoices);
+            audio.GetSoundEvent(handle)->volume = volume;
+            steps[static_cast<std::size_t>(surface)] = handle;
         };
         load(World::Surface::Stone, "Stone", 8);
         load(World::Surface::Metal, "Stone", 8);
@@ -58,6 +57,14 @@ namespace Abomination::Gameplay
         load(World::Surface::Cloth, "Earth", 6);
         load(World::Surface::Body, "Earth", 6);
         load(World::Surface::Water, "Water", 6);
+        return steps;
+    }
+
+    Footsteps LoadFootsteps(Audio::AudioEngine& audio)
+    {
+        // Under everything else: the player hears them all the time.
+        Footsteps footsteps;
+        footsteps.steps = LoadSurfaceSteps(audio, Audio::SoundGroup::Effects, 3, 0.5f);
         return footsteps;
     }
 

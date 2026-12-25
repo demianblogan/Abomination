@@ -457,17 +457,25 @@ layout(binding = 21) uniform sampler2D uniScreenDepth;
 layout(binding = 22) uniform sampler2D uniHistory;
 layout(location = 69) uniform mat4 uniViewToHistory;
 
+// The creatures mirrored in the puddles (see Renderer::PuddleMirror): their picture, the colors multiplied by the alpha
+// (1 where a creature is), how many there are, and a sphere around each (in the coordinates of the camera, the radius in w).
+layout(binding = 23) uniform sampler2D uniCreatureReflection;
+layout(location = 80) uniform int uniMirroredCreatureCount;
+layout(location = 81) uniform vec4 uniMirroredCreatures[16];
+
 // Only the smoothest surfaces look for their reflection on the screen (a puddle, blood): all of it up to ScreenRoughStart,
 // none from ScreenRoughEnd (a rough reflection is a blur of the whole room, which the probes give as well).
 const float ScreenRoughStart = 0.1;
 const float ScreenRoughEnd = 0.25;
-// How many steps a ray makes and how far it goes (meters). The steps grow with the distance (t = length * s^2): fine near
-// the surface, where the contact of a reflection with what it reflects shows, coarse far away.
-const int ScreenRayStepCount = 24;
+// How far a ray goes (meters), how many steps it makes at most, and how many texels of the depth a step is long at least.
+// The steps are even on the screen, not in the world: every one looks at another texel, so nothing thin is stepped over,
+// and a reflection in a puddle, which crosses a hundred texels or so, is followed texel by texel.
 const float ScreenRayLength = 20.0;
-// Meters behind a surface that the ray may be and still have hit it (more for a longer step); beyond that it passed
-// behind it (under a fence, behind a dog), and goes on.
-const float ScreenRayThickness = 0.25;
+const int ScreenRayStepCount = 64;
+const float ScreenRayStride = 2.0;
+// How thick (meters) whatever is seen on the screen is taken to be: a ray farther behind it than this passed behind it (under
+// a fence, behind a dog), and goes on. About a dog from its chest to its back.
+const float ScreenRayThickness = 0.5;
 
 // How far from the eyes (meters along -z, the coordinates of the camera are negative in front) the surface at a place
 // of the screen is. The depth is 0..1; the normalized device depth -1..1 is (P22 z + P32) / -z, solved for z.
@@ -484,56 +492,110 @@ vec2 ProjectToScreen(vec3 point)
     return clip.xy / clip.w * 0.5 + 0.5;
 }
 
+// How much brighter than in a real puddle the creatures are mirrored: water reflects a twentieth of the light or so, and a dark
+// dog in it was a black shape without a face.
+const float CreatureReflectionGain = 3.5;
+
+// Whether a point (the coordinates of the camera) belongs to a creature that has its own reflection: what the screen shows of
+// it is its side towards the eyes, not the one the puddle sees, and gave a reflection drawn out into streaks.
+bool IsOnMirroredCreature(vec3 point)
+{
+    for (int index = 0; index < uniMirroredCreatureCount; ++index)
+    {
+        vec4 creature = uniMirroredCreatures[index];
+        vec3 away = point - creature.xyz;
+        if (dot(away, away) < creature.w * creature.w)
+            return true;
+    }
+    return false;
+}
+
 // The reflection found on the screen for the ray from origin along direction (the coordinates of the camera, length 1):
 // the color of the last frame where the ray first goes behind a surface, and how far it can be trusted (0..1: less near
 // the edges of the screen, where a step more would have left it, and at the end of the ray). Nothing (0) if it leaves the
 // screen, comes back past the eyes or finds nothing.
+//
+// A straight line in the world is a straight line on the screen, so the ray is walked there, from the place of its start to
+// that of its end (McGuire and Mara 2014). The distance does not grow evenly along it, but 1 / distance does: a point at
+// the part s of the line has 1 / z = mix(1 / start z, 1 / end z, s).
 vec4 TraceScreenReflection(vec3 origin, vec3 direction)
 {
+    // The end of the ray, or where it would come back past the eyes.
+    const float NearestZ = -0.05;
+    float reach = ScreenRayLength;
+    if (origin.z + direction.z * reach > NearestZ)
+        reach = (NearestZ - origin.z) / direction.z;
+    if (reach <= 0.0)
+        return vec4(0.0);
+    vec3 end = origin + direction * reach;
+
+    vec2 startScreen = ProjectToScreen(origin);
+    vec2 across = ProjectToScreen(end) - startScreen;
+    float startInverse = 1.0 / origin.z;
+    float endInverse = 1.0 / end.z;
+
+    // Only the part of the line on the screen: the nearest of the two edges it runs towards. Never a division by 0.
+    vec2 safeAcross = across + mix(vec2(-1e-6), vec2(1e-6), step(0.0, across));
+    vec2 toEdges = (step(0.0, safeAcross) - startScreen) / safeAcross;
+    float last = clamp(min(toEdges.x, toEdges.y), 0.0, 1.0);
+
+    float texels = length(across * last * vec2(textureSize(uniScreenDepth, 0)));
+    float stepCount = clamp(ceil(texels / ScreenRayStride), 1.0, float(ScreenRayStepCount));
+    float stride = last / stepCount;
+
     // Each pixel starts its steps a different part of a step along (interleaved gradient noise, Jimenez 2014), so the
-    // steps do not show as bands; the blur of the history and the murk of the puddles hide the noise.
+    // steps of a long ray do not show as bands.
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     float previous = 0.0;
-    for (int index = 1; index <= ScreenRayStepCount; ++index)
+    float previousZ = origin.z;
+    for (float index = 1.0; index <= stepCount; index += 1.0)
     {
-        float along = (float(index) - jitter) / float(ScreenRayStepCount);
-        float travelled = ScreenRayLength * along * along;
-        vec3 point = origin + direction * travelled;
-        if (point.z > -0.05)
-            return vec4(0.0);
-        vec2 screen = ProjectToScreen(point);
-        if (any(lessThan(screen, vec2(0.0))) || any(greaterThan(screen, vec2(1.0))))
-            return vec4(0.0);
+        float along = (index - jitter) * stride;
+        float rayZ = 1.0 / mix(startInverse, endInverse, along);
 
-        // How far the ray is behind the surface on the screen there (the z of the camera grows towards the eyes).
-        float behind = ReadScreenViewZ(screen) - point.z;
-        if (behind > 0.0 && behind < ScreenRayThickness + (travelled - previous))
+        // How far the ray is behind the surface on the screen there (the z of the camera grows towards the eyes). It may
+        // have gone in anywhere since the last step, so as far as it went away from the eyes in it is forgiven.
+        float behind = ReadScreenViewZ(startScreen + across * along) - rayZ;
+        if (behind > 0.0 && behind < ScreenRayThickness + max(previousZ - rayZ, 0.0))
         {
-            // A hit between the last step and this one: halved 5 times, to 1/32 of the step.
+            // Between the last step and this one: halved 4 times, to a part of a texel or so.
             float near = previous;
-            float far = travelled;
-            for (int halving = 0; halving < 5; ++halving)
+            float far = along;
+            for (int halving = 0; halving < 4; ++halving)
             {
                 float middle = 0.5 * (near + far);
-                vec3 tried = origin + direction * middle;
-                if (ReadScreenViewZ(ProjectToScreen(tried)) - tried.z > 0.0)
+                if (ReadScreenViewZ(startScreen + across * middle) > 1.0 / mix(startInverse, endInverse, middle))
                     far = middle;
                 else
                     near = middle;
             }
-            point = origin + direction * far;
-            screen = ProjectToScreen(point);
 
-            // The hit in the last frame's picture: carried there by the last frame's matrix.
-            vec4 past = uniViewToHistory * vec4(point, 1.0);
-            if (past.w <= 0.0)
-                return vec4(0.0);
-            vec2 pastScreen = past.xy / past.w * 0.5 + 0.5;
-            vec2 edge = min(min(screen, 1.0 - screen), min(pastScreen, 1.0 - pastScreen));
-            float trust = smoothstep(0.0, 0.06, min(edge.x, edge.y)) * (1.0 - smoothstep(0.6, 1.0, far / ScreenRayLength));
-            return vec4(textureLod(uniHistory, clamp(pastScreen, 0.0, 1.0), 0.0).rgb, trust);
+            // At the edge of a thing in front the depth jumps, and the ray is suddenly far behind it: not a hit, it only
+            // passed behind that thing. Without this every reflection was smeared by the length of a step.
+            vec2 screen = startScreen + across * far;
+            float hitZ = 1.0 / mix(startInverse, endInverse, far);
+            vec2 device = screen * 2.0 - 1.0;
+            vec3 towardsHit = vec3((device.x + uniProjection[2][0]) / uniProjection[0][0],
+                                   (device.y + uniProjection[2][1]) / uniProjection[1][1], -1.0);
+            float seenZ = ReadScreenViewZ(screen);
+            if (seenZ - hitZ < ScreenRayThickness && !IsOnMirroredCreature(towardsHit * -seenZ))
+            {
+                // The point hit: the direction from the eyes to that place of the screen, as long as its z says.
+                vec3 point = towardsHit * -hitZ;
+
+                // The hit in the last frame's picture: carried there by the last frame's matrix.
+                vec4 past = uniViewToHistory * vec4(point, 1.0);
+                if (past.w <= 0.0)
+                    return vec4(0.0);
+                vec2 pastScreen = past.xy / past.w * 0.5 + 0.5;
+                vec2 edge = min(min(screen, 1.0 - screen), min(pastScreen, 1.0 - pastScreen));
+                float trust = smoothstep(0.0, 0.06, min(edge.x, edge.y)) *
+                              (1.0 - smoothstep(0.6, 1.0, distance(point, origin) / ScreenRayLength));
+                return vec4(textureLod(uniHistory, clamp(pastScreen, 0.0, 1.0), 0.0).rgb, trust);
+            }
         }
-        previous = travelled;
+        previous = along;
+        previousZ = rayZ;
     }
     return vec4(0.0);
 }
@@ -1069,6 +1131,16 @@ void main()
         {
             onScreen = TraceScreenReflection(ViewPosition + normalize(ViewNormal) * 0.03, bounce);
             onScreen = vec4(onScreen.rgb * share, onScreen.a * screenWeight);
+        }
+
+        // The creatures over everything else the puddle reflects: drawn for it, so read where the pixel itself is.
+        if (screenWeight > 0.0 && uniMirroredCreatureCount > 0)
+        {
+            vec4 creature = texture(uniCreatureReflection, gl_FragCoord.xy * uniInverseScreenSize) * screenWeight;
+            float covered = 1.0 - (1.0 - onScreen.a) * (1.0 - creature.a);
+            vec3 seenThere = onScreen.rgb * (onScreen.a * (1.0 - creature.a)) +
+                              creature.rgb * share * CreatureReflectionGain;
+            onScreen = vec4(seenThere / max(covered, 1e-4), covered);
         }
 
         // The light the probe itself received from the side the surface faces: its most blurred level, which is about

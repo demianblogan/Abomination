@@ -1,4 +1,5 @@
 #include "Renderer/RenderSystem.h"
+#include "Renderer/PlanarReflection.h"
 #include "Renderer/ScreenReflections.h"
 #include "Renderer/Camera/Frustum.h"
 
@@ -344,6 +345,9 @@ namespace Abomination::Renderer
                 pass.lighting.screenReflections->BindHistory(ScreenReflectionHistoryTextureUnit);
             }
 
+            if (pass.lighting.creatureReflection != nullptr)
+                pass.lighting.creatureReflection->BindColorTexture(CreatureReflectionTextureUnit);
+
             // The probes, once the level has them: they light everything without a lightmap (models, the weapon).
             if (const LightProbeVolume* probes = pass.lighting.probes; probes != nullptr)
             {
@@ -403,6 +407,15 @@ namespace Abomination::Renderer
             if (hasScreenReflections)
                 program.SetUniform(ViewToHistoryUniform,
                                    screenReflections->GetHistoryWorldToClip() * pass.lighting.viewToWorld);
+
+            // The creatures in the puddles (0: none).
+            const bool hasCreatures = pass.lighting.creatureReflection != nullptr;
+            const std::span<const glm::vec4> creatures =
+                hasCreatures ? pass.lighting.mirroredCreatures : std::span<const glm::vec4>();
+            assert(creatures.size() <= MaximumMirroredCreatures);
+            program.SetUniform(MirroredCreatureCountUniform, static_cast<int>(creatures.size()));
+            if (!creatures.empty())
+                program.SetUniform(MirroredCreaturesUniform, creatures);
 
             const LightProbeVolume* probes = pass.lighting.probes;
             program.SetUniform(HasProbesUniform, probes != nullptr);
@@ -735,6 +748,7 @@ namespace Abomination::Renderer
         // system only reads them). each() calls the function for every such entity; because the function asks for the
         // entity as its first parameter, EnTT passes it too. Here it is needed to look for components that are not part
         // of the EnTT view (the previous transform, the draw offset).
+        if (selection.onlyModels.empty())
         {
             PROFILE_ZONE_NAMED("Level and meshes");
             PROFILE_GPU_ZONE("Level and meshes");
@@ -778,6 +792,8 @@ namespace Abomination::Renderer
             const auto modelEntities = registry.view<const Core::Transform, const ModelRenderer>();
             modelEntities.each([&](entt::entity entity, const Core::Transform& transform, const ModelRenderer& modelRenderer)
             {
+                if (!selection.onlyModels.empty() && !std::ranges::contains(selection.onlyModels, entity))
+                    return;
                 // What moves has a pose (a dog) or a transform of the last tick (a thing to pick up).
                 if (!selection.drawsMovingModels && registry.any_of<ModelPose, Core::PreviousTransform>(entity))
                     return;

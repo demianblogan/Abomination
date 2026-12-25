@@ -228,6 +228,11 @@ namespace Abomination
         // F3: where the player stands and looks, as the --start of the command line, into the log and the clipboard.
         void CopyPlayerPlace();
 
+        // The creatures mirrored in the puddles for this frame, before the scene (see Renderer::PuddleMirror): their picture is
+        // drawn and given to lighting with the spheres around them. Nothing is drawn while no puddle in view shows one.
+        void DrawCreatureReflections(const Renderer::View& view, Renderer::SceneLighting& lighting,
+                                     float interpolationFactor, int sceneWidth, int sceneHeight);
+
         // The world mirrored in the water for this frame (see Renderer::PlanarReflection), before the scene: the picture,
         // or nullptr when it is not drawn (switched off, no water, the eyes under it, no water seen in the last frames).
         [[nodiscard]] const Renderer::PlanarReflection* DrawWaterReflection(const Renderer::View& view,
@@ -456,6 +461,10 @@ namespace Abomination
         // Draws the water of the level over the world and the sky (see Renderer::WaterRenderer).
         Renderer::WaterRenderer m_waterRenderer;
         Renderer::PlanarReflection m_waterReflection;
+
+        // The creatures in the puddles, and the spheres around them (kept for their memory).
+        Renderer::PlanarReflection m_creatureReflection;
+        std::vector<glm::vec4> m_mirroredCreatures;
         bool m_areReflectionsStale = true;
         int m_reflectionCaptureDelay = 0;
 

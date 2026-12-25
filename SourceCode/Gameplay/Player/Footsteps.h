@@ -21,10 +21,16 @@ namespace Abomination::Gameplay
 {
     struct GameplayState;
 
+    // The sounds of steps by surface; surfaces without their own share those of another.
+    using SurfaceSteps = std::array<Audio::SoundEventHandle, World::SurfaceCount>;
+
+    // The steps for feet of one kind: those of the player, the paws of the dogs. maxVoices of each sound at once.
+    [[nodiscard]] SurfaceSteps LoadSurfaceSteps(Audio::AudioEngine& audio, Audio::SoundGroup group, int maxVoices,
+                                                float volume);
+
     struct Footsteps
     {
-        // The steps by surface; surfaces without their own share those of another (see LoadFootsteps).
-        std::array<Audio::SoundEventHandle, World::SurfaceCount> steps;
+        SurfaceSteps steps;
 
         // What the feet stood on last: kept in the air and over a gap too narrow to fall into.
         World::Surface surface = World::Surface::Stone;

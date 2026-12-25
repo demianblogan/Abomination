@@ -25,6 +25,7 @@
 namespace Abomination::Renderer
 {
     class AmbientOcclusion;
+    class PlanarReflection;
     class ScreenReflections;
 
     // What one call of DrawMeshes sent to the GPU, for the debug overlay.
@@ -100,6 +101,12 @@ namespace Abomination::Renderer
         // depth of ambientOcclusion, which must be given too, and read the history of the last frame. nullptr elsewhere
         // (the weapon, with its own projection; the reflection of the water; the probes), or off.
         const ScreenReflections* screenReflections = nullptr;
+
+        // The creatures mirrored in the puddles, drawn before the scene (see PuddleMirror): their picture, its alpha 1 where
+        // a creature is, and a sphere around each of them (the coordinates of the camera, the radius in w), which the
+        // screen-space reflections leave out: they are in the picture already, and whole. nullptr without any.
+        const PlanarReflection* creatureReflection = nullptr;
+        std::span<const glm::vec4> mirroredCreatures;
 
         // The plane that cuts away what is under the water, in the reflection of the water (see PlanarReflection);
         // ignored elsewhere (GL_CLIP_DISTANCE0 is off).
@@ -250,6 +257,9 @@ namespace Abomination::Renderer
 
         // False leaves out the meshes that sway in the wind (the grass): too small to matter in a reflection.
         bool drawsSwayingMeshes = true;
+
+        // Not empty: only the models of these entities are drawn, nothing else (the creatures of a puddle).
+        std::span<const entt::entity> onlyModels;
 
         // Meters: what lies wholly farther from the eyes is left out (0: nothing is).
         float maximumDistance = 0.0f;

@@ -4,10 +4,11 @@
 
 namespace Abomination::Gameplay
 {
-    // What hurt a character: it decides the sound of the blow (a strike, later a bite, a bullet, an explosion).
+    // What hurt a character: it decides the sound of the blow (a strike, a bite, later a bullet, an explosion).
     enum class DamageKind
     {
         Melee,
+        Bite,
         Count,
     };
 

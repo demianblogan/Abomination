@@ -308,6 +308,8 @@ set(LIBRARY_SOURCES
     Renderer/ReflectionProbes.cpp
     Renderer/PlanarReflection.h
     Renderer/PlanarReflection.cpp
+    Renderer/PuddleMirror.h
+    Renderer/PuddleMirror.cpp
     Renderer/ScreenReflections.h
     Renderer/ScreenReflections.cpp
     Renderer/Water.h

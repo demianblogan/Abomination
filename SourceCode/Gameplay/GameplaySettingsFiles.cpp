@@ -212,17 +212,18 @@ namespace Abomination::Gameplay
 
         // Attack.
         file.Bind("dog.damage", dog.damage);
-        file.Bind("dog.bite_range", dog.biteRange);
-        file.Bind("dog.bite_time", dog.biteTime);
+        file.Bind("dog.push", dog.push);
         file.Bind("dog.bite_reach", dog.biteReach);
         file.Bind("dog.attack_height_difference", dog.attackHeightDifference);
-        file.Bind("dog.leap_range_minimum", dog.leapRangeMinimum);
-        file.Bind("dog.leap_range_maximum", dog.leapRangeMaximum);
+        file.Bind("dog.leap_range", dog.leapRange);
         file.Bind("dog.leap_takeoff_time", dog.leapTakeoffTime);
         file.Bind("dog.leap_height", dog.leapHeight);
         file.Bind("dog.leap_speed_maximum", dog.leapSpeedMaximum);
+        file.Bind("dog.leap_lead", dog.leapLead);
         file.Bind("dog.leap_recovery_time", dog.leapRecoveryTime);
-        file.Bind("dog.leap_cooldown", dog.leapCooldown);
+        file.Bind("dog.leap_interval_minimum", dog.leapIntervalMinimum);
+        file.Bind("dog.leap_interval_maximum", dog.leapIntervalMaximum);
+        file.Bind("dog.stand_off_distance", dog.standOffDistance);
         file.Bind("dog.jump_up_height", dog.jumpUpHeight);
 
         // Ground.
